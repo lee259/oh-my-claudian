@@ -12,4 +12,9 @@ describe('Pi RPC payload builders', () => {
     expect(buildPiSetModelPayload('openai-codex/gpt-5.2')).toBeNull();
     expect(buildPiSetModelPayload('pi:openai-codex')).toBeNull();
   });
+
+  it('prefers the discovered provider and id, which may contain slashes', () => {
+    expect(buildPiSetModelPayload('pi:local/qwen3', { id: 'qwen3', provider: 'http://localhost:8080/v1' }))
+      .toEqual({ modelId: 'qwen3', provider: 'http://localhost:8080/v1' });
+  });
 });

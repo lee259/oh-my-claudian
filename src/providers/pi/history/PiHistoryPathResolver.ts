@@ -39,6 +39,16 @@ function getTrustedRoots(
     ? context.environment.USERPROFILE?.trim() || context.environment.HOME?.trim()
     : context.environment.HOME?.trim() || context.environment.USERPROFILE?.trim()) || os.homedir();
   const cwd = vaultPath ?? context.vaultPath ?? process.cwd();
+  const configuredAgentDir = resolveLocalDirectory(context.environment.PI_CODING_AGENT_DIR, home, cwd);
+  let configDir = '.pi';
+  const packageDir = resolveLocalDirectory(context.environment.PI_PACKAGE_DIR, home, cwd);
+  if (packageDir) {
+    try { configDir = readPackageConfigDirectory(path.join(packageDir, 'package.json')); }
+    catch { /* Unreadable package metadata cannot establish a custom history root. */ }
+  }
+  const defaultAgentDir = path.join(home, configDir, 'agent');
+  // The session-directory variable, then `sessionDir` from project over user settings (Pi reads project settings
+  // before project trust), then the agent store, which defaults to the home one.
   const configuredSessionDir = resolveLocalDirectory(
     context.environment.PI_CODING_AGENT_SESSION_DIR,
     home,
@@ -47,25 +57,35 @@ function getTrustedRoots(
   if (configuredSessionDir) {
     roots.push(configuredSessionDir);
   }
-
-  const configuredAgentDir = resolveLocalDirectory(context.environment.PI_CODING_AGENT_DIR, home, cwd);
-  if (configuredAgentDir) {
-    roots.push(path.join(configuredAgentDir, 'sessions'));
+  const projectCwd = vaultPath ?? context.vaultPath;
+  const settingsFiles = [
+    ...(projectCwd ? [path.join(projectCwd, configDir, 'settings.json')] : []),
+    path.join(configuredAgentDir ?? defaultAgentDir, 'settings.json'),
+  ];
+  for (const settingsFile of settingsFiles) {
+    const sessionDir = resolveLocalDirectory(readSettingsSessionDir(settingsFile), home, cwd);
+    if (sessionDir) roots.push(sessionDir);
   }
+  roots.push(path.join(configuredAgentDir ?? defaultAgentDir, 'sessions'));
+  // Stores Pi used before, for sessions that remain there.
+  roots.push(path.join(defaultAgentDir, 'sessions'));
   if (vaultPath) {
     const vaultSessionRoot = path.join(vaultPath, '.pi', 'agent', 'sessions');
     if (isPathWithinRoot(vaultSessionRoot, vaultPath)) {
       roots.push(vaultSessionRoot);
     }
   }
-  let configDir = '.pi';
-  const packageDir = resolveLocalDirectory(context.environment.PI_PACKAGE_DIR, home, cwd);
-  if (packageDir) {
-    try { configDir = readPackageConfigDirectory(path.join(packageDir, 'package.json')); }
-    catch { /* Unreadable package metadata cannot establish a custom history root. */ }
-  }
-  roots.push(path.join(home, configDir, 'agent', 'sessions'));
   return [...new Set(roots)];
+}
+
+/** The `sessionDir` of a Pi settings file; a missing or unreadable file sets none. */
+function readSettingsSessionDir(settingsFile: string): string | undefined {
+  try {
+    const settings = JSON.parse(fs.readFileSync(settingsFile, 'utf8').replace(/^\uFEFF/u, '')) as { sessionDir?: unknown };
+    return typeof settings.sessionDir === 'string' && settings.sessionDir.trim() ? settings.sessionDir : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function isLogicalSessionId(value: string | null | undefined): value is string {

@@ -129,7 +129,8 @@ export function normalizePiDiscoveredModels(value: unknown): PiDiscoveredModel[]
       continue;
     }
 
-    const provider = firstString(entry.provider, entry.providerId, entry.api)?.trim() ?? '';
+    // An `api` is an endpoint, not a provider id: a URL there would build a model no provider owns.
+    const provider = firstString(entry.provider, entry.providerId)?.trim() ?? '';
     const id = firstString(entry.id, entry.modelId, entry.model, entry.name)?.trim() ?? '';
     if (!provider || !id) {
       continue;

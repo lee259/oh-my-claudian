@@ -684,7 +684,8 @@ implements ProviderExecutionSession, SteerableExecutionSession, BranchableExecut
             ...(encoded.images.length > 0 ? { images: encoded.images } : {}),
             message: encoded.prompt,
           },
-          undefined,
+          // Pi answers only after extension commands, input handlers and pre-run compaction; Stop bounds the wait.
+          0,
           active.abortController.signal,
         );
         this.ensureAccepted(active);
@@ -989,7 +990,10 @@ implements ProviderExecutionSession, SteerableExecutionSession, BranchableExecut
     encoded: EncodedPiRequest,
     signal: AbortSignal,
   ): Promise<void> {
-    const modelPayload = buildPiSetModelPayload(encoded.model);
+    const modelPayload = buildPiSetModelPayload(
+      encoded.model,
+      findPiModel(getPiProviderSettings(this.host.settings), encoded.model),
+    );
     if (!modelPayload || !this.kernel) {
       throw new PiConfigurationError('The selected Pi model is invalid.');
     }

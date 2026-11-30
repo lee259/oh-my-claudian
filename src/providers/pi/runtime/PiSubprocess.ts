@@ -9,6 +9,8 @@ import {
 } from '@/utils/env';
 
 const STDERR_BUFFER_LIMIT = 8_000;
+// Pi exits on stdin EOF once pending work (aborted tool results, credential refreshes) is saved; signals follow.
+const SHUTDOWN_GRACE_MS = 5_000;
 const PI_PACKAGE_NAME = '@earendil-works/pi-coding-agent';
 const PI_MANAGED_LAUNCHER = 'pi-launcher.js';
 const PI_MANAGED_RELEASE_VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/u;
@@ -34,6 +36,7 @@ export class PiSubprocess extends ManagedSubprocess {
         ...launchSpec.env,
         PATH: enhancedPath,
       },
+      stdinCloseGraceMs: SHUTDOWN_GRACE_MS,
       stderrBufferLimit: STDERR_BUFFER_LIMIT,
     });
   }
