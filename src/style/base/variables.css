@@ -32,6 +32,8 @@ body {
   --oh-my-claudian-brand-deepseek-rgb: 77, 107, 254;
   --oh-my-claudian-brand-antigravity: #3186FF;
   --oh-my-claudian-brand-antigravity-rgb: 49, 134, 255;
+  --oh-my-claudian-brand-hermes: #FFD700;
+  --oh-my-claudian-brand-hermes-rgb: 255, 215, 0;
   --claudian-brand: #D97757;
   --claudian-brand-rgb: 217, 119, 87;
   --claudian-brand-claude: #D97757;
@@ -52,6 +54,8 @@ body {
   --claudian-brand-deepseek-rgb: 77, 107, 254;
   --claudian-brand-antigravity: #3186FF;
   --claudian-brand-antigravity-rgb: 49, 134, 255;
+  --claudian-brand-hermes: #FFD700;
+  --claudian-brand-hermes-rgb: 255, 215, 0;
   --claudian-error: #dc3545;
   --claudian-error-rgb: 220, 53, 69;
 }
@@ -68,6 +72,8 @@ body.theme-light .claudian-settings {
   --oh-my-claudian-brand-grok-rgb: 0, 0, 0;
   --oh-my-claudian-brand-cursor: #5B3FC4;
   --oh-my-claudian-brand-cursor-rgb: 91, 63, 196;
+  --oh-my-claudian-brand-hermes: #8B6508;
+  --oh-my-claudian-brand-hermes-rgb: 139, 101, 8;
   --claudian-brand-codex: #000000;
   --claudian-brand-codex-rgb: 0, 0, 0;
   --claudian-brand-opencode: #4B4646;
@@ -78,6 +84,8 @@ body.theme-light .claudian-settings {
   --claudian-brand-grok-rgb: 0, 0, 0;
   --claudian-brand-cursor: #5B3FC4;
   --claudian-brand-cursor-rgb: 91, 63, 196;
+  --claudian-brand-hermes: #8B6508;
+  --claudian-brand-hermes-rgb: 139, 101, 8;
 }
 
 /* Active-provider alias for single-provider surfaces. */
@@ -142,4 +150,11 @@ body.theme-light .claudian-settings {
   --oh-my-claudian-brand-rgb: var(--oh-my-claudian-brand-antigravity-rgb);
   --claudian-brand: var(--claudian-brand-antigravity);
   --claudian-brand-rgb: var(--claudian-brand-antigravity-rgb);
+}
+
+.oh-my-claudian-root.claudian-container[data-provider="hermes"] {
+  --oh-my-claudian-brand: var(--oh-my-claudian-brand-hermes);
+  --oh-my-claudian-brand-rgb: var(--oh-my-claudian-brand-hermes-rgb);
+  --claudian-brand: var(--claudian-brand-hermes);
+  --claudian-brand-rgb: var(--claudian-brand-hermes-rgb);
 }

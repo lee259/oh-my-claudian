@@ -1,4 +1,5 @@
 import type { CursorContext } from '../../utils/editor';
+import type { ConversationInputRecord } from '../bootstrap/ConversationInputLedgerStorage';
 import type { SharedAppStorage } from '../bootstrap/storage';
 import type {
   ProviderExecutionBackend,
@@ -256,7 +257,12 @@ export interface ProviderSvgGroupChild {
   children: ProviderSvgPathChild[];
 }
 
-export type ProviderSvgChild = ProviderSvgGroupChild | ProviderSvgPathChild;
+export interface ProviderSvgImageChild {
+  tag: 'image';
+  attributes: Record<string, string>;
+}
+
+export type ProviderSvgChild = ProviderSvgGroupChild | ProviderSvgPathChild | ProviderSvgImageChild;
 
 export interface ProviderCompositeIconSvg {
   kind: 'composite';
@@ -497,12 +503,21 @@ export interface ProviderWorkspaceServices {
   mcpServerManager?: McpServerManager | null;
   settingsTabRenderer?: ProviderSettingsTabRenderer | null;
   sessionArchive?: ProviderSessionArchive | null;
+  /** Lists native sessions for explicit import into Claudian. */
+  listNativeSessions?(signal?: AbortSignal): Promise<readonly ProviderNativeSession[]>;
   refreshAgentMentions?(context?: ProviderTransitionOwnerContext): Promise<void>;
   refreshModelCatalog?(
     context?: ProviderTransitionOwnerContext,
   ): Promise<ProviderModelCatalogRefreshResult>;
   prepareSettings?(): Promise<void>;
   dispose?(): Promise<void> | void;
+}
+
+export interface ProviderNativeSession {
+  sessionId: string;
+  selectedModel?: string;
+  title?: string;
+  updatedAt?: string;
 }
 
 export interface ProviderSessionArchiveChange {
@@ -551,10 +566,14 @@ export interface ProviderWorkspaceRegistration<
 > {
   /** Lets callers skip initializing providers without native archive support. */
   providesSessionArchive?: boolean;
+  /** Allows native session discovery to initialize lazily from the resume picker. */
+  providesNativeSessionList?: boolean;
   initialize(context: ProviderWorkspaceInitContext): Promise<TServices>;
 }
 
 export interface ProviderConversationHistoryService {
+  /** Match accepted inputs when native history intentionally omits attachment bytes. */
+  matchesLossyUserInput?(message: ChatMessage, record: ConversationInputRecord): boolean;
   /** Whether this conversation still references native history worth model recovery. */
   hasConversationModelRecoverySource?(conversation: Conversation): boolean;
   /**

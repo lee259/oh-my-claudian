@@ -212,7 +212,8 @@ export function renderStoredWriteEdit(
 ): HTMLElement {
   const filePath = (toolCall.input.file_path as string) || 'file';
   const toolName = toolCall.name;
-  const baseAriaLabel = `${toolName}: ${shortenPath(filePath)}`;
+  const blockedLabel = toolCall.status === 'blocked' ? t('chat.bangBash.statusLabel', { status: t('chat.toolStatus.blocked') }) : undefined;
+  const baseAriaLabel = `${toolName}: ${shortenPath(filePath)}${blockedLabel ? ` (${blockedLabel})` : ''}`;
   const isError = toolCall.status === 'error' || toolCall.status === 'blocked' || toolCall.status === 'cancelled';
 
   const wrapperEl = parentEl.createDiv({ cls: 'claudian-write-edit-block' });
@@ -247,7 +248,12 @@ export function renderStoredWriteEdit(
   // Status indicator - only show icon on error
   attachToolDuration(headerEl, toolCall);
   const statusEl = headerEl.createDiv({ cls: 'claudian-write-edit-status' });
-  if (isError) {
+  if (blockedLabel) {
+    statusEl.addClass('status-blocked');
+    statusEl.setAttribute('aria-label', blockedLabel);
+    statusEl.setAttribute('title', blockedLabel);
+    setIcon(statusEl, 'shield-off');
+  } else if (isError) {
     statusEl.addClass('status-error');
     statusEl.setAttribute('aria-label', t('chat.bangBash.statusLabel', { status: toolCall.status === 'cancelled' ? t('chat.rendering.interrupted') : t('chat.toolStatus.error') }));
     setIcon(statusEl, 'x');

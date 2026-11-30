@@ -35,6 +35,7 @@ export class ResumeSessionDropdown {
   private conversations: ConversationMeta[];
   private currentConversationId: string | null;
   private selectedIndex = 0;
+  private loading = false;
   private selectingWithKeyboard = false;
   private onInput: () => void;
   private listboxId: string;
@@ -108,6 +109,15 @@ export class ResumeSessionDropdown {
 
   isVisible(): boolean {
     return this.dropdownEl?.hasClass('visible') ?? false;
+  }
+
+  updateConversations(conversations: ConversationMeta[], loading = false): void {
+    const selectedId = this.conversations[this.selectedIndex]?.id;
+    this.conversations = this.sortConversations(conversations);
+    this.loading = loading;
+    const index = this.conversations.findIndex(item => item.id === selectedId);
+    this.selectedIndex = Math.max(0, index);
+    this.render();
   }
 
   destroy(): void {
@@ -190,7 +200,7 @@ export class ResumeSessionDropdown {
     this.sessionDropdown.render({
       items: this.conversations,
       selectedIndex: this.selectedIndex,
-      emptyText: 'No conversations',
+      emptyText: this.loading ? t('common.loading') : t('chat.errors.noResume'),
       getItemClass: (conversation) => (
         conversation.id === this.currentConversationId ? 'current' : undefined
       ),
@@ -229,7 +239,7 @@ export class ResumeSessionDropdown {
       item.setAttribute('id', `${this.listboxId}-option-${index}`);
       item.setAttribute('role', 'option');
     });
-    list.addEventListener('mousemove', (event) => {
+    list.onmousemove = (event) => {
       this.selectingWithKeyboard = false;
       const item = (event.target as Element | null)?.closest('.claudian-resume-item');
       if (!item) return;
@@ -237,7 +247,7 @@ export class ResumeSessionDropdown {
       if (index < 0 || index === this.selectedIndex) return;
       this.selectedIndex = index;
       this.updateSelection(false);
-    });
+    };
 
     if (this.conversations.length === 0) {
       this.inputEl.removeAttribute('aria-activedescendant');

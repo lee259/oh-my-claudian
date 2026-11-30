@@ -969,7 +969,7 @@ export class TabManager implements TabManagerInterface {
     if (ProviderRegistry.getCapabilities(providerId, context.sourceProviderState).forkMode !== 'full-session') return true;
     const latestMessage = sourceTab.state.messages.at(-1);
     return latestMessage?.role === 'assistant'
-      && latestMessage.assistantMessageId === context.resumeAt;
+      && (latestMessage.assistantMessageId ?? latestMessage.id) === context.resumeAt;
   }
 
   private async createForkConversation(
@@ -998,7 +998,9 @@ export class TabManager implements TabManagerInterface {
         ...(title && { title }),
         ...(context.currentNote && { currentNote: context.currentNote }),
       });
-      await sourceCoordinator?.copyInputsForFork(conversation.id, context.resumeAt);
+      const providerId = context.providerId ?? this.getActiveTab()?.providerId;
+      const isFullSession = providerId && ProviderRegistry.getCapabilities(providerId, context.sourceProviderState).forkMode === 'full-session';
+      await sourceCoordinator?.copyInputsForFork(conversation.id, isFullSession ? undefined : context.resumeAt);
     } catch (error) {
       await this.plugin.deleteConversation(conversation.id).catch(() => {});
       throw error;

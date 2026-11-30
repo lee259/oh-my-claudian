@@ -882,7 +882,7 @@ export default class ClaudianPlugin extends Plugin {
   }
 
   async notifyAgentSkillsChanged(): Promise<void> {
-    const providerIds: ProviderId[] = ['codex', 'grok', 'pi', 'opencode'];
+    const providerIds: ProviderId[] = ['codex', 'grok', 'pi', 'opencode', 'hermes'];
     const generation = ++this.agentSkillResourceGeneration;
 
     for (const providerId of providerIds) {
@@ -1297,6 +1297,14 @@ export default class ClaudianPlugin extends Plugin {
 
   getConversationList(): ConversationMeta[] {
     return this.conversationRepository.list();
+  }
+
+  isConversationDeleted(id: string): Promise<boolean> {
+    return this.conversationRepository.isConversationDeleted(id);
+  }
+
+  listDeletedNativeSessionIds(providerId: ProviderId): Promise<string[]> {
+    return this.conversationRepository.listDeletedNativeSessionIds(providerId);
   }
 
   getView(): ClaudianView | null {

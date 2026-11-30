@@ -79,11 +79,13 @@ Oh My Claudian 基于 [Yishen Tu 的 Claudian](https://github.com/YishenTu/claud
 
 ## 支持的提供商
 
-内置 Claude Code、Antigravity CLI、Codex、Cursor Agent、Grok Build、Oh My Pi（OMP）、OpenCode、Pi 和 DeepSeek Harness。具体认证、权限、规划、历史、模型目录、命令、技能及 MCP 能力由各提供商决定；界面仅展示所选提供商支持的功能。[官方文档入口](README.md#supported-providers)
+内置 Claude Code、Antigravity CLI、Codex、Cursor Agent、Grok Build、Oh My Pi（OMP）、OpenCode、Pi、DeepSeek Harness 和 Hermes Agent。具体认证、权限、规划、历史、模型目录、命令、技能及 MCP 能力由各提供商决定；界面仅展示所选提供商支持的功能。[官方文档入口](README.md#supported-providers)
 
 Antigravity 需安装 `agy` 1.5.1 或更高版本，并先在终端执行 `agy acp --login`，再在 **提供商 → Antigravity** 中启用。账号和所在地区必须通过 agy 的 eligibility 检查；Claudian 不能绕过地区或账号限制。Google FAQ 还明确说明，使用消费级 Antigravity 登录驱动第三方软件会违反 Terms of Service，可能导致账号被暂停；第三方 Agent 应改用 Gemini Enterprise 或 Google AI Studio API key。请将该 provider 视为实验功能，不要配合消费级 Antigravity 账号启用。集成使用 Antigravity 原生认证和 `agy acp`，支持流式输出、图片、steering、审批、问题卡片、模型／思考等级和原生历史。Antigravity 自身限制仍然存在：不支持 fork、rewind、临时会话、side chat、plan mode、WSL 和 fast mode；Ask／Accept edits 下需要审批的子代理可能卡住；只保留近期会话。标题生成和 Inline Edit 会在仓库写入 `.agents/agents/claudian-*` 文件。Inline Edit 通过提示词和工具集保持只读，但 Antigravity 没有原生只读沙箱。
 
 DeepSeek Harness 需先配置好 `dsh web`，或打开一次 DeepSeek Harness Desktop 完成设置，再在 **提供商 → DeepSeek Harness** 中启用、发现模型并手动选择聊天模型。自动发现优先使用 `dsh`；要使用 Desktop，请填写 `.app` 路径或 Windows 安装目录。集成复用原生配置、凭证和 MCP，支持历史恢复、图片、权限、停止、可选代码模式及附加预设插件；聊天预设通过会话隔离的本地桥接提供 Obsidian 原生笔记工具，辅助预设保持原有策略；目前不提供规划模式。
+
+使用 Hermes Agent 前，先配置本地 CLI 和模型服务，再在 **提供商 → Hermes** 中启用、刷新模型目录并选择聊天模型。侧栏通过 `hermes acp` 提供图片附件、编辑审批、原生历史、`/resume` 恢复会话和 `/fork` 分叉整个会话。Hermes 原生技能和 MCP 服务在 Hermes 中管理，MCP 服务配置在它的 `config.yaml` 中。
 
 ## 常见问题
 
@@ -110,6 +112,8 @@ DeepSeek Harness 需先配置好 `dsh web`，或打开一次 DeepSeek Harness De
 ## 开发与协议
 
 [开发及构建](README.md#development) · [贡献指南](CONTRIBUTING.md) · [MIT 协议](LICENSE)
+
+内置 Hermes Agent 桌面图标按 MIT 许可分发。[Nous Research 版权与许可](src/shared/assets/hermes-brand-LICENSE.txt)
 
 ### 收起侧栏后继续聊天
 

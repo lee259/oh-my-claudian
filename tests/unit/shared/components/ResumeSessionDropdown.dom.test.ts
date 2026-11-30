@@ -55,6 +55,24 @@ describe('resume picker scrolling', () => {
     },
   );
 
+  it('adds discovered sessions while preserving the selected conversation', () => {
+    dropdown.handleKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    dropdown.updateConversations([1, 2, 3, 4].map(index => ({
+      id: `conv-${index}`, providerId: 'claude', title: `Chat ${index}`,
+      createdAt: 1000, lastActivityAt: index === 4 ? 5000 : 4000 - index, messageCount: 1, preview: '',
+    })));
+    const selected = screen.getAllByRole('option').find(option => option.getAttribute('aria-selected') === 'true');
+    expect(selected?.textContent).toContain('Chat 2');
+    expect(screen.getAllByRole('option')).toHaveLength(4);
+  });
+
+  it('shows loading while an empty native list is being discovered', () => {
+    dropdown.updateConversations([], true);
+    expect(screen.getByRole('listbox').textContent).toContain('Loading');
+    dropdown.updateConversations([], false);
+    expect(screen.getByRole('listbox').textContent).not.toContain('Loading');
+  });
+
   it('retains keyboard selection when scrolling changes the row under a stationary pointer', () => {
     fireEvent.mouseEnter(options[2]);
     dropdown.handleKeydown(new KeyboardEvent('keydown', { key: 'ArrowUp' }));

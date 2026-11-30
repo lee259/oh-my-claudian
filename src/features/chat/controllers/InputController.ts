@@ -279,6 +279,7 @@ export class InputController {
       getInputContainerEl: deps.getInputContainerEl,
       getInputEl: deps.getInputEl,
       getCurrentConversationId: () => deps.state.currentConversationId,
+      getProviderId: () => this.getActiveProviderId(),
       openConversation: deps.openConversation,
     });
     this.builtInCommandController = new BuiltInCommandController({

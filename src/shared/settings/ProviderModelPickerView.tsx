@@ -207,14 +207,16 @@ export function ProviderModelPickerView({
           <div className="claudian-provider-model-picker-selected-id">{model.id}</div>
         </div>
         <div className="claudian-provider-model-picker-selected-controls">
-          <label className="claudian-provider-model-picker-selected-alias-field">
-            <span className="claudian-provider-model-picker-selected-alias-label">{t('settings.modelPicker.aliasLabel')}</span>
-            <ModelAliasInput
-              savedValue={Object.hasOwn(state.aliases, model.id) ? state.aliases[model.id] : ''}
-              defaultLabel={defaultLabel}
-              onCommit={value => persistAlias(model.id, value)}
-            />
-          </label>
+          {options.showAliases !== false && (
+            <label className="claudian-provider-model-picker-selected-alias-field">
+              <span className="claudian-provider-model-picker-selected-alias-label">{t('settings.modelPicker.aliasLabel')}</span>
+              <ModelAliasInput
+                savedValue={Object.hasOwn(state.aliases, model.id) ? state.aliases[model.id] : ''}
+                defaultLabel={defaultLabel}
+                onCommit={value => persistAlias(model.id, value)}
+              />
+            </label>
+          )}
           <button
             type="button"
             className="claudian-provider-model-picker-selected-remove"

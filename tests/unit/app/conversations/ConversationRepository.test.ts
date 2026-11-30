@@ -55,6 +55,28 @@ function createRepository(conversation = createConversation()) {
 }
 
 describe('ConversationRepository hydration', () => {
+  it('reports persisted deletion markers when considering a native import', async () => {
+    const { repository, persistence } = createRepository();
+    persistence.isDeleted.mockResolvedValueOnce(true);
+    await expect(repository.isConversationDeleted('native-session')).resolves.toBe(true);
+    expect(persistence.isDeleted).toHaveBeenCalledWith('native-session');
+  });
+  it('records the native session binding when deleting a Claudian conversation', async () => {
+    const conversation = { ...createConversation('local-id'), providerId: 'hermes' as const, sessionId: 'native-id' };
+    const { repository, persistence } = createRepository(conversation);
+    await repository.delete('local-id');
+    expect(persistence.markDeleted).toHaveBeenCalledWith('local-id', expect.any(Number), { providerId: 'hermes', sessionId: 'native-id' });
+  });
+  it('reports in-flight native session deletion before its marker is persisted', async () => {
+    const conversation = { ...createConversation('local-id'), providerId: 'hermes' as const, sessionId: 'native-id' };
+    const { repository, persistence } = createRepository(conversation);
+    let finish!: () => void;
+    persistence.markDeleted.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    const deleting = repository.delete(conversation.id);
+    await Promise.resolve();
+    await expect(repository.listDeletedNativeSessionIds('hermes')).resolves.toContain('native-id');
+    finish(); await deleting;
+  });
   afterEach(() => {
     jest.restoreAllMocks();
   });

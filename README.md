@@ -88,10 +88,13 @@ The built-in provider integrations are:
 - [OpenCode](https://github.com/anomalyco/opencode)
 - [Pi](https://github.com/earendil-works/pi)
 - [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)
+- [Hermes Agent](https://github.com/NousResearch/hermes-agent)
 
 For Antigravity, install `agy` 1.5.1 or newer and sign in with `agy acp --login` before enabling **Providers → Antigravity**. The account and its location must pass agy's eligibility check; Claudian cannot bypass a region or account restriction. Google's FAQ also states that using third-party software with a consumer Antigravity login violates its Terms of Service and may result in account suspension; use a Gemini Enterprise or Google AI Studio API key for third-party agents instead. Treat this provider as experimental and do not enable it with a consumer Antigravity account. The integration uses native Antigravity authentication and the `agy acp` server. It supports streaming, image attachments, steering, approvals, questions, model/thinking selection, and native transcript history. Upstream Antigravity limitations still apply: no fork, rewind, ephemeral sessions, side chat, plan mode, WSL, or fast mode; subagents that need approval may stall outside Auto/YOLO; and Antigravity retains only recent conversations. Title and Inline Edit use Claudian-owned files under `.agents/agents/claudian-*` in the vault. Inline Edit is read-only by prompt and tool set, but Antigravity does not provide a native read-only sandbox.
 
 For DeepSeek Harness, configure `dsh web` or open DeepSeek Harness Desktop once before enabling it in **Providers → DeepSeek Harness**. Discover the native model catalog, then explicitly select the models to show in chat. Auto prefers `dsh`; set the Desktop `.app` path or Windows installation folder to use its bundled runtime. The integration reuses your native profile, credentials and MCP servers. It supports native history/resume, images, permissions and Stop, with optional code mode and additional preset plugins. Chat presets include Obsidian-native vault tools through a session-scoped local bridge. Planning is not exposed by this integration.
+
+For Hermes Agent, set up the local CLI and its model provider before enabling **Providers → Hermes**, then discover and select the models you want in chat. The sidebar integration uses `hermes acp` and supports image attachments, edit approvals, native history with `/resume`, and full-session forks with `/fork`. Manage Hermes skills and MCP servers in Hermes, including MCP configuration in its `config.yaml`.
 
 Provider capabilities are intentionally different. The plugin exposes controls only when the selected provider supports them; model discovery, permissions, history, planning, MCP, and runtime behavior remain provider-specific. The Obsidian-native vault actions below are currently available in Claude, Codex, DeepSeek Harness, OpenCode, and Pi.
 
@@ -204,3 +207,5 @@ pnpm run build
 ## License
 
 Licensed under the [MIT License](LICENSE).
+
+The bundled Hermes Agent desktop mark is distributed under the MIT License. [Nous Research copyright and license](src/shared/assets/hermes-brand-LICENSE.txt)

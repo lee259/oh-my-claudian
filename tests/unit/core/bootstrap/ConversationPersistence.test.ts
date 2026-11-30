@@ -346,6 +346,21 @@ describe('ConversationInputLedgerStorage', () => {
 });
 
 describe('ConversationPersistenceStore', () => {
+  it('records and retrieves native session bindings in deletion markers', async () => {
+    const markerPath = `${SESSIONS_PATH}/conversation-1${DELETION_MARKER_SUFFIX}`;
+    const adapter = createAdapter({ [markerPath]: JSON.stringify({ schemaVersion: 1, conversationId: 'conversation-1', deletedAt: 123,
+      nativeSession: { providerId: 'hermes', sessionId: 'native-1' } }) });
+    const store = new ConversationPersistenceStore(adapter);
+    await store.markDeleted('conversation-1', 123, { providerId: 'hermes', sessionId: 'native-1' });
+    expect(adapter.write).toHaveBeenCalledWith(markerPath, expect.stringContaining('"sessionId": "native-1"'));
+    await expect(store.listDeletedNativeSessionIds('hermes')).resolves.toEqual(['native-1']);
+    await expect(store.listDeletedNativeSessionIds('codex')).resolves.toEqual([]);
+  });
+  it('fails closed when a deletion marker cannot be read or decoded', async () => {
+    const markerPath = `${SESSIONS_PATH}/broken${DELETION_MARKER_SUFFIX}`;
+    const store = new ConversationPersistenceStore(createAdapter({ [markerPath]: '{invalid' }));
+    await expect(store.listDeletedNativeSessionIds('hermes')).rejects.toThrow();
+  });
   it('serializes metadata only through the repository persistence boundary', async () => {
     const adapter = createAdapter();
     const store = new ConversationPersistenceStore(adapter);

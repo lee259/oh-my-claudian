@@ -1,5 +1,7 @@
+import { mapWithConcurrency } from '@/utils/concurrency';
+
 import type { VaultFileAdapter } from '../storage/VaultFileAdapter';
-import type { SessionMetadata } from '../types';
+import type { ProviderId, SessionMetadata } from '../types';
 import {
   type ConversationInputLedger,
   type ConversationInputLedgerPersistence,
@@ -19,6 +21,7 @@ export interface ConversationDeletionMarker {
   schemaVersion: typeof CONVERSATION_DELETION_MARKER_SCHEMA_VERSION;
   conversationId: string;
   deletedAt: number;
+  nativeSession?: { providerId: ProviderId; sessionId: string };
 }
 
 export interface ConversationPersistence {
@@ -35,7 +38,8 @@ export interface ConversationPersistence {
   deleteLegacyMetadata(conversationId: string): Promise<void>;
   deleteInputLedger(conversationId: string): Promise<void>;
   isDeleted(conversationId: string): Promise<boolean>;
-  markDeleted(conversationId: string, deletedAt: number): Promise<void>;
+  markDeleted(conversationId: string, deletedAt: number, nativeSession?: ConversationDeletionMarker['nativeSession']): Promise<void>;
+  listDeletedNativeSessionIds?(providerId: ProviderId): Promise<string[]>;
 }
 
 export class ConversationPersistenceStore implements ConversationPersistence {
@@ -90,16 +94,29 @@ export class ConversationPersistenceStore implements ConversationPersistence {
     return this.adapter.exists(this.getDeletionMarkerPath(conversationId));
   }
 
-  async markDeleted(conversationId: string, deletedAt: number): Promise<void> {
+  async markDeleted(conversationId: string, deletedAt: number, nativeSession?: ConversationDeletionMarker['nativeSession']): Promise<void> {
     const marker: ConversationDeletionMarker = {
       schemaVersion: CONVERSATION_DELETION_MARKER_SCHEMA_VERSION,
       conversationId,
       deletedAt,
+      ...(nativeSession ? { nativeSession } : {}),
     };
     await this.adapter.writeDurable(
       this.getDeletionMarkerPath(conversationId),
       JSON.stringify(marker, null, 2),
     );
+  }
+
+  async listDeletedNativeSessionIds(providerId: ProviderId): Promise<string[]> {
+    const files = (await this.adapter.listFiles(SESSIONS_PATH)).filter(file => file.endsWith(DELETION_MARKER_SUFFIX));
+    const ids = await mapWithConcurrency(files, async file => {
+      const data: unknown = JSON.parse(await this.adapter.read(file));
+      if (!data || typeof data !== 'object' || !('nativeSession' in data)) return null;
+      const session = data.nativeSession;
+      if (!session || typeof session !== 'object' || !('providerId' in session) || !('sessionId' in session)) return null;
+      return session.providerId === providerId && typeof session.sessionId === 'string' ? session.sessionId : null;
+    }, 8);
+    return ids.filter((id): id is string => id !== null);
   }
 
   private getDeletionMarkerPath(conversationId: string): string {

@@ -51,6 +51,10 @@ export class ProviderInitializationBoundary {
     return this.registrations[providerId]?.providesSessionArchive === true;
   }
 
+  providesNativeSessionList(providerId: ProviderId): boolean {
+    return this.registrations[providerId]?.providesNativeSessionList === true;
+  }
+
   async ensureInitialized(
     plugin: ProviderHost,
     providerId: ProviderId,

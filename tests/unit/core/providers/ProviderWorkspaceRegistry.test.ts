@@ -40,6 +40,13 @@ describe('ProviderWorkspaceRegistry', () => {
     ProviderWorkspaceRegistry.clear();
   });
 
+  it('exposes native session discovery registration before initialization', () => {
+    ProviderWorkspaceRegistry.register('hermes', { providesNativeSessionList: true, initialize: async () => ({}) });
+    ProviderWorkspaceRegistry.register('claude', { initialize: async () => ({}) });
+    expect(ProviderWorkspaceRegistry.providesNativeSessionList('hermes')).toBe(true);
+    expect(ProviderWorkspaceRegistry.providesNativeSessionList('claude')).toBe(false);
+  });
+
   it('returns agent mention providers through the workspace registry', () => {
     const claudeProvider = { searchAgents: jest.fn().mockReturnValue([]) };
     const codexProvider = { searchAgents: jest.fn().mockReturnValue([]) };

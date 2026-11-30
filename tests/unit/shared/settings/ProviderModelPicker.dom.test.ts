@@ -50,6 +50,29 @@ function createPickerState(): ProviderModelPickerState {
 }
 
 describe('ProviderModelPicker public renderer', () => {
+  it('keeps model selection controls when alias editing is unavailable', async () => {
+    const container = document.createElement('div');
+    const state = createPickerState();
+    const onSelectedIdsChange = jest.fn(async (selectedIds: string[]) => {
+      state.selectedIds = selectedIds;
+    });
+    const picker = renderProviderModelPicker({
+      container, emptyCatalogText: 'empty', failedCatalogText: 'failed', getState: () => state,
+      loadCatalog: async () => 'loaded', loadingCatalogText: 'loading', modifier: 'test',
+      onAliasesChange: async () => {}, onSelectedIdsChange, providerName: 'Test', showAliases: false,
+    });
+    try {
+      expect(container.querySelector('.claudian-provider-model-picker-selected-name')?.textContent).toBe('Claude Sonnet');
+      expect(container.querySelector('.claudian-provider-model-picker-selected-alias-field')).toBeNull();
+      const remove = container.querySelector<HTMLButtonElement>('.claudian-provider-model-picker-selected-remove');
+      if (!remove) throw new Error('Expected a selected model remove control');
+      await act(async () => { remove.click(); });
+      expect(onSelectedIdsChange).toHaveBeenCalledWith([]);
+    } finally {
+      picker.dispose();
+    }
+  });
+
   it.each(['__proto__', 'constructor', 'toString'])('edits and clears the own alias for %s', async modelId => {
     const container = document.body.appendChild(document.createElement('div'));
     const state = createPickerState();

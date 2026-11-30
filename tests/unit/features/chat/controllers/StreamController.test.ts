@@ -851,6 +851,12 @@ describe('StreamController - Text Content', () => {
   });
 
   describe('tool completion outcome mapping', () => {
+    it('preserves an unknown tool outcome from provider events', () => {
+      expect(providerOutputEventToStreamChunk({
+        type: 'tool_completed', scope: { kind: 'requested', sessionInstanceId: 's', executionId: 'e', turnId: 't', sequence: 1 },
+        toolCallId: 'tool-1', toolScope: { kind: 'main' }, outcomeUnknown: true, content: 'Result not reported',
+      })).toMatchObject({ type: 'tool_result', id: 'tool-1', outcomeUnknown: true });
+    });
     it('preserves an authoritative blocked outcome from provider events', () => {
       expect(providerOutputEventToStreamChunk({
         type: 'tool_completed',
@@ -997,6 +1003,28 @@ describe('StreamController - Text Content', () => {
       await controller.handleStreamChunk({ type: 'tool_result', id: 'timed', content: 'ok' }, msg);
       expect(msg.toolCalls?.[0]).toMatchObject({ startedAt: 1000, completedAt: 5000, status: 'completed' });
       now.mockRestore();
+    });
+
+    it('renders an unreported tool outcome as unknown and stops its timer', async () => {
+      const msg = createTestMessage();
+      const now = jest.spyOn(Date, 'now');
+      now.mockReturnValue(1000);
+      await controller.handleStreamChunk({ type: 'tool_use', id: 'write-unknown', name: 'Write', input: {} }, msg);
+      now.mockReturnValue(3000);
+      await controller.handleStreamChunk({ type: 'tool_result', id: 'write-unknown', content: 'No outcome', outcomeUnknown: true }, msg);
+      expect(msg.toolCalls?.[0]).toMatchObject({ status: 'unknown', completedAt: 3000, result: 'No outcome' });
+      now.mockRestore();
+    });
+
+    it('restores a write diff when a definitive result follows an unknown outcome', async () => {
+      const msg = createTestMessage();
+      await controller.handleStreamChunk({ type: 'tool_use', id: 'write-recovered', name: 'Write', input: { file_path: 'note.md' } }, msg);
+      await controller.handleStreamChunk({ type: 'tool_result', id: 'write-recovered', content: 'No outcome', outcomeUnknown: true }, msg);
+      deps.state.writeEditStates.clear();
+      await controller.handleStreamChunk({ type: 'tool_result', id: 'write-recovered', content: 'Written', toolUseResult: {
+        filePath: 'note.md', oldText: 'before', newText: 'after',
+      } }, msg);
+      expect(msg.toolCalls?.[0]).toMatchObject({ status: 'completed', diffData: { filePath: 'note.md', stats: { added: 1, removed: 1 } } });
     });
 
     it('should update tool_result status', async () => {
@@ -1895,6 +1923,21 @@ describe('StreamController - Text Content', () => {
         contextWindowIsAuthoritative: false,
         percentage: 19,
       });
+    });
+
+    it('applies a raw Hermes model limit to a namespaced live model', async () => {
+      const msg = createTestMessage();
+      const model = 'hermes:custom:model';
+      Object.assign(deps.plugin.settings, { customContextLimits: { 'custom:model': 32000 } });
+      deps.state.currentConversationId = 'hermes-conv';
+      deps.plugin.getConversationSync = jest.fn().mockReturnValue({
+        id: 'hermes-conv', messages: [], providerId: 'hermes', selectedModel: model, sessionId: 'session-1',
+      });
+      deps.getProviderId = () => 'hermes';
+      const usage = createMockUsage({ model: 'custom:model', contextWindow: 200_000,
+        contextWindowIsAuthoritative: false, contextTokens: 16000, percentage: 8 });
+      await controller.handleStreamChunk({ type: 'usage', usage, sessionId: 'session-1' }, msg);
+      expect(deps.state.usage).toMatchObject({ contextWindow: 32000, percentage: 50 });
     });
 
     it('should not update usage when ignoreUsageUpdates is true', async () => {

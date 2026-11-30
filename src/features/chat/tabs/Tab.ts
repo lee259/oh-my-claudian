@@ -1798,12 +1798,14 @@ async function handleForkRequest(
   }
 
   const assistantMessage = msgs[assistantIdx];
-  if (!assistantMessage.assistantMessageId) {
+  const checkpointId = assistantMessage.assistantMessageId
+    ?? (getTabCapabilities(tab, plugin).forkMode === 'full-session' && assistantIdx === msgs.length - 1 ? assistantMessage.id : undefined);
+  if (!checkpointId) {
     new Notice(t('chat.fork.unavailableNoUuid'));
     return;
   }
 
-  const source = await resolveForkSource(tab, plugin, assistantMessage.assistantMessageId);
+  const source = await resolveForkSource(tab, plugin, checkpointId);
   if (!source) return;
 
   await forkRequestCallback({
@@ -1814,7 +1816,7 @@ async function handleForkRequest(
     sourceSessionId: source.sourceSessionId,
     sourceProviderState: source.sourceProviderState,
     sourceSelectedModel: source.sourceSelectedModel,
-    resumeAt: assistantMessage.assistantMessageId,
+    resumeAt: checkpointId,
     sourceTitle: source.sourceTitle,
     forkAtUserMessage: msgs.slice(0, assistantIdx + 1).filter(isCanonicalUserMessage).length,
     currentNote: source.currentNote,
@@ -1850,8 +1852,8 @@ async function handleForkAll(
 
   let lastAssistantUuid: string | undefined;
   for (let i = msgs.length - 1; i >= 0; i--) {
-    if (msgs[i].role === 'assistant' && msgs[i].assistantMessageId) {
-      lastAssistantUuid = msgs[i].assistantMessageId;
+    if (msgs[i].role === 'assistant' && (msgs[i].assistantMessageId || (getTabCapabilities(tab, plugin).forkMode === 'full-session' && i === msgs.length - 1))) {
+      lastAssistantUuid = msgs[i].assistantMessageId ?? msgs[i].id;
       break;
     }
   }

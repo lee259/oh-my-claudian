@@ -982,6 +982,7 @@ const STATUS_ICONS: Record<string, string> = {
   error: 'x',
   blocked: 'shield-off',
   cancelled: 'x',
+  unknown: 'circle-help',
 };
 
 function setTodoWriteStatus(statusEl: HTMLElement, input: Record<string, unknown>): void {
@@ -1008,7 +1009,7 @@ function setToolStatus(
 }
 
 function setApplyPatchHeaderRight(statusEl: HTMLElement, toolCall: ToolCallInfo): void {
-  const isError = toolCall.status === 'error' || toolCall.status === 'blocked' || toolCall.status === 'cancelled';
+  const isError = toolCall.status === 'error' || toolCall.status === 'blocked' || toolCall.status === 'cancelled' || toolCall.status === 'unknown';
   const stats = isError ? undefined : getApplyPatchDiffStats(toolCall.input);
   if (!stats) {
     if (toolCall.status === 'blocked') {
@@ -1142,7 +1143,7 @@ function getToolDisclosureLabel(toolCall: ToolCallInfo): string {
 
 /** Normalized read/navigation summaries are compact unless backed by a terminal command. */
 export function canExpandToolCall(toolCall: ToolCallInfo): boolean {
-  if (toolCall.status === 'error' || toolCall.status === 'blocked' || toolCall.status === 'cancelled' || toolCall.resultImages?.length) return true;
+  if (toolCall.status === 'error' || toolCall.status === 'blocked' || toolCall.status === 'cancelled' || toolCall.status === 'unknown' || toolCall.resultImages?.length) return true;
   if (toolCall.name === TOOL_BASH && toolCall.status === 'completed' && toolCall.exploration?.actions?.length) return true;
   const name = toolCall.presentation?.name ?? toolCall.name;
   const summaryTools: string[] = [TOOL_READ, TOOL_GREP, TOOL_GLOB, TOOL_LS, TOOL_SKILL, 'Find', 'List'];

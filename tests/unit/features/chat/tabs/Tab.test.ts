@@ -1897,6 +1897,27 @@ describe('Tab provider execution ownership', () => {
     globalThis.ResizeObserver = originalResizeObserver;
   });
 
+  it('forks a full session after a live reply without a native assistant ID', async () => {
+    const originalResizeObserver = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({ disconnect: jest.fn(), observe: jest.fn() })) as unknown as typeof ResizeObserver;
+    const originalCapabilities = ProviderRegistry.getCapabilities('claude');
+    jest.mocked(ProviderRegistry.getCapabilities).mockReturnValue({ ...originalCapabilities, supportsFork: true, forkMode: 'full-session' });
+    try {
+      const conversation = createConversation();
+      const plugin = createPlugin({ getConversationSync: jest.fn().mockReturnValue(conversation) });
+      const forkRequest = jest.fn().mockResolvedValue(undefined);
+      const tab = createTab({ plugin, containerEl: document.createElement('div') as any, conversation });
+      initializeTabUI(tab, plugin);
+      initializeTabControllers(tab, plugin, { addChild: jest.fn(), registerDomEvent: jest.fn(), registerEvent: jest.fn() } as any, forkRequest);
+      tab.state.messages = [{ id: 'user', role: 'user', content: 'Hello', timestamp: 1 }, { id: 'local-answer', role: 'assistant', content: 'Hi', timestamp: 2 }];
+      await (tab.renderer as any).forkCallback('local-answer');
+      expect(forkRequest).toHaveBeenCalledWith(expect.objectContaining({ resumeAt: 'local-answer', sourceSessionId: 'native-session' }));
+    } finally {
+      jest.mocked(ProviderRegistry.getCapabilities).mockReturnValue(originalCapabilities);
+      globalThis.ResizeObserver = originalResizeObserver;
+    }
+  });
+
   it('synchronizes explicit mode changes through the coordinator', async () => {
     const plugin = createPlugin();
     const tab = createTab({

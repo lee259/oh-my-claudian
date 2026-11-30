@@ -8,6 +8,10 @@ import {
 } from '@/core/providers/modelSelection';
 
 describe('model selection namespacing', () => {
+  it('recognizes Hermes model ids and resolves raw custom limits', () => {
+    expect(decodeProviderModelSelectionId('hermes:custom:model')).toEqual({ providerId: 'hermes', modelId: 'custom:model' });
+    expect(resolveProviderCustomContextLimit('hermes', 'hermes:custom:model', { 'custom:model': 32000 })).toBe(32000);
+  });
   describe('getProviderModelSelectionPrefix', () => {
     it('returns the registered prefix for each known provider', () => {
       expect(getProviderModelSelectionPrefix('claude')).toBe('claude-code/');
