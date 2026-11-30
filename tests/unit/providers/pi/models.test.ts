@@ -27,6 +27,8 @@ describe('Pi model helpers', () => {
   it('normalizes thinking levels with Pi reasoning rules', () => {
     expect(normalizePiThinkingLevel(' MAX ')).toBe('max');
     expect(getPiSupportedThinkingLevels({ reasoning: false })).toEqual(['off']);
+    // Pi reports some non-reasoning models with a level map; it would clamp every level to off.
+    expect(getPiSupportedThinkingLevels({ reasoning: false, thinkingLevelMap: { low: 'low' } })).toEqual(['off']);
     expect(getPiSupportedThinkingLevels({ reasoning: true })).toEqual([
       'off',
       'minimal',

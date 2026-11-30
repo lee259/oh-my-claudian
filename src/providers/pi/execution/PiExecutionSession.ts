@@ -76,6 +76,7 @@ import {
   clampPiThinkingLevel,
   decodePiModelId,
   findPiModel,
+  getPiSupportedThinkingLevels,
 } from '../models';
 import {
   createPiEventNormalizationState,
@@ -124,6 +125,8 @@ interface EncodedPiRequest {
   readonly model: string;
   readonly prompt: string;
   readonly thinkingLevel: string | null;
+  /** The user's explicit level, which Pi's native model must also support. */
+  readonly explicitThinkingLevel: string | null;
 }
 
 interface PiPromptImage {
@@ -858,6 +861,7 @@ implements ProviderExecutionSession, SteerableExecutionSession, BranchableExecut
       model,
       prompt: prompt.text,
       thinkingLevel,
+      explicitThinkingLevel: request.configuration.reasoning ?? null,
     };
   }
 
@@ -1006,8 +1010,9 @@ implements ProviderExecutionSession, SteerableExecutionSession, BranchableExecut
     if (!modelPayload || !this.kernel) {
       throw new PiConfigurationError('The selected Pi model is invalid.');
     }
+    let nativeModel: unknown;
     try {
-      await this.kernel.request('set_model', modelPayload, undefined, signal);
+      nativeModel = await this.kernel.request('set_model', modelPayload, undefined, signal);
     } catch (error) {
       if (!(error instanceof PiRpcResponseError)) throw error;
       throw new PiConfigurationError(t('chat.errors.piModelUnavailable', {
@@ -1016,6 +1021,14 @@ implements ProviderExecutionSession, SteerableExecutionSession, BranchableExecut
         discover: t('settings.modelPicker.discover'),
         refresh: t('common.refresh'),
       }));
+    }
+    // Pi 1.x answers with the model it selected; set_thinking_level would clamp an unsupported level silently.
+    if (encoded.explicitThinkingLevel && typeof getRecord(nativeModel).reasoning === 'boolean') {
+      // Each send repeats a level the cached catalog still offers, so name the recovery.
+      assertPiThinkingLevelSupported(
+        encoded.model, encoded.explicitThinkingLevel, getPiSupportedThinkingLevels(nativeModel),
+        t('settings.modelPicker.stale', { provider: 'Pi' }),
+      );
     }
     if (encoded.thinkingLevel) {
       await this.kernel.request(
@@ -1859,9 +1872,19 @@ function resolveThinkingLevel(
     ?? getString(hostSettings.effortLevel)
     ?? settings.preferredThinkingByModel[model];
   const discovered = findPiModel(settings, model);
+  if (typeof request.configuration.reasoning === 'string' && discovered) {
+    assertPiThinkingLevelSupported(model, request.configuration.reasoning, discovered.thinkingLevels);
+  }
   return discovered
     ? clampPiThinkingLevel(requested, discovered.thinkingLevels)
     : requested ?? null;
+}
+
+/** An explicit level is authoritative: one the model does not support fails instead of being substituted. */
+function assertPiThinkingLevelSupported(model: string, level: string, supported: readonly string[], hint?: string): void {
+  if (!supported.includes(level)) {
+    throw new PiConfigurationError(`Pi model "${model}" does not support thinking level "${level}".${hint ? ` ${hint}` : ''}`);
+  }
 }
 
 function resolveToolProfile(
