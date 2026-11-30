@@ -366,6 +366,12 @@
     "quote": {
       "buttonLabel": "Цитировать"
     },
+    "pi": {
+      "compacting": "Pi сжимает контекст разговора.",
+      "retrying": "Pi повторяет ход (попытка {attempt} из {maxAttempts}).",
+      "retryingUnknownAttempt": "Pi повторяет ход.",
+      "retryFinished": "Pi завершил повтор."
+    },
     "followUp": {
       "title": "Следующие сообщения ({count})",
       "paused": "Очередь приостановлена",

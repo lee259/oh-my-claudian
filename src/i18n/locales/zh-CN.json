@@ -366,6 +366,12 @@
     "quote": {
       "buttonLabel": "引用"
     },
+    "pi": {
+      "compacting": "Pi 正在压缩对话上下文。",
+      "retrying": "Pi 正在重试本轮（第 {attempt} 次，共 {maxAttempts} 次）。",
+      "retryingUnknownAttempt": "Pi 正在重试本轮。",
+      "retryFinished": "Pi 重试已完成。"
+    },
     "followUp": {
       "title": "后续消息（{count}）",
       "paused": "队列已暂停",

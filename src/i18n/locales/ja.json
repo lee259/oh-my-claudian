@@ -366,6 +366,12 @@
     "quote": {
       "buttonLabel": "引用"
     },
+    "pi": {
+      "compacting": "Pi が会話コンテキストを圧縮しています。",
+      "retrying": "Pi がターンを再試行しています（{maxAttempts} 回中 {attempt} 回目）。",
+      "retryingUnknownAttempt": "Pi がターンを再試行しています。",
+      "retryFinished": "Pi の再試行が完了しました。"
+    },
     "followUp": {
       "title": "追加メッセージ（{count}）",
       "paused": "キューは一時停止中",
