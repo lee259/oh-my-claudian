@@ -109,7 +109,9 @@ export function getPiConversationBranches(entries: readonly PiSessionEntry[]): R
     while (parent && !visited.has(parent)) {
       visited.add(parent);
       const ancestor = byId.get(parent);
-      if (!ancestor || ancestor.message || ancestor.type === 'branch_summary') break;
+      // System messages patch the prompt or tools between prompts; like model changes, they are configuration.
+      const conversation = ancestor?.message && getString(ancestor.message.role) !== 'system';
+      if (!ancestor || conversation || ancestor.type === 'branch_summary') break;
       parent = ancestor.parentId;
     }
     const group = groups.get(parent) ?? [];
@@ -237,7 +239,10 @@ function addPiSessionLine(parsed: ParsedPiSessionEntries, line: string): void {
     return;
   }
 
-  const message = getRecord(record.message) ?? getRecord(record.data) ?? inferMessageRecord(record);
+  // A custom entry's `data` is extension state, never part of the conversation.
+  const message = getRecord(record.message)
+    ?? (type === 'custom' ? undefined : getRecord(record.data))
+    ?? inferMessageRecord(record);
   parsed.entries.push({
     ...(getString(record.id) ? { id: getString(record.id)! } : {}),
     ...(message ? { message } : {}),
@@ -365,19 +370,15 @@ function includePiGraphPathEntries(
   const activeIds = new Set(activePath.map(entry => entry.id).filter((id): id is string => !!id));
   const activeToolCallIds = collectToolCallIds(activePath);
   return entries.filter((entry) => {
-    if (isToolResultEntry(entry)) {
-      const toolCallId = getToolResultCallId(entry);
-      return (!!toolCallId && activeToolCallIds.has(toolCallId))
-        || (!!entry.id && activeIds.has(entry.id))
-        || (!!entry.parentId && activeIds.has(entry.parentId));
-    }
+    // Tool results are ordinary tree entries; one off the leaf-to-root walk belongs to another branch.
     if (entry.id) {
       return activeIds.has(entry.id);
     }
     if (entry.parentId && activeIds.has(entry.parentId)) {
       return true;
     }
-    return false;
+    const toolCallId = isToolResultEntry(entry) ? getToolResultCallId(entry) : null;
+    return !!toolCallId && activeToolCallIds.has(toolCallId);
   });
 }
 
