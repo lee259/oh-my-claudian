@@ -23,6 +23,8 @@ import {
 import type { PiTreeCursor } from '../types';
 import { decodePiRecoveryPrompt } from './PiRecoveryPromptCodec';
 
+export const PI_VIRTUAL_MODEL_API = 'pi-virtual';
+
 export interface PiSessionEntry {
   id?: string;
   message?: Record<string, unknown>;
@@ -176,6 +178,7 @@ export function resolvePiTreeCursor(entries: readonly PiSessionEntry[], cursor: 
 export function parsePiSessionModel(
   content: string | ParsedPiSessionEntries,
   leafEntryId?: string | null,
+  isVirtualModel: (encodedId: string) => boolean = () => false,
 ): string | null {
   if (leafEntryId === null) return null;
   const parsed = typeof content === 'string' ? parsePiSessionEntries(content) : content;
@@ -188,13 +191,18 @@ export function parsePiSessionModel(
   }
   const entries = resolvePiActivePath(parsed.entries, persistedLeafEntryId);
   let selection: string | null = null;
+  let modelChange: string | null = null;
   for (const entry of entries) {
+    // A failed routing leaves the virtual model on its response, which names no physical model.
+    if (getString(entry.message?.api) === PI_VIRTUAL_MODEL_API) continue;
     const provider = getString(entry.raw.provider)
       ?? getString(entry.message?.provider);
     const modelId = getString(entry.raw.modelId)
       ?? getString(entry.message?.model);
     if (provider && modelId) {
-      selection = encodePiModelId(provider, modelId);
+      const model = encodePiModelId(provider, modelId);
+      if (entry.type === 'model_change') modelChange = model;
+      selection = entry.type !== 'model_change' && modelChange && isVirtualModel(modelChange) ? modelChange : model;
     }
   }
   return selection;

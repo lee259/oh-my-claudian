@@ -7,6 +7,8 @@ import type {
   ProviderHistoryPathContext,
 } from '../../../core/providers/types';
 import type { ChatMessage, Conversation } from '../../../core/types';
+import { findPiModel } from '../models';
+import { getPiProviderSettings } from '../settings';
 import {
   addPiPreviousSession,
   buildPersistedPiState,
@@ -22,6 +24,7 @@ import {
   type ParsedPiSessionEntries,
   parsePiSessionContent,
   parsePiSessionModel,
+  PI_VIRTUAL_MODEL_API,
   readPiSessionEntries,
   readPiSessionHeader,
   resolvePiTreeCursor,
@@ -74,7 +77,13 @@ export class PiConversationHistoryService implements ProviderConversationHistory
     try {
       const content = await readPiSessionEntries(sessionFile);
       const cursor = state.treeCursor ? resolvePiTreeCursor(content.entries, state.treeCursor) : undefined;
-      return parsePiSessionModel(content, isPendingFork ? state.forkSource!.resumeAt : cursor ? cursor.leafId : state.leafEntryId);
+      const discovered = getPiProviderSettings(pathContext?.settings ?? {});
+      const isVirtualModel = (encodedId: string) => findPiModel(discovered, encodedId)?.api === PI_VIRTUAL_MODEL_API;
+      return parsePiSessionModel(
+        content,
+        isPendingFork ? state.forkSource!.resumeAt : cursor ? cursor.leafId : state.leafEntryId,
+        isVirtualModel,
+      );
     } catch {
       return null;
     }
