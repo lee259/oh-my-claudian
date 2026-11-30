@@ -99,6 +99,31 @@ describe('PiHistoryStore', () => {
     expect(parsePiSessionModel(parsed)).toBe(parsePiSessionModel(content));
   });
 
+  it('ignores a response left on a virtual model by failed routing', () => {
+    const content = [
+      { id: 'u1', parentId: null, type: 'message', message: { role: 'user', content: 'Hi' } },
+      { id: 'a1', parentId: 'u1', type: 'message', message: {
+        api: 'pi-virtual', model: 'auto', provider: 'local', role: 'assistant',
+      } },
+    ].map(entry => JSON.stringify(entry)).join('\n');
+
+    expect(parsePiSessionModel(content)).toBeNull();
+  });
+
+  it('keeps a virtual model selection over the physical models it routed', () => {
+    const content = [
+      { id: 'm1', parentId: null, modelId: 'auto', provider: 'local', type: 'model_change' },
+      { id: 'a1', parentId: 'm1', type: 'message', message: {
+        model: 'llama-70b', provider: 'local', role: 'assistant',
+      } },
+    ].map(entry => JSON.stringify(entry)).join('\n');
+    const isVirtual = (encodedId: string) => encodedId === 'pi:local/auto';
+
+    expect(parsePiSessionModel(content, undefined, isVirtual)).toBe('pi:local/auto');
+    // Without discovery metadata the last physical response wins, as before.
+    expect(parsePiSessionModel(content)).toBe('pi:local/llama-70b');
+  });
+
   it('parses linear user and assistant messages', () => {
     const content = [
       JSON.stringify({ type: 'session', id: 's1' }),
