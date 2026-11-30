@@ -54,6 +54,18 @@ it.each(['cmd', 'ps1'])('launches the active managed release through Node for pi
   expect(mockSpawn).toHaveBeenCalledWith('/runtime/node.exe', [cli, ...args], expect.objectContaining({ windowsHide: true, stdio: 'pipe' }));
 });
 
+it.each(['cmd', 'ps1'])('accepts a managed install marker rewritten with a UTF-8 BOM for pi.%s', async extension => {
+  const cli = await writeManagedInstall();
+  const marker = path.join(root, 'install', 'managed-install.json');
+  // Windows PowerShell 5.1 adds a BOM when it rewrites the marker; pi itself accepts it.
+  await fs.writeFile(marker, `\uFEFF${await fs.readFile(marker, 'utf8')}`);
+
+  const subprocess = new PiSubprocess({ command: path.join(root, 'bin', `pi.${extension}`), args: ['--mode', 'rpc'], cwd: root, env: {} });
+  subprocess.start();
+
+  expect(mockSpawn).toHaveBeenCalledWith('/runtime/node.exe', [cli, '--mode', 'rpc'], expect.objectContaining({ windowsHide: true }));
+});
+
 it.each([
   ['invalid marker', async () => fs.writeFile(path.join(root, 'install', 'managed-install.json'), '{}')],
   ['unsafe version', async () => fs.writeFile(path.join(root, 'install', 'current-version'), '../1.1.0')],
