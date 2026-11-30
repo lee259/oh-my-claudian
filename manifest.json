@@ -3,7 +3,7 @@
   "name": "Oh My Claudian",
   "version": "2.5.28",
   "minAppVersion": "1.7.2",
-  "description": "Use Claude Code, Antigravity, Codex, Cursor, Grok, OpenCode, Oh My Pi, Pi, and DeepSeek Harness as AI agents for note chat, inline editing, and file diff review.",
+  "description": "Chat with Claude Code, Antigravity, Codex, Cursor, Grok, OpenCode, Oh My Pi, Pi, DeepSeek Harness, and Hermes Agent. Review file diffs and use inline editing with supported providers.",
   "author": "Lee",
   "authorUrl": "https://github.com/lee259",
   "isDesktopOnly": true

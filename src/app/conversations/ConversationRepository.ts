@@ -426,7 +426,12 @@ export class ConversationRepository {
     let markerDurable = false;
     try {
       await this.enqueuePersistence(id, async () => {
-        await this.persistence.markDeleted(id, Date.now());
+        let sessionId: string | null | undefined;
+        try { sessionId = ProviderRegistry.getConversationHistoryService(conversation.providerId).resolveSessionIdForConversation?.(conversation); }
+        catch { sessionId = conversation.sessionId; }
+        const nativeSession = sessionId ? { providerId: conversation.providerId, sessionId } : undefined;
+        if (nativeSession) await this.persistence.markDeleted(id, Date.now(), nativeSession);
+        else await this.persistence.markDeleted(id, Date.now());
         markerDurable = true;
         this.deletingConversationIds.delete(id);
         this.deletionStates.delete(id);
@@ -1170,6 +1175,22 @@ export class ConversationRepository {
     ) ?? null;
   }
 
+  async isConversationDeleted(id: string): Promise<boolean> {
+    return this.deletedConversationIds.has(id) || this.deletingConversationIds.has(id) || await this.persistence.isDeleted(id);
+  }
+
+  async listDeletedNativeSessionIds(providerId: ProviderId): Promise<string[]> {
+    const ids = new Set(await this.persistence.listDeletedNativeSessionIds?.(providerId) ?? []);
+    for (const state of this.deletionStates.values()) {
+      if (state.conversation.providerId !== providerId) continue;
+      try {
+        const sessionId = ProviderRegistry.getConversationHistoryService(providerId).resolveSessionIdForConversation?.(state.conversation);
+        if (sessionId) ids.add(sessionId);
+      } catch { if (state.conversation.sessionId) ids.add(state.conversation.sessionId); }
+    }
+    return [...ids];
+  }
+
   list(): ConversationMeta[] {
     return this.conversations.map((conversation) => ({
       id: conversation.id,
@@ -1577,6 +1598,10 @@ export class ConversationRepository {
     ledger: ConversationInputLedger,
   ): InputLedgerCorrelationResult {
     const usedRecordIds = new Set<string>();
+    const nativeUserIds = new Set(conversation.messages.flatMap(message =>
+      isCanonicalUserMessage(message) && message.userMessageId ? [message.userMessageId] : []));
+    const nativeAssistantIds = new Set(conversation.messages.flatMap(message =>
+      message.role === 'assistant' && message.assistantMessageId ? [message.assistantMessageId] : []));
     let ledgerChanged = false;
     let lastAcceptedInputAt: number | null = null;
     let userTurnOrdinal = 0;
@@ -1590,6 +1615,7 @@ export class ConversationRepository {
       userTurnOrdinal += 1;
 
       let candidates: ConversationInputRecord[] = [];
+      let matchedLossy = false;
       if (message.userMessageId) {
         candidates = ledger.records.filter(
           (record) =>
@@ -1615,6 +1641,17 @@ export class ConversationRepository {
             && !usedRecordIds.has(record.id),
         );
       }
+      if (candidates.length === 0) {
+        const history = ProviderRegistry.getConversationHistoryService(conversation.providerId);
+        if (history.matchesLossyUserInput) {
+          candidates = ledger.records.filter(record => record.state === 'accepted'
+            && record.userTurnOrdinal === userTurnOrdinal
+            && (!record.providerUserMessageId || !nativeUserIds.has(record.providerUserMessageId))
+            && !usedRecordIds.has(record.id)
+            && history.matchesLossyUserInput!(message, record));
+          matchedLossy = candidates.length === 1;
+        }
+      }
       if (candidates.length !== 1) continue;
 
       const record = candidates[0];
@@ -1626,7 +1663,8 @@ export class ConversationRepository {
         record.providerUserMessageId = message.userMessageId;
         ledgerChanged = true;
       }
-      if (!record.providerAssistantMessageId) {
+      if (!record.providerAssistantMessageId
+        || (matchedLossy && !nativeAssistantIds.has(record.providerAssistantMessageId))) {
         const assistant = findAssistantForCanonicalUserTurn(
           conversation.messages,
           messageIndex,

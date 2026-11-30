@@ -861,6 +861,19 @@ describe('TabManager provider execution orchestration', () => {
       expect.objectContaining({ providerState: { fork: true } }),
     );
   });
+  it('copies all inputs for a full-session fork without a native checkpoint', async () => {
+    const getCapabilities = jest.mocked(ProviderRegistry.getCapabilities);
+    getCapabilities.mockReturnValue({ providerId: 'hermes', supportsFork: true, forkMode: 'full-session' } as never);
+    try {
+      const { manager } = createManager();
+      const source = await manager.createTab();
+      source!.state.messages = [{ id: 'local-assistant', role: 'assistant', content: 'done', timestamp: 1 }];
+      await manager.forkToNewTab({ messages: source!.state.messages, providerId: 'hermes', resumeAt: 'local-assistant', sourceSessionId: 'native-session' });
+      expect(source!.executionCoordinator!.copyInputsForFork).toHaveBeenCalledWith('forked', undefined);
+    } finally {
+      getCapabilities.mockReturnValue({ providerId: 'claude', supportsProviderCommands: true } as never);
+    }
+  });
 
   it('forks into a new runtime tab without prompting in dual mode', async () => {
     const { manager } = createManager(createPlugin(), {

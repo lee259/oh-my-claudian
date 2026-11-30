@@ -41,6 +41,10 @@ export class ProviderWorkspaceRegistry {
     return this.boundary.providesSessionArchive(providerId);
   }
 
+  static providesNativeSessionList(providerId: ProviderId): boolean {
+    return this.boundary.providesNativeSessionList(providerId);
+  }
+
   static async initializeAll(plugin: ProviderHost): Promise<void> {
     await Promise.all(this.boundary.getRegisteredProviderIds().map(async (providerId) => {
       try {

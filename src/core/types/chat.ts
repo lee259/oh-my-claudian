@@ -324,6 +324,7 @@ export type StreamChunk =
       isError?: boolean;
       isBlocked?: boolean;
       exitCode?: number;
+      outcomeUnknown?: boolean;
       toolUseResult?: SDKToolUseResult;
     }
   | { type: 'tool_output'; id: string; content: string; continuesInBackground?: boolean }

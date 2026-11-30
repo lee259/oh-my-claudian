@@ -1231,7 +1231,7 @@ export class MessageRenderer {
       ? createTurnStats(msg.turnStats?.outputTokens, msg.turnStats?.durationMs)
       : undefined;
     const canFork = !!this.forkCallback
-      && !!msg.assistantMessageId
+      && (!!msg.assistantMessageId || this.getCapabilities().forkMode === 'full-session')
       && !msg.isInterrupt
       && allowFork
       && this.getCapabilities().supportsFork;
@@ -2743,7 +2743,7 @@ export class MessageRenderer {
     if (!this.shouldRenderToolCall(toolCall, msg)) return;
     const subagentAdapter = this.getSubagentAdapter(toolCall.name);
 
-    if (isWriteEditTool(toolCall.name)) {
+    if (isWriteEditTool(toolCall.name) && toolCall.status !== 'unknown') {
       renderStoredWriteEdit(contentEl, toolCall, {
         initiallyExpanded: this.shouldExpandFileEditsByDefault(),
         onAddDiffNote: this.onAddDiffNote,

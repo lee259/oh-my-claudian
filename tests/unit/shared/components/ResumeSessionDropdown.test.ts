@@ -137,7 +137,7 @@ describe('ResumeSessionDropdown', () => {
       );
       const emptyEl = dropdownEl?.querySelector('.claudian-resume-empty');
       expect(emptyEl).toBeDefined();
-      expect(emptyEl?.textContent).toBe('No conversations');
+      expect(emptyEl?.textContent).toBe('No conversations to resume');
 
       dropdown.destroy();
     });

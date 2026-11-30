@@ -1,5 +1,7 @@
 /** @jest-environment jsdom */
 
+import { setIcon } from 'obsidian';
+
 import type { ToolCallInfo } from '@/core/types';
 import { createWriteEditBlock, finalizeWriteEditBlock, renderStoredWriteEdit } from '@/features/chat/rendering/WriteEditRenderer';
 
@@ -71,4 +73,25 @@ it('offers the review note affordance on a restored diff', () => {
   });
 
   expect(restored.querySelectorAll('.claudian-diff-note-add')).toHaveLength(2);
+});
+
+it.each(['Write', 'Edit'])('distinguishes a blocked %s history card from an execution error', (name) => {
+  const tool: ToolCallInfo = { id: 'edit', name, input: { file_path: 'note.md' }, status: 'blocked', result: 'Approval denied' };
+  const restored = renderStoredWriteEdit(document.createElement('div'), tool);
+  const header = restored.querySelector<HTMLElement>('.claudian-write-edit-header');
+  const status = restored.querySelector('.claudian-write-edit-status');
+
+  expect(status?.classList.contains('status-blocked')).toBe(true);
+  expect(status?.getAttribute('aria-label')).toBe('Status: blocked');
+  expect(setIcon).toHaveBeenCalledWith(status, 'shield-off');
+  expect(header?.getAttribute('aria-label')).toContain('Status: blocked');
+  header?.click();
+  expect(restored.querySelector('.claudian-write-edit-error')?.textContent).toBe('Approval denied');
+  expect(restored.querySelector('.claudian-write-edit-diff')).toBeNull();
+
+  const failed = renderStoredWriteEdit(document.createElement('div'), { ...tool, status: 'error', result: 'Write failed' });
+  const failedStatus = failed.querySelector('.claudian-write-edit-status');
+  expect(failedStatus?.classList.contains('status-error')).toBe(true);
+  expect(failedStatus?.getAttribute('aria-label')).toBe('Status: error');
+  expect(setIcon).toHaveBeenCalledWith(failedStatus, 'x');
 });

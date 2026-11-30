@@ -725,7 +725,7 @@ export class StreamController {
     const currentEl = state.toolCallElements.get(toolCall.id);
     if (!currentEl) return false;
 
-    const needsWriteEditRenderer = isWriteEditTool(toolCall.name);
+    const needsWriteEditRenderer = isWriteEditTool(toolCall.name) && toolCall.status !== 'unknown';
 
     const parentEl = currentEl.parentElement;
     if (!parentEl) return false;
@@ -1308,6 +1308,7 @@ export class StreamController {
       isError?: boolean;
       isBlocked?: boolean;
       exitCode?: number;
+      outcomeUnknown?: boolean;
       toolUseResult?: SDKToolUseResult;
     },
     msg: ChatMessage
@@ -1365,6 +1366,7 @@ export class StreamController {
     const isBlocked = chunk.isBlocked === true;
 
     if (existingToolCall) {
+      const previousStatus = existingToolCall.status;
       existingToolCall.continuesInBackground = false;
       if (existingToolCall.status === 'running' && existingToolCall.startedAt !== undefined) {
         existingToolCall.completedAt = Date.now();
@@ -1380,6 +1382,8 @@ export class StreamController {
         existingToolCall.status = 'blocked';
       } else if (chunk.isError) {
         existingToolCall.status = 'error';
+      } else if (chunk.outcomeUnknown) {
+        existingToolCall.status = 'unknown';
       } else {
         existingToolCall.status = 'completed';
       }
@@ -1400,15 +1404,17 @@ export class StreamController {
       }
       this.deps.onQuestionToolUpdate?.(existingToolCall);
 
+      const diffData = isWriteEditTool(existingToolCall.name) && !chunk.isError && !isBlocked && !chunk.outcomeUnknown
+        ? extractDiffData(chunk.toolUseResult, existingToolCall) : undefined;
+      if (diffData) existingToolCall.diffData = diffData;
       const writeEditState = state.writeEditStates.get(chunk.id);
-      if (writeEditState && isWriteEditTool(existingToolCall.name)) {
-        if (!chunk.isError && !isBlocked) {
-          const diffData = extractDiffData(chunk.toolUseResult, existingToolCall);
-          if (diffData) {
-            existingToolCall.diffData = diffData;
-            updateWriteEditWithDiff(writeEditState, diffData);
-          }
-        }
+      if (writeEditState && existingToolCall.status === 'unknown') {
+        this.rebuildRenderedToolRenderer(existingToolCall);
+        updateToolCallResult(chunk.id, existingToolCall, state.toolCallElements);
+      } else if (previousStatus === 'unknown' && isWriteEditTool(existingToolCall.name) && existingToolCall.status !== 'unknown') {
+        this.rebuildRenderedToolRenderer(existingToolCall);
+      } else if (writeEditState && isWriteEditTool(existingToolCall.name)) {
+        if (diffData) updateWriteEditWithDiff(writeEditState, diffData);
         finalizeWriteEditBlock(writeEditState, chunk.isError || isBlocked);
       } else {
         this.cancelPendingToolOutputRender(chunk.id);
@@ -1416,12 +1422,12 @@ export class StreamController {
       }
 
       // Notify Obsidian vault so the file tree refreshes after Write/Edit/NotebookEdit
-      if (!chunk.isError && !isBlocked && isEditTool(existingToolCall.name)) {
+      if (!chunk.isError && !isBlocked && !chunk.outcomeUnknown && isEditTool(existingToolCall.name)) {
         this.notifyVaultFileChange(existingToolCall.input);
       }
 
       // Runtime apply_patch: refresh each changed file path
-      if (!isBlocked && existingToolCall.name === TOOL_APPLY_PATCH) {
+      if (!isBlocked && !chunk.outcomeUnknown && existingToolCall.name === TOOL_APPLY_PATCH) {
         this.notifyApplyPatchFileChanges(existingToolCall.input);
       }
     }
@@ -2682,6 +2688,7 @@ export function providerOutputEventToStreamChunk(
           ...(event.isError !== undefined ? { isError: event.isError } : {}),
           ...(event.isBlocked !== undefined ? { isBlocked: event.isBlocked } : {}),
           ...(event.exitCode !== undefined ? { exitCode: event.exitCode } : {}),
+          ...(event.outcomeUnknown ? { outcomeUnknown: true } : {}),
           ...(event.toolUseResult ? { toolUseResult: event.toolUseResult } : {}),
           type: 'tool_result',
         };

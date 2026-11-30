@@ -22,6 +22,10 @@ describe('builtInCommands', () => {
     } finally { setLocale('en'); }
   });
   describe('detectBuiltInCommand', () => {
+    it('offers resume for Hermes native and persisted conversations', () => {
+      const commands = getBuiltInCommandsForDropdown('hermes');
+      expect(commands.map(command => command.name)).toContain('resume');
+    });
     it.each(['\n', '\r', '\u2028', '\u2029'])(
       'leaves multiline prompts containing %p to provider execution', (separator) => {
         expect(detectBuiltInCommand(`/clear${separator}Explain this command`)).toBeNull();

@@ -265,6 +265,17 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
     } finally { renderer.dispose(); component.unload(); }
   });
 
+  it('offers full-session fork for a completed live reply without a native message ID', () => {
+    const onFork = jest.fn().mockResolvedValue(undefined);
+    const { renderer, component, messagesEl, assistant, text } = createTurn('hermes', undefined, onFork);
+    try {
+      text('Done');
+      renderer.finalizeCompletedWork(assistant);
+      getByRole(messagesEl, 'button', { name: 'Fork conversation' }).click();
+      expect(onFork).toHaveBeenCalledWith('assistant');
+    } finally { renderer.dispose(); component.unload(); }
+  });
+
   it('localizes the activity summary while preserving its collapse behavior', () => {
     setLocale('zh-CN');
     const { renderer, component, content, tool, sync } = createTurn('omp');

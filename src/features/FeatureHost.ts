@@ -97,6 +97,8 @@ export interface FeatureHost {
   getCachedConversation(id: string): Conversation | null;
   getConversationSync(id: string): Conversation | null;
   getConversationList(): ConversationMeta[];
+  isConversationDeleted(id: string): Promise<boolean>;
+  listDeletedNativeSessionIds(providerId: ProviderId): Promise<string[]>;
 
   getView(): FeatureViewHost | null;
   getAllViews(): FeatureViewHost[];

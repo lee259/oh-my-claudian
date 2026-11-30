@@ -58,7 +58,7 @@ export interface ToolCallInfo {
   name: string;
   input: Record<string, unknown>;
   presentation?: ToolCallPresentation;
-  status: 'running' | 'completed' | 'error' | 'blocked' | 'cancelled';
+  status: 'running' | 'completed' | 'error' | 'blocked' | 'cancelled' | 'unknown';
   /** Shell exit status reported by the provider for command tools. */
   exitCode?: number;
   /** Provider-confirmed read and search activity for a command that only explored files. */

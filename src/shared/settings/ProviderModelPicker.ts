@@ -73,6 +73,7 @@ export interface ProviderModelPickerOptions {
   onSelectedIdsChange(this: void, selectedIds: string[]): Promise<void>;
   providerName: string;
   searchPlaceholder?: string;
+  showAliases?: boolean;
 }
 
 export function renderProviderModelPicker(

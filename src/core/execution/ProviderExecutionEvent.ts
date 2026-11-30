@@ -159,6 +159,8 @@ export type ProviderToolCompletedEvent = ProviderEventBase<
     /** Authoritative provider outcome; never infer this from result content. */
     readonly isBlocked?: boolean;
     readonly exitCode?: number;
+    /** The tool ended, but the provider did not report its outcome. */
+    readonly outcomeUnknown?: boolean;
     readonly toolUseResult?: SDKToolUseResult;
     readonly providerPayload?: ToolProviderPayload;
   };

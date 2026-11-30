@@ -1,3 +1,4 @@
+import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import { BUILT_IN_PROVIDER_MODULES } from '@/providers';
 import { getCodexProviderSettings } from '@/providers/codex/settings';
 import { getBuiltInProviderDefaultConfigs } from '@/providers/defaultProviderConfigs';
@@ -11,6 +12,9 @@ function getProviderConfig(
 }
 
 describe('built-in ProviderModule catalog', () => {
+  it('routes namespaced Hermes models to Hermes', () => {
+    expect(ProviderRegistry.resolveProviderForModel('hermes:custom:model')).toBe('hermes');
+  });
   it('is the single ordered source for chat, workspace, and settings composition', () => {
     expect(BUILT_IN_PROVIDER_MODULES.map(module => module.id)).toEqual([
       'antigravity',
@@ -22,6 +26,7 @@ describe('built-in ProviderModule catalog', () => {
       'omp',
       'pi',
       'deepseek',
+      'hermes',
     ]);
     for (const module of BUILT_IN_PROVIDER_MODULES) {
       expect(module.workspace.initialize).toEqual(expect.any(Function));
@@ -74,6 +79,7 @@ describe('built-in ProviderModule catalog', () => {
       omp: false,
       pi: false,
       deepseek: false,
+      hermes: false,
     };
 
     for (const module of BUILT_IN_PROVIDER_MODULES) {
