@@ -292,12 +292,18 @@
   flex: 0 1 auto;
   flex-direction: column;
   align-items: center;
+  align-self: stretch;
   gap: 4px;
   min-height: 0;
   max-height: 168px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+
+.claudian-model-provider-filter[data-provider-filter='all'][aria-pressed='true'] ~ .claudian-model-provider-list {
+  flex-grow: 1;
+  max-height: none;
 }
 
 .claudian-model-provider-filter,
