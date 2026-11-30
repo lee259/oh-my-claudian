@@ -408,12 +408,64 @@ function includePiLinearPathEntries(
   });
 }
 
+/**
+ * Pending forks saved before replies were checkpointed at their last tool result name the assistant entry
+ * that made the calls. Follows such a checkpoint along its unbranched descendants.
+ */
+export function resolvePiForkCheckpoint(entries: readonly PiSessionEntry[], resumeAt: string): string {
+  const assistant = entries.find(entry => entry.id === resumeAt);
+  return assistant && isAssistantMessageEntry(assistant)
+    ? followPiReplyCheckpoint(assistant, resumeAt, unbranchedPiDescendants(entries, resumeAt))
+    : resumeAt;
+}
+
+/** A branch makes which results belong to an entry ambiguous, so the walk ends there. */
+function* unbranchedPiDescendants(entries: readonly PiSessionEntry[], id: string): Generator<PiSessionEntry> {
+  let current = id;
+  for (;;) {
+    const children = entries.filter(entry => entry.parentId === current);
+    const [child] = children;
+    if (children.length !== 1 || !child.id) return;
+    yield child;
+    current = child.id;
+  }
+}
+
+/**
+ * A reply's fork checkpoint is its assistant entry, moved over the results of that entry's tool batch that
+ * follow it, as when a terminating batch ends the run. A later assistant entry starts its own reply.
+ */
+function followPiReplyCheckpoint(assistant: PiSessionEntry, assistantId: string, following: Iterable<PiSessionEntry>): string {
+  const message = assistant.message ?? assistant.raw;
+  const callIds = new Set(extractAssistantToolCalls(message.content ?? message.parts ?? message.blocks).map(call => call.id));
+  let checkpoint = assistantId;
+  for (const entry of following) {
+    const step = stepPiReplyCheckpoint(entry, callIds);
+    if (step === 'end' || !entry.id) break;
+    if (step === 'result') checkpoint = entry.id;
+  }
+  return checkpoint;
+}
+
+/** A result of the batch moves a checkpoint; state that extensions and settings changes record between results passes. */
+function stepPiReplyCheckpoint(entry: PiSessionEntry, callIds: ReadonlySet<string>): 'result' | 'pass' | 'end' {
+  if (isToolResultEntry(entry)) {
+    const callId = getToolResultCallId(entry);
+    return callId && callIds.has(callId) ? 'result' : 'end';
+  }
+  return PI_UNDISPLAYED_STATE_ENTRY_TYPES.has(entry.type) ? 'pass' : 'end';
+}
+
+/** Entries that record extension, settings, session metadata or usage between a batch's results without adding a message. */
+const PI_UNDISPLAYED_STATE_ENTRY_TYPES = new Set(['custom', 'label', 'model_change', 'session_info', 'thinking_level_change', 'usage']);
+
 export async function createPiForkSessionFile(
   sourceSessionFile: string,
-  resumeAt: string,
+  savedResumeAt: string,
   options: CreatePiForkSessionFileOptions = {},
 ): Promise<CreatedPiForkSessionFile> {
   const parsed = await readPiSessionEntries(sourceSessionFile);
+  const resumeAt = resolvePiForkCheckpoint(parsed.entries, savedResumeAt);
   const branchEntries = resolvePiEntryPath(parsed.entries, resumeAt);
   if (branchEntries.length === 0) {
     throw new Error(`Pi fork checkpoint not found: ${resumeAt}`);
@@ -570,6 +622,12 @@ function mapPiSessionEntries(
     }
     const turnStats = stats.add(entry);
     const mapped = mapPiSessionEntry(entry, messages, syntheticIdNamespace);
+    // A reply that ends on a terminating tool batch is checkpointed at its last result, as live turns are.
+    const reply = messages.at(-1);
+    if (!mapped && entry.id && reply?.role === 'assistant' && reply.toolCalls?.length
+      && stepPiReplyCheckpoint(entry, new Set(reply.toolCalls.map(call => call.id))) === 'result') {
+      reply.assistantMessageId = entry.id;
+    }
     if (mapped) {
       const previous = messages[messages.length - 1];
       if (isAssistantMessageEntry(entry) && messages.length > responseStart
@@ -661,6 +719,16 @@ export function getPiTurnStats(
     if (assistantId && entry.id === assistantId) return result;
   }
   return undefined;
+}
+
+/** The fork checkpoint of the reply that ends a native path, by the rule replay applies to each reply. */
+export function findPiReplyCheckpointId(entries: readonly PiSessionEntry[]): string | null {
+  for (let index = entries.length - 1; index >= 0; index -= 1) {
+    const assistant = entries[index];
+    if (!isAssistantMessageEntry(assistant)) continue;
+    return assistant.id ? followPiReplyCheckpoint(assistant, assistant.id, entries.slice(index + 1)) : null;
+  }
+  return null;
 }
 
 function parsePiTimestamp(value: unknown): number | undefined {

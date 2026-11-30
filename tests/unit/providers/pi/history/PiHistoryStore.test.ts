@@ -4,6 +4,7 @@ import * as path from 'node:path';
 
 import {
   createPiForkSessionFile,
+  findPiReplyCheckpointId,
   getPiTurnStats,
   parsePiSessionContent,
   parsePiSessionEntries,
@@ -788,6 +789,79 @@ describe('PiHistoryStore', () => {
       { id: 'u1', parentId: null, type: 'message', message: { role: 'user', content: 'First' } },
       { id: 'a1', parentId: 'u1', type: 'message', message: { role: 'assistant', content: 'Done' } },
     ]);
+  });
+
+  it.each(['current', 'legacy assistant'] as const)('forks a reply that ended on tool results from its last result (%s checkpoint)', async checkpoint => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pi-fork-tool-end-'));
+    const sourceFile = path.join(dir, 'source.jsonl');
+    const records = [
+      { type: 'session', version: 3, id: 'source-session', cwd: '/source-cwd' },
+      { id: 'u1', parentId: null, type: 'message', message: { role: 'user', content: 'Read both notes' } },
+      { id: 'a1', parentId: 'u1', type: 'message', message: { role: 'assistant', stopReason: 'toolUse', content: [
+        { type: 'toolCall', id: 'c1', name: 'read', arguments: { path: 'one.md' } },
+        { type: 'toolCall', id: 'c2', name: 'read', arguments: { path: 'two.md' } },
+      ] } },
+      // Extensions record state between a batch's results.
+      { id: 'k1', parentId: 'a1', type: 'custom', customType: 'peeps/run', data: {} },
+      // A terminating tool batch ends the run without another assistant message.
+      { id: 'r1', parentId: 'k1', type: 'message', message: { role: 'toolResult', toolCallId: 'c1', toolName: 'read', content: [{ type: 'text', text: 'one' }] } },
+      // A tool can name the session or label an entry while it runs.
+      { id: 'n1', parentId: 'r1', type: 'session_info', name: 'Reading notes' },
+      { id: 'l1', parentId: 'n1', type: 'label', targetId: 'u1', label: 'notes' },
+      { id: 'w1', parentId: 'l1', type: 'usage', kind: 'cache-warm', provider: 'anthropic', model: 'claude-sonnet-4', usage: {} },
+      { id: 'r2', parentId: 'w1', type: 'message', message: { role: 'toolResult', toolCallId: 'c2', toolName: 'read', content: [{ type: 'text', text: 'two' }] } },
+    ];
+    await fs.writeFile(sourceFile, records.map(record => JSON.stringify(record)).join('\n'));
+
+    const reply = parsePiSessionContent(await fs.readFile(sourceFile, 'utf-8'))[1];
+    expect(reply.assistantMessageId).toBe('r2');
+
+    const forked = await createPiForkSessionFile(sourceFile, checkpoint === 'current' ? reply.assistantMessageId! : 'a1', { sessionId: 'fork-session' });
+    const forkedContent = await fs.readFile(forked.sessionFile, 'utf-8');
+
+    expect(forked.leafEntryId).toBe('r2');
+    expect(forkedContent.trim().split('\n').map(line => JSON.parse(line).id))
+      .toEqual(['fork-session', 'u1', 'a1', 'k1', 'r1', 'n1', 'l1', 'w1', 'r2']);
+  });
+
+  // After pi branched at the calling entry, which results belong to the saved checkpoint is ambiguous.
+  it('keeps a saved assistant checkpoint whose tool results branch', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pi-fork-branched-results-'));
+    const sourceFile = path.join(dir, 'source.jsonl');
+    const records = [
+      { type: 'session', version: 3, id: 'source-session', cwd: '/source-cwd' },
+      { id: 'u1', parentId: null, type: 'message', message: { role: 'user', content: 'Read the note' } },
+      { id: 'a1', parentId: 'u1', type: 'message', message: { role: 'assistant', stopReason: 'toolUse', content: [
+        { type: 'toolCall', id: 'c1', name: 'read', arguments: { path: 'one.md' } },
+      ] } },
+      { id: 'r1', parentId: 'a1', type: 'message', message: { role: 'toolResult', toolCallId: 'c1', toolName: 'read', content: [{ type: 'text', text: 'one' }] } },
+      { id: 'r1b', parentId: 'a1', type: 'message', message: { role: 'toolResult', toolCallId: 'c1', toolName: 'read', content: [{ type: 'text', text: 'other' }] } },
+    ];
+    await fs.writeFile(sourceFile, records.map(record => JSON.stringify(record)).join('\n'));
+
+    const forked = await createPiForkSessionFile(sourceFile, 'a1', { sessionId: 'fork-session' });
+
+    expect(forked.leafEntryId).toBe('a1');
+    expect((await fs.readFile(forked.sessionFile, 'utf-8')).trim().split('\n').map(line => JSON.parse(line).id))
+      .toEqual(['fork-session', 'u1', 'a1']);
+  });
+
+  it('checkpoints the last reply at its final tool result', () => {
+    const entries = parsePiSessionEntries([
+      { id: 'u1', parentId: null, type: 'message', message: { role: 'user', content: 'Read it' } },
+      { id: 'a1', parentId: 'u1', type: 'message', message: { role: 'assistant', content: [
+        { type: 'toolCall', id: 'c1', name: 'read', arguments: { path: 'one.md' } },
+      ] } },
+      { id: 'k1', parentId: 'a1', type: 'custom', customType: 'state', data: {} },
+      { id: 'r1', parentId: 'k1', type: 'message', message: { role: 'toolResult', toolCallId: 'c1', toolName: 'read', content: [] } },
+    ].map(entry => JSON.stringify(entry)).join('\n')).entries;
+
+    expect(findPiReplyCheckpointId(entries)).toBe('r1');
+    // A result of another call does not move the checkpoint.
+    expect(findPiReplyCheckpointId([
+      ...entries,
+      { id: 'x1', parentId: 'r1', type: 'message', message: { role: 'toolResult', toolCallId: 'other', toolName: 'read', content: [] }, raw: {} },
+    ])).toBe('r1');
   });
 
   it('rolls back only the exact newly created fork target and joins duplicate cleanup', async () => {
