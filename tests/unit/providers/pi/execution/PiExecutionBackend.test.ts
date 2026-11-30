@@ -34,6 +34,7 @@ import { PiRpcResponseError,PiRpcTransport } from '@/providers/pi/runtime/PiRpcT
 class FakeKernel implements PiExecutionKernel {
   readonly requests: Array<{ payload: Record<string, unknown>; type: string }> = [];
   readonly sent: Array<Record<string, unknown>> = [];
+  readonly timeouts: Array<{ timeoutMs: number | undefined; type: string }> = [];
   readonly shutdown = jest.fn(async () => undefined);
   readonly start = jest.fn();
   stderr = '';
@@ -77,6 +78,7 @@ class FakeKernel implements PiExecutionKernel {
     signal?: AbortSignal,
   ): Promise<T> {
     this.requests.push({ payload, type });
+    this.timeouts.push({ timeoutMs, type });
     if (this.requestHandler) {
       return this.requestHandler<T>(type, payload, timeoutMs, signal);
     }
@@ -616,6 +618,22 @@ describe('PiExecutionBackend', () => {
       expect.objectContaining({ id: 'pi:runtime:compact', name: 'compact' }),
     ]);
     expect(new Set(events.map(event => event.scope.sequence)).size).toBe(events.length);
+  });
+
+  it('waits for the prompt reply without a control deadline', async () => {
+    const harness = createHarness();
+    const run = harness.session.execute(createRequest({
+      input: [{ text: 'Slow preflight', type: 'text' }],
+    }));
+    const eventsPromise = collect(run.events);
+    await waitFor(() => harness.kernels.length === 1);
+    const kernel = harness.kernels[0];
+    await waitFor(() => kernel.requests.some(({ type }) => type === 'prompt'));
+
+    expect(kernel.timeouts).toContainEqual({ timeoutMs: 0, type: 'prompt' });
+
+    completeTurn(kernel);
+    await eventsPromise;
   });
 
   it('preserves a bare native skill invocation when adding note context', async () => {

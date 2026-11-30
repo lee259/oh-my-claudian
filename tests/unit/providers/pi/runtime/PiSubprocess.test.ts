@@ -83,9 +83,13 @@ describe('PiSubprocess', () => {
     subprocess.start();
 
     const shutdown = subprocess.shutdown();
+    // Pi gets stdin EOF first, then its own 5 s to save aborted tool results and credential refreshes.
+    expect(proc.kill).not.toHaveBeenCalled();
+
+    await jest.advanceTimersByTimeAsync(5_000);
     expect(proc.kill).toHaveBeenCalledWith('SIGTERM');
 
-    jest.advanceTimersByTime(3_000);
+    await jest.advanceTimersByTimeAsync(3_000);
     expect(proc.kill).toHaveBeenCalledWith('SIGKILL');
 
     proc.exitCode = 1;
@@ -106,13 +110,38 @@ describe('PiSubprocess', () => {
     subprocess.start();
 
     const shutdown = subprocess.shutdown();
-    jest.advanceTimersByTime(6_000);
+    await jest.advanceTimersByTimeAsync(11_000);
 
     await expect(shutdown).resolves.toBeUndefined();
     expect(proc.kill).toHaveBeenCalledWith('SIGKILL');
   });
 
+  it('lets pi finish its own saves on stdin EOF before signalling it', async () => {
+    jest.useFakeTimers();
+    const subprocess = new PiSubprocess({
+      args: ['--mode', 'rpc'],
+      command: 'pi',
+      cwd: '/vault',
+      env: {},
+    });
+    const endStdin = proc.stdin.end.bind(proc.stdin);
+    proc.stdin.end = ((callback?: () => void) => {
+      const result = endStdin(callback);
+      proc.exitCode = 0;
+      proc.emit('exit', 0, null);
+      return result;
+    }) as typeof proc.stdin.end;
+    subprocess.start();
+
+    const shutdown = subprocess.shutdown();
+    await jest.advanceTimersByTimeAsync(0);
+    await expect(shutdown).resolves.toBeUndefined();
+
+    expect(proc.kill).not.toHaveBeenCalled();
+  });
+
   it('shares one shutdown sequence across repeated calls', async () => {
+    jest.useFakeTimers();
     const subprocess = new PiSubprocess({
       args: ['--mode', 'rpc'],
       command: 'pi',
@@ -123,6 +152,7 @@ describe('PiSubprocess', () => {
 
     const first = subprocess.shutdown();
     const second = subprocess.shutdown();
+    await jest.advanceTimersByTimeAsync(5_000);
     expect(proc.kill).toHaveBeenCalledTimes(1);
 
     proc.exitCode = 0;
