@@ -6,9 +6,9 @@ Bring your existing Claude Code, Codex, or another supported coding agent into y
 
 [Install](https://community.obsidian.md/plugins/oh-my-claudian) · [Quick start](#quick-start) · [Try the sample workflow](#try-the-sample-workflow) · [简体中文](README.zh-CN.md) · [Releases](https://github.com/lee259/oh-my-claudian/releases) · [Report a bug](https://github.com/lee259/oh-my-claudian/issues)
 
-![Oh My Claudian in Obsidian: source note, conversation, and an expanded file-edit diff](assets/PreviewCurrent.png)
+![An animated Codex session in Obsidian showing tool activity, an approval prompt, and a streaming reply](assets/CodexRuntimeDemo.gif)
 
-*Real Obsidian interface with a sample conversation. Appearance varies by theme and provider.*
+[15-second video with sound (MP4)](assets/CodexRuntimeDemo.mp4) · [Static screenshot of the plugin](assets/PreviewCurrent.png)
 
 ## Start with a result
 

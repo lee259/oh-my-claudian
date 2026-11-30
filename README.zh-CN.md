@@ -6,9 +6,9 @@
 
 [安装插件](https://community.obsidian.md/plugins/oh-my-claudian) · [快速开始](#快速开始) · [试一个完整工作流](#试一个完整工作流) · [English](README.md) · [版本更新](https://github.com/lee259/oh-my-claudian/releases) · [反馈问题](https://github.com/lee259/oh-my-claudian/issues)
 
-![Obsidian 中的 Oh My Claudian：来源笔记、聊天和展开的文件修改差异](assets/PreviewCurrent.png)
+![Codex 在 Obsidian 中的会话动效，展示工具调用、审批请求和流式回复](assets/CodexRuntimeDemo.gif)
 
-*真实 Obsidian 界面，使用示例对话内容；外观随主题和提供商变化。*
+[15 秒有声版（MP4）](assets/CodexRuntimeDemo.mp4) · [查看插件静态截图](assets/PreviewCurrent.png)
 
 ## 从一个结果开始
 
