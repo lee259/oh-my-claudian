@@ -366,6 +366,12 @@
     "quote": {
       "buttonLabel": "Quote"
     },
+    "pi": {
+      "compacting": "Pi is compacting the conversation context.",
+      "retrying": "Pi is retrying the turn (attempt {attempt} of {maxAttempts}).",
+      "retryingUnknownAttempt": "Pi is retrying the turn.",
+      "retryFinished": "Pi retry finished."
+    },
     "followUp": {
       "title": "Follow-ups ({count})",
       "paused": "Queue paused",

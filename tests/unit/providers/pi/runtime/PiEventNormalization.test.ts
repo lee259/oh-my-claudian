@@ -277,14 +277,38 @@ describe('Pi event normalization', () => {
     }]);
   });
 
-  it('reports automatic retries as in-progress notices rather than blocked warnings', () => {
+  it('names the retry attempt and reason, and stays quiet when the final retry failed', () => {
     const state = createPiEventNormalizationState();
 
+    expect(normalizePiRpcEvent({ type: 'auto_retry_start', attempt: 1, maxAttempts: 3, errorMessage: '529 overloaded' }, state)).toEqual([{
+      content: 'Pi is retrying the turn (attempt 1 of 3). 529 overloaded',
+      level: 'warning',
+      type: 'notice',
+    }]);
     expect(normalizePiRpcEvent({ type: 'auto_retry_start' }, state)).toEqual([{
       content: 'Pi is retrying the turn.',
+      level: 'warning',
+      type: 'notice',
+    }]);
+    expect(normalizePiRpcEvent({ success: false, type: 'auto_retry_end' }, state)).toEqual([]);
+    expect(normalizePiRpcEvent({ success: true, type: 'auto_retry_end' }, state)).toEqual([{
+      content: 'Pi retry finished.',
       level: 'info',
       type: 'notice',
     }]);
+  });
+
+  it('announces automatic compaction but not a manual one', () => {
+    const state = createPiEventNormalizationState();
+
+    expect(normalizePiRpcEvent({ reason: 'threshold', type: 'compaction_start' }, state)).toEqual([{
+      content: 'Pi is compacting the conversation context.',
+      level: 'info',
+      type: 'notice',
+    }]);
+    expect(normalizePiRpcEvent({ reason: 'overflow', type: 'compaction_start' }, state)).toHaveLength(1);
+    expect(normalizePiRpcEvent({ reason: 'manual', type: 'compaction_start' }, state)).toEqual([]);
+    expect(normalizePiRpcEvent({ type: 'compaction_start' }, state)).toEqual([]);
   });
 
   it('surfaces terminal Pi stop-reason errors', () => {

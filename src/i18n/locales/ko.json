@@ -366,6 +366,12 @@
     "quote": {
       "buttonLabel": "인용"
     },
+    "pi": {
+      "compacting": "Pi가 대화 컨텍스트를 압축하고 있습니다.",
+      "retrying": "Pi가 턴을 다시 시도하고 있습니다({maxAttempts}회 중 {attempt}회째).",
+      "retryingUnknownAttempt": "Pi가 턴을 다시 시도하고 있습니다.",
+      "retryFinished": "Pi 재시도가 완료되었습니다."
+    },
     "followUp": {
       "title": "후속 메시지 ({count})",
       "paused": "대기열 일시 중지됨",

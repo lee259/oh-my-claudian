@@ -667,9 +667,10 @@ implements ProviderExecutionSession, SteerableExecutionSession, BranchableExecut
       const previousLeafId = getPiState(this.providerState).leafEntryId ?? null;
       const compactInstructions = getCompactInstructions(encoded.prompt);
       let promptHandled = false;
+      let estimatedContextTokens: number | undefined;
       if (compactInstructions !== null) {
         active.nativeRequestDispatched = true;
-        await this.kernel.request(
+        const compaction = await this.kernel.request<unknown>(
           'compact',
           { customInstructions: compactInstructions },
           0,
@@ -677,6 +678,12 @@ implements ProviderExecutionSession, SteerableExecutionSession, BranchableExecut
         );
         this.ensureAccepted(active);
         this.emitRequested(active, { type: 'context_compacted' });
+        // Pi reports no context tokens until a fresh response; its compaction result estimates them.
+        const result = compaction && typeof compaction === 'object' && !Array.isArray(compaction)
+          ? compaction as Record<string, unknown>
+          : {};
+        const estimate = result.estimatedTokensAfter;
+        if (typeof estimate === 'number' && Number.isFinite(estimate) && estimate >= 0) estimatedContextTokens = estimate;
       } else {
         active.nativeRequestDispatched = true;
         const response = await this.kernel.request<{ disposition?: string } | undefined>(
@@ -712,6 +719,7 @@ implements ProviderExecutionSession, SteerableExecutionSession, BranchableExecut
       const usage = await this.fetchUsage(
         encoded.model,
         active.abortController.signal,
+        estimatedContextTokens,
       ).catch(() => null);
       if (usage) {
         this.emitRequested(active, {
@@ -1365,7 +1373,7 @@ implements ProviderExecutionSession, SteerableExecutionSession, BranchableExecut
     }
   }
 
-  private async fetchUsage(model: string, signal: AbortSignal) {
+  private async fetchUsage(model: string, signal: AbortSignal, estimatedContextTokens?: number) {
     if (!this.kernel) return null;
     const settings = getPiProviderSettings(this.host.settings);
     const contextWindow = findPiModel(settings, model)?.contextWindow;
@@ -1375,7 +1383,7 @@ implements ProviderExecutionSession, SteerableExecutionSession, BranchableExecut
       10_000,
       signal,
     );
-    return buildPiUsageInfo(response, model, contextWindow);
+    return buildPiUsageInfo(response, model, contextWindow, estimatedContextTokens);
   }
 
   private async publishCommands(

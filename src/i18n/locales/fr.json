@@ -366,6 +366,12 @@
     "quote": {
       "buttonLabel": "Citer"
     },
+    "pi": {
+      "compacting": "Pi compacte le contexte de la conversation.",
+      "retrying": "Pi relance le tour (tentative {attempt} sur {maxAttempts}).",
+      "retryingUnknownAttempt": "Pi relance le tour.",
+      "retryFinished": "Pi a terminé la relance."
+    },
     "followUp": {
       "title": "Messages suivants ({count})",
       "paused": "File en pause",

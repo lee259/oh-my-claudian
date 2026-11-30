@@ -366,6 +366,12 @@
     "quote": {
       "buttonLabel": "Citar"
     },
+    "pi": {
+      "compacting": "Pi está compactando el contexto de la conversación.",
+      "retrying": "Pi está reintentando el turno (intento {attempt} de {maxAttempts}).",
+      "retryingUnknownAttempt": "Pi está reintentando el turno.",
+      "retryFinished": "Pi terminó el reintento."
+    },
     "followUp": {
       "title": "Mensajes siguientes ({count})",
       "paused": "Cola pausada",

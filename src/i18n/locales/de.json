@@ -366,6 +366,12 @@
     "quote": {
       "buttonLabel": "Zitieren"
     },
+    "pi": {
+      "compacting": "Pi komprimiert den Gesprächskontext.",
+      "retrying": "Pi wiederholt die Runde (Versuch {attempt} von {maxAttempts}).",
+      "retryingUnknownAttempt": "Pi wiederholt die Runde.",
+      "retryFinished": "Pi-Wiederholung abgeschlossen."
+    },
     "followUp": {
       "title": "Folgenachrichten ({count})",
       "paused": "Warteschlange pausiert",

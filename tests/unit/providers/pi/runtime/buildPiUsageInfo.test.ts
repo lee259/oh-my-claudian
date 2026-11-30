@@ -66,4 +66,16 @@ describe('buildPiUsageInfo', () => {
       percentage: 5,
     });
   });
+
+  it('fills the context meter from a compaction estimate while pi reports no tokens', () => {
+    expect(buildPiUsageInfo({}, null, 200_000, 12_000)).toMatchObject({
+      contextTokens: 12_000,
+      percentage: 6,
+    });
+  });
+
+  it('keeps provider-reported tokens over the compaction estimate', () => {
+    expect(buildPiUsageInfo({ contextUsage: { contextTokens: 5_000 } }, null, 200_000, 12_000))
+      .toMatchObject({ contextTokens: 5_000 });
+  });
 });

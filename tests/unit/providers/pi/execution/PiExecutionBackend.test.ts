@@ -305,6 +305,20 @@ describe('PiExecutionBackend', () => {
     } finally { await harness.session.dispose(); }
   });
 
+  it('reports the compaction estimate on the context meter while pi has no fresh usage', async () => {
+    const harness = createHarness(createConfig(), undefined, async <T>(type: string) => {
+      if (type === 'compact') return { estimatedTokensAfter: 12_345 } as T;
+      if (type === 'get_session_stats') return {} as T;
+      return harness.responses.get(type) as T;
+    });
+    try {
+      const events = await collect(harness.session.execute(createRequest({ input: [{ type: 'text', text: '/compact' }] })).events);
+      expect(events.find(event => event.type === 'usage_updated')).toMatchObject({
+        usage: { contextTokens: 12_345 },
+      });
+    } finally { await harness.session.dispose(); }
+  });
+
   it.each(['complete', 'cancel'] as const)('keeps manual compaction pending beyond the control deadline until %s', async outcome => {
     jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
     const nativeOutput = new PassThrough();
