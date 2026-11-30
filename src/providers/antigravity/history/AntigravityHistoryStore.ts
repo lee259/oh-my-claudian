@@ -14,6 +14,7 @@ import {
   normalizeAntigravityToolInput,
   normalizeAntigravityToolName,
   normalizeAntigravityToolResult,
+  stripAntigravityResultHeader,
 } from '../normalization/antigravityToolNormalization';
 import { resolveAntigravityTranscriptPaths } from './AntigravityHistoryPaths';
 
@@ -50,7 +51,6 @@ interface TurnBuilder {
 const ABORTED_TOOL_RESULT = 'Antigravity did not run this tool.';
 
 const USER_REQUEST_PATTERN = /<USER_REQUEST>\n?([\s\S]*?)\n?<\/USER_REQUEST>/;
-const RESULT_HEADER_PATTERN = /^(?:(?:Created|Completed) At: [^\n]*\n)+/;
 /** A message agy injects into the conversation; `sender=system` marks its own notices, others are task reports. */
 const SYSTEM_REPORT_PATTERN = /<SYSTEM_MESSAGE>\n\[Message\][^\n]*?\bsender=(\S+)[^\n]*?\bcontent=([\s\S]*?)\n?<\/SYSTEM_MESSAGE>/;
 /** A command, workflow or timer agy moved to the background answers with this instead of a result. */
@@ -249,7 +249,7 @@ export function parseAntigravityTranscript(
 function completeTool(pending: PendingTool, step: TranscriptStep): void {
   const { call, rawName } = pending;
   const text = (step.status === 'ERROR' ? step.error ?? step.content : step.content) ?? '';
-  const body = text.replace(RESULT_HEADER_PATTERN, '').replace(BACKGROUND_INSTRUCTIONS_PATTERN, '');
+  const body = stripAntigravityResultHeader(text).replace(BACKGROUND_INSTRUCTIONS_PATTERN, '');
   const result = normalizeAntigravityToolResult(rawName, body, { output: body });
   if (result.content) call.result = result.content;
   if (rawName === 'ask_question') {
