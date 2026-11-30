@@ -377,6 +377,7 @@
       "mode": "Comportamento das mensagens seguintes",
       "queueMode": "Fila",
       "steerMode": "Intervir",
+      "steerShortcut": "Atalho: {shortcut}",
       "unsupported": "Este agente não suporta entradas durante a execução.",
       "waiting": "Aguardando a associação da mensagem anterior.",
       "details": "Mensagem e contexto",
@@ -937,7 +938,8 @@
     },
     "requireCommandOrControlEnterToSend": {
       "name": "Exigir Command/Ctrl+Enter para enviar",
-      "desc": "Quando ativado, Enter insere uma quebra de linha. Command+Enter envia no macOS; Ctrl+Enter envia no Windows e Linux."
+      "descByDefault": "Enter envia, Shift+Enter insere uma quebra de linha e Cmd/Ctrl+Enter redireciona um turno em andamento.",
+      "descWhenRequired": "Enter insere uma quebra de linha, Cmd/Ctrl+Enter envia e Cmd/Ctrl+Shift+Enter redireciona um turno em andamento."
     },
     "hotkeys": "Atalhos",
     "inlineEditHotkey": {

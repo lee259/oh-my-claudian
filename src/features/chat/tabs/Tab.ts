@@ -72,6 +72,7 @@ import { BangBashService } from '../services/BangBashService';
 import { ResponseModel } from '../state/ResponseModel';
 import { BangBashModeManager as BangBashModeManagerClass } from '../ui/BangBashModeManager';
 import { ComposerContextTray } from '../ui/ComposerContextTray';
+import { type ComposerKeyIntent, isPlatformModifierChord, resolveComposerKeyIntent } from '../ui/ComposerKeyIntent';
 import { FileContextManager } from '../ui/FileContext';
 import { ImageContextManager } from '../ui/ImageContext';
 import { createInputToolbar } from '../ui/InputToolbar';
@@ -257,41 +258,6 @@ function getTabHiddenCommands(
   );
 }
 
-function isEnterWithoutShiftOrComposition(e: KeyboardEvent): boolean {
-  if (e.key !== 'Enter' || e.shiftKey || e.isComposing) {
-    return false;
-  }
-
-  return true;
-}
-
-function hasPlatformSendModifier(e: KeyboardEvent): boolean {
-  if (Platform.isMacOS) {
-    return e.metaKey === true && !e.ctrlKey && !e.altKey;
-  }
-
-  return e.ctrlKey === true && !e.metaKey && !e.altKey;
-}
-
-function shouldSendMessageFromExplicitEnterShortcut(e: KeyboardEvent): boolean {
-  return isEnterWithoutShiftOrComposition(e) && hasPlatformSendModifier(e);
-}
-
-function shouldSendMessageFromEnterKey(
-  e: KeyboardEvent,
-  settings: Pick<ClaudianSettings, 'requireCommandOrControlEnterToSend'>,
-): boolean {
-  if (!isEnterWithoutShiftOrComposition(e)) {
-    return false;
-  }
-
-  if (settings.requireCommandOrControlEnterToSend === true) {
-    return hasPlatformSendModifier(e);
-  }
-
-  return true;
-}
-
 function isTabInputFocused(tab: TabData): boolean {
   return tab.dom.inputEl.contains(tab.dom.inputEl.ownerDocument.activeElement);
 }
@@ -299,6 +265,7 @@ function isTabInputFocused(tab: TabData): boolean {
 function sendTabInputMessage(
   tab: TabData,
   e: KeyboardEvent,
+  intent: ComposerKeyIntent,
   options?: { requireInputFocus?: boolean },
 ): boolean {
   if (options?.requireInputFocus && !isTabInputFocused(tab)) {
@@ -311,20 +278,21 @@ function sendTabInputMessage(
   }
 
   e.preventDefault();
-  void inputController.sendMessage(tab.state.isStreaming ? { deliveryMode: tab.state.followUpMode } : undefined);
+  // A steer handed in by key is delivered as a steer even when the follow-up mode is queue.
+  const deliveryMode = intent === 'steer' ? 'steer' : tab.state.followUpMode;
+  void inputController.sendMessage(tab.state.isStreaming || intent === 'steer' ? { deliveryMode } : undefined);
   return true;
 }
 
 export function sendTabInputMessageFromExplicitEnterShortcut(
   tab: TabData,
+  settings: Pick<ClaudianSettings, 'requireCommandOrControlEnterToSend'>,
   e: KeyboardEvent,
   options?: { requireInputFocus?: boolean },
 ): boolean {
-  if (!shouldSendMessageFromExplicitEnterShortcut(e)) {
-    return false;
-  }
-
-  return sendTabInputMessage(tab, e, options);
+  if (!isPlatformModifierChord(e)) return false;
+  const intent = resolveComposerKeyIntent(e, settings);
+  return intent !== null && sendTabInputMessage(tab, e, intent, options);
 }
 
 function sendTabInputMessageFromEnterKey(
@@ -332,11 +300,8 @@ function sendTabInputMessageFromEnterKey(
   settings: Pick<ClaudianSettings, 'requireCommandOrControlEnterToSend'>,
   e: KeyboardEvent,
 ): boolean {
-  if (!shouldSendMessageFromEnterKey(e, settings)) {
-    return false;
-  }
-
-  return sendTabInputMessage(tab, e);
+  const intent = resolveComposerKeyIntent(e, settings);
+  return intent !== null && sendTabInputMessage(tab, e, intent);
 }
 
 function getRegistryProviderCatalogInfo(providerId: ProviderId): ProviderCatalogInfo {
@@ -2235,15 +2200,7 @@ export function wireTabInputEvents(tab: TabData, plugin: FeatureHost): void {
       return;
     }
 
-    if (state.isStreaming && e.key === 'Enter' && e.shiftKey && !e.isComposing && hasPlatformSendModifier(e)) {
-      e.preventDefault();
-      const deliveryMode = state.followUpMode === 'queue' ? 'steer' : 'queue';
-      if (deliveryMode === 'queue' || getTabCapabilities(tab, plugin).supportsTurnSteer) {
-        void controllers.inputController?.sendMessage({ deliveryMode });
-      }
-      return;
-    }
-    if (sendTabInputMessageFromExplicitEnterShortcut(tab, e)) {
+    if (sendTabInputMessageFromExplicitEnterShortcut(tab, plugin.settings, e)) {
       return;
     }
 

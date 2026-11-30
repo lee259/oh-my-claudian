@@ -952,13 +952,16 @@ export class ClaudianSettingTab extends PluginSettingTab {
     // --- Input ---
 
     const input = section('input');
+    const requireEnterToSend = this.plugin.settings.requireCommandOrControlEnterToSend ?? false;
     this.mountGeneralControl(input, h(SettingsToggleListView, {
       saveLabels: this.getSettingsSaveLabels(),
       items: [{
         id: 'require-command-or-control-enter',
         name: t('settings.requireCommandOrControlEnterToSend.name'),
-        description: t('settings.requireCommandOrControlEnterToSend.desc'),
-        value: this.plugin.settings.requireCommandOrControlEnterToSend ?? false,
+        description: t(requireEnterToSend
+          ? 'settings.requireCommandOrControlEnterToSend.descWhenRequired'
+          : 'settings.requireCommandOrControlEnterToSend.descByDefault'),
+        value: requireEnterToSend,
       }],
       onChange: async (id, value) => {
         if (id !== 'require-command-or-control-enter') return;

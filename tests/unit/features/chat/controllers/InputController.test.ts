@@ -1391,6 +1391,21 @@ describe('InputController coordinator execution', () => {
     expect((fixture.state.followUps.next?.message ?? null)).toBeNull();
   });
 
+  it('steers the queued follow-up from an empty steer chord', async () => {
+    const fixture = createFixture();
+    fixture.state.isStreaming = true;
+    fixture.input.value = 'queued follow-up';
+    await fixture.controller.sendMessage();
+    fixture.input.value = '';
+
+    await fixture.controller.sendMessage({ deliveryMode: 'steer' });
+
+    expect(fixture.coordinator.steer).toHaveBeenCalledWith(expect.objectContaining({
+      canonicalText: 'queued follow-up',
+    }));
+    expect((fixture.state.followUps.next?.message ?? null)).toBeNull();
+  });
+
   it('restores a queued message only after definite steer rejection', async () => {
     const fixture = createFixture();
     fixture.state.isStreaming = true;

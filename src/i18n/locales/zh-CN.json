@@ -377,6 +377,7 @@
       "mode": "后续消息发送方式",
       "queueMode": "排队",
       "steerMode": "引导",
+      "steerShortcut": "快捷键：{shortcut}",
       "unsupported": "当前 Agent 不支持原生插队。",
       "waiting": "正在等待上一条插队消息关联。",
       "details": "消息与上下文",
@@ -937,7 +938,8 @@
     },
     "requireCommandOrControlEnterToSend": {
       "name": "需要 Command/Ctrl+Enter 发送",
-      "desc": "启用后，Enter 会插入换行。macOS 使用 Command+Enter 发送；Windows 和 Linux 使用 Ctrl+Enter 发送。"
+      "descByDefault": "Enter 发送，Shift+Enter 换行，Cmd/Ctrl+Enter 引导正在运行的回合。",
+      "descWhenRequired": "Enter 换行，Cmd/Ctrl+Enter 发送，Cmd/Ctrl+Shift+Enter 引导正在运行的回合。"
     },
     "hotkeys": "快捷键",
     "inlineEditHotkey": {

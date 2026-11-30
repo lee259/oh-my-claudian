@@ -1646,6 +1646,7 @@ describe('ClaudianView Escape handling', () => {
     view.registerEvent = jest.fn();
     view.eventRefs = eventRefs;
     view.plugin = {
+      settings: { requireCommandOrControlEnterToSend: false },
       app: {
         vault: {
           on: jest.fn((_event: string, handler: unknown) => {
@@ -1716,6 +1717,7 @@ describe('ClaudianView Escape handling', () => {
     view.registerEvent = jest.fn();
     view.eventRefs = eventRefs;
     view.plugin = {
+      settings: { requireCommandOrControlEnterToSend: false },
       app: {
         vault: {
           on: jest.fn((_event: string, handler: unknown) => {
@@ -1742,7 +1744,7 @@ describe('ClaudianView Escape handling', () => {
     };
     view.tabManager = {
       getActiveTab: jest.fn().mockReturnValue({
-        state: { isStreaming: false },
+        state: { followUpMode: 'queue', isStreaming: false },
         dom: { inputEl },
         controllers: {
           inputController: { sendMessage },
@@ -2043,7 +2045,7 @@ describe('ClaudianView Escape handling', () => {
     expect(preventDefault).not.toHaveBeenCalled();
   });
 
-  it('sends from focused composer through scoped Mod+Enter', () => {
+  it('routes scoped Mod+Enter from the focused composer to a steer', () => {
     Platform.isMacOS = true;
     const { sendMessage, view } = createScopedSendHarness({ inputFocused: true });
 
@@ -2064,7 +2066,7 @@ describe('ClaudianView Escape handling', () => {
     const result = sendHandler.func(event);
 
     expect(event.preventDefault).toHaveBeenCalled();
-    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(sendMessage).toHaveBeenCalledWith({ deliveryMode: 'steer' });
     expect(result).toBe(false);
   });
 

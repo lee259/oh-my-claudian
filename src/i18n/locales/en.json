@@ -377,6 +377,7 @@
       "mode": "Follow-up behavior",
       "queueMode": "Queue",
       "steerMode": "Steer",
+      "steerShortcut": "Shortcut: {shortcut}",
       "unsupported": "This agent does not support steering.",
       "waiting": "Waiting for the previous steer to be linked.",
       "details": "Message and context",
@@ -937,7 +938,8 @@
     },
     "requireCommandOrControlEnterToSend": {
       "name": "Require Command/Ctrl+Enter to send",
-      "desc": "When enabled, Enter inserts a newline. Command+Enter sends on macOS; Ctrl+Enter sends on Windows and Linux."
+      "descByDefault": "Enter sends, Shift+Enter inserts a newline, and Cmd/Ctrl+Enter steers a running turn.",
+      "descWhenRequired": "Enter inserts a newline, Cmd/Ctrl+Enter sends, and Cmd/Ctrl+Shift+Enter steers a running turn."
     },
     "hotkeys": "Hotkeys",
     "inlineEditHotkey": {

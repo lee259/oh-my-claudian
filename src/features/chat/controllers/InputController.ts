@@ -52,6 +52,7 @@ import type { ChatState } from '../state/ChatState';
 import type { QueuedMessage } from '../state/types';
 import type { ChatTurnRequest } from '../state/types';
 import { dispatchComposerInputEvent } from '../ui/ComposerInputEvents';
+import { composerSteerShortcut } from '../ui/ComposerKeyIntent';
 import type { FileContextManager } from '../ui/FileContext';
 import { FollowUpQueueView } from '../ui/FollowUpQueueView';
 import type { ImageContextManager } from '../ui/ImageContext';
@@ -555,6 +556,11 @@ export class InputController {
       ? imageOverride.length > 0
       : (imageContextManager?.hasImages() ?? false);
     if (!content && !hasImages && !options?.turnRequestOverride?.text.trim()) {
+      // An empty steer steers the queued follow-up, as the queue strip's Steer button does.
+      if (options?.deliveryMode === 'steer' && state.followUps.next) {
+        await this.steerQueuedMessage();
+        return;
+      }
       this.reportDeferredReviewableSettlement();
       return;
     }
@@ -1137,6 +1143,7 @@ export class InputController {
         onRemove: id => this.clearQueuedMessage(id),
         onResume: () => this.resumeQueuedMessages(),
         onEdit: id => this.editQueuedMessage(id),
+        getSteerShortcut: () => composerSteerShortcut(this.deps.plugin.settings),
       }) : null;
     }
     this.deps.onFollowUpStateChanged?.();

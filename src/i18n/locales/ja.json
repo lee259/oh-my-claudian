@@ -377,6 +377,7 @@
       "mode": "追加メッセージの送信方法",
       "queueMode": "キュー",
       "steerMode": "追加入力",
+      "steerShortcut": "ショートカット: {shortcut}",
       "unsupported": "このエージェントは作業中の追加入力に対応していません。",
       "waiting": "前の追加入力の関連付けを待っています。",
       "details": "メッセージとコンテキスト",
@@ -937,7 +938,8 @@
     },
     "requireCommandOrControlEnterToSend": {
       "name": "送信に Command/Ctrl+Enter を必須にする",
-      "desc": "有効にすると、Enter は改行を挿入します。macOS では Command+Enter、Windows と Linux では Ctrl+Enter で送信します。"
+      "descByDefault": "Enter で送信、Shift+Enter で改行、Cmd/Ctrl+Enter で実行中のターンに指示を送信します。",
+      "descWhenRequired": "Enter で改行、Cmd/Ctrl+Enter で送信、Cmd/Ctrl+Shift+Enter で実行中のターンに指示を送信します。"
     },
     "hotkeys": "ホットキー",
     "inlineEditHotkey": {
