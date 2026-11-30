@@ -727,6 +727,7 @@
       }
     },
     "hermes": {
+      "restoreSessionFailed": "Hermes가 원래 세션을 복원하지 못했습니다. 공급자 설정과 Hermes 로그를 확인한 후 다시 시도하세요.",
       "emptyRefusal": "Hermes가 메시지를 수락하지 않았습니다. 원래 세션이 존재하는지 확인한 후 다시 시도하세요.",
       "nativeControlUnsupported": "새 대화 시작, 모델 선택 및 대기 중인 메시지 관리는 채팅 컨트롤을 사용하세요.",
       "mcpNativeDesc": "Hermes는 자체 config.yaml에서 MCP 서버를 불러옵니다. 서버와 도구 접근 권한은 Hermes에서 관리하세요.",

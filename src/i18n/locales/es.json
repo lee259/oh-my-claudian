@@ -727,6 +727,7 @@
       }
     },
     "hermes": {
+      "restoreSessionFailed": "Hermes no pudo restaurar la sesión original. Revisa la configuración del proveedor y los registros de Hermes y vuelve a intentarlo.",
       "emptyRefusal": "Hermes no aceptó el mensaje. Comprueba que la sesión original siga existiendo y vuelve a intentarlo.",
       "nativeControlUnsupported": "Usa los controles del chat para crear una conversación, elegir un modelo o gestionar los mensajes en cola.",
       "mcpNativeDesc": "Hermes carga los servidores MCP desde su propio config.yaml. Gestiona los servidores y el acceso a herramientas en Hermes.",

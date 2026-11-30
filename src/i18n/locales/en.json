@@ -727,6 +727,7 @@
       }
     },
     "hermes": {
+      "restoreSessionFailed": "Hermes could not restore the original session. Check your provider configuration and the Hermes logs, then retry.",
       "emptyRefusal": "Hermes did not accept the message. Check that the native session still exists, then try again.",
       "nativeControlUnsupported": "Use the chat controls to start a new conversation, select a model, or manage queued messages.",
       "mcpNativeDesc": "Hermes loads MCP servers from its own config.yaml. Manage servers and tool access in Hermes.",

@@ -727,6 +727,7 @@
       }
     },
     "hermes": {
+      "restoreSessionFailed": "Hermes 无法恢复原会话。请检查 Provider 配置和 Hermes 日志后重试。",
       "emptyRefusal": "Hermes 未接受消息。请检查原生会话是否仍然存在，然后重试。",
       "nativeControlUnsupported": "请使用聊天界面新建会话、切换模型或管理排队消息。",
       "mcpNativeDesc": "Hermes 从自己的 config.yaml 加载 MCP 服务，请在 Hermes 中管理服务和工具权限。",
