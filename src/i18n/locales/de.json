@@ -377,6 +377,7 @@
       "mode": "Verhalten für Folgenachrichten",
       "queueMode": "Einreihen",
       "steerMode": "Eingreifen",
+      "steerShortcut": "Tastenkürzel: {shortcut}",
       "unsupported": "Dieser Agent unterstützt keine Eingaben während der Ausführung.",
       "waiting": "Wartet auf die Zuordnung der vorherigen Eingabe.",
       "details": "Nachricht und Kontext",
@@ -937,7 +938,8 @@
     },
     "requireCommandOrControlEnterToSend": {
       "name": "Command/Ctrl+Enter zum Senden erfordern",
-      "desc": "Wenn aktiviert, fügt Enter einen Zeilenumbruch ein. Command+Enter sendet unter macOS; Ctrl+Enter sendet unter Windows und Linux."
+      "descByDefault": "Enter sendet, Umschalt+Enter fügt einen Zeilenumbruch ein und Cmd/Strg+Enter steuert eine laufende Antwort ein.",
+      "descWhenRequired": "Enter fügt einen Zeilenumbruch ein, Cmd/Strg+Enter sendet und Cmd/Strg+Umschalt+Enter steuert eine laufende Antwort ein."
     },
     "hotkeys": "Tastenkürzel",
     "inlineEditHotkey": {

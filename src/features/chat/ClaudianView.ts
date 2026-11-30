@@ -1250,7 +1250,8 @@ export class ClaudianView extends ItemView {
       if (e.isComposing || e.defaultPrevented) return;
       const activeTab = this.tabManager?.getActiveTab();
       if (!activeTab) return;
-      if (sendTabInputMessageFromExplicitEnterShortcut(activeTab, e, { requireInputFocus: true })) {
+      // Obsidian binds Mod+Enter by default; Mod+Shift+Enter has no default hotkey and reaches the composer.
+      if (sendTabInputMessageFromExplicitEnterShortcut(activeTab, this.plugin.settings, e, { requireInputFocus: true })) {
         return false;
       }
     });

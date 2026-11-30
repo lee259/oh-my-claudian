@@ -377,6 +377,7 @@
       "mode": "Comportamiento de mensajes siguientes",
       "queueMode": "En cola",
       "steerMode": "Intervenir",
+      "steerShortcut": "Atajo: {shortcut}",
       "unsupported": "Este agente no admite entradas durante la ejecución.",
       "waiting": "Esperando la vinculación del mensaje anterior.",
       "details": "Mensaje y contexto",
@@ -937,7 +938,8 @@
     },
     "requireCommandOrControlEnterToSend": {
       "name": "Requerir Command/Ctrl+Enter para enviar",
-      "desc": "Cuando está activado, Enter inserta un salto de línea. Command+Enter envía en macOS; Ctrl+Enter envía en Windows y Linux."
+      "descByDefault": "Enter envía, Shift+Enter inserta un salto de línea y Cmd/Ctrl+Enter reorienta un turno en curso.",
+      "descWhenRequired": "Enter inserta un salto de línea, Cmd/Ctrl+Enter envía y Cmd/Ctrl+Shift+Enter reorienta un turno en curso."
     },
     "hotkeys": "Atajos de teclado",
     "inlineEditHotkey": {

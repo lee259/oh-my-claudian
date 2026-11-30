@@ -1994,7 +1994,7 @@ describe('Tab provider execution ownership', () => {
     expect(tab.dom.inputEl.value).toBe('Keep this draft');
   });
 
-  it('uses the selected follow-up mode for both keyboard and mouse and inverts it once with the modifier shortcut', () => {
+  it('uses the selected follow-up mode for both keyboard and mouse and steers with the chord', () => {
     jest.mocked(ProviderRegistry.getCapabilities).mockReturnValue({
       ...ProviderRegistry.getCapabilities('claude'), supportsTurnSteer: true,
     });
@@ -2012,12 +2012,16 @@ describe('Tab provider execution ownership', () => {
     expect(sendMessage).toHaveBeenLastCalledWith({ deliveryMode: 'steer' });
     tab.dom.inputEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     expect(sendMessage).toHaveBeenLastCalledWith({ deliveryMode: 'steer' });
+    // With Enter sending, the chord steers; its shifted form belongs to the editor.
     tab.dom.inputEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, metaKey: true }));
-    expect(sendMessage).toHaveBeenLastCalledWith({ deliveryMode: 'queue' });
     expect(tab.state.followUpMode).toBe('steer');
     const count = sendMessage.mock.calls.length;
-    tab.dom.inputEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, shiftKey: true, isComposing: true }));
     expect(sendMessage).toHaveBeenCalledTimes(count);
+    tab.dom.inputEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true }));
+    expect(sendMessage).toHaveBeenLastCalledWith({ deliveryMode: 'steer' });
+    const chordCount = sendMessage.mock.calls.length;
+    tab.dom.inputEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, shiftKey: true, isComposing: true }));
+    expect(sendMessage).toHaveBeenCalledTimes(chordCount);
   });
 
   it('keeps auto-follow enabled when transcript layout growth moves the bottom', () => {

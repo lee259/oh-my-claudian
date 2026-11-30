@@ -5,12 +5,14 @@ import { t } from '@/i18n/i18n';
 import { ObsidianIcon } from '@/shared/ui/ObsidianIcon';
 
 import type { FollowUpItem } from '../state/FollowUpQueue';
+import type { ComposerShortcut } from './ComposerKeyIntent';
 
 export interface FollowUpQueuePanelProps {
   items: readonly FollowUpItem[];
   paused: boolean;
   showResume: boolean;
   canSteer: boolean;
+  steerShortcut?: ComposerShortcut;
   unavailableReason: string;
   onSteer: (id: string) => void;
   onRemove: (id: string) => void;
@@ -28,15 +30,16 @@ interface QueueActionProps {
   icon?: string;
   disabled?: boolean;
   title?: string;
+  keyShortcuts?: string;
   menu?: boolean;
   onClick: (event: MouseEvent) => void;
   children?: ComponentChildren;
 }
 
-function QueueAction({ label, action, itemId, icon, disabled, title, menu, onClick, children }: QueueActionProps) {
+function QueueAction({ label, action, itemId, icon, disabled, title, keyShortcuts, menu, onClick, children }: QueueActionProps) {
   return (
     <button className="claudian-follow-up-action" type="button" aria-label={label}
-      aria-haspopup={menu ? 'menu' : undefined} title={title ?? label} data-action={action}
+      aria-haspopup={menu ? 'menu' : undefined} aria-keyshortcuts={keyShortcuts} title={title ?? label} data-action={action}
       data-focus={itemId ? `${itemId}:${action}` : undefined} disabled={disabled} onClick={onClick}>
       {icon ? <ObsidianIcon icon={icon} /> : label}{children}
     </button>
@@ -130,7 +133,10 @@ export function FollowUpQueuePanel(props: FollowUpQueuePanelProps) {
                 {item.status === 'queued' ? (
                   <>
                     <QueueAction itemId={item.id} label={t('chat.followUp.steer')} action="steer" icon="corner-down-right"
-                      disabled={!props.canSteer} title={!props.canSteer ? props.unavailableReason : undefined}
+                      disabled={!props.canSteer}
+                      title={!props.canSteer ? props.unavailableReason
+                        : props.steerShortcut && t('chat.followUp.steerShortcut', { shortcut: props.steerShortcut.label })}
+                      keyShortcuts={props.steerShortcut?.ariaKeyShortcuts}
                       onClick={() => props.onSteer(item.id)}><span>{t('chat.followUp.steerMode')}</span></QueueAction>
                     <QueueAction itemId={item.id} label={t('common.delete')} action="remove" icon="trash-2"
                       onClick={() => props.onRemove(item.id)} />

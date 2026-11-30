@@ -66,6 +66,22 @@ describe('FollowUpQueueView', () => {
     view.destroy();
   });
 
+  it('exposes the steer chord on the steer button', () => {
+    const queue = new FollowUpQueue();
+    queue.enqueue('first', { content: 'Fix CSS', editorContext: null, canvasContext: null });
+    const root = document.body.createDiv();
+    const view = new FollowUpQueueView(root, queue, {
+      onSteer: jest.fn(), onRemove: jest.fn(), onResume: jest.fn(), onEdit: jest.fn(),
+      getSteerShortcut: () => ({ ariaKeyShortcuts: 'Meta+Enter', label: '⌘↵' }),
+    });
+    view.update(true);
+
+    const steer = root.querySelector<HTMLButtonElement>('[data-action="steer"]')!;
+    expect(steer.getAttribute('aria-keyshortcuts')).toBe('Meta+Enter');
+    expect(steer.getAttribute('title')).toBe('Shortcut: ⌘↵');
+    view.destroy();
+  });
+
   it('offers resume only when there are queued messages that can be sent', () => {
     const queue = new FollowUpQueue();
     queue.enqueue('unknown', { content: 'Delivery unknown', editorContext: null, canvasContext: null });

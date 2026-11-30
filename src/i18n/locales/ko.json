@@ -377,6 +377,7 @@
       "mode": "후속 메시지 전송 방식",
       "queueMode": "대기열",
       "steerMode": "작업에 추가",
+      "steerShortcut": "단축키: {shortcut}",
       "unsupported": "이 에이전트는 실행 중 입력 추가를 지원하지 않습니다.",
       "waiting": "이전 추가 메시지의 연결을 기다리는 중입니다.",
       "details": "메시지와 컨텍스트",
@@ -937,7 +938,8 @@
     },
     "requireCommandOrControlEnterToSend": {
       "name": "Command/Ctrl+Enter로 보내기 필수",
-      "desc": "활성화하면 Enter는 줄바꿈을 삽입합니다. macOS에서는 Command+Enter, Windows와 Linux에서는 Ctrl+Enter로 보냅니다."
+      "descByDefault": "Enter로 전송하고, Shift+Enter로 줄을 바꾸며, Cmd/Ctrl+Enter로 진행 중인 턴의 방향을 조정합니다.",
+      "descWhenRequired": "Enter로 줄을 바꾸고, Cmd/Ctrl+Enter로 전송하며, Cmd/Ctrl+Shift+Enter로 진행 중인 턴의 방향을 조정합니다."
     },
     "hotkeys": "단축키",
     "inlineEditHotkey": {

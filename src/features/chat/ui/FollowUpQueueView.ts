@@ -5,6 +5,7 @@ import { t } from '@/i18n/i18n';
 import { createPreactRoot, type PreactRoot } from '@/shared/ui/PreactRoot';
 
 import type { FollowUpItem, FollowUpQueue } from '../state/FollowUpQueue';
+import type { ComposerShortcut } from './ComposerKeyIntent';
 import { FollowUpQueuePanel } from './FollowUpQueuePanel';
 
 export interface FollowUpQueueActions {
@@ -12,6 +13,8 @@ export interface FollowUpQueueActions {
   onRemove: (id: string) => void;
   onResume: () => void;
   onEdit: (id: string) => void;
+  /** The steer chord in the current send-key mode, for the button's hint. */
+  getSteerShortcut?: () => ComposerShortcut;
 }
 
 /** Adapts runtime subscriptions and host menus to the Preact-owned queue surface. */
@@ -66,6 +69,7 @@ export class FollowUpQueueView {
       paused: this.queue.paused,
       showResume: this.queue.next !== null && (this.queue.paused || this.isIdle),
       canSteer: this.canSteer,
+      steerShortcut: this.actions.getSteerShortcut?.(),
       unavailableReason: this.unavailableReason,
       onSteer: this.actions.onSteer,
       onRemove: this.actions.onRemove,

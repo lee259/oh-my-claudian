@@ -377,6 +377,7 @@
       "mode": "Отправка следующих сообщений",
       "queueMode": "В очередь",
       "steerMode": "Дополнить",
+      "steerShortcut": "Сочетание клавиш: {shortcut}",
       "unsupported": "Этот агент не поддерживает ввод во время выполнения.",
       "waiting": "Ожидание привязки предыдущего сообщения.",
       "details": "Сообщение и контекст",
@@ -937,7 +938,8 @@
     },
     "requireCommandOrControlEnterToSend": {
       "name": "Требовать Command/Ctrl+Enter для отправки",
-      "desc": "Если включено, Enter вставляет новую строку. Command+Enter отправляет на macOS; Ctrl+Enter отправляет на Windows и Linux."
+      "descByDefault": "Enter отправляет, Shift+Enter вставляет новую строку, а Cmd/Ctrl+Enter корректирует выполняющийся ход.",
+      "descWhenRequired": "Enter вставляет новую строку, Cmd/Ctrl+Enter отправляет, а Cmd/Ctrl+Shift+Enter корректирует выполняющийся ход."
     },
     "hotkeys": "Горячие клавиши",
     "inlineEditHotkey": {
