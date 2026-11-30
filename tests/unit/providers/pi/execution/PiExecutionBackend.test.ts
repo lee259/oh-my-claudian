@@ -288,6 +288,47 @@ function createHarness(
 }
 
 describe('PiExecutionBackend', () => {
+  it('rejects an explicit thinking level the discovered model does not offer', async () => {
+    const harness = createHarness();
+    try {
+      const run = harness.session.execute(createRequest({
+        configuration: {
+          model: 'pi:anthropic/claude-sonnet-4',
+          reasoning: 'low',
+          systemInstructions: { kind: 'provider-default' },
+        },
+      }));
+
+      const events = await collect(run.events);
+      expect(events).toContainEqual(expect.objectContaining({
+        category: 'configuration',
+        message: expect.stringContaining('does not support thinking level "low"'),
+        type: 'execution_error',
+      }));
+    } finally { await harness.session.dispose(); }
+  });
+
+  it('rejects an explicit level the model pi selected does not support', async () => {
+    const harness = createHarness(createConfig(), undefined, async <T>(type: string) => {
+      // The cached catalog offered `high`, but pi's selected model reports a non-reasoning model.
+      if (type === 'set_model') return { reasoning: false } as T;
+      return harness.responses.get(type) as T;
+    });
+    try {
+      const run = harness.session.execute(createRequest());
+
+      const events = await collect(run.events);
+      expect(events).toContainEqual(expect.objectContaining({
+        category: 'configuration',
+        message: expect.stringContaining('does not support thinking level "high"'),
+        type: 'execution_error',
+      }));
+      expect(events).toContainEqual(expect.objectContaining({
+        message: expect.stringContaining('catalog is stale'),
+      }));
+    } finally { await harness.session.dispose(); }
+  });
+
   it('waits for manual compaction without a control timeout and emits one boundary', async () => {
     let compactTimeout: number | undefined;
     const harness = createHarness(createConfig(), undefined, async <T>(type: string, _payload: Record<string, unknown>, timeout?: number) => {
