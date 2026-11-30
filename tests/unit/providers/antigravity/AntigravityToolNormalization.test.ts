@@ -38,6 +38,29 @@ describe('normalizeAntigravityToolInput', () => {
 });
 
 describe('normalizeAntigravityToolResult', () => {
+  it('strips agy result timestamps from a live command result', () => {
+    const output = 'Created At: 2026-01-01T00:00:00+00:00\nCompleted At: 2026-01-01T00:00:01+00:00\n'
+      + 'Command exited with code 1.\n\nCommand output:\nboom\n';
+
+    expect(normalizeAntigravityToolResult('run_command', output, { exit_code: 1, output }))
+      .toEqual({ content: 'exit: 1\nboom', isError: true });
+  });
+
+  it('strips Windows line endings in the result header', () => {
+    const output = 'Created At: 2026-01-01T00:00:00+00:00\r\nCompleted At: 2026-01-01T00:00:01+00:00\r\n'
+      + 'Command exited with code 0.\r\n\r\nCommand output:\nok\n';
+
+    expect(normalizeAntigravityToolResult('run_command', output, output))
+      .toEqual({ content: 'ok', isError: false });
+  });
+
+  it('keeps a header-shaped line that an MCP server produced', () => {
+    const text = 'Created At: 2026-01-01\n{"hits":1}';
+
+    expect(normalizeAntigravityToolResult('call_mcp_tool', text, text))
+      .toEqual({ content: text, isError: false });
+  });
+
   it('drops receipts that carry only conversation ids', () => {
     expect(normalizeAntigravityToolResult('invoke_subagent', 'Created the following subagent:\nconversation_id: sub-1', undefined))
       .toEqual({ content: '', isError: false });
