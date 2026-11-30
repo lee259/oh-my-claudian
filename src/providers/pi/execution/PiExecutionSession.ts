@@ -82,6 +82,7 @@ import {
   getPiTerminalErrorMessage,
   normalizePiRpcEvent,
   type PiEventNormalizationState,
+  settlePiUnrunStreamedTools,
 } from '../normalizations/piEventNormalization';
 import { buildPiUsageInfo } from '../runtime/buildPiUsageInfo';
 import type { PiExtensionUiRenderer } from '../runtime/PiExtensionUiBridge';
@@ -1063,6 +1064,10 @@ implements ProviderExecutionSession, SteerableExecutionSession, BranchableExecut
       return;
     }
 
+    // A call streamed by a reply Pi will not run must not keep spinning while the run fails.
+    for (const chunk of settlePiUnrunStreamedTools(event, this.normalizationState)) {
+      this.handleStreamChunk(kernel, generation, chunk);
+    }
     const terminalError = getPiTerminalErrorMessage(event);
     if (terminalError) {
       this.ensureAccepted(active);

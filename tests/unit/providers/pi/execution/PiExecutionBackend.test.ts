@@ -636,6 +636,70 @@ describe('PiExecutionBackend', () => {
     await eventsPromise;
   });
 
+  it('reports a streamed tool call before pi executes it', async () => {
+    const harness = createHarness();
+    const run = harness.session.execute(createRequest({
+      input: [{ text: 'Write the note', type: 'text' }],
+    }));
+    const eventsPromise = collect(run.events);
+    await flush();
+    const kernel = harness.kernels[0];
+    kernel.emit({ type: 'agent_start' });
+    kernel.emit({ type: 'message_update', assistantMessageEvent: { type: 'toolcall_start', contentIndex: 0, id: 'write-1', toolName: 'write' } });
+    kernel.emit({
+      type: 'message_update',
+      assistantMessageEvent: {
+        type: 'toolcall_end', contentIndex: 0,
+        toolCall: { type: 'toolCall', id: 'write-1', name: 'write', arguments: { path: 'note.md', content: 'body' } },
+      },
+    });
+    kernel.emit({ type: 'tool_execution_start', toolCallId: 'write-1', toolName: 'write', args: { path: 'note.md', content: 'body' } });
+    kernel.emit({ type: 'tool_execution_end', toolCallId: 'write-1', toolName: 'write', result: { content: 'Written' } });
+    completeTurn(kernel);
+
+    const events = await eventsPromise;
+    const started = events
+      .filter((event): event is Extract<ProviderExecutionEvent, { type: 'tool_started' }> => (
+        event.type === 'tool_started' && event.toolCallId === 'write-1'
+      ));
+    expect(started.map(event => event.input)).toEqual([
+      {},
+      { content: 'body', file_path: 'note.md', path: 'note.md' },
+    ]);
+    expect(events.findIndex(event => event.type === 'tool_started')).toBeLessThan(
+      events.findIndex(event => event.type === 'tool_completed'),
+    );
+  });
+
+  it('fails a streamed call whose reply ended in an error instead of leaving it running', async () => {
+    const harness = createHarness();
+    const run = harness.session.execute(createRequest({
+      input: [{ text: 'Read the note', type: 'text' }],
+    }));
+    const events: ProviderExecutionEvent[] = [];
+    const consuming = (async () => {
+      try {
+        for await (const event of run.events) events.push(event);
+      } catch {
+        // The reply's terminal error ends the stream.
+      }
+    })();
+    await flush();
+    const kernel = harness.kernels[0];
+    kernel.emit({ type: 'agent_start' });
+    kernel.emit({ type: 'message_update', assistantMessageEvent: { type: 'toolcall_start', contentIndex: 0, id: 'call-1', toolName: 'read' } });
+    kernel.emit({ type: 'message_end', message: { role: 'assistant', stopReason: 'error', errorMessage: '529 overloaded' } });
+    kernel.emit({ type: 'agent_end' });
+    await consuming;
+
+    expect(events).toContainEqual(expect.objectContaining({
+      content: '529 overloaded',
+      isError: true,
+      toolCallId: 'call-1',
+      type: 'tool_completed',
+    }));
+  });
+
   it('preserves a bare native skill invocation when adding note context', async () => {
     const harness = createHarness();
     const run = harness.session.execute(createRequest({
