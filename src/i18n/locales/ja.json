@@ -727,6 +727,7 @@
       }
     },
     "hermes": {
+      "restoreSessionFailed": "Hermes が元のセッションを復元できませんでした。プロバイダーの設定と Hermes のログを確認してから再試行してください。",
       "emptyRefusal": "Hermes がメッセージを受け付けませんでした。元のセッションが存在することを確認して再試行してください。",
       "nativeControlUnsupported": "新しい会話、モデルの切り替え、メッセージのキュー管理にはチャットの操作を使用してください。",
       "mcpNativeDesc": "Hermes は自身の config.yaml から MCP サーバーを読み込みます。サーバーとツールのアクセス権は Hermes で管理してください。",

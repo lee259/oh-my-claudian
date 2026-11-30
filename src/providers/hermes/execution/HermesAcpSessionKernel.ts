@@ -2,10 +2,12 @@ import type { ProviderSessionConfig } from '@/core/execution';
 import { buildHostCliEnvironment } from '@/core/providers/cli/HostCliLifecycleAdapter';
 import { getProviderAdditionalArguments } from '@/core/providers/ProviderAdditionalArguments';
 import type { ProviderHost } from '@/core/providers/ProviderHost';
+import { t } from '@/i18n/i18n';
 import {
   AcpClientConnection,
   AcpInteractionController,
   AcpJsonRpcTransport,
+  type AcpLoadSessionResponse,
   type AcpPromptRequest,
   type AcpPromptResponse,
   type AcpRequestPermissionRequest,
@@ -64,7 +66,9 @@ export class DefaultHermesAcpSessionKernel implements HermesAcpSessionKernel {
       interactionPort: this.options.config.interactionPort, sessionInstanceId: this.options.sessionInstanceId });
     const connection = new AcpClientConnection({ clientInfo: { name: 'claudian', version: this.options.plugin.manifest?.version ?? '0.0.0' },
       delegate: { onSessionNotification: notification => this.options.onNotification(notification),
-        requestPermission: request => this.requestPermission(request) }, transport });
+        requestPermission: request => this.requestPermission(request) },
+      // Hermes session/resume creates a new session when it cannot restore the original.
+      methodOverrides: { loadSession: 'session/load' }, transport });
     this.connection = connection;
     transport.start();
     const result = await connection.initialize();
@@ -95,7 +99,15 @@ export class DefaultHermesAcpSessionKernel implements HermesAcpSessionKernel {
     const request = { cwd: this.options.config.vaultWorkingDirectory, mcpServers: [] };
     if (resumeSessionId) {
       const result = await this.connection.loadSession({ ...request, sessionId: resumeSessionId });
-      return { sessionId: result.sessionId ?? resumeSessionId, models: result.models };
+      const reportedId = getHermesAcpSessionId(result);
+      // Hermes can serialize a missing session as an empty response object.
+      if (!result || typeof result !== 'object' || Array.isArray(result)
+        || Object.keys(result).length === 0
+        || (result.sessionId != null && result.sessionId !== resumeSessionId)
+        || (reportedId != null && reportedId !== resumeSessionId)) {
+        throw new Error(t('settings.hermes.restoreSessionFailed'));
+      }
+      return { sessionId: resumeSessionId, models: result.models };
     }
     return this.connection.newSession(request);
   }
@@ -123,4 +135,12 @@ export class DefaultHermesAcpSessionKernel implements HermesAcpSessionKernel {
     await this.subprocess?.shutdown();
     this.connection = null; this.transport = null; this.subprocess = null;
   }
+}
+
+function getHermesAcpSessionId(result: AcpLoadSessionResponse | null): unknown {
+  const hermes = result?._meta?.hermes;
+  if (typeof hermes !== 'object' || !hermes || !('sessionProvenance' in hermes)) return undefined;
+  const provenance = hermes.sessionProvenance;
+  if (typeof provenance !== 'object' || !provenance || !('acpSessionId' in provenance)) return undefined;
+  return provenance.acpSessionId;
 }

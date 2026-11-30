@@ -727,6 +727,7 @@
       }
     },
     "hermes": {
+      "restoreSessionFailed": "Hermes konnte die ursprüngliche Sitzung nicht wiederherstellen. Prüfe die Anbieter-Konfiguration und die Hermes-Protokolle und versuche es erneut.",
       "emptyRefusal": "Hermes hat die Nachricht nicht angenommen. Prüfe, ob die native Sitzung noch existiert, und versuche es erneut.",
       "nativeControlUnsupported": "Verwende die Chat-Steuerung, um ein Gespräch zu starten, das Modell zu wählen oder Nachrichten in der Warteschlange zu verwalten.",
       "mcpNativeDesc": "Hermes lädt MCP-Server aus seiner eigenen config.yaml. Verwalte Server und Werkzeugzugriff in Hermes.",
