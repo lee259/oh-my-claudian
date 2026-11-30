@@ -16,7 +16,7 @@ import type { Conversation, SlashCommand } from '../../../core/types';
 import { t } from '../../../i18n/i18n';
 import { chooseForkTarget } from '../../../shared/modals/ForkTargetModal';
 import { throwIfAborted, toAbortError } from '../../../utils/abort';
-import { scheduleAnimationFrame } from '../../../utils/animationFrame';
+import { cancelScheduledAnimationFrame, scheduleAnimationFrame } from '../../../utils/animationFrame';
 import { revealWorkspaceLeaf } from '../../../utils/obsidianCompat';
 import { getVaultPath } from '../../../utils/path';
 import type { FeatureHost } from '../../FeatureHost';
@@ -529,8 +529,25 @@ export class TabManager implements TabManagerInterface {
   }
 
   private waitForTabPaint(tab: TabData): Promise<void> {
+    const ownerDocument = tab.dom.contentEl.ownerDocument;
+    const ownerWindow = ownerDocument?.defaultView;
+    // Hidden documents can suspend animation frames until they become visible again.
+    if (!ownerWindow || ownerDocument.hidden) return Promise.resolve();
+
     return new Promise(resolve => {
-      scheduleAnimationFrame(resolve, tab.dom.contentEl.ownerDocument?.defaultView ?? null);
+      ownerDocument.addEventListener('visibilitychange', onVisibilityChange);
+      const frame = scheduleAnimationFrame(finish, ownerWindow);
+
+      function finish(): void {
+        ownerDocument.removeEventListener('visibilitychange', onVisibilityChange);
+        resolve();
+      }
+
+      function onVisibilityChange(): void {
+        if (!ownerDocument.hidden) return;
+        cancelScheduledAnimationFrame(frame);
+        finish();
+      }
     });
   }
 

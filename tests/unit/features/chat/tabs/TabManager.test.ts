@@ -182,6 +182,24 @@ function deferred<T>(): {
   return { promise, reject, resolve };
 }
 
+function mockTabPaintDocument(hidden: boolean) {
+  const frameRequested = deferred<void>();
+  const ownerWindow = {
+    requestAnimationFrame: jest.fn(() => {
+      frameRequested.resolve(undefined);
+      return 1;
+    }),
+    cancelAnimationFrame: jest.fn(),
+  };
+  const ownerDocument = Object.assign(new EventTarget(), { defaultView: ownerWindow, hidden });
+  mockCreateTab.mockImplementationOnce(options => {
+    const tab = createMockTab(options);
+    tab.dom.contentEl.ownerDocument = ownerDocument;
+    return tab;
+  });
+  return { frameRequested: frameRequested.promise, ownerDocument, ownerWindow };
+}
+
 describe('TabManager provider execution orchestration', () => {
   beforeEach(() => {
     mockTabs.length = 0;
@@ -203,6 +221,40 @@ describe('TabManager provider execution orchestration', () => {
     const options = mockCreateTab.mock.calls[0]?.[0];
     expect(options).not.toHaveProperty('onRuntimeInstalled');
     expect(options).not.toHaveProperty('defaultProviderId');
+  });
+
+  it('opens saved history when the owning window is already hidden', async () => {
+    const { frameRequested, ownerWindow } = mockTabPaintDocument(true);
+    const { manager } = createManager(createPlugin({
+      getCachedConversation: jest.fn().mockReturnValue({ id: 'saved', providerId: 'claude' }),
+    }));
+
+    const opening = manager.createTab('saved');
+
+    await expect(Promise.race([opening.then(() => 'opened'), frameRequested.then(() => 'waiting for paint')]))
+      .resolves.toBe('opened');
+    const tab = await opening;
+    expect(tab?.hydrationState).toBe('ready');
+    expect(tab?.controllers.conversationController?.switchTo).toHaveBeenCalledWith('saved', { preserveComposer: true });
+    expect(ownerWindow.requestAnimationFrame).not.toHaveBeenCalled();
+  });
+
+  it('continues opening history when the owning window becomes hidden before painting', async () => {
+    const { frameRequested, ownerDocument, ownerWindow } = mockTabPaintDocument(false);
+    const { manager } = createManager(createPlugin({
+      getCachedConversation: jest.fn().mockReturnValue({ id: 'saved', providerId: 'claude' }),
+    }));
+
+    const opening = manager.createTab('saved');
+    await frameRequested;
+    expect(manager.getActiveTab()?.hydrationState).toBe('loading');
+    expect(manager.getActiveTab()?.controllers.conversationController?.switchTo).not.toHaveBeenCalled();
+
+    ownerDocument.hidden = true;
+    ownerDocument.dispatchEvent(new Event('visibilitychange'));
+
+    expect(ownerWindow.cancelAnimationFrame).toHaveBeenCalledWith(1);
+    await expect(opening).resolves.toHaveProperty('hydrationState', 'ready');
   });
 
   it('notifies the view when the active tab becomes a new draft conversation', async () => {
