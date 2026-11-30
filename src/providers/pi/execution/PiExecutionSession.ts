@@ -62,6 +62,7 @@ import {
   correlatePiUserMessages,
   type CreatedPiForkSessionFile,
   type createPiForkSessionFile,
+  findPiReplyCheckpointId,
   findPiSessionFile,
   getPiConversationBranches,
   getPiTurnStats,
@@ -1378,7 +1379,7 @@ implements ProviderExecutionSession, SteerableExecutionSession, BranchableExecut
       const entries = previousIndex >= 0 ? path.slice(previousIndex + 1) : path;
       active.nativeUserMessageId = findLastRoleId(entries, 'user') ?? undefined;
       active.nativeAssistantId =
-        findLastRoleId(entries, 'assistant')
+        findPiReplyCheckpointId(entries)
         ?? getPiState(this.providerState).leafEntryId;
       active.turnStats = getPiTurnStats(entries, active.nativeAssistantId);
     } catch {
