@@ -35,6 +35,17 @@ describe('short-name composer editor', () => {
     expect(input.value).toBe('Please keep this draft in English');
   });
 
+  it('reports an IME composition before its first change reaches the editor', () => {
+    const { input } = fixture('');
+    expect(input.isComposing?.()).toBe(false);
+
+    input.dispatchEvent(new Event('compositionstart', { bubbles: true }));
+    expect(input.isComposing?.()).toBe(true);
+
+    input.dispatchEvent(new Event('compositionend', { bubbles: true }));
+    expect(input.isComposing?.()).toBe(false);
+  });
+
   function fixture(text: string) {
     const parent = document.body.createDiv();
     const files = new Map(['one/plan.md', 'two/plan.md', 'notes/a plan.md', 'review.md'].map(path => [path, {
