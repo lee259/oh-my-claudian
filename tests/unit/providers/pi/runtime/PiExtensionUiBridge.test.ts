@@ -42,6 +42,31 @@ describe('PiExtensionUiBridge', () => {
     });
   });
 
+  it('closes a dialog unanswered when its native timeout expires', async () => {
+    jest.useFakeTimers();
+    try {
+      let observed: AbortSignal | undefined;
+      const renderer = {
+        select: jest.fn((_request: unknown, signal: AbortSignal) => new Promise<{ value?: string }>((_resolve, reject) => {
+          observed = signal;
+          signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+        })),
+      };
+      const { bridge, transport } = createBridge(renderer);
+
+      bridge.handleRequest({ id: 'ui-1', method: 'select', timeout: 2_000, type: 'extension_ui_request' });
+      expect(observed?.aborted).toBe(false);
+
+      await jest.advanceTimersByTimeAsync(2_000);
+
+      // Pi answers a timed-out dialog itself and drops any later response.
+      expect(observed?.aborted).toBe(true);
+      expect(transport.send).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('handles notify without sending a response', () => {
     const renderer = {
       notify: jest.fn(),
