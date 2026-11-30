@@ -579,6 +579,56 @@ describe('PiHistoryStore', () => {
     expect(resolvePiActivePath(entries).map(entry => entry.id)).toEqual(['root', 'right']);
   });
 
+  it.each([
+    ['a model change', { type: 'model_change', id: 'config', parentId: null }],
+    // Pi 1.x persists prompt and tool changes as system messages before the next prompt.
+    ['a system prompt patch', { type: 'message', id: 'config', parentId: null, message: {
+      role: 'system', content: '', sections: { date: 'Today' }, toolsAdded: [{ name: 'read' }],
+    } }],
+    // Extension state stays out of the conversation, whatever its data holds.
+    ['an extension custom entry', { type: 'custom', id: 'config', parentId: null, customType: 'extension-state', data: {
+      role: 'user', content: 'Extension state',
+    } }],
+  ])('projects sibling prompts across %s without mixing their continuations', (_name, configuration) => {
+    const content = [
+      { type: 'message', id: 'u1', parentId: null, message: { role: 'user', content: 'A' } },
+      { type: 'message', id: 'a1', parentId: 'u1', message: { role: 'assistant', content: 'Answer A' } },
+      configuration,
+      { type: 'message', id: 'u2', parentId: 'config', message: { role: 'user', content: 'B' } },
+      { type: 'message', id: 'a2', parentId: 'u2', message: { role: 'assistant', content: 'Answer B' } },
+    ].map(entry => JSON.stringify(entry)).join('\n');
+
+    expect(parsePiSessionContent(content, { leafEntryId: 'a1' })).toMatchObject([
+      { content: 'A', treeBranches: ['u1', 'u2'] }, { content: 'Answer A' },
+    ]);
+    expect(parsePiSessionContent(content, { leafEntryId: 'a2' })).toMatchObject([
+      { content: 'B', treeBranches: ['u1', 'u2'] }, { content: 'Answer B' },
+    ]);
+  });
+
+  it('leaves a tool result on an abandoned branch off the active call', () => {
+    const content = [
+      { type: 'session', version: 3, id: 'session' },
+      { type: 'message', id: 'u1', parentId: null, message: { role: 'user', content: 'Read the note' } },
+      { type: 'message', id: 'a1', parentId: 'u1', message: {
+        role: 'assistant', stopReason: 'toolUse',
+        content: [{ type: 'toolCall', id: 'c1', name: 'read', arguments: { path: 'note.md' } }],
+      } },
+      { type: 'message', id: 'r1', parentId: 'a1', message: {
+        role: 'toolResult', toolCallId: 'c1', toolName: 'read', content: [{ type: 'text', text: 'old result' }],
+      } },
+      { type: 'message', id: 'u2', parentId: 'a1', message: { role: 'user', content: 'Try something else' } },
+    ].map(entry => JSON.stringify(entry)).join('\n');
+
+    const messages = parsePiSessionContent(content);
+
+    expect(messages.map(message => message.role)).toEqual(['user', 'assistant', 'user']);
+    expect(messages[1].toolCalls).toHaveLength(1);
+    expect(messages[1].toolCalls?.[0]).toMatchObject({ id: 'c1' });
+    expect(messages[1].toolCalls?.[0].result).toBeUndefined();
+    expect(JSON.stringify(messages)).not.toContain('old result');
+  });
+
   it('keeps id-less tool results attached to the active branch', () => {
     const content = [
       JSON.stringify({
