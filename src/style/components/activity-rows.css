@@ -3,8 +3,10 @@
   margin-block: 0;
 }
 
-/* Consecutive cards in one activity need a seam; with no gap they read as a single merged block. */
-.claudian-messages .claudian-activity-phase-details > :is(.claudian-tool-call, .claudian-write-edit-block, .claudian-subagent-list) + :is(.claudian-tool-call, .claudian-write-edit-block, .claudian-subagent-list) {
+/* Keep adjacent activity rows evenly spaced, including thinking summaries. */
+.claudian-messages .claudian-activity-phase-details
+  > :is(.claudian-tool-call, .claudian-thinking-block, .claudian-subagent-list, .claudian-write-edit-block)
+  + :is(.claudian-tool-call, .claudian-thinking-block, .claudian-subagent-list, .claudian-write-edit-block) {
   margin-block-start: 8px;
 }
 

@@ -4,6 +4,32 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 describe('Message styles', () => {
+  it('keeps a consistent gap between thinking and tool rows in expanded activity', () => {
+    const style = document.head.appendChild(document.createElement('style'));
+    style.textContent = ['messages.css', 'activity-rows.css']
+      .map(file => readFileSync(path.resolve('src/style/components', file), 'utf8'))
+      .join('\n');
+    const messages = document.body.appendChild(document.createElement('div'));
+    messages.className = 'claudian-messages';
+    const details = messages.appendChild(document.createElement('div'));
+    details.className = 'claudian-activity-phase-details';
+    const rows = ['thinking-block', 'tool-call', 'tool-call', 'thinking-block'].map(type => {
+      const row = details.appendChild(document.createElement('div'));
+      row.className = `claudian-${type}`;
+      return row;
+    });
+
+    try {
+      const firstRow = getComputedStyle(rows[0]);
+      expect(Number.parseFloat(firstRow.marginBlockStart || firstRow.marginBlock)).toBe(0);
+      expect(rows.slice(1).map(row => getComputedStyle(row).marginBlockStart))
+        .toEqual(['8px', '8px', '8px']);
+    } finally {
+      messages.remove();
+      style.remove();
+    }
+  });
+
   it('keeps long activity phase summaries on one line with an ellipsis', () => {
     const style = document.createElement('style');
     style.textContent = readFileSync(path.resolve('src/style/components/messages.css'), 'utf8');
