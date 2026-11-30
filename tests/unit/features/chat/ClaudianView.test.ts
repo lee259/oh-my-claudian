@@ -1879,6 +1879,19 @@ describe('ClaudianView Escape handling', () => {
     expect(result).toBe(false);
   });
 
+  it('consumes Escape while the composer owns an IME composition', () => {
+    const { cancelStreaming, view } = createEscapeHarness({ isStreaming: true });
+    const tab = view.tabManager.getActiveTab();
+    tab.dom = { inputEl: { isComposing: () => true } };
+
+    view.wireEventHandlers();
+    const escapeHandler = view.scope.handlers.find((handler: any) => handler.key === 'Escape');
+    const result = escapeHandler.func({ key: 'Escape', isComposing: false } as KeyboardEvent);
+
+    expect(result).toBe(false);
+    expect(cancelStreaming).not.toHaveBeenCalled();
+  });
+
   it('gives composer mentions scoped Escape before cancelling a running reply', () => {
     const { cancelStreaming, view } = createEscapeHarness({ isStreaming: true });
     const tab = view.tabManager.getActiveTab();

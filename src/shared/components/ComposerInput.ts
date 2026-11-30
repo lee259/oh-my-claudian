@@ -9,6 +9,8 @@ export interface ComposerInputElement extends HTMLElement {
   setSelectionRange(start: number, end: number, direction?: 'forward' | 'backward' | 'none'): void;
   setRangeText(replacement: string, start?: number, end?: number, selectionMode?: SelectionMode): void;
   replaceText?: (from: number, to: number, text: string) => void;
+  /** Whether an IME composition owns the input, from `compositionstart` until `compositionend`. */
+  isComposing?: () => boolean;
   getAccessibleTextbox?: () => HTMLElement;
   isCaretOnEdgeRow?: (direction: 'up' | 'down') => boolean | null;
   isChipRange?: (from: number, to: number) => boolean;

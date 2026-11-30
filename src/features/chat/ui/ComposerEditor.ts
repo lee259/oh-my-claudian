@@ -115,6 +115,8 @@ export class ComposerEditor {
       attr: { role: 'textbox', 'aria-labelledby': labelId, 'aria-multiline': 'true', tabindex: '0', dir: 'auto' },
     });
     this.element = host as unknown as ComposerInputElement;
+    // CodeMirror knows the composition as soon as it starts; the host's flag covers before the first change.
+    this.element.isComposing = () => this.composing || (this.view?.compositionStarted ?? false);
     this.decorations = StateField.define<DecorationSet>({
       create: state => this.decorate(state, Decoration.none),
       update: (previous, transaction) => this.decorate(transaction.state, previous.map(transaction.changes)),

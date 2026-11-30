@@ -1224,8 +1224,9 @@ export class ClaudianView extends ItemView {
     // Returning false consumes Escape before Obsidian uses it for pane navigation.
     this.scope = new Scope(this.app.scope);
     this.scope.register([], 'Escape', (e: KeyboardEvent) => {
-      if (e.isComposing) return;
       const activeTab = this.tabManager?.getActiveTab();
+      // Composition owns Escape; consuming it keeps Obsidian from refocusing the note.
+      if (e.isComposing || activeTab?.dom?.inputEl?.isComposing?.()) return false;
       if (activeTab?.controllers.conversationController?.cancelInlineRename()) return false;
       // Obsidian handles scoped hotkeys before the textarea's keydown listener.
       if (
