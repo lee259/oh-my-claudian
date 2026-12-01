@@ -7,7 +7,7 @@ import {
   ModeSelector,
 } from '@/features/chat/ui/InputToolbar';
 
-jest.mock('obsidian', () => ({
+jest.mock('obsidian', () => ({ ...jest.requireActual('obsidian'),
   Notice: jest.fn(),
   setIcon: jest.fn(),
 }));

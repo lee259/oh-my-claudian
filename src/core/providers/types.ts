@@ -328,6 +328,8 @@ export interface ProviderModeSelectorConfig {
 export interface ProviderChatUIConfig {
   /** Render reasoning as a transient live status instead of expandable transcript blocks. */
   thinkingPresentation?: 'expandable' | 'status';
+  /** Native slash entry for returning from Plan to the prior normal interaction mode. */
+  planExitSlashCommand?: 'default';
 
   /**
    * Model options for the selector dropdown. Provider extracts what it needs from the settings bag.

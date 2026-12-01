@@ -1,10 +1,11 @@
+import type { PickedComposerSkill } from '@/core/bootstrap/ComposerDraft';
 import { RuntimeComposer } from '@/features/chat/sessions/RuntimeComposer';
 import { RuntimeDraftPersistence } from '@/features/chat/sessions/RuntimeDraftPersistence';
 
 it('restores the draft and clears it after the composer is emptied', async () => {
   const drafts = new Map([['conversation:one', 'unfinished @note.md']]);
   const storage = {
-    read: jest.fn(async (scope: string, id: string) => drafts.get(`${scope}:${id}`) ?? ''),
+    readDraft: jest.fn(async (scope: string, id: string) => ({ text: drafts.get(`${scope}:${id}`) ?? '', pickedSkills: [] })),
     write: jest.fn(async (scope: string, id: string, text: string) => { drafts.set(`${scope}:${id}`, text); }),
   };
   const composer = new RuntimeComposer();
@@ -19,7 +20,7 @@ it('restores the draft and clears it after the composer is emptied', async () =>
 
 it('does not overwrite text entered while a stored draft is loading', async () => {
   let resolve!: (value: string) => void;
-  const storage = { read: jest.fn(() => new Promise<string>(r => { resolve = r; })), write: jest.fn(async () => undefined) };
+  const storage = { readDraft: jest.fn(async () => ({ text: await new Promise<string>(r => { resolve = r; }), pickedSkills: [] })), write: jest.fn(async () => undefined) };
   const composer = new RuntimeComposer();
   const owner = new RuntimeDraftPersistence(composer, storage as never, { scope: 'tab', id: 'one' });
   const loading = owner.initialize();
@@ -28,14 +29,14 @@ it('does not overwrite text entered while a stored draft is loading', async () =
   await loading;
   expect(composer.value).toBe('new input');
   await owner.flush();
-  expect(storage.write).toHaveBeenLastCalledWith('tab', 'one', 'new input');
+  expect(storage.write).toHaveBeenLastCalledWith('tab', 'one', 'new input', []);
   await owner.dispose();
 });
 
 it('moves a blank tab draft to its new conversation without overwriting another draft', async () => {
   const drafts = new Map([['conversation:other', 'untouched']]);
   const storage = {
-    read: jest.fn(async (scope: string, id: string) => drafts.get(`${scope}:${id}`) ?? ''),
+    readDraft: jest.fn(async (scope: string, id: string) => ({ text: drafts.get(`${scope}:${id}`) ?? '', pickedSkills: [] })),
     write: jest.fn(async (scope: string, id: string, text: string) => { drafts.set(`${scope}:${id}`, text); }),
   };
   const composer = new RuntimeComposer();
@@ -52,7 +53,7 @@ it('moves a blank tab draft to its new conversation without overwriting another 
 });
 
 it('retries a failed save during a later flush', async () => {
-  const storage = { read: jest.fn(async () => ''), write: jest.fn().mockRejectedValueOnce(new Error('disk')).mockResolvedValue(undefined) };
+  const storage = { readDraft: jest.fn(async () => ({ text: '', pickedSkills: [] })), write: jest.fn().mockRejectedValueOnce(new Error('disk')).mockResolvedValue(undefined) };
   const composer = new RuntimeComposer();
   const owner = new RuntimeDraftPersistence(composer, storage as never, { scope: 'conversation', id: 'one' });
   await owner.initialize();
@@ -67,7 +68,7 @@ it('retries moving a draft after the destination write fails', async () => {
   const drafts = new Map<string, string>();
   let fail = true;
   const storage = {
-    read: jest.fn(async (scope: string, id: string) => drafts.get(`${scope}:${id}`) ?? ''),
+    readDraft: jest.fn(async (scope: string, id: string) => ({ text: drafts.get(`${scope}:${id}`) ?? '', pickedSkills: [] })),
     write: jest.fn(async (scope: string, id: string, text: string) => {
       if (scope === 'conversation' && fail) { fail = false; throw new Error('disk'); }
       drafts.set(`${scope}:${id}`, text);
@@ -92,7 +93,7 @@ it('removes the original draft when an in-flight move fails during discard', asy
   let moveStarted!: () => void;
   const started = new Promise<void>(resolve => { moveStarted = resolve; });
   const storage = {
-    read: jest.fn(async () => ''),
+    readDraft: jest.fn(async () => ({ text: '', pickedSkills: [] })),
     write: jest.fn(async (scope: string, id: string, text: string) => {
       if (scope === 'conversation' && text) {
         moveStarted();
@@ -115,4 +116,19 @@ it('removes the original draft when an in-flight move fails during discard', asy
   await discarding;
   expect(drafts.get('tab:blank')).toBe('');
   expect(drafts.get('conversation:new')).toBe('');
+});
+
+it('restores and writes picked skill ranges with the draft', async () => {
+  const skill: PickedComposerSkill = { providerId: 'codex', id: 'notes', token: '$notes', from: 0, to: 6 };
+  const storage = {
+    readDraft: jest.fn().mockResolvedValue({ text: '$notes ', pickedSkills: [skill] }),
+    write: jest.fn().mockResolvedValue(undefined),
+  };
+  const composer = new RuntimeComposer();
+  const owner = new RuntimeDraftPersistence(composer, storage, { scope: 'tab', id: 'one' });
+  await owner.initialize();
+  expect(composer.snapshot).toEqual({ text: '$notes ', pickedSkills: [skill] });
+  composer.snapshot = { text: 'Use $notes ', pickedSkills: [{ ...skill, from: 4, to: 10 }] };
+  await owner.dispose();
+  expect(storage.write).toHaveBeenCalledWith('tab', 'one', 'Use $notes ', [{ ...skill, from: 4, to: 10 }]);
 });

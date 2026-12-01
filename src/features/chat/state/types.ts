@@ -1,5 +1,6 @@
 import type { EditorView } from '@codemirror/view';
 
+import type { PickedComposerSkill } from '../../../core/bootstrap/ComposerDraft';
 import type { TodoItem } from '../../../core/tools/todo';
 import type {
   ChatMessage,
@@ -39,6 +40,8 @@ export interface QueuedMessage {
   editorContext: EditorSelectionContext | null;
   browserContext?: BrowserSelectionContext | null;
   canvasContext: CanvasSelectionContext | null;
+  /** Draft decoration to restore when revising an unsent message. */
+  pickedSkills?: readonly PickedComposerSkill[];
   /** Provider-neutral turn snapshot captured at enqueue time. */
   turnRequest?: ChatTurnRequest;
 }

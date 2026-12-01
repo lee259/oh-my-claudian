@@ -21,6 +21,7 @@ import { revealWorkspaceLeaf } from '../../../utils/obsidianCompat';
 import { getVaultPath } from '../../../utils/path';
 import type { FeatureHost } from '../../FeatureHost';
 import { unmountWelcomeContent } from '../rendering/WelcomeRenderer';
+import { dispatchComposerInputEvent } from '../ui/ComposerInputEvents';
 import { ConversationNavigationQueue } from './ConversationNavigationQueue';
 import { getTabProviderId } from './providerResolution';
 import { ProvisionalTabCleanupCoordinator } from './ProvisionalTabCleanupCoordinator';
@@ -885,28 +886,42 @@ export class TabManager implements TabManagerInterface {
   // Fork
   // ============================================
 
-  private async handleForkRequest(context: ForkContext): Promise<void> {
+  private async handleForkRequest(context: ForkContext): Promise<boolean> {
     const sourceTab = context.sourceTabId
       ? this.getTab(context.sourceTabId)
       : this.getActiveTab();
-    if (!sourceTab) return;
+    if (!sourceTab) return false;
     const sourceConversationId = context.sourceConversationId !== undefined
       ? context.sourceConversationId
       : sourceTab.conversationId;
     const isSourceCurrent = (): boolean => this.isTabAlive(sourceTab)
       && sourceTab.conversationId === sourceConversationId
       && this.isForkSourceSnapshotCurrent(context, sourceTab);
-    if (!isSourceCurrent()) return;
+    if (!isSourceCurrent()) return false;
+
+    if (context.sideQuestion !== undefined) {
+      const permission = sourceTab.session.permissionSelections.get(sourceTab.providerId);
+      const prePlanPermission = sourceTab.state.prePlanPermissionMode;
+      const tab = await this.forkToNewTab(context, sourceTab);
+      if (!tab) return false;
+      if (permission) {
+        tab.session.permissionSelections.set(tab.providerId, permission);
+        tab.state.prePlanPermissionMode = prePlanPermission;
+        tab.ui.permissionToggle?.updateDisplay();
+      }
+      if (context.sideQuestion) this.sendSideQuestion(tab, context.sideQuestion);
+      return true;
+    }
 
     const shouldForkToNewTab = this.callbacks.shouldForkToNewTab?.() ?? false;
     const target = shouldForkToNewTab
       ? 'new-tab'
       : await chooseForkTarget(this.plugin.app);
-    if (!target || !isSourceCurrent()) return;
+    if (!target || !isSourceCurrent()) return false;
 
     if (target === 'new-tab') {
       const tab = await this.forkToNewTab(context, sourceTab);
-      if (!tab) return;
+      if (!tab) return false;
       if (!shouldForkToNewTab) {
         new Notice(t('chat.fork.notice'));
       }
@@ -914,10 +929,29 @@ export class TabManager implements TabManagerInterface {
       const success = await this.forkInCurrentTab(context, sourceTab);
       if (!success) {
         new Notice(t('chat.fork.failed', { error: t('chat.fork.errorNoActiveTab') }));
-        return;
+        return false;
       }
       new Notice(t('chat.fork.noticeCurrentTab'));
     }
+    return true;
+  }
+
+  private sendSideQuestion(tab: TabData, question: string): void {
+    const composer = tab.session.composer;
+    composer.value = question;
+    dispatchComposerInputEvent(composer);
+    void tab.controllers.inputController?.sendMessage({
+      content: question,
+      literalContent: true,
+      onDelivery: accepted => {
+        if (accepted && composer.value === question) {
+          composer.value = '';
+          dispatchComposerInputEvent(composer);
+        }
+      },
+    }).catch((error: unknown) => {
+      new Notice(t('chat.fork.failed', { error: error instanceof Error ? error.message : String(error) }));
+    });
   }
 
   async forkToNewTab(
@@ -935,7 +969,9 @@ export class TabManager implements TabManagerInterface {
       return null;
     }
     try {
-      return await this.createTab(conversationId);
+      const tab = await this.createTab(conversationId);
+      if (!tab) await this.plugin.deleteConversation(conversationId).catch(() => {});
+      return tab;
     } catch (error) {
       await this.plugin.deleteConversation(conversationId).catch(() => {});
       throw error;
@@ -983,7 +1019,13 @@ export class TabManager implements TabManagerInterface {
 
   private isForkSourceSnapshotCurrent(context: ForkContext, sourceTab: TabData): boolean {
     const providerId = context.providerId ?? sourceTab.providerId;
-    if (ProviderRegistry.getCapabilities(providerId, context.sourceProviderState).forkMode !== 'full-session') return true;
+    if (ProviderRegistry.getCapabilities(providerId, context.sourceProviderState).forkMode !== 'full-session') {
+      return context.sideQuestion === undefined || (!sourceTab.state.isRewinding
+        && sourceTab.state.messages.some(message => message.assistantMessageId === context.resumeAt));
+    }
+    if (context.sideQuestion !== undefined
+      && (sourceTab.state.isStreaming || sourceTab.state.isRewinding
+        || sourceTab.executionCoordinator?.state === 'active')) return false;
     const latestMessage = sourceTab.state.messages.at(-1);
     return latestMessage?.role === 'assistant'
       && (latestMessage.assistantMessageId ?? latestMessage.id) === context.resumeAt;

@@ -4,7 +4,7 @@ import '@test/helpers/ObsidianSettingsDOM';
 import type { UsageInfo } from '@/core/types';
 import { ContextUsageMeter } from '@/features/chat/ui/InputToolbar';
 
-jest.mock('obsidian', () => ({ Notice: jest.fn(), setIcon: jest.fn() }));
+jest.mock('obsidian', () => ({ ...jest.requireActual('obsidian'), Notice: jest.fn(), setIcon: jest.fn() }));
 
 it('updates one meter in place and releases its Preact root on destroy', () => {
   const host = document.createElement('div');
