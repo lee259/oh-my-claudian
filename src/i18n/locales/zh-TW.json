@@ -37,7 +37,13 @@
   },
   "chat": {
     "slashMenu": {
-      "skill": "技能",
+      "sessionActions": "會話操作",
+      "agentCommands": "Agent 指令",
+      "skills": "技能",
+      "insertCommand": "填入指令",
+      "addSkill": "加入草稿",
+      "switchMode": "切換模式",
+      "openHistory": "開啟歷史",
       "navigate": "移動",
       "select": "選取"
     },

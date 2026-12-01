@@ -189,7 +189,11 @@ function getTabSettingsSnapshot(
   const permissionSelection = tab.session.permissionSelections.get(providerId)
     ?? uiConfig.resolvePermissionModeOption?.(settings) ?? uiConfig.resolvePermissionMode?.(settings) ?? settings.permissionMode;
   tab.session.permissionSelections.set(providerId, permissionSelection);
-  uiConfig.applyPermissionMode?.(permissionSelection, settings);
+  if (uiConfig.applyPermissionMode) {
+    uiConfig.applyPermissionMode(permissionSelection, settings);
+  } else if (permissionSelection === 'plan' || permissionSelection === 'normal' || permissionSelection === 'yolo') {
+    settings.permissionMode = permissionSelection;
+  }
   return resolveTabReasoningSettings(
     settings,
     providerId,
@@ -1252,11 +1256,22 @@ function initializeContextManagers(
 
 function initializeSlashCommands(
   tab: TabData,
-  providerId: ProviderId,
-  getHiddenCommands?: () => Set<string>,
+  plugin: FeatureHost,
   catalogInfo?: ProviderCatalogInfo,
 ): void {
-  const { dom } = tab;
+  const { dom, state } = tab;
+  const canActOnSession = () => !state.isCreatingConversation && !state.isSwitchingConversation && !state.isRewinding;
+  let changingPlanMode = false;
+  const getPlanOption = () => {
+    if (!canActOnSession() || changingPlanMode || state.isStreaming || tab.executionCoordinator?.state === 'active'
+      || !getTabCapabilities(tab, plugin).supportsPlanMode) {
+      return undefined;
+    }
+    const settings = getTabSettingsSnapshot(tab, plugin);
+    if (settings.permissionMode === 'plan') return undefined;
+    return getTabChatUIConfig(tab, plugin).getPermissionModeOptions?.(settings)
+      ?.find(option => option.isPlanMode || option.value === 'plan');
+  };
 
   tab.ui.slashCommandDropdown = new SlashCommandDropdown(
     dom.inputContainerEl,
@@ -1266,10 +1281,37 @@ function initializeSlashCommands(
       onHide: () => {},
     },
     {
-      providerId,
-      hiddenCommands: getHiddenCommands?.() ?? new Set(),
+      providerId: getTabProviderId(tab, plugin),
+      hiddenCommands: getTabHiddenCommands(tab, plugin),
       providerConfig: catalogInfo?.config,
       providerDiscovery: catalogInfo?.discovery,
+      sessionActions: [
+        {
+          name: 'plan',
+          get description() { return t('chat.composer.modePlanGenericDescription'); },
+          get label() { return t('chat.slashMenu.switchMode'); },
+          canRun: () => Boolean(getPlanOption()),
+          run: () => {
+            const option = getPlanOption();
+            if (!option) return;
+            changingPlanMode = true;
+            commitProvisionalTab(tab);
+            void updatePlanModeUI(tab, plugin, option.value, { syncExecution: true })
+              .catch((error: unknown) => {
+                new Notice(error instanceof Error ? error.message : t('chat.composer.permissionModeChangeFailed'));
+              })
+              .finally(() => { changingPlanMode = false; });
+          },
+        },
+        {
+          name: 'resume',
+          get description() { return t('chat.commands.resume'); },
+          get label() { return t('chat.slashMenu.openHistory'); },
+          canRun: () => canActOnSession() && getTabCapabilities(tab, plugin).supportsNativeHistory
+            && Boolean(tab.controllers.inputController),
+          run: () => tab.controllers.inputController?.showResumeDropdown(),
+        },
+      ],
     }
   );
 }
@@ -1635,12 +1677,7 @@ export function initializeTabUI(
   initializeContextManagers(tab, plugin, onUserModified);
 
   const catalogInfo = options.getProviderCatalogConfig?.() ?? null;
-  initializeSlashCommands(
-    tab,
-    getTabProviderId(tab, plugin),
-    () => getTabHiddenCommands(tab, plugin),
-    catalogInfo,
-  );
+  initializeSlashCommands(tab, plugin, catalogInfo);
 
   if (dom.messagesEl.parentElement) {
     tab.ui.navigationSidebar = new NavigationSidebar(

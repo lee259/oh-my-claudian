@@ -2,7 +2,12 @@ import { type FunctionComponent, h } from 'preact';
 
 import { createPreactRoot, type PreactRoot } from '../ui/PreactRoot';
 import { getComposerTextbox } from './ComposerInput';
-import { SelectableDropdownView, type SelectableDropdownViewProps } from './SelectableDropdownView';
+import {
+  type SelectableDropdownGroup,
+  type SelectableDropdownGroupStyle,
+  SelectableDropdownView,
+  type SelectableDropdownViewProps,
+} from './SelectableDropdownView';
 
 export interface SelectableDropdownOptions {
   listClassName: string;
@@ -12,6 +17,7 @@ export interface SelectableDropdownOptions {
   fixedClassName?: string;
   scrollSelectedIntoView?: boolean;
   accessibility?: { inputEl: HTMLElement; label: string };
+  groupStyle?: SelectableDropdownGroupStyle;
 }
 
 export interface SelectableDropdownRenderOptions<T> {
@@ -20,6 +26,8 @@ export interface SelectableDropdownRenderOptions<T> {
   emptyText: string;
   renderItem: (item: T, itemEl: HTMLElement) => void;
   getItemClass?: (item: T) => string | string[] | undefined;
+  /** Consecutive options with the same label share a group. */
+  getGroupLabel?: (item: T) => string;
   onItemClick?: (item: T, index: number, e: MouseEvent) => void;
   onItemHover?: (item: T, index: number) => void;
 }
@@ -90,8 +98,19 @@ export class SelectableDropdown<T> {
     this.itemEls = [];
     this.releaseInputAttributes();
 
+    const groups: SelectableDropdownGroup[] = [];
+    const getGroupLabel = options.getGroupLabel;
+    if (this.options.groupStyle && getGroupLabel) {
+      options.items.forEach((item, index) => {
+        const label = getGroupLabel(item);
+        const group = groups.at(-1);
+        if (group?.label === label) group.end = index + 1;
+        else groups.push({ label, start: index, end: index + 1 });
+      });
+    }
+
     if (!this.canMountPreact()) {
-      this.renderLegacy(options);
+      this.renderLegacy(options, groups);
       this.dropdownEl.addClass('visible');
       this.updateInputAccessibility();
       return;
@@ -106,6 +125,8 @@ export class SelectableDropdown<T> {
         itemClassName: this.options.itemClassName,
         emptyClassName: this.options.emptyClassName,
         emptyText: options.emptyText,
+        groups: groups.length ? groups : undefined,
+        groupStyle: this.options.groupStyle,
         renderItem: options.renderItem,
         getItemClass: options.getItemClass,
         onItemClick: (item, index, e) => {
@@ -127,7 +148,7 @@ export class SelectableDropdown<T> {
     this.updateSelection(false);
   }
 
-  private renderLegacy(options: SelectableDropdownRenderOptions<T>): void {
+  private renderLegacy(options: SelectableDropdownRenderOptions<T>, groups: readonly SelectableDropdownGroup[]): void {
     this.dropdownEl?.empty();
 
     if (options.items.length === 0) {
@@ -136,9 +157,25 @@ export class SelectableDropdown<T> {
       return;
     }
 
+    let parent = this.dropdownEl!;
+    let nextGroup = 0;
+    const groupStyle = this.options.groupStyle;
     for (let i = 0; i < options.items.length; i++) {
+      const group = groups[nextGroup];
+      if (groupStyle && group?.start === i) {
+        parent = this.dropdownEl!.createDiv({
+          cls: groupStyle.groupClassName,
+          attr: { role: 'group', 'aria-label': group.label },
+        });
+        parent.createDiv({
+          cls: groupStyle.headingClassName,
+          text: group.label,
+          attr: { 'aria-hidden': 'true' },
+        });
+        nextGroup++;
+      }
       const item = options.items[i];
-      const itemEl = this.dropdownEl!.createDiv({ cls: this.options.itemClassName });
+      const itemEl = parent.createDiv({ cls: this.options.itemClassName });
       const extraClass = options.getItemClass?.(item);
 
       if (Array.isArray(extraClass)) {

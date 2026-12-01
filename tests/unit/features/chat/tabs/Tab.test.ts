@@ -1933,6 +1933,64 @@ describe('Tab provider execution ownership', () => {
     expect(coordinator.setMode).toHaveBeenCalledWith('plan');
   });
 
+  it('gates slash session actions and invokes the existing plan and history paths', async () => {
+    const originalResizeObserver = globalThis.ResizeObserver;
+    const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
+    globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({ disconnect: jest.fn(), observe: jest.fn() })) as unknown as typeof ResizeObserver;
+    HTMLElement.prototype.scrollIntoView = jest.fn();
+    const originalCapabilities = ProviderRegistry.getCapabilities('claude');
+    const getUIConfig = jest.mocked(ProviderRegistry.getChatUIConfig);
+    const uiConfig = ProviderRegistry.getChatUIConfig('claude');
+    const capabilities = jest.mocked(ProviderRegistry.getCapabilities);
+    getUIConfig.mockReturnValue({
+      ...uiConfig, applyPermissionMode: undefined,
+      getPermissionModeOptions: () => [{ value: 'plan', label: 'Plan', isPlanMode: true }],
+    });
+    const plugin = createPlugin();
+    const tab = createTab({ plugin, containerEl: document.createElement('div') });
+    initializeTabUI(tab, plugin);
+    initializeTabControllers(tab, plugin, { addChild: jest.fn(), registerDomEvent: jest.fn(), registerEvent: jest.fn() } as any);
+    const openHistory = jest.spyOn(tab.controllers.inputController!, 'showResumeDropdown').mockImplementation(() => {});
+    const dropdown = tab.ui.slashCommandDropdown!;
+    const open = (value: string) => {
+      tab.dom.inputEl.value = value;
+      tab.dom.inputEl.selectionStart = value.length;
+      dropdown.handleInputChange();
+      return dropdown.isVisible();
+    };
+    const select = () => dropdown.handleKeydown(new KeyboardEvent('keydown', { key: 'Enter' }));
+    try {
+      capabilities.mockReturnValue({ ...originalCapabilities, supportsPlanMode: false, supportsNativeHistory: false });
+      expect(open('/plan')).toBe(false);
+      expect(open('/resume')).toBe(false);
+      capabilities.mockReturnValue({ ...originalCapabilities, supportsPlanMode: true, supportsNativeHistory: true });
+      tab.state.isSwitchingConversation = true;
+      expect(open('/resume')).toBe(false);
+      tab.state.isSwitchingConversation = false;
+      tab.state.isStreaming = true;
+      expect(open('/plan')).toBe(false);
+      tab.state.isStreaming = false;
+      expect(open('/plan')).toBe(true);
+      expect(select()).toBe(true);
+      await new Promise<void>(resolve => window.setTimeout(resolve, 0));
+      expect(plugin.settings.permissionMode).toBe('plan');
+      expect(tab.dom.inputEl.value).toBe('');
+      // A provider default can change while the tab retains its own mode.
+      plugin.settings.permissionMode = 'normal';
+      expect(open('/plan')).toBe(false);
+      expect(open('/resume')).toBe(true);
+      expect(select()).toBe(true);
+      expect(openHistory).toHaveBeenCalledTimes(1);
+      expect(tab.dom.inputEl.value).toBe('');
+    } finally {
+      capabilities.mockReturnValue(originalCapabilities);
+      getUIConfig.mockReturnValue(uiConfig);
+      await destroyTab(tab);
+      globalThis.ResizeObserver = originalResizeObserver;
+      HTMLElement.prototype.scrollIntoView = originalScrollIntoView;
+    }
+  });
+
   it('keeps plan mode as draft state when a blank tab has no execution conversation', async () => {
     const plugin = createPlugin();
     const tab = createTab({ plugin, containerEl: createMockEl() as any });

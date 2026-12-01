@@ -254,7 +254,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       dropdown.destroy();
     });
 
-    it('ranks an exact skill match above a command matching only its description', async () => {
+    it('highlights an exact skill match while keeping all search results grouped', async () => {
       const command: ProviderCommandEntry = { ...CLAUDE_ENTRIES[0], name: 'other', description: 'review changes' };
       const skill: ProviderCommandEntry = { ...CLAUDE_ENTRIES[1], name: 'review', description: 'Inspect' };
       const dropdown = new SlashCommandDropdown(containerEl, inputEl, callbacks, {
@@ -265,7 +265,11 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.selectionStart = 7;
       dropdown.handleInputChange();
       await new Promise(resolve => setTimeout(resolve, 10));
-      expect(getRenderedCommandNames(containerEl)).toEqual(['/review', '/other']);
+      expect(getRenderedCommandNames(containerEl)).toEqual(['/other', '/review']);
+      expect(containerEl.querySelectorAll('.claudian-slash-group-heading').map((el: HTMLElement) => el.textContent))
+        .toEqual(['Agent commands', 'Skills']);
+      dropdown.handleKeydown({ key: 'Enter', preventDefault: jest.fn() } as unknown as KeyboardEvent);
+      expect(callbacks.onSelect).toHaveBeenCalledWith(expect.objectContaining({ name: 'review', kind: 'skill' }));
       dropdown.destroy();
     });
 
@@ -301,9 +305,9 @@ describe('SlashCommandDropdown - provider catalog', () => {
       dropdown.destroy();
     });
 
-    it('omits the type badge for Claude SDK entries with unknown kinds', async () => {
+    it('keeps unclassified Claude SDK entries in Agent commands', async () => {
       const unknownEntry: ProviderCommandEntry = {
-        ...CLAUDE_ENTRIES[0],
+        ...CLAUDE_ENTRIES[1],
         id: 'sdk:unknown-kind',
         name: 'unknown-kind',
         source: 'sdk',
@@ -334,7 +338,9 @@ describe('SlashCommandDropdown - provider catalog', () => {
         item.children.some((child: any) => child.textContent === '/unknown-kind'),
       );
       expect(unknownItem).toBeDefined();
-      expect(unknownItem.querySelectorAll('.claudian-slash-kind')).toHaveLength(0);
+      expect(unknownItem.querySelectorAll('.claudian-slash-action')[0]?.textContent).toBe('Insert command');
+      expect(dropdownEl.querySelectorAll('.claudian-slash-group-heading').map((el: HTMLElement) => el.textContent))
+        .toEqual(['Session actions', 'Agent commands']);
 
       dropdown.destroy();
     });
@@ -441,6 +447,8 @@ describe('SlashCommandDropdown - provider catalog', () => {
       expect(names).toContain('/clear');
       expect(names).toContain('/compact');
       expect(names).toContain('$analyze');
+      expect(containerEl.querySelectorAll('.claudian-slash-group-heading').map((el: HTMLElement) => el.textContent))
+        .toEqual(['Session actions', 'Agent commands', 'Skills']);
 
       dropdown.destroy();
     });

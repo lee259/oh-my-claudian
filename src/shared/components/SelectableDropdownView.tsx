@@ -1,11 +1,24 @@
 import type { MouseEventHandler } from 'preact';
 
+export interface SelectableDropdownGroup {
+  label: string;
+  start: number;
+  end: number;
+}
+
+export interface SelectableDropdownGroupStyle {
+  groupClassName: string;
+  headingClassName: string;
+}
+
 export interface SelectableDropdownViewProps<T> {
   items: T[];
   listboxId?: string;
   itemClassName: string;
   emptyClassName: string;
   emptyText: string;
+  groups?: readonly SelectableDropdownGroup[];
+  groupStyle?: SelectableDropdownGroupStyle;
   renderItem: (item: T, itemEl: HTMLElement) => void;
   getItemClass?: (item: T) => string | string[] | undefined;
   onItemClick?: (item: T, index: number, e: MouseEvent) => void;
@@ -19,6 +32,8 @@ export function SelectableDropdownView<T>({
   itemClassName,
   emptyClassName,
   emptyText,
+  groups,
+  groupStyle,
   renderItem,
   getItemClass,
   onItemClick,
@@ -29,7 +44,7 @@ export function SelectableDropdownView<T>({
     return <div className={emptyClassName}>{emptyText}</div>;
   }
 
-  return items.map((item, index) => {
+  const renderOption = (item: T, index: number) => {
     const extraClass = getItemClass?.(item);
     const className = [
       itemClassName,
@@ -59,5 +74,13 @@ export function SelectableDropdownView<T>({
         onMouseEnter={() => onItemHover?.(item, index)}
       />
     );
-  });
+  };
+
+  if (!groups || !groupStyle) return items.map(renderOption);
+  return groups.map(({ label, start, end }) => (
+    <div key={start} className={groupStyle.groupClassName} role="group" aria-label={label}>
+      <div className={groupStyle.headingClassName} aria-hidden="true">{label}</div>
+      {items.slice(start, end).map((item, offset) => renderOption(item, start + offset))}
+    </div>
+  ));
 }

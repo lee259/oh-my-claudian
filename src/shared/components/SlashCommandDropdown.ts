@@ -19,14 +19,29 @@ import type { SlashCommand } from '../../core/types';
 import { normalizeArgumentHint } from '../../utils/slashCommand';
 import { SelectableDropdown } from './SelectableDropdown';
 
+const GROUP_ORDER = { session: 0, agent: 1, skill: 2 } as const;
+const GROUP_LABELS = {
+  session: 'chat.slashMenu.sessionActions',
+  agent: 'chat.slashMenu.agentCommands',
+  skill: 'chat.slashMenu.skills',
+} as const;
+
+export interface SlashSessionAction {
+  name: string;
+  description: string;
+  label: string;
+  canRun: () => boolean;
+  run: () => void;
+}
+
 interface DropdownItem {
   name: string;
   description?: string;
   argumentHint?: string;
-  content: string;
   displayPrefix: string;
   insertPrefix: string;
-  isBuiltIn: boolean;
+  group: keyof typeof GROUP_ORDER;
+  action?: SlashSessionAction;
   slashCommand?: SlashCommand;
   providerEntry?: ProviderCommandEntry;
 }
@@ -46,6 +61,8 @@ export interface SlashCommandDropdownOptions {
   providerConfig?: ProviderCommandDropdownConfig;
   /** Provider-protocol discovery state owned by the active chat tab. */
   providerDiscovery?: ProviderCommandDiscoverySource<ProviderCommandEntry>;
+  /** Leading-slash actions owned by the current chat presentation. */
+  sessionActions?: readonly SlashSessionAction[];
 }
 
 type ProviderDiscoveryViewState = Exclude<
@@ -73,6 +90,7 @@ export class SlashCommandDropdown {
   private isFixed: boolean;
   private includeBuiltIns: boolean;
   private hiddenCommands: Set<string>;
+  private readonly sessionActions: ReadonlyMap<string, SlashSessionAction>;
 
   private providerId: ProviderId | null;
   private providerConfig: ProviderCommandDropdownConfig | null;
@@ -93,6 +111,7 @@ export class SlashCommandDropdown {
     this.isFixed = options.fixed ?? false;
     this.includeBuiltIns = options.includeBuiltIns ?? true;
     this.hiddenCommands = options.hiddenCommands ?? new Set();
+    this.sessionActions = new Map(options.sessionActions?.map(action => [action.name, action]));
     this.providerId = options.providerId ?? options.providerConfig?.providerId ?? null;
     this.providerConfig = options.providerConfig ?? null;
     this.bindProviderDiscovery(options.providerDiscovery ?? null);
@@ -315,30 +334,19 @@ export class SlashCommandDropdown {
       && isAtPosition0
       && this.activeTriggerChar === '/';
 
-    if (this.providerDiscovery) {
-      const snapshot = this.providerDiscovery.getSnapshot();
-      if (snapshot.status === 'idle') {
-        this.providerDiscoveryState = { status: 'loading' };
-        this.cachedProviderEntries = [];
-        this.updateFilteredItems(searchLower, includeBuiltIns);
-        this.render();
-        void this.providerDiscovery.load().catch(() => {});
-        return;
-      }
-
-      this.providerDiscoveryState = snapshot;
+    const snapshot = this.providerDiscovery?.getSnapshot();
+    if (snapshot) {
+      this.providerDiscoveryState = snapshot.status === 'idle' ? { status: 'loading' } : snapshot;
       this.cachedProviderEntries = snapshot.status === 'ready' ? [...snapshot.items] : [];
-      this.updateFilteredItems(searchLower, includeBuiltIns);
-      this.finishRender(searchText, selectedKey);
-      return;
     }
 
-    this.updateFilteredItems(searchLower, includeBuiltIns);
-    this.finishRender(searchText, selectedKey);
+    const defaultIndex = this.updateFilteredItems(searchLower, includeBuiltIns);
+    this.finishRender(searchText, selectedKey, defaultIndex);
+    if (snapshot?.status === 'idle') void this.providerDiscovery?.load().catch(() => {});
   }
 
-  private updateFilteredItems(searchLower: string, includeBuiltIns: boolean): void {
-    this.filteredItems = this.buildItemList(includeBuiltIns)
+  private updateFilteredItems(searchLower: string, includeBuiltIns: boolean): number {
+    const rankedItems = this.buildItemList(includeBuiltIns)
       .filter(item =>
         item.name.toLowerCase().includes(searchLower)
         || item.description?.toLowerCase().includes(searchLower)
@@ -356,6 +364,9 @@ export class SlashCommandDropdown {
         if (prefixDiff !== 0) return prefixDiff;
         return `${a.displayPrefix}${a.name}`.localeCompare(`${b.displayPrefix}${b.name}`);
       });
+    const bestMatch = searchLower ? rankedItems[0] : undefined;
+    this.filteredItems = rankedItems.sort((a, b) => GROUP_ORDER[a.group] - GROUP_ORDER[b.group]);
+    return bestMatch ? this.filteredItems.indexOf(bestMatch) : 0;
   }
 
   private getSearchRank(item: DropdownItem, searchLower: string): number {
@@ -368,7 +379,7 @@ export class SlashCommandDropdown {
     return 4;
   }
 
-  private finishRender(searchText: string, selectedKey: string | null): void {
+  private finishRender(searchText: string, selectedKey: string | null, defaultIndex: number): void {
     const hasProviderState = this.providerDiscoveryState?.status !== 'ready'
       && this.providerDiscoveryState !== null;
     if (
@@ -383,7 +394,7 @@ export class SlashCommandDropdown {
 
     const previousIndex = selectedKey === null ? -1 : this.filteredItems.findIndex(item =>
       `${item.displayPrefix}:${item.providerEntry?.id ?? item.name}` === selectedKey);
-    this.selectedIndex = Math.max(0, previousIndex);
+    this.selectedIndex = previousIndex < 0 ? defaultIndex : previousIndex;
     this.render();
   }
 
@@ -398,6 +409,15 @@ export class SlashCommandDropdown {
     const items: DropdownItem[] = [];
 
     if (includeBuiltIns) {
+      for (const action of this.sessionActions.values()) {
+        seenInvocations.add(`/${action.name}`);
+        if (action.canRun()) {
+          items.push({
+            name: action.name, description: action.description, displayPrefix: '/',
+            insertPrefix: '/', group: 'session', action,
+          });
+        }
+      }
       const builtIns = getBuiltInCommandsForDropdown(this.providerId ?? undefined);
       for (const cmd of builtIns) {
         const invocation = `/${cmd.name.toLowerCase()}`;
@@ -407,10 +427,9 @@ export class SlashCommandDropdown {
             name: cmd.name,
             description: cmd.description,
             argumentHint: cmd.argumentHint,
-            content: cmd.content,
             displayPrefix: '/',
             insertPrefix: '/',
-            isBuiltIn: true,
+            group: 'session',
             slashCommand: cmd,
           });
         }
@@ -431,10 +450,9 @@ export class SlashCommandDropdown {
         name: entry.name,
         description: entry.description,
         argumentHint: entry.argumentHint,
-        content: entry.content,
         displayPrefix: entry.displayPrefix,
         insertPrefix: entry.insertPrefix,
-        isBuiltIn: false,
+        group: entry.kind === 'skill' && entry.showKind !== false ? 'skill' : 'agent',
         providerEntry: entry,
         slashCommand: {
           id: entry.id,
@@ -477,12 +495,14 @@ export class SlashCommandDropdown {
         listClassName: 'claudian-slash-list',
         itemClassName: 'claudian-slash-item',
         emptyClassName: 'claudian-slash-empty',
+        groupStyle: { groupClassName: 'claudian-slash-group', headingClassName: 'claudian-slash-group-heading' },
         accessibility: { inputEl: this.inputEl, label: t('common.inputSuggestions') },
       });
       this.commandList.render({
         items: this.filteredItems,
         selectedIndex: this.selectedIndex,
         emptyText: this.isSkillOnlyTrigger() ? 'No matching skills' : 'No matching commands',
+        getGroupLabel: item => t(GROUP_LABELS[item.group]),
         renderItem: (item, itemEl) => {
           const kind = item.providerEntry?.showKind === false ? null : item.providerEntry?.kind ?? 'command';
           const iconEl = itemEl.createSpan({
@@ -494,9 +514,10 @@ export class SlashCommandDropdown {
           const name = `${item.displayPrefix}${item.name}`;
           itemEl.createSpan({ cls: 'claudian-slash-name', text: name, attr: { title: name } });
 
-          if (kind === 'skill') {
-            itemEl.createSpan({ cls: 'claudian-slash-kind', text: t('chat.slashMenu.skill') });
-          }
+          itemEl.createSpan({
+            cls: 'claudian-slash-action',
+            text: item.action?.label ?? t(item.group === 'skill' ? 'chat.slashMenu.addSkill' : 'chat.slashMenu.insertCommand'),
+          });
 
           if (item.argumentHint) {
             const hint = normalizeArgumentHint(item.argumentHint);
@@ -664,9 +685,20 @@ export class SlashCommandDropdown {
       return;
     }
 
-    const invocation = `${selected.insertPrefix}${selected.name}`;
     const hasArgumentSeparator = text[to] === ' ' || text[to] === '\t';
 
+    if (selected.action) {
+      this.providerRefreshEnabled = false;
+      this.hide();
+      if (!selected.action.canRun()) return;
+      this.replaceInputRange(from, to + Number(hasArgumentSeparator), '');
+      this.setCursorPosition(from);
+      this.inputEl.focus();
+      selected.action.run();
+      return;
+    }
+
+    const invocation = `${selected.insertPrefix}${selected.name}`;
     this.replaceInputRange(from, to, hasArgumentSeparator ? invocation : `${invocation} `);
     this.setCursorPosition(from + invocation.length + 1);
 
