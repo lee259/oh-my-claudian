@@ -95,7 +95,9 @@ function createImageHtml(
   const alt = escapeHtml(altText || file.basename);
   const style = buildStyleAttribute(altText);
 
-  return `<span class="claudian-embedded-image"><img src="${escapeHtml(src)}" alt="${alt}" loading="lazy"${style}></span>`;
+  // Obsidian waits for image load or error before resolving Markdown rendering.
+  // A lazy image can wait for its detached render container to be mounted.
+  return `<span class="claudian-embedded-image"><img src="${escapeHtml(src)}" alt="${alt}"${style}></span>`;
 }
 
 function createFallbackHtml(wikilink: string): string {

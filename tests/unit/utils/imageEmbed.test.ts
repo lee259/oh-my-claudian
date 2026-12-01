@@ -127,7 +127,7 @@ describe('replaceImageEmbedsWithHtml', () => {
       );
 
       expect(result).toBe(
-        'Visible <span class="claudian-embedded-image"><img src="app://local/visible.png" alt="visible" loading="lazy"></span> and `literal ![[literal.png]]`'
+        'Visible <span class="claudian-embedded-image"><img src="app://local/visible.png" alt="visible"></span> and `literal ![[literal.png]]`'
       );
     });
   });
@@ -137,7 +137,7 @@ describe('replaceImageEmbedsWithHtml', () => {
       const app = createMockApp(resolved ? new Map([['image.png', 'app://local/image.png']]) : new Map());
       const source = `${'\\'.repeat(count)}![[image.png]]`;
       const active = resolved
-        ? '<span class="claudian-embedded-image"><img src="app://local/image.png" alt="image" loading="lazy"></span>'
+        ? '<span class="claudian-embedded-image"><img src="app://local/image.png" alt="image"></span>'
         : '<span class="claudian-embedded-image-fallback">![[image.png]]</span>';
       expect(replaceImageEmbedsWithHtml(`${source} beside ![[image.png]]`, app))
         .toBe(`${count % 2 ? source : '\\'.repeat(count) + active} beside ${active}`);
@@ -456,11 +456,11 @@ describe('replaceImageEmbedsWithHtml', () => {
       expect(result).toContain('<img');
     });
 
-    it('includes lazy loading attribute', () => {
+    it('omits lazy loading from vault image embeds', () => {
       const app = createMockApp(new Map([['test.png', 'app://local/test.png']]));
       const result = replaceImageEmbedsWithHtml('![[test.png]]', app);
 
-      expect(result).toContain('loading="lazy"');
+      expect(result).not.toContain('loading="lazy"');
     });
   });
 
