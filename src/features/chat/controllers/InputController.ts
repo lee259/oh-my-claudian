@@ -1,5 +1,6 @@
 import { Notice } from 'obsidian';
 
+import type { ComposerDraft, PickedComposerSkill } from '@/core/bootstrap/ComposerDraft';
 import type { ComposerInputElement } from '@/shared/components/ComposerInput';
 
 import {
@@ -64,7 +65,7 @@ import type { BrowserSelectionController } from './BrowserSelectionController';
 import { BuiltInCommandController } from './BuiltInCommandController';
 import type { CanvasSelectionController } from './CanvasSelectionController';
 import { syncComposerAutoScroll } from './ComposerAutoScroll';
-import { captureComposerDraft, mergeComposerDraftContent } from './ComposerDraft';
+import { alignPickedSkills, captureComposerDraft, mergeComposerDraftContent } from './ComposerDraft';
 import type { ConversationController } from './ConversationController';
 import { DeferredReviewableSettlement } from './DeferredReviewableSettlement';
 import { InputContainerVisibility } from './InputContainerVisibility';
@@ -83,6 +84,7 @@ import {
 } from './QueuedTurn';
 import { ResumeDropdownController } from './ResumeDropdownController';
 import type { SelectionController } from './SelectionController';
+import { parseSideChatCommand } from './sideChatCommand';
 import {
   providerOutputEventToStreamChunk,
   type StreamController,
@@ -176,6 +178,7 @@ export interface InputControllerDeps {
   /** Lets the active layout start approved plan content in a separate conversation. */
   handleNewSessionPlan?: (planContent: string) => Promise<boolean>;
   onForkAll?: () => Promise<void>;
+  openSideChat?: (question: string) => Promise<boolean>;
   /** Toggles the active provider's fast service tier when available. */
   toggleFastMode?: () => Promise<boolean>;
   restorePrePlanPermissionModeIfNeeded?: () => void | Promise<void>;
@@ -197,6 +200,8 @@ export interface SendMessageOptions {
   browserContextOverride?: BrowserSelectionContext | null;
   canvasContextOverride?: CanvasSelectionContext | null;
   content?: string;
+  /** Treat a side chat question as prompt text even if it starts with a built-in slash command. */
+  literalContent?: boolean;
   displayContentOverride?: string;
   onDelivery?: (accepted: boolean) => void;
   images?: ChatMessage['images'];
@@ -224,6 +229,7 @@ export class InputController {
   private awaitingProviderAssistantStart = false;
   private readonly deferredReviewableSettlement = new DeferredReviewableSettlement();
   private preparingTurn = false;
+  private openingSideChat = false;
   private readonly turnCoordinator: TurnCoordinator<SendMessageOptions>;
   private stoppedTurn: Promise<void> | null = null;
   private readonly turnSubmissionBuilder: TurnSubmissionBuilder;
@@ -441,6 +447,21 @@ export class InputController {
   // ============================================
 
   async sendMessage(options?: SendMessageOptions): Promise<void> {
+    if (options?.content === undefined) {
+      const composer = this.getComposer();
+      const draft = composer.value;
+      const question = parseSideChatCommand(draft);
+      if (question !== null) {
+        const opened = await this.submitSideChat(question);
+        if (opened && composer.value === draft) {
+          composer.value = '';
+          dispatchComposerInputEvent(composer);
+        }
+        options?.onDelivery?.(opened);
+        return;
+      }
+    }
+
     if (!options?.onDelivery) {
       await this.submitMessage(options);
       return;
@@ -459,6 +480,20 @@ export class InputController {
       onDelivery(false);
       throw error;
     }
+  }
+
+  private async submitSideChat(question: string): Promise<boolean> {
+    if (this.openingSideChat || this.preparingTurn) return false;
+    this.openingSideChat = true;
+    try {
+      if (!this.deps.state.followUps.editingMessage && await this.deps.openSideChat?.(question)) return true;
+      new Notice(t('chat.slashMenu.sideUnavailable'));
+    } catch (error) {
+      new Notice(t('chat.fork.failed', { error: error instanceof Error ? error.message : String(error) }));
+    } finally {
+      this.openingSideChat = false;
+    }
+    return false;
   }
 
   private submitMessage(options?: SendMessageOptions): Promise<void> {
@@ -522,8 +557,10 @@ export class InputController {
     const isFollowUp = state.isStreaming || this.turnCoordinator.current !== null;
     const followsStop = this.stoppedTurn !== null && this.turnCoordinator.current === this.stoppedTurn;
     let editedMessage: QueuedMessage | null = null;
+    let pickedSkills: readonly PickedComposerSkill[] = [];
     const restoreUnsentMessage = (message: QueuedMessage, restoreOptions: { mergeWithComposer?: boolean } = {}) => {
       if (!options?.queuedInputId) {
+        if (pickedSkills.length) message.pickedSkills = pickedSkills;
         if (editedMessage) state.followUps.restoreEditingContext({ ...message, onDelivery: editedMessage.onDelivery });
         this.restoreMessageToInput(message, restoreOptions);
       }
@@ -542,7 +579,8 @@ export class InputController {
 
     const contentOverride = options?.content;
     const shouldUseInput = contentOverride === undefined;
-    const rawContent = (contentOverride ?? inputEl.value).trim();
+    const composerDraft = shouldUseInput ? this.readComposerDraft(inputEl) : null;
+    const rawContent = (contentOverride ?? composerDraft?.text ?? inputEl.value).trim();
     const quotedMessageTexts = shouldUseInput ? this.deps.getQuotedMessageTexts?.() ?? [] : [];
     const formattedQuotes = quotedMessageTexts.map(formatSelectionQuote).join('\n\n');
     const diffNoteTexts = shouldUseInput ? this.deps.getDiffNoteTexts?.() ?? [] : [];
@@ -584,7 +622,7 @@ export class InputController {
     }
 
     // Check for built-in commands first (e.g., /clear, /new, /add-dir)
-    const builtInCmd = detectBuiltInCommand(rawContent, this.getActiveProviderId());
+    const builtInCmd = options?.literalContent ? null : detectBuiltInCommand(rawContent, this.getActiveProviderId());
     if (builtInCmd) {
       if (builtInCmd.command.action === 'clear') {
         this.clearDeferredReviewableSettlement();
@@ -667,6 +705,7 @@ export class InputController {
         canvasContextOverride: options?.canvasContextOverride,
       });
     const { displayContent, turnRequest } = turnSubmission;
+    if (composerDraft) pickedSkills = alignPickedSkills(composerDraft, displayContent);
     const messagesBeforeTurn = state.messages;
     const hadPendingConversationSave = state.hasPendingConversationSave;
 
@@ -835,6 +874,7 @@ export class InputController {
           hadPendingConversationSave,
           streamGeneration,
           options?.queuedInputId !== undefined,
+          pickedSkills,
         );
         wasInvalidated = true;
       } else if (result.status === 'error') {
@@ -1025,10 +1065,12 @@ export class InputController {
     hadPendingConversationSave: boolean,
     streamGeneration: number,
     preserveQueuedInput = false,
+    pickedSkills: readonly PickedComposerSkill[] = [],
   ): void {
     const retryMessage = result.accepted || preserveQueuedInput
       ? null
       : createQueuedMessage(displayContent, { ...turnRequest, images: images ?? turnRequest.images });
+    if (retryMessage && pickedSkills.length) retryMessage.pickedSkills = pickedSkills;
     this.deps.state.followUps.pause();
     const draft = this.captureComposerDraft();
     const resolution = result.missingSessionResolution ?? 'not_found';
@@ -1110,6 +1152,10 @@ export class InputController {
       ? cloneChatTurnRequest(options.turnRequestOverride)
       : editingMessage ? this.buildEditedRequest(editingMessage, content, images ?? []) : built.turnRequest;
     const queued = createQueuedMessage(displayContent, turnRequest);
+    if (shouldUseInput) {
+      const picked = alignPickedSkills(this.readComposerDraft(this.getComposer()), displayContent);
+      if (picked.length) queued.pickedSkills = picked;
+    }
     queued.answeringQuestionId = options?.answeringQuestionId;
     const onDelivery = options?.onDelivery ?? editingMessage?.onDelivery;
     if (onDelivery) {
@@ -1219,8 +1265,20 @@ export class InputController {
 
     const { content, images } = message;
     const inputEl = this.getComposer();
-    const currentContent = options.mergeWithComposer ? inputEl.value : '';
-    inputEl.value = mergeComposerDraftContent(content, currentContent);
+    const current = options.mergeWithComposer ? this.readComposerDraft(inputEl) : { text: '', pickedSkills: [] };
+    const text = mergeComposerDraftContent(content, current.text);
+    const currentOffset = text.length - current.text.length;
+    const pickedSkills = [
+      ...(text.startsWith(content) ? message.pickedSkills ?? [] : []),
+      ...(text.endsWith(current.text) ? current.pickedSkills.map(skill => ({
+        ...skill, from: skill.from + currentOffset, to: skill.to + currentOffset,
+      })) : []),
+    ];
+    if ('snapshot' in inputEl) inputEl.snapshot = { text, pickedSkills };
+    else {
+      inputEl.value = text;
+      inputEl.setPickedSkills?.(pickedSkills);
+    }
     dispatchComposerInputEvent(inputEl);
 
     const imageContextManager = this.deps.getImageContextManager();
@@ -1234,11 +1292,19 @@ export class InputController {
     inputEl.focus();
   }
 
+  private readComposerDraft(composer: RuntimeComposer | ComposerInputElement): ComposerDraft {
+    return 'snapshot' in composer
+      ? composer.snapshot
+      : { text: composer.value, pickedSkills: composer.getPickedSkills?.() ?? [] };
+  }
+
   private captureComposerDraft(): QueuedMessage | null {
-    const content = this.getComposer().value;
+    const { text, pickedSkills } = this.readComposerDraft(this.getComposer());
     const attachedImages = this.deps.getImageContextManager()?.getAttachedImages() ?? [];
     const images = attachedImages.length > 0 ? [...attachedImages] : undefined;
-    return captureComposerDraft(content, images);
+    const draft = captureComposerDraft(text, images);
+    if (draft && pickedSkills.length) draft.pickedSkills = pickedSkills;
+    return draft;
   }
 
   private processQueuedMessage(): boolean {

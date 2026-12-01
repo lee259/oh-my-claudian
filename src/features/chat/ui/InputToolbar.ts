@@ -1,5 +1,5 @@
 import * as fs from 'fs';
-import { Notice } from 'obsidian';
+import { type App, Notice } from 'obsidian';
 import * as os from 'os';
 import * as path from 'path';
 import { h } from 'preact';
@@ -30,6 +30,7 @@ import type { ComposerContextTray } from './ComposerContextTray';
 import { ContextUsageMeterView } from './ContextUsageMeterView';
 import { ExternalContextSelectorView } from './ExternalContextSelectorView';
 import { type InputToolbarSlot, InputToolbarView } from './InputToolbarView';
+import { McpSessionModal } from './McpSessionModal';
 import { ModelSelectorView } from './ModelSelectorView';
 import type { PermissionModeMenuOption } from './PermissionModeMenuView';
 
@@ -681,18 +682,21 @@ export class ExternalContextSelector {
   }
 }
 
-/** Keeps conversation MCP selections without rendering a picker. */
+/** Owns the optional session picker and the current conversation's MCP selections. */
 export class McpServerSelector {
   private mcpManager: McpServerManager | null = null;
   private enabledServers = new Set<string>();
   private onChangeCallback: ((enabled: Set<string>) => void) | null = null;
   private destroyed = false;
+  private modal: McpSessionModal | null = null;
 
   destroy(): void {
     this.destroyed = true;
+    this.closeModal();
   }
 
   setMcpManager(manager: McpServerManager | null): void {
+    if (manager !== this.mcpManager) this.closeModal();
     this.mcpManager = manager;
     if (!manager && this.enabledServers.size > 0) {
       this.enabledServers.clear();
@@ -707,6 +711,30 @@ export class McpServerSelector {
     }).catch(() => {
       // Keep persisted selections when configuration loading fails.
     });
+  }
+
+  canOpen(): boolean {
+    return !this.destroyed && this.mcpManager !== null;
+  }
+
+  open(app: App, onSelectionChanged?: (enabled: Set<string>) => void): void {
+    const manager = this.mcpManager;
+    if (this.destroyed || !manager) return;
+    this.closeModal();
+    this.modal = new McpSessionModal(
+      app,
+      manager,
+      () => !this.destroyed && this.mcpManager === manager,
+      name => this.enabledServers.has(name),
+      (name, selected) => {
+        if (selected) this.enabledServers.add(name);
+        else this.enabledServers.delete(name);
+        const enabled = this.getEnabledServers();
+        this.onChangeCallback?.(enabled);
+        onSelectionChanged?.(enabled);
+      },
+    );
+    this.modal.open();
   }
 
   setOnChange(callback: (enabled: Set<string>) => void): void {
@@ -724,12 +752,19 @@ export class McpServerSelector {
   }
 
   clearEnabled(): void {
+    this.closeModal();
     this.enabledServers.clear();
   }
 
   setEnabledServers(names: string[]): void {
+    this.closeModal();
     this.enabledServers = new Set(names);
     this.pruneEnabledServers();
+  }
+
+  closeModal(): void {
+    this.modal?.close();
+    this.modal = null;
   }
 
   private pruneEnabledServers(): void {

@@ -313,6 +313,34 @@ describe('short-name composer editor', () => {
     }
   });
 
+  it('distinguishes a picked skill from identical text across edits and restores', () => {
+    const text = '$notes $notes ';
+    const { input, view, parent } = fixture(text);
+    const identity = { providerId: 'codex', id: 'notes', token: '$notes' } as const;
+    input.setSkillProvider?.('codex');
+    input.setCommandResolver?.(() => 'skill');
+    expect(parent.querySelectorAll('.claudian-input-command-highlight')).toHaveLength(0);
+
+    input.replaceWithPickedSkill?.(0, 6, '$notes', identity);
+    expect(input.value).toBe(text);
+    expect(input.isChipRange?.(0, 6)).toBe(true);
+    expect(input.isChipRange?.(7, 13)).toBe(false);
+    view.dispatch({ changes: { from: 0, insert: 'Use ' } });
+    const marks = input.getPickedSkills?.() ?? [];
+    expect(marks).toEqual([{ ...identity, from: 4, to: 10 }]);
+
+    input.setSkillProvider?.('claude');
+    expect(input.isChipRange?.(4, 10)).toBe(false);
+    input.setSkillProvider?.('codex');
+    input.value = 'Use ' + text;
+    input.setPickedSkills?.(marks);
+    expect(input.isChipRange?.(4, 10)).toBe(true);
+
+    view.dispatch({ changes: { from: 5, to: 6, insert: 'N' }, userEvent: 'input.type' });
+    expect(input.getPickedSkills?.()).toEqual([]);
+    expect(input.isChipRange?.(4, 10)).toBe(false);
+  });
+
   it('keeps a completed reference compact when its trailing space is removed', () => {
     const token = '@one/plan.md';
     const { input, parent } = fixture(`${token} `);

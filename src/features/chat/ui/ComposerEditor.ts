@@ -1,9 +1,11 @@
-import { defaultKeymap, history, historyKeymap, insertNewline } from '@codemirror/commands';
+import { defaultKeymap, history, historyKeymap, insertNewline, invertedEffects } from '@codemirror/commands';
 import { Annotation, Compartment, EditorSelection, EditorState, StateEffect, StateField, Transaction } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, keymap, placeholder, WidgetType } from '@codemirror/view';
 import { type App, setIcon } from 'obsidian';
 
+import { isPickedComposerSkill, type PickedComposerSkill } from '@/core/bootstrap/ComposerDraft';
 import type { ProviderCommandKind } from '@/core/providers/commands/ProviderCommandEntry';
+import type { ProviderId } from '@/core/providers/types';
 import { t } from '@/i18n/i18n';
 import type { ComposerInputElement } from '@/shared/components/ComposerInput';
 import { isImeKeyEvent } from '@/utils/keyboard';
@@ -15,6 +17,40 @@ import { type ComposerFileMention, findComposerFileMentions } from './ComposerMe
 
 const programmatic = Annotation.define<boolean>();
 const refreshPresentation = StateEffect.define<null>();
+const restorePickedSkills = StateEffect.define<readonly PickedComposerSkill[]>();
+const addPickedSkill = StateEffect.define<PickedComposerSkill>();
+const pickedSkills = StateField.define<readonly PickedComposerSkill[]>({
+  create: () => [],
+  update(previous, transaction) {
+    let skills = previous;
+    if (transaction.docChanged && skills.length) {
+      const text = transaction.newDoc.toString();
+      skills = skills.flatMap(skill => {
+        let edited = false;
+        transaction.changes.iterChangedRanges((from, to) => {
+          if (from < skill.to && to > skill.from) edited = true;
+        });
+        if (edited) return [];
+        const moved = {
+          ...skill,
+          from: transaction.changes.mapPos(skill.from, 1),
+          to: transaction.changes.mapPos(skill.to, -1),
+        };
+        return isPickedComposerSkill(moved, text) ? [moved] : [];
+      });
+    }
+    for (const effect of transaction.effects) {
+      if (effect.is(restorePickedSkills)) skills = effect.value;
+      if (effect.is(addPickedSkill)) {
+        const skill = effect.value;
+        if (isPickedComposerSkill(skill, transaction.newDoc.toString())) {
+          skills = [...skills.filter(existing => existing.from !== skill.from), skill];
+        }
+      }
+    }
+    return skills;
+  },
+});
 const relationshipAttributes = ['aria-autocomplete', 'aria-activedescendant', 'aria-controls', 'aria-haspopup'];
 let nextComposerLabelId = 0;
 
@@ -103,6 +139,7 @@ export class ComposerEditor {
   private placeholderText = t('chat.composer.placeholder');
   private readonly placeholderConfig = new Compartment();
   private readonly historyConfig = new Compartment();
+  private skillProvider?: ProviderId;
   private commandResolver: ((token: string, atInputStart: boolean) => ProviderCommandKind | null) | null = null;
   private readonly decorations: StateField<DecorationSet>;
 
@@ -123,7 +160,12 @@ export class ComposerEditor {
       provide: field => EditorView.decorations.from(field),
     });
     this.state = EditorState.create({ extensions: [
+      pickedSkills,
       this.decorations,
+      invertedEffects.of(transaction => {
+        const previous = transaction.startState.field(pickedSkills);
+        return previous !== transaction.state.field(pickedSkills) ? [restorePickedSkills.of(previous)] : [];
+      }),
       this.historyConfig.of(history()),
       this.placeholderConfig.of(placeholder(this.placeholderText)),
       EditorView.lineWrapping,
@@ -171,7 +213,7 @@ export class ComposerEditor {
       value: { configurable: true, get: () => this.state.doc.toString(), set: (value: string) => {
         this.apply(this.state.update({
           changes: { from: 0, to: this.state.doc.length, insert: value }, selection: { anchor: value.length },
-          effects: this.historyConfig.reconfigure([]), annotations: [programmatic.of(true), Transaction.addToHistory.of(false)],
+          effects: [this.historyConfig.reconfigure([]), restorePickedSkills.of([])], annotations: [programmatic.of(true), Transaction.addToHistory.of(false)],
         }));
         this.apply(this.state.update({ effects: this.historyConfig.reconfigure(history()) }));
       } },
@@ -185,6 +227,25 @@ export class ComposerEditor {
     });
     this.element.setSelectionRange = (from, to) => this.setSelection(from, to);
     this.element.replaceText = (from, to, text) => this.replaceText(from, to, text);
+    this.element.replaceWithPickedSkill = (from, to, text, identity) => {
+      this.apply(this.state.update({
+        changes: { from, to, insert: text },
+        selection: { anchor: from + text.length },
+        effects: addPickedSkill.of({ ...identity, from, to: from + identity.token.length }),
+        annotations: programmatic.of(true),
+        userEvent: 'input.complete',
+      }));
+      this.scheduleInput();
+    };
+    this.element.getPickedSkills = () => this.state.field(pickedSkills);
+    this.element.setPickedSkills = skills => this.apply(this.state.update({
+      effects: restorePickedSkills.of(skills.filter(skill => isPickedComposerSkill(skill, this.state.doc.toString()))),
+      annotations: Transaction.addToHistory.of(false),
+    }));
+    this.element.setSkillProvider = providerId => {
+      this.skillProvider = providerId;
+      this.refresh();
+    };
     this.element.setRangeText = (text, from = this.state.selection.main.from, to = this.state.selection.main.to, mode = 'preserve') => {
       const selection = this.state.selection.main;
       this.replaceText(from, to, text);
@@ -291,7 +352,12 @@ export class ComposerEditor {
     for (const match of text.matchAll(/(^|\s)([/$][^\s]+)(?=\s)/g)) {
       const from = match.index + match[1].length, token = match[2], to = from + token.length;
       const kind = this.commandResolver?.(token, from === 0);
-      if (kind && completed(from, to)) ranges.push({ from, to, decoration: Decoration.replace({ widget: new CommandWidget(token, kind, this.app) }) });
+      if (kind && kind !== 'skill' && completed(from, to)) ranges.push({ from, to, decoration: Decoration.replace({ widget: new CommandWidget(token, kind, this.app) }) });
+    }
+    for (const { providerId, from, to, token } of state.field(pickedSkills)) {
+      if (providerId !== this.skillProvider
+        || state.selection.ranges.some(range => range.from > from && range.from < to || range.to > from && range.to < to)) continue;
+      ranges.push({ from, to, decoration: Decoration.replace({ widget: new CommandWidget(token, 'skill', this.app) }) });
     }
     for (const match of filterMarkdownTextTokens(text, [...text.matchAll(/@(?:[^\s@]+\.[^\s@]+|[^\s@/]+(?:\/[^\s@]+)*\/)/g)].map(match => ({ index: match.index, fullMatch: match[0] })))) {
       const from = match.index, to = from + match.fullMatch.length;

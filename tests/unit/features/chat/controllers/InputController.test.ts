@@ -238,6 +238,49 @@ function presentAsyncQuestion(fixture: ReturnType<typeof createFixture>) {
   return { request, tool };
 }
 
+describe('Side chat commands', () => {
+  it('routes either alias outside the active provider turn', async () => {
+    const openSideChat = jest.fn().mockResolvedValue(true);
+    const fixture = createFixture({ openSideChat });
+    fixture.state.isStreaming = true;
+    fixture.input.value = '/btw What about this?\nAnd this?';
+    await fixture.controller.sendMessage({ deliveryMode: 'steer' });
+    expect(openSideChat).toHaveBeenLastCalledWith('What about this?\nAnd this?');
+    expect(fixture.input.value).toBe('');
+    fixture.input.value = '/side ';
+    await fixture.controller.sendMessage();
+    expect(openSideChat).toHaveBeenLastCalledWith('');
+    expect(fixture.coordinator.execute).not.toHaveBeenCalled();
+    expect(fixture.coordinator.steer).not.toHaveBeenCalled();
+  });
+
+  it('preserves unavailable side commands while keeping explicit submissions literal', async () => {
+    const openSideChat = jest.fn().mockResolvedValue(false);
+    const fixture = createFixture({ openSideChat });
+    fixture.input.value = '/side keep this';
+    await fixture.controller.sendMessage();
+    expect(fixture.input.value).toBe('/side keep this');
+    expect(fixture.coordinator.execute).not.toHaveBeenCalled();
+    await fixture.controller.sendMessage({ content: '/side valid literal question' });
+    expect(openSideChat).toHaveBeenCalledTimes(1);
+    expect(fixture.coordinator.execute).toHaveBeenCalledTimes(1);
+  });
+
+  it('deduplicates pending side chats and preserves newer parent input', async () => {
+    const pending = deferred<boolean>();
+    const openSideChat = jest.fn().mockReturnValue(pending.promise);
+    const fixture = createFixture({ openSideChat });
+    fixture.input.value = '/side question';
+    const opening = fixture.controller.sendMessage();
+    await fixture.controller.sendMessage();
+    fixture.input.value = 'A new parent draft';
+    pending.resolve(true);
+    await opening;
+    expect(openSideChat).toHaveBeenCalledTimes(1);
+    expect(fixture.input.value).toBe('A new parent draft');
+  });
+});
+
 describe('InputController coordinator execution', () => {
   it.each([undefined, 1, 2])('projects live provider capabilities before persistence for version %s', nativeVersion => {
     const fixture = createFixture({ getTabProviderId: () => 'opencode' });
@@ -1053,6 +1096,24 @@ describe('InputController coordinator execution', () => {
     const piSubmission = piFixture.coordinator.execute.mock.calls[0][0] as ChatTurnSubmission;
     expect(piSubmission.configuration.permissionMode).toBe('plan');
     expect(piSubmission.configuration.mode).toBeUndefined();
+  });
+
+  it('preserves selected skill identity when a failed turn is restored ahead of a newer draft', async () => {
+    const composer = new RuntimeComposer();
+    const picked = { providerId: 'codex' as const, id: 'notes', token: '$notes', from: 1, to: 7 };
+    composer.snapshot = { text: ' $notes $notes ', pickedSkills: [picked] };
+    const fixture = createFixture({ composer });
+    const pending = deferred<never>();
+    fixture.coordinator.execute.mockReturnValueOnce(pending.promise);
+    const sending = fixture.controller.sendMessage();
+    await waitForCall(fixture.coordinator.execute);
+    composer.value = 'newer draft';
+    pending.reject(new ChatExecutionPreHandoffError(new Error('ledger unavailable')));
+    await sending;
+    expect(composer.snapshot).toEqual({
+      text: '$notes $notes\n\nnewer draft',
+      pickedSkills: [{ ...picked, from: 0, to: 6 }],
+    });
   });
 
   it('restores composer input and rolls back the local turn on definite pre-handoff failure', async () => {

@@ -59,6 +59,7 @@ import {
   MessageQuoteController,
 } from '../controllers/MessageQuoteController';
 import { ReplyNoteController } from '../controllers/ReplyNoteController';
+import { SIDE_CHAT_COMMANDS } from '../controllers/sideChatCommand';
 import {
   providerOutputEventToStreamChunk,
 } from '../controllers/StreamController';
@@ -340,6 +341,7 @@ function syncSlashCommandDropdownForProvider(
     ?? getRegistryProviderCatalogInfo(providerId);
 
   dropdown.setProviderId(providerId);
+  tab.dom.inputEl.setSkillProvider?.(providerId);
 
   if (catalogInfo) {
     dropdown.setProviderCatalog?.(catalogInfo.config, catalogInfo.discovery);
@@ -792,11 +794,11 @@ function showPreHandoffDiagnostic(plugin: FeatureHost, tab: TabData, error: unkn
   });
 }
 
-async function restorePrePlanMode(tab: TabData, plugin: FeatureHost): Promise<void> {
+async function restorePrePlanMode(tab: TabData, plugin: FeatureHost, syncExecution = false): Promise<void> {
   if (getTabPermissionMode(tab, plugin) !== 'plan') return;
   const restoreMode = tab.state.prePlanPermissionMode ?? 'normal';
   try {
-    await updatePlanModeUI(tab, plugin, restoreMode);
+    await updatePlanModeUI(tab, plugin, restoreMode, { syncExecution });
   } finally {
     if (getTabPermissionMode(tab, plugin) !== 'plan') {
       tab.state.prePlanPermissionMode = null;
@@ -1262,17 +1264,25 @@ function initializeSlashCommands(
   const { dom, state } = tab;
   const canActOnSession = () => !state.isCreatingConversation && !state.isSwitchingConversation && !state.isRewinding;
   let changingPlanMode = false;
+  const canChangePlanMode = () => canActOnSession() && !changingPlanMode && !state.isStreaming
+    && tab.executionCoordinator?.state !== 'active' && getTabCapabilities(tab, plugin).supportsPlanMode;
   const getPlanOption = () => {
-    if (!canActOnSession() || changingPlanMode || state.isStreaming || tab.executionCoordinator?.state === 'active'
-      || !getTabCapabilities(tab, plugin).supportsPlanMode) {
-      return undefined;
-    }
+    if (!canChangePlanMode()) return undefined;
     const settings = getTabSettingsSnapshot(tab, plugin);
     if (settings.permissionMode === 'plan') return undefined;
     return getTabChatUIConfig(tab, plugin).getPermissionModeOptions?.(settings)
       ?.find(option => option.isPlanMode || option.value === 'plan');
   };
 
+  const changePlanMode = (change: () => Promise<void>): void => {
+    changingPlanMode = true;
+    commitProvisionalTab(tab);
+    void change().catch((error: unknown) => {
+      new Notice(error instanceof Error ? error.message : t('chat.composer.permissionModeChangeFailed'));
+    }).finally(() => { changingPlanMode = false; });
+  };
+
+  dom.inputEl.setSkillProvider?.(getTabProviderId(tab, plugin));
   tab.ui.slashCommandDropdown = new SlashCommandDropdown(
     dom.inputContainerEl,
     dom.inputEl,
@@ -1294,15 +1304,40 @@ function initializeSlashCommands(
           run: () => {
             const option = getPlanOption();
             if (!option) return;
-            changingPlanMode = true;
-            commitProvisionalTab(tab);
-            void updatePlanModeUI(tab, plugin, option.value, { syncExecution: true })
-              .catch((error: unknown) => {
-                new Notice(error instanceof Error ? error.message : t('chat.composer.permissionModeChangeFailed'));
-              })
-              .finally(() => { changingPlanMode = false; });
+            changePlanMode(() => updatePlanModeUI(tab, plugin, option.value, { syncExecution: true }));
           },
         },
+        {
+          name: 'default',
+          get description() { return t('chat.slashMenu.exitPlan'); },
+          get label() { return t('chat.slashMenu.switchMode'); },
+          canRun: () => canChangePlanMode() && getTabChatUIConfig(tab, plugin).planExitSlashCommand === 'default'
+            && getTabPermissionMode(tab, plugin) === 'plan',
+          run: () => changePlanMode(() => restorePrePlanMode(tab, plugin, true)),
+        },
+        {
+          name: 'mcp',
+          get description() { return t('chat.slashMenu.mcpDescription'); },
+          get label() { return t('chat.slashMenu.openMcp'); },
+          canRun: () => canActOnSession() && getTabCapabilities(tab, plugin).supportsMcpTools
+            && Boolean(tab.ui.mcpServerSelector?.canOpen()),
+          run: () => {
+            const conversationId = tab.conversationId;
+            tab.ui.mcpServerSelector?.open(plugin.app, enabled => {
+              tab.session.captureMetadataContext();
+              if (!conversationId || tab.conversationId !== conversationId) return;
+              void plugin.updateConversation(conversationId, {
+                enabledMcpServers: enabled.size ? [...enabled] : undefined,
+              }).catch(() => new Notice(t('chat.slashMenu.mcpSaveFailed')));
+            });
+          },
+        },
+        ...SIDE_CHAT_COMMANDS.map(name => ({
+          name,
+          get description() { return t('chat.slashMenu.sideDescription'); },
+          get label() { return t('chat.slashMenu.sideDraft'); },
+          canRun: () => getSideChatCheckpoint(tab, plugin) !== null,
+        })),
         {
           name: 'resume',
           get description() { return t('chat.commands.resume'); },
@@ -1734,6 +1769,8 @@ export interface ForkContext {
   /** 1-based index used for fork title suffix (counts only canonical user messages). */
   forkAtUserMessage?: number;
   currentNote?: string;
+  /** Present for side chats, including when the child has no initial question. */
+  sideQuestion?: string;
 }
 
 function deepCloneMessages(messages: ChatMessage[]): ChatMessage[] {
@@ -1803,11 +1840,58 @@ async function resolveForkSource(
   };
 }
 
+function getSideChatCheckpoint(tab: TabData, plugin: FeatureHost): { index: number; id: string } | null {
+  const { state } = tab;
+  const capabilities = getTabCapabilities(tab, plugin);
+  if (!capabilities.supportsFork || !tab.conversationId || !tab.session.presentation?.hooks?.forkRequest
+    || state.isCreatingConversation || state.isSwitchingConversation || state.isRewinding
+    || state.followUps.editingMessage) return null;
+
+  const active = state.isStreaming || tab.executionCoordinator?.state === 'active';
+  if (capabilities.forkMode === 'full-session') {
+    const index = state.messages.length - 1;
+    const latest = state.messages[index];
+    return !active && latest?.role === 'assistant'
+      ? { index, id: latest.assistantMessageId ?? latest.id } : null;
+  }
+  let end = state.messages.length;
+  if (active) {
+    while (end > 0 && !isCanonicalUserMessage(state.messages[end - 1])) end--;
+    end--;
+  }
+  for (let index = end - 1; index >= 0; index--) {
+    const message = state.messages[index];
+    if (message.role === 'assistant' && message.assistantMessageId) {
+      return { index, id: message.assistantMessageId };
+    }
+  }
+  return null;
+}
+
+async function openSideChat(tab: TabData, plugin: FeatureHost, question: string): Promise<boolean> {
+  const checkpoint = getSideChatCheckpoint(tab, plugin);
+  const fork = tab.session.presentation?.hooks?.forkRequest;
+  if (!checkpoint || !fork) return false;
+  const sourceConversationId = tab.conversationId;
+  const messages = deepCloneMessages(tab.state.messages.slice(0, checkpoint.index + 1));
+  const source = await resolveForkSource(tab, plugin, checkpoint.id);
+  if (!source || tab.conversationId !== sourceConversationId) return false;
+  return await fork({
+    ...source,
+    messages,
+    sourceTabId: tab.id,
+    sourceConversationId,
+    resumeAt: checkpoint.id,
+    forkAtUserMessage: messages.filter(isCanonicalUserMessage).length,
+    sideQuestion: question,
+  }) === true;
+}
+
 async function handleForkRequest(
   tab: TabData,
   plugin: FeatureHost,
   assistantMessageId: string,
-  forkRequestCallback: (forkContext: ForkContext) => Promise<void>,
+  forkRequestCallback: (forkContext: ForkContext) => Promise<void | boolean>,
 ): Promise<void> {
   const { state } = tab;
 
@@ -1863,7 +1947,7 @@ async function handleForkRequest(
 async function handleForkAll(
   tab: TabData,
   plugin: FeatureHost,
-  forkRequestCallback: (forkContext: ForkContext) => Promise<void>,
+  forkRequestCallback: (forkContext: ForkContext) => Promise<void | boolean>,
 ): Promise<void> {
   const { state } = tab;
 
@@ -1923,7 +2007,7 @@ interface TabControllerInitializer {
     tab: TabData,
     plugin: FeatureHost,
     component: Component,
-    forkRequestCallback?: (forkContext: ForkContext) => Promise<void>,
+    forkRequestCallback?: (forkContext: ForkContext) => Promise<void | boolean>,
     openConversation?: (conversationId: string) => Promise<void>,
     getProviderCatalogConfig?: () => ProviderCatalogInfo,
   ): void;
@@ -1933,7 +2017,7 @@ interface TabControllerInitializer {
     plugin: FeatureHost,
     component: Component,
     _legacyArg: unknown,
-    forkRequestCallback?: (forkContext: ForkContext) => Promise<void>,
+    forkRequestCallback?: (forkContext: ForkContext) => Promise<void | boolean>,
     openConversation?: (conversationId: string) => Promise<void>,
     getProviderCatalogConfig?: () => ProviderCatalogInfo,
   ): void;
@@ -1953,7 +2037,7 @@ function initializeTabRuntimeControllersImpl(
   // Support legacy 7-arg call sites (4th arg was previously an MCP manager)
   const isLegacy = arg4 !== undefined && typeof arg4 !== 'function';
   const forkRequestCallback = (isLegacy ? arg5 : arg4) as
-    ((forkContext: ForkContext) => Promise<void>) | undefined;
+    ((forkContext: ForkContext) => Promise<void | boolean>) | undefined;
   const openConversation = (isLegacy ? arg6 : arg5) as
     ((conversationId: string) => Promise<void>) | undefined;
   const getProviderCatalogConfig = (isLegacy ? arg7 : arg6) as
@@ -2118,6 +2202,7 @@ function initializeTabRuntimeControllersImpl(
       const fork = tab.session.presentation?.hooks?.forkRequest;
       if (fork) await handleForkAll(tab, plugin, fork);
     },
+    openSideChat: question => openSideChat(tab, plugin, question),
     toggleFastMode: () => toggleTabServiceTier(tab, plugin),
     restorePrePlanPermissionModeIfNeeded: async () => {
       if (getTabPermissionMode(tab, plugin) === 'plan') {
@@ -2487,6 +2572,7 @@ export function activateTab(tab: TabData): void {
  * Deactivates a tab (hides it and stops services).
  */
 export function deactivateTab(tab: TabData): void {
+  tab.ui.mcpServerSelector?.closeModal();
   tab.controllers.streamController?.setTabActive(false);
   tab.dom.contentEl.addClass('claudian-hidden');
   tab.controllers.selectionController?.stop();

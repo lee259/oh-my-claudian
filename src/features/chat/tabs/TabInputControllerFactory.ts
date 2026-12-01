@@ -14,6 +14,7 @@ export interface TabInputControllerOptions {
   handleNewConversationCommand?: () => Promise<boolean>;
   handleNewSessionPlan?: (planContent: string) => Promise<boolean>;
   onForkAll?: () => Promise<void>;
+  openSideChat?: (question: string) => Promise<boolean>;
   toggleFastMode: () => Promise<boolean>;
   restorePrePlanPermissionModeIfNeeded: () => void | Promise<void>;
   onDiagnosticError: (error: unknown) => void;
@@ -77,6 +78,7 @@ export function createTabInputController(
     handleNewConversationCommand: options.handleNewConversationCommand,
     handleNewSessionPlan: options.handleNewSessionPlan,
     onForkAll: options.onForkAll,
+    openSideChat: options.openSideChat,
     toggleFastMode: options.toggleFastMode,
     restorePrePlanPermissionModeIfNeeded: options.restorePrePlanPermissionModeIfNeeded,
     captureReviewableSettlement: outcome => tab.session.captureReviewableSettlement(outcome),

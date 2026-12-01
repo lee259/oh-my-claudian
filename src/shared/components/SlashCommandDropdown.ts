@@ -31,7 +31,8 @@ export interface SlashSessionAction {
   description: string;
   label: string;
   canRun: () => boolean;
-  run: () => void;
+  /** Absent when the row inserts a session command to finish in the draft. */
+  run?: () => void;
 }
 
 interface DropdownItem {
@@ -668,6 +669,11 @@ export class SlashCommandDropdown {
     this.selectionWasExplicit = true;
   }
 
+  private notifyInput(): void {
+    const EventConstructor = this.inputEl.ownerDocument?.defaultView?.Event ?? Event;
+    this.inputEl.dispatchEvent(new EventConstructor('input', { bubbles: true }));
+  }
+
   private selectItem(): void {
     if (this.filteredItems.length === 0) return;
 
@@ -687,23 +693,37 @@ export class SlashCommandDropdown {
 
     const hasArgumentSeparator = text[to] === ' ' || text[to] === '\t';
 
-    if (selected.action) {
+    if (selected.action && !selected.action.canRun()) {
       this.providerRefreshEnabled = false;
       this.hide();
-      if (!selected.action.canRun()) return;
+      return;
+    }
+
+    if (selected.action?.run) {
+      this.providerRefreshEnabled = false;
+      this.hide();
       this.replaceInputRange(from, to + Number(hasArgumentSeparator), '');
       this.setCursorPosition(from);
       this.inputEl.focus();
+      this.notifyInput();
       selected.action.run();
       return;
     }
 
     const invocation = `${selected.insertPrefix}${selected.name}`;
-    this.replaceInputRange(from, to, hasArgumentSeparator ? invocation : `${invocation} `);
+    const insertion = hasArgumentSeparator ? invocation : `${invocation} `;
+    const input = this.inputEl as ComposerInputElement;
+    if (selected.group === 'skill' && selected.providerEntry && input.replaceWithPickedSkill) {
+      const { id, providerId } = selected.providerEntry;
+      input.replaceWithPickedSkill(from, to, insertion, { id, providerId, token: invocation });
+    } else {
+      this.replaceInputRange(from, to, insertion);
+    }
     this.setCursorPosition(from + invocation.length + 1);
 
     this.providerRefreshEnabled = false;
     this.hide();
+    if (!input.replaceWithPickedSkill || selected.group !== 'skill') this.notifyInput();
     if (selected.slashCommand) {
       this.callbacks.onSelect(selected.slashCommand);
     }

@@ -15,7 +15,7 @@ export class RuntimeDraftPersistence {
 
   constructor(
     private readonly composer: RuntimeComposer,
-    private readonly storage: Pick<ComposerDraftStorage, 'read' | 'write'>,
+    private readonly storage: Pick<ComposerDraftStorage, 'readDraft' | 'write'>,
     private identity: DraftIdentity,
     private readonly onError: (error: unknown) => void = () => undefined,
   ) {
@@ -30,10 +30,10 @@ export class RuntimeDraftPersistence {
   async initialize(): Promise<void> {
     const revision = this.revision;
     const identity = this.identity;
-    const text = await this.storage.read(identity.scope, identity.id);
+    const draft = await this.storage.readDraft(identity.scope, identity.id);
     if (this.revision !== revision || this.identity !== identity) return;
     this.restoring = true;
-    try { this.composer.value = text; } finally { this.restoring = false; }
+    try { this.composer.snapshot = draft; } finally { this.restoring = false; }
   }
 
   rebind(identity: DraftIdentity): void {
@@ -50,14 +50,14 @@ export class RuntimeDraftPersistence {
     this.cancelTimer();
     if (this.pending) {
       const identity = this.identity;
-      const text = this.composer.value;
+      const { text, pickedSkills } = this.composer.snapshot;
       const revision = this.revision;
       const removals = this.pendingRemovals.filter(old => old.scope !== identity.scope || old.id !== identity.id);
       this.pendingRemovals = [];
       this.pending = false;
       this.enqueue(async () => {
         try {
-          await this.storage.write(identity.scope, identity.id, text);
+          await this.storage.write(identity.scope, identity.id, text, pickedSkills);
           for (const old of removals) await this.storage.write(old.scope, old.id, '');
         } catch (error) {
           this.pendingRemovals.push(...removals);

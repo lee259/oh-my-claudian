@@ -8,7 +8,7 @@ export type PresentationControllers = Pick<TabControllers,
 
 export interface RuntimePresentationHooks {
   openConversation?: (conversationId: string) => Promise<void>;
-  forkRequest?: (context: ForkContext) => Promise<void>;
+  forkRequest?: (context: ForkContext) => Promise<void | boolean>;
   getProviderCatalog?: ProviderCatalogResolver;
 }
 

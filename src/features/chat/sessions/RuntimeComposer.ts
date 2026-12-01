@@ -1,23 +1,35 @@
+import type { ComposerDraft } from '@/core/bootstrap/ComposerDraft';
 import type { ComposerInputElement } from '@/shared/components/ComposerInput';
 
 /** Owns the unsent text independently of an optional composer input. */
 export class RuntimeComposer {
-  private text = '';
+  private draft: ComposerDraft = { text: '', pickedSkills: [] };
   private initialized = false;
   private readonly listeners = new Set<(value: string) => void>();
   private binding: { input: ComposerInputElement; onInput: () => void } | null = null;
 
-  get value(): string {
-    if (this.binding) this.text = this.binding.input.value;
-    return this.text;
+  get value(): string { return this.snapshot.text; }
+  set value(text: string) { this.snapshot = { text, pickedSkills: [] }; }
+
+  get snapshot(): ComposerDraft {
+    if (this.binding) this.capture(this.binding.input);
+    return this.draft;
   }
-  set value(value: string) {
-    this.text = value;
+
+  set snapshot(draft: ComposerDraft) {
+    this.draft = draft;
     this.initialized = true;
-    if (this.binding) {
-      this.binding.input.value = value;
-    }
+    if (this.binding) this.restore(this.binding.input);
     this.notify();
+  }
+
+  private capture(input: ComposerInputElement): void {
+    this.draft = { text: input.value, pickedSkills: input.getPickedSkills?.() ?? [] };
+  }
+
+  private restore(input: ComposerInputElement): void {
+    input.value = this.draft.text;
+    input.setPickedSkills?.(this.draft.pickedSkills);
   }
 
   subscribe(listener: (value: string) => void): () => void {
@@ -26,7 +38,7 @@ export class RuntimeComposer {
   }
 
   private notify(): void {
-    for (const listener of this.listeners) listener(this.text);
+    for (const listener of this.listeners) listener(this.draft.text);
   }
 
   get ownerDocument(): Document | undefined { return this.binding?.input.ownerDocument; }
@@ -37,10 +49,10 @@ export class RuntimeComposer {
 
   attach(input: ComposerInputElement): () => void {
     if (this.binding) this.detach(this.binding);
-    if (!this.initialized) this.text = input.value;
+    if (!this.initialized) this.capture(input);
     this.initialized = true;
-    input.value = this.text;
-    const binding = { input, onInput: () => { this.text = input.value; this.notify(); } };
+    this.restore(input);
+    const binding = { input, onInput: () => { this.capture(input); this.notify(); } };
     this.binding = binding;
     input.addEventListener('input', binding.onInput);
     return () => this.detach(binding);
@@ -48,7 +60,7 @@ export class RuntimeComposer {
 
   private detach(binding: { input: ComposerInputElement; onInput: () => void }): void {
     if (this.binding !== binding) return;
-    this.text = binding.input.value;
+    this.capture(binding.input);
     binding.input.removeEventListener('input', binding.onInput);
     this.binding = null;
   }

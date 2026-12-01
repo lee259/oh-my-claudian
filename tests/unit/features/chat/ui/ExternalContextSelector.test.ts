@@ -7,7 +7,7 @@ import * as path from 'path';
 import { ExternalContextSelector } from '@/features/chat/ui/InputToolbar';
 
 // Mock obsidian
-jest.mock('obsidian', () => ({
+jest.mock('obsidian', () => ({ ...jest.requireActual('obsidian'),
   Notice: jest.fn(),
   setIcon: jest.fn(),
 }));
