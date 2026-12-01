@@ -1233,7 +1233,8 @@ export class ClaudianView extends ItemView {
         !e.defaultPrevented
         && activeTab?.dom?.inputEl
         && !!e.target && activeTab.dom.inputEl.contains(e.target as Node)
-        && activeTab.ui.fileContextManager?.handleMentionKeydown(e)
+        && (activeTab.ui.slashCommandDropdown?.handleKeydown(e)
+          || activeTab.ui.fileContextManager?.handleMentionKeydown(e))
       ) return false;
       if (this.historyDropdown?.hasClass('visible')) {
         this.toggleHistoryDropdown();

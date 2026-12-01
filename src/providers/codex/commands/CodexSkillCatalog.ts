@@ -64,14 +64,14 @@ export class CodexSkillCatalog implements ProviderCommandCatalog {
     ))
       .filter(skill => skill.enabled)
       .sort(compareCodexSkillPriority);
-    const entries = skills.map(listedSkillToProviderEntry);
-    return context.includeBuiltIns ? [CODEX_COMPACT_COMMAND, ...entries] : entries;
+    return skills.map(listedSkillToProviderEntry);
   }
 
   getDropdownConfig(): ProviderCommandDropdownConfig {
     return {
       providerId: 'codex',
       triggerChars: ['/', '$'],
+      builtInCommands: [{ ...CODEX_COMPACT_COMMAND }],
       builtInPrefix: '/',
       skillPrefix: '$',
       commandPrefix: '/',

@@ -36,6 +36,11 @@
     "errorDetails": "{message}：{error}"
   },
   "chat": {
+    "slashMenu": {
+      "skill": "技能",
+      "navigate": "移動",
+      "select": "選取"
+    },
     "diffNotes": {
       "add": "新增修改意見",
       "heading": "改動意見",

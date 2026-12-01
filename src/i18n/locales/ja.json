@@ -36,6 +36,11 @@
     "errorDetails": "{message}: {error}"
   },
   "chat": {
+    "slashMenu": {
+      "skill": "スキル",
+      "navigate": "移動",
+      "select": "選択"
+    },
     "diffNotes": {
       "add": "レビューコメントを追加",
       "heading": "差分コメント",

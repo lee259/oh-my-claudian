@@ -66,6 +66,32 @@ it('keeps popup IDs distinct and leaves the newer popup relationships intact', (
   }
 });
 
+it('resets the highlighted option after filtering a keyboard-navigated list', () => {
+  const container = document.body.createDiv();
+  const input = container.createEl('textarea');
+  const dropdown = new SelectableDropdown<string>(container, {
+    listClassName: 'suggestions', itemClassName: 'suggestion', emptyClassName: 'empty',
+    accessibility: { inputEl: input, label: 'Input suggestions' },
+  });
+  const render = (items: string[]) => dropdown.render({
+    items, selectedIndex: 0, emptyText: 'Empty',
+    renderItem: (item, el) => { el.textContent = item; },
+  });
+  try {
+    render(['First', 'Second']);
+    dropdown.moveSelection(1);
+    render(['First']);
+
+    const selected = container.querySelector('.suggestion.selected');
+    expect(selected?.textContent).toBe('First');
+    expect(selected?.getAttribute('aria-selected')).toBe('true');
+    expect(input.getAttribute('aria-activedescendant')).toBe(selected?.id);
+  } finally {
+    dropdown.destroy();
+    container.remove();
+  }
+});
+
 it('connects slash-command keyboard navigation and Escape to the rendered textarea relationships', async () => {
   const { SlashCommandDropdown } = await import('@/shared/components/SlashCommandDropdown');
   const container = document.body.createDiv();

@@ -36,6 +36,11 @@
     "errorDetails": "{message}: {error}"
   },
   "chat": {
+    "slashMenu": {
+      "skill": "Habilidad",
+      "navigate": "Navegar",
+      "select": "Seleccionar"
+    },
     "diffNotes": {
       "add": "Añadir una nota de revisión",
       "heading": "Nota del diff",

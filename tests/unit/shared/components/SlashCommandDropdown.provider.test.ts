@@ -73,9 +73,7 @@ function getDiscoveryState(containerEl: any): { text: string; retry: any | null 
   const dropdownEl = containerEl.children.find(
     (c: any) => c.hasClass('claudian-slash-dropdown')
   );
-  const stateEl = dropdownEl?.children.find(
-    (c: any) => c.hasClass('claudian-slash-provider-state')
-  );
+  const stateEl = dropdownEl?.querySelectorAll('.claudian-slash-provider-state')[0];
   if (!stateEl) return null;
   const messageEl = stateEl.children.find(
     (c: any) => c.hasClass('claudian-slash-provider-state-message')

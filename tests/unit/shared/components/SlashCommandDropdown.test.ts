@@ -124,6 +124,74 @@ describe('SlashCommandDropdown', () => {
     });
   });
 
+  it('consumes plain Enter while the menu is loading without a matching command', () => {
+    const discovery = createEntryDiscovery(() => new Promise(() => {}));
+    const instance = new SlashCommandDropdown(containerEl, inputEl, callbacks, {
+      providerConfig: CLAUDE_CONFIG,
+      providerDiscovery: discovery,
+    });
+    try {
+      inputEl.value = '/unmatched';
+      inputEl.selectionStart = inputEl.value.length;
+      instance.handleInputChange();
+      const enter = { key: 'Enter', preventDefault: jest.fn() } as unknown as KeyboardEvent;
+      const tab = { key: 'Tab', preventDefault: jest.fn() } as unknown as KeyboardEvent;
+
+      expect(instance.isVisible()).toBe(true);
+      expect(instance.handleKeydown(enter)).toBe(true);
+      expect(enter.preventDefault).toHaveBeenCalledTimes(1);
+      expect(instance.handleKeydown(tab)).toBe(false);
+      expect(inputEl.value).toBe('/unmatched');
+      expect(callbacks.onSelect).not.toHaveBeenCalled();
+    } finally {
+      instance.destroy();
+      discovery.invalidate();
+    }
+  });
+
+  it.each([
+    ['/clear keep', 3, '/clear keep', 7],
+    ['/clear', 3, '/clear ', 7],
+    ['/clear\nkeep', 3, '/clear \nkeep', 7],
+  ])('replaces the whole command token in %j and preserves the following draft', (value, cursor, expected, caret) => {
+    inputEl.value = value;
+    inputEl.selectionStart = cursor;
+    dropdown.handleInputChange();
+
+    expect(dropdown.handleKeydown({ key: 'Enter', preventDefault: jest.fn() } as unknown as KeyboardEvent)).toBe(true);
+    expect(inputEl.value).toBe(expected);
+    expect(inputEl.selectionStart).toBe(caret);
+    expect(callbacks.onSelect).toHaveBeenCalledWith(expect.objectContaining({ name: 'clear' }));
+  });
+
+  it('keeps the draft intact if the caret leaves the command token before selection', () => {
+    inputEl.value = '/cl keep';
+    inputEl.selectionStart = 3;
+    dropdown.handleInputChange();
+    inputEl.selectionStart = inputEl.value.length;
+
+    expect(dropdown.handleKeydown({ key: 'Enter', preventDefault: jest.fn() } as unknown as KeyboardEvent)).toBe(true);
+    expect(inputEl.value).toBe('/cl keep');
+    expect(dropdown.isVisible()).toBe(false);
+    expect(callbacks.onSelect).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { key: 'Enter', shiftKey: true },
+    { key: 'Tab', shiftKey: true },
+    { key: 'Enter', isComposing: true },
+  ])('leaves modified or composing key presses to the input (%j)', keys => {
+    inputEl.value = '/cl';
+    inputEl.selectionStart = 3;
+    dropdown.handleInputChange();
+    const event = { ...keys, preventDefault: jest.fn() } as unknown as KeyboardEvent;
+
+    expect(dropdown.handleKeydown(event)).toBe(false);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(inputEl.value).toBe('/cl');
+    expect(callbacks.onSelect).not.toHaveBeenCalled();
+  });
+
   it('can exclude chat-action built-ins while retaining provider entries', async () => {
     const getProviderEntries = jest.fn().mockResolvedValue(PROVIDER_ENTRIES);
     const dropdownWithoutBuiltIns = new SlashCommandDropdown(
@@ -520,6 +588,7 @@ describe('SlashCommandDropdown', () => {
 
 describe('SlashCommandDropdown fixed positioning', () => {
   const originalInnerHeight = window.innerHeight;
+  const originalInnerWidth = window.innerWidth;
   let containerEl: any;
   let inputEl: any;
   let dropdown: SlashCommandDropdown;
@@ -539,6 +608,7 @@ describe('SlashCommandDropdown fixed positioning', () => {
   afterEach(() => {
     dropdown.destroy();
     Object.defineProperty(window, 'innerHeight', { value: originalInnerHeight, configurable: true });
+    Object.defineProperty(window, 'innerWidth', { value: originalInnerWidth, configurable: true });
   });
 
   it('opens below and clamps the list when the input sits near the top', async () => {
@@ -549,7 +619,8 @@ describe('SlashCommandDropdown fixed positioning', () => {
     dropdown.handleInputChange();
     await new Promise(resolve => setTimeout(resolve, 0));
     const dropdownEl = fixedDropdownEl();
-    dropdownEl.scrollHeight = 200;
+    dropdownEl.querySelectorAll('.claudian-slash-scroll')[0].scrollHeight = 200;
+    dropdownEl.querySelectorAll('.claudian-slash-scroll')[0].clientHeight = 80;
     dropdownEl.clientHeight = 100;
     dropdownEl.offsetHeight = 100;
 
@@ -569,7 +640,8 @@ describe('SlashCommandDropdown fixed positioning', () => {
     dropdown.handleInputChange();
     await new Promise(resolve => setTimeout(resolve, 0));
     const dropdownEl = fixedDropdownEl();
-    dropdownEl.scrollHeight = 200;
+    dropdownEl.querySelectorAll('.claudian-slash-scroll')[0].scrollHeight = 200;
+    dropdownEl.querySelectorAll('.claudian-slash-scroll')[0].clientHeight = 80;
     dropdownEl.clientHeight = 100;
     dropdownEl.offsetHeight = 100;
 
@@ -579,5 +651,17 @@ describe('SlashCommandDropdown fixed positioning', () => {
     expect(dropdownEl.style['--claudian-fixed-dropdown-top']).toBe('auto');
     expect(dropdownEl.style['--claudian-fixed-dropdown-bottom']).toBe('108px');
     expect(dropdownEl.style['--claudian-fixed-dropdown-max-height']).toBe('300px');
+  });
+
+  it('fits a narrow input near the right edge inside its viewport', () => {
+    Object.defineProperty(window, 'innerWidth', { value: 400, configurable: true });
+    inputEl.getBoundingClientRect = () => ({
+      top: 200, bottom: 240, left: 250, width: 130, height: 40, right: 380, x: 250, y: 200, toJSON() {},
+    });
+
+    dropdown.handleInputChange();
+
+    expect(fixedDropdownEl().style['--claudian-fixed-dropdown-width']).toBe('280px');
+    expect(fixedDropdownEl().style['--claudian-fixed-dropdown-left']).toBe('112px');
   });
 });
