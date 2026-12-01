@@ -66,7 +66,7 @@
     "@lezer/markdown": "1.7.2",
     "@modelcontextprotocol/client": "^2.3.1",
     "@modelcontextprotocol/sdk": "~1.32.0",
-    "cross-spawn": "7.0.6",
+    "cross-spawn": "7.1.0",
     "preact": "^10.29.8",
     "smol-toml": "^1.9.0",
     "tslib": "^2.8.1",
