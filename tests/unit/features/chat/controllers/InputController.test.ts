@@ -747,6 +747,23 @@ describe('InputController coordinator execution', () => {
     expect(fixture.deps.conversationController.createNew).toHaveBeenCalledTimes(1);
   });
 
+  it('routes /clear to the local action even when the composer has a quoted reply', async () => {
+    const handleNewConversationCommand = jest.fn().mockResolvedValue(true);
+    const preflightExecution = jest.fn();
+    const fixture = createFixture({
+      getQuotedMessageTexts: () => ['Quoted reply'],
+      handleNewConversationCommand,
+      preflightExecution,
+    });
+    fixture.input.value = '/clear ';
+
+    await fixture.controller.sendMessage();
+
+    expect(handleNewConversationCommand).toHaveBeenCalledTimes(1);
+    expect(preflightExecution).not.toHaveBeenCalled();
+    expect(fixture.coordinator.execute).not.toHaveBeenCalled();
+  });
+
   it('submits first and continued turns through the coordinator', async () => {
     const fixture = createFixture();
     fixture.input.value = 'first';

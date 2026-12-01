@@ -1,5 +1,8 @@
+import { setIcon } from 'obsidian';
+
 import { t } from '@/i18n/i18n';
 import type { ComposerInputElement } from '@/shared/components/ComposerInput';
+import { isImeKeyEvent } from '@/utils/keyboard';
 
 import { getBuiltInCommandsForDropdown } from '../../core/commands/builtInCommands';
 import type { ProviderCommandDropdownConfig } from '../../core/providers/commands/ProviderCommandCatalog';
@@ -53,6 +56,7 @@ type ProviderDiscoveryViewState = Exclude<
 export class SlashCommandDropdown {
   private containerEl: HTMLElement;
   private dropdownEl: HTMLElement | null = null;
+  private scrollEl: HTMLElement | null = null;
   private commandList: SelectableDropdown<DropdownItem> | null = null;
   private providerStateEl: HTMLElement | null = null;
   private inputEl: ComposerInputElement | HTMLInputElement;
@@ -201,7 +205,7 @@ export class SlashCommandDropdown {
   }
 
   handleKeydown(e: KeyboardEvent): boolean {
-    if (!this.enabled || !this.isVisible()) return false;
+    if (!this.enabled || !this.isVisible() || isImeKeyEvent(e)) return false;
 
     switch (e.key) {
       case 'ArrowDown':
@@ -214,12 +218,11 @@ export class SlashCommandDropdown {
         return true;
       case 'Enter':
       case 'Tab':
-        if (this.filteredItems.length > 0) {
-          e.preventDefault();
-          this.selectItem();
-          return true;
-        }
-        return false;
+        if (e.shiftKey) return false;
+        if (e.key === 'Tab' && this.filteredItems.length === 0) return false;
+        e.preventDefault();
+        this.selectItem();
+        return true;
       case 'Escape':
         e.preventDefault();
         this.providerRefreshEnabled = false;
@@ -254,6 +257,7 @@ export class SlashCommandDropdown {
     this.providerStateEl = null;
     this.dropdownEl?.remove();
     this.dropdownEl = null;
+    this.scrollEl = null;
   }
 
   private resetProviderViewState(): void {
@@ -279,7 +283,7 @@ export class SlashCommandDropdown {
     this.commandList?.destroy();
     this.commandList = null;
     this.providerStateEl = null;
-    this.dropdownEl?.empty();
+    this.scrollEl?.empty();
   }
 
   private getInputValue(): string {
@@ -290,10 +294,10 @@ export class SlashCommandDropdown {
     return this.inputEl.selectionStart || 0;
   }
 
-  private setInputValue(value: string): void {
+  private replaceInputRange(from: number, to: number, value: string): void {
     const replace = (this.inputEl as ComposerInputElement).replaceText;
-    if (replace) replace(0, this.inputEl.value.length, value);
-    else this.inputEl.value = value;
+    if (replace) replace(from, to, value);
+    else this.inputEl.value = this.inputEl.value.slice(0, from) + value + this.inputEl.value.slice(to);
   }
 
   private setCursorPosition(pos: number): void {
@@ -455,8 +459,13 @@ export class SlashCommandDropdown {
   }
 
   private render(): void {
-    if (!this.dropdownEl) {
-      this.dropdownEl = this.createDropdownElement();
+    if (!this.dropdownEl || !this.scrollEl) {
+      const cls = this.isFixed
+        ? 'claudian-slash-dropdown claudian-slash-dropdown-fixed'
+        : 'claudian-slash-dropdown';
+      this.dropdownEl = this.containerEl.createDiv({ cls });
+      this.scrollEl = this.dropdownEl.createDiv({ cls: 'claudian-slash-scroll' });
+      this.createShortcutFooter(this.dropdownEl);
     }
 
     if (
@@ -464,7 +473,7 @@ export class SlashCommandDropdown {
       || !this.providerDiscoveryState
       || (this.isSkillOnlyTrigger() && this.providerDiscoveryState.status === 'ready')
     ) {
-      this.commandList ??= new SelectableDropdown(this.dropdownEl, {
+      this.commandList ??= new SelectableDropdown(this.scrollEl, {
         listClassName: 'claudian-slash-list',
         itemClassName: 'claudian-slash-item',
         emptyClassName: 'claudian-slash-empty',
@@ -475,25 +484,31 @@ export class SlashCommandDropdown {
         selectedIndex: this.selectedIndex,
         emptyText: this.isSkillOnlyTrigger() ? 'No matching skills' : 'No matching commands',
         renderItem: (item, itemEl) => {
-          const nameEl = itemEl.createSpan({ cls: 'claudian-slash-name' });
-          nameEl.setText(`${item.displayPrefix}${item.name}`);
+          const kind = item.providerEntry?.showKind === false ? null : item.providerEntry?.kind ?? 'command';
+          const iconEl = itemEl.createSpan({
+            cls: 'claudian-slash-icon',
+            attr: { 'aria-hidden': 'true' },
+          });
+          setIcon(iconEl, kind === 'skill' ? 'sparkles' : kind === 'command' ? 'terminal' : 'slash');
 
-          if (item.providerEntry?.showKind !== false) {
-            const kind = item.providerEntry?.kind ?? 'command';
-            const kindEl = itemEl.createSpan({
-              cls: `claudian-slash-kind claudian-slash-kind--${kind}`,
-            });
-            kindEl.setText(kind === 'skill' ? 'Skill' : 'Command');
+          const name = `${item.displayPrefix}${item.name}`;
+          itemEl.createSpan({ cls: 'claudian-slash-name', text: name, attr: { title: name } });
+
+          if (kind === 'skill') {
+            itemEl.createSpan({ cls: 'claudian-slash-kind', text: t('chat.slashMenu.skill') });
           }
 
           if (item.argumentHint) {
-            const hintEl = itemEl.createSpan({ cls: 'claudian-slash-hint' });
-            hintEl.setText(normalizeArgumentHint(item.argumentHint));
+            const hint = normalizeArgumentHint(item.argumentHint);
+            itemEl.createSpan({ cls: 'claudian-slash-hint', text: hint, attr: { title: hint } });
           }
 
           if (item.description) {
-            const descEl = itemEl.createDiv({ cls: 'claudian-slash-desc' });
-            descEl.setText(item.description);
+            itemEl.createDiv({
+              cls: 'claudian-slash-desc',
+              text: item.description,
+              attr: { title: item.description },
+            });
           }
         },
         onItemClick: (_item, index) => {
@@ -517,10 +532,11 @@ export class SlashCommandDropdown {
     if (this.isFixed) {
       this.positionFixed();
     }
+    this.commandList?.updateSelection();
   }
 
   private renderProviderDiscoveryState(): void {
-    if (!this.dropdownEl) return;
+    if (!this.scrollEl) return;
 
     const state = this.providerDiscoveryState;
     if (!state || state.status === 'ready') {
@@ -535,11 +551,14 @@ export class SlashCommandDropdown {
       return;
     }
 
-    const stateEl = this.providerStateEl ?? this.dropdownEl.createDiv();
+    const stateEl = this.providerStateEl ?? this.scrollEl.createDiv();
     this.providerStateEl = stateEl;
     stateEl.className = `claudian-slash-provider-state is-${state.status}`;
     stateEl.empty();
-    const messageEl = stateEl.createSpan({ cls: 'claudian-slash-provider-state-message' });
+    const messageEl = stateEl.createSpan({
+      cls: 'claudian-slash-provider-state-message',
+      attr: { role: 'status' },
+    });
 
     switch (state.status) {
       case 'loading':
@@ -577,29 +596,41 @@ export class SlashCommandDropdown {
       && this.providerConfig.commandPrefix !== this.activeTriggerChar;
   }
 
-  private createDropdownElement(): HTMLElement {
-    if (this.isFixed) {
-      return this.containerEl.createDiv({
-        cls: 'claudian-slash-dropdown claudian-slash-dropdown-fixed',
+  private createShortcutFooter(dropdown: HTMLElement): void {
+    const footer = dropdown.createDiv({ cls: 'claudian-slash-shortcuts' });
+    const shortcuts = [
+      { keys: ['↑', '↓'], label: t('chat.slashMenu.navigate'), requiresItems: true },
+      { keys: ['↵', 'Tab'], label: t('chat.slashMenu.select'), requiresItems: true },
+      { keys: ['Esc'], label: t('common.close'), requiresItems: false },
+    ];
+    for (const { keys, label, requiresItems } of shortcuts) {
+      const shortcut = footer.createSpan({
+        cls: requiresItems ? 'claudian-slash-shortcut claudian-slash-shortcut--selection' : 'claudian-slash-shortcut',
       });
-    } else {
-      return this.containerEl.createDiv({ cls: 'claudian-slash-dropdown' });
+      for (const key of keys) {
+        shortcut.createEl('kbd', { text: key });
+      }
+      shortcut.createSpan({ cls: 'claudian-slash-shortcut-label', text: label });
     }
   }
 
   private positionFixed(): void {
-    if (!this.dropdownEl || !this.isFixed) return;
+    if (!this.dropdownEl || !this.scrollEl || !this.isFixed) return;
 
     const inputRect = this.inputEl.getBoundingClientRect();
-    const viewportHeight = this.inputEl.ownerDocument?.defaultView?.innerHeight
-      ?? window.innerHeight;
+    const inputWindow = this.inputEl.ownerDocument?.defaultView;
+    const viewportWidth = inputWindow?.innerWidth ?? window.innerWidth;
+    const viewportHeight = inputWindow?.innerHeight ?? window.innerHeight;
     const dropdown = this.dropdownEl;
-    const previousHeight = dropdown.clientHeight;
+    const scrollEl = this.scrollEl;
+    const width = Math.min(Math.max(inputRect.width, 280), Math.max(0, viewportWidth - 16));
+    const left = Math.max(8, Math.min(inputRect.left, viewportWidth - width - 8));
     dropdown.setCssProps({
-      '--claudian-fixed-dropdown-left': `${inputRect.left}px`,
-      '--claudian-fixed-dropdown-width': `${Math.max(inputRect.width, 280)}px`,
+      '--claudian-fixed-dropdown-left': `${left}px`,
+      '--claudian-fixed-dropdown-width': `${width}px`,
     });
-    const naturalHeight = Math.min(300, dropdown.scrollHeight + dropdown.offsetHeight - dropdown.clientHeight);
+    const scrollOverflow = Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight);
+    const naturalHeight = Math.min(300, dropdown.offsetHeight + scrollOverflow);
     const above = Math.max(0, inputRect.top - 8);
     const below = Math.max(0, viewportHeight - inputRect.bottom - 8);
     const openAbove = naturalHeight <= above || above >= below;
@@ -608,7 +639,6 @@ export class SlashCommandDropdown {
       '--claudian-fixed-dropdown-bottom': openAbove ? `${viewportHeight - inputRect.top + 8}px` : 'auto',
       '--claudian-fixed-dropdown-max-height': `${Math.min(300, openAbove ? above : below)}px`,
     });
-    if (dropdown.clientHeight !== previousHeight) this.commandList?.updateSelection();
   }
 
   private navigate(direction: number): void {
@@ -624,12 +654,21 @@ export class SlashCommandDropdown {
     if (!selected) return;
 
     const text = this.getInputValue();
-    const beforeTrigger = text.substring(0, this.triggerStartIndex);
-    const afterCursor = text.substring(this.getCursorPosition());
-    const replacement = `${selected.insertPrefix}${selected.name} `;
+    const from = this.triggerStartIndex;
+    const token = text.slice(from).match(/^\S+/)?.[0] ?? '';
+    const to = from + token.length;
+    const cursor = this.getCursorPosition();
+    if (!token.startsWith(this.activeTriggerChar) || cursor <= from || cursor > to) {
+      this.providerRefreshEnabled = false;
+      this.hide();
+      return;
+    }
 
-    this.setInputValue(beforeTrigger + replacement + afterCursor);
-    this.setCursorPosition(beforeTrigger.length + replacement.length);
+    const invocation = `${selected.insertPrefix}${selected.name}`;
+    const hasArgumentSeparator = text[to] === ' ' || text[to] === '\t';
+
+    this.replaceInputRange(from, to, hasArgumentSeparator ? invocation : `${invocation} `);
+    this.setCursorPosition(from + invocation.length + 1);
 
     this.providerRefreshEnabled = false;
     this.hide();

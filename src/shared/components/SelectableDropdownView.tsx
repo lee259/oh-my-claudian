@@ -2,7 +2,6 @@ import type { MouseEventHandler } from 'preact';
 
 export interface SelectableDropdownViewProps<T> {
   items: T[];
-  selectedIndex: number;
   listboxId?: string;
   itemClassName: string;
   emptyClassName: string;
@@ -16,7 +15,6 @@ export interface SelectableDropdownViewProps<T> {
 
 export function SelectableDropdownView<T>({
   items,
-  selectedIndex,
   listboxId,
   itemClassName,
   emptyClassName,
@@ -35,7 +33,6 @@ export function SelectableDropdownView<T>({
     const extraClass = getItemClass?.(item);
     const className = [
       itemClassName,
-      index === selectedIndex ? 'selected' : '',
       ...(Array.isArray(extraClass) ? extraClass : [extraClass ?? '']),
     ].filter(Boolean).join(' ');
 
@@ -57,7 +54,6 @@ export function SelectableDropdownView<T>({
         className={className}
         id={listboxId ? `${listboxId}-option-${index}` : undefined}
         role={listboxId ? 'option' : undefined}
-        aria-selected={listboxId ? index === selectedIndex : undefined}
         ref={assignItemElement}
         onClick={handleClick}
         onMouseEnter={() => onItemHover?.(item, index)}

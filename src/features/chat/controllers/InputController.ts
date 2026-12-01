@@ -584,7 +584,7 @@ export class InputController {
     }
 
     // Check for built-in commands first (e.g., /clear, /new, /add-dir)
-    const builtInCmd = detectBuiltInCommand(content, this.getActiveProviderId());
+    const builtInCmd = detectBuiltInCommand(rawContent, this.getActiveProviderId());
     if (builtInCmd) {
       if (builtInCmd.command.action === 'clear') {
         this.clearDeferredReviewableSettlement();

@@ -1924,6 +1924,23 @@ describe('ClaudianView Escape handling', () => {
     expect(cancelStreaming).toHaveBeenCalledTimes(1);
   });
 
+  it('gives the slash menu scoped Escape before cancelling a running reply', () => {
+    const { cancelStreaming, view } = createEscapeHarness({ isStreaming: true });
+    const tab = view.tabManager.getActiveTab();
+    const inputEl = createMockEl();
+    tab.dom = { inputEl };
+    const handleSlashKeydown = jest.fn().mockReturnValue(true);
+    tab.ui.slashCommandDropdown = { handleKeydown: handleSlashKeydown };
+    tab.ui.fileContextManager.handleMentionKeydown = jest.fn().mockReturnValue(false);
+    view.wireEventHandlers();
+    const handler = view.scope.handlers.find((entry: any) => entry.key === 'Escape');
+    const event = { key: 'Escape', target: inputEl, isComposing: false } as unknown as KeyboardEvent;
+
+    expect(handler.func(event)).toBe(false);
+    expect(handleSlashKeydown).toHaveBeenCalledWith(event);
+    expect(cancelStreaming).not.toHaveBeenCalled();
+  });
+
   it('closes the history menu from the scoped Escape handler', () => {
     const { cancelStreaming, view } = createEscapeHarness({ isStreaming: true });
     view.historyDropdown.addClass('visible');

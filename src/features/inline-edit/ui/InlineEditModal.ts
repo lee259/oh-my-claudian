@@ -406,7 +406,7 @@ export class InlineEditSession {
 
     // !e.isComposing: skip during IME composition (Chinese, Japanese, Korean, etc.)
     this.escHandler = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !e.isComposing && this.isKeyboardEventInContext(e)) {
+      if (e.key === 'Escape' && !e.defaultPrevented && !e.isComposing && this.isKeyboardEventInContext(e)) {
         this.reject();
       }
     };
@@ -960,7 +960,7 @@ export class InlineEditSession {
       return;
     }
 
-    if (e.key === 'Enter' && !e.isComposing) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       void this.generate();
     }

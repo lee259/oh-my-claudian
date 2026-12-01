@@ -83,13 +83,17 @@ describe('CodexSkillCatalog', () => {
     expect(entries.map(entry => entry.name)).toEqual(['scope:qualified-name']);
   });
 
-  it('includes the provider built-in in the shared trigger-aware snapshot', async () => {
-    const catalog = new CodexSkillCatalog(createListProvider());
-
-    await expect(catalog.listDropdownEntries({ includeBuiltIns: true })).resolves.toEqual([
-      expect.objectContaining({ name: 'compact', insertPrefix: '/' }),
-    ]);
+  it('declares /compact independently of skill discovery', async () => {
+    const listProvider = createListProvider();
+    const catalog = new CodexSkillCatalog(listProvider);
+    const builtIns = [expect.objectContaining({ name: 'compact', insertPrefix: '/', kind: 'command' })];
+    expect(catalog.getDropdownConfig().builtInCommands).toEqual(builtIns);
+    await expect(catalog.listDropdownEntries({ includeBuiltIns: true })).resolves.toEqual([]);
     await expect(catalog.listDropdownEntries({ includeBuiltIns: false })).resolves.toEqual([]);
+
+    listProvider.listSkills.mockRejectedValueOnce(new Error('Skill metadata unavailable'));
+    await expect(catalog.listDropdownEntries({ includeBuiltIns: true })).rejects.toThrow('Skill metadata unavailable');
+    expect(catalog.getDropdownConfig().builtInCommands).toEqual(builtIns);
   });
 
   it('exposes skills from the slash command picker while retaining native skill prefixes', () => {

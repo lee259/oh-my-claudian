@@ -311,7 +311,7 @@ describe('InlineEditModal - openAndWait', () => {
     }
   });
 
-  it('uses provider-scoped hidden commands for Codex inline edit dropdowns', async () => {
+  it('uses Codex hidden commands and leaves inline edit open after a dropdown handles Escape', async () => {
     const restoreDocument = installMockDocument();
 
     try {
@@ -418,7 +418,14 @@ describe('InlineEditModal - openAndWait', () => {
       expect(constructorCall[3].providerDiscovery).toBeDefined();
       expect(constructorCall[3].getProviderEntries).toBeUndefined();
 
-      widgetRef?.reject();
+      const handleEscape = jest.mocked(document.addEventListener).mock.calls
+        .find(([type]) => type === 'keydown')?.[1] as (event: Partial<KeyboardEvent>) => void;
+      const reject = jest.spyOn(widgetRef, 'reject');
+      const escape = { key: 'Escape', target: constructorCall[1] };
+
+      handleEscape({ ...escape, defaultPrevented: true });
+      expect(reject).not.toHaveBeenCalled();
+      handleEscape({ ...escape, defaultPrevented: false });
       await expect(resultPromise).resolves.toEqual({ decision: 'reject' });
     } finally {
       restoreDocument();

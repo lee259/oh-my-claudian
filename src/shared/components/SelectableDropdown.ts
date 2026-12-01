@@ -103,7 +103,6 @@ export class SelectableDropdown<T> {
     this.root?.render(
       h(view, {
         items: options.items,
-        selectedIndex: this.selectedIndex,
         itemClassName: this.options.itemClassName,
         emptyClassName: this.options.emptyClassName,
         emptyText: options.emptyText,
@@ -125,7 +124,7 @@ export class SelectableDropdown<T> {
     );
 
     this.dropdownEl.addClass('visible');
-    this.updateInputAccessibility();
+    this.updateSelection(false);
   }
 
   private renderLegacy(options: SelectableDropdownRenderOptions<T>): void {
@@ -172,12 +171,14 @@ export class SelectableDropdown<T> {
     }
   }
 
-  updateSelection(): void {
+  updateSelection(scrollSelectedIntoView = true): void {
     this.itemEls.forEach((itemEl, index) => {
       if (this.options.accessibility) itemEl.setAttribute('aria-selected', String(index === this.selectedIndex));
       if (index === this.selectedIndex) {
         itemEl.addClass('selected');
-        if (this.options.scrollSelectedIntoView !== false) itemEl.scrollIntoView({ block: 'nearest' });
+        if (scrollSelectedIntoView && this.options.scrollSelectedIntoView !== false) {
+          itemEl.scrollIntoView({ block: 'nearest' });
+        }
       } else {
         itemEl.removeClass('selected');
       }
