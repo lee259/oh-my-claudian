@@ -37,7 +37,13 @@
   },
   "chat": {
     "slashMenu": {
-      "skill": "Skill",
+      "sessionActions": "Sitzungsaktionen",
+      "agentCommands": "Agentenbefehle",
+      "skills": "Skills",
+      "insertCommand": "Befehl einfügen",
+      "addSkill": "Zum Entwurf",
+      "switchMode": "Modus wechseln",
+      "openHistory": "Verlauf öffnen",
       "navigate": "Navigieren",
       "select": "Auswählen"
     },

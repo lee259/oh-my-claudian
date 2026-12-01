@@ -96,7 +96,7 @@ describe('ClaudeCommandCatalog', () => {
       expect(names).not.toContain('cost');
     });
 
-    it('does not label runtime SDK entries whose kinds are ambiguous', async () => {
+    it('distinguishes an explicit SDK skill from an unclassified entry', async () => {
       const adapter = createMockAdapter({});
       const commands = new SlashCommandStorage(adapter);
       const skills = new SkillStorage(adapter);
@@ -109,7 +109,27 @@ describe('ClaudeCommandCatalog', () => {
 
       const entries = await catalog.listDropdownEntries({ includeBuiltIns: false });
 
-      expect(entries.map(entry => entry.showKind)).toEqual([false, false]);
+      expect(entries.map(entry => [entry.kind, entry.showKind])).toEqual([
+        ['command', false], ['skill', true],
+      ]);
+    });
+
+    it('identifies a reported vault skill by its name and description without adding unreported skills', async () => {
+      const adapter = createMockAdapter({
+        '.claude/skills/deploy/SKILL.md': '---\ndescription: Deploy test build\n---\nDeploy',
+        '.claude/skills/review/SKILL.md': '---\ndescription: Inspect a patch\n---\nReview',
+        '.claude/skills/unreported/SKILL.md': '---\ndescription: Not reported\n---\nUnreported',
+      });
+      const catalog = new ClaudeCommandCatalog(new SlashCommandStorage(adapter), new SkillStorage(adapter));
+      catalog.setCommandSnapshot([
+        { id: 'sdk:deploy', name: 'deploy', description: 'Deploy test build (project)', content: '', source: 'sdk' },
+        { id: 'sdk:review', name: 'review', description: 'Review current changes', content: '', source: 'sdk' },
+      ]);
+
+      await expect(catalog.listDropdownEntries({ includeBuiltIns: false })).resolves.toEqual([
+        expect.objectContaining({ name: 'deploy', kind: 'skill', showKind: true, isEditable: false }),
+        expect.objectContaining({ name: 'review', kind: 'command', showKind: false }),
+      ]);
     });
 
     it('probes SDK on cold start when cache is empty', async () => {

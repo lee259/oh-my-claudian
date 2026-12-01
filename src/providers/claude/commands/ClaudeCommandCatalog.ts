@@ -19,7 +19,7 @@ function slashCommandToEntry(
     id: cmd.id,
     providerId: 'claude',
     kind: skill ? 'skill' : 'command',
-    showKind: !runtimeCommand,
+    showKind: !runtimeCommand || cmd.kind !== undefined,
     name: cmd.name,
     description: cmd.description,
     content: cmd.content,
@@ -101,8 +101,7 @@ export class ClaudeCommandCatalog implements ProviderCommandCatalog, ProviderVau
 
   async listDropdownEntries(context: ProviderCommandListContext): Promise<ProviderCommandEntry[]> {
     context.signal?.throwIfAborted();
-    // SDK commands already include vault commands/skills (the SDK scans
-    // .claude/commands/ and .claude/skills/ internally). No file scan needed.
+    // The SDK remains the authority for which commands and skills are available.
     let commands = context.commandSnapshot;
     if (commands === undefined) {
       const allowCachedCommandSnapshot = context.allowCachedCommandSnapshot !== false;
@@ -121,10 +120,25 @@ export class ClaudeCommandCatalog implements ProviderCommandCatalog, ProviderVau
     const hiddenNativeNames = new Set(commands
       .filter(cmd => cmd.source === 'builtin' && BUILTIN_HIDDEN_COMMANDS.has(cmd.name.toLowerCase()))
       .map(cmd => cmd.name.toLowerCase()));
-    return commands
+    const visibleCommands = commands
       .filter(cmd => !hiddenNativeNames.has(cmd.name.toLowerCase())
-        && (reportsNativeProvenance || cmd.source !== 'sdk' || !BUILTIN_HIDDEN_COMMANDS.has(cmd.name.toLowerCase())))
-      .map(slashCommandToEntry);
+        && (reportsNativeProvenance || cmd.source !== 'sdk' || !BUILTIN_HIDDEN_COMMANDS.has(cmd.name.toLowerCase())));
+    if (!visibleCommands.some(command => command.source === 'sdk' && !command.kind && command.description?.trim())) {
+      return visibleCommands.map(slashCommandToEntry);
+    }
+
+    // Match only SDK-advertised rows. The SDK can append a project-source
+    // suffix to the description of a vault skill.
+    const vaultSkills = new Map((await this.skillStorage.loadAll())
+      .map(skill => [skill.name.toLowerCase(), skill.description?.trim()]));
+    context.signal?.throwIfAborted();
+    return visibleCommands.map(command => {
+      const description = command.description?.trim();
+      const vaultDescription = vaultSkills.get(command.name.toLowerCase());
+      const isVaultSkill = command.source === 'sdk' && !command.kind && description
+        && vaultDescription && (description === vaultDescription || description === `${vaultDescription} (project)`);
+      return slashCommandToEntry(isVaultSkill ? { ...command, kind: 'skill' } : command);
+    });
   }
 
   /** Probe the SDK for commands. Deduplicates concurrent calls. */

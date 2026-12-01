@@ -287,7 +287,7 @@ export class InputController {
       createNewConversation: () => deps.conversationController.createNew(),
       handleNewConversationCommand: deps.handleNewConversationCommand,
       getExternalContextSelector: deps.getExternalContextSelector,
-      showResumeDropdown: () => this.resumeDropdownController.show(),
+      showResumeDropdown: () => this.showResumeDropdown(),
       onForkAll: deps.onForkAll,
       toggleFastMode: deps.toggleFastMode,
       approveRecentDenial: () => deps.getExecutionCoordinator()?.approveRecentDenial() ?? Promise.resolve('empty'),
@@ -2175,6 +2175,10 @@ export class InputController {
 
   handleResumeKeydown(e: KeyboardEvent): boolean {
     return this.resumeDropdownController.handleKeydown(e);
+  }
+
+  showResumeDropdown(): void {
+    this.resumeDropdownController.show();
   }
 
   isResumeDropdownVisible(): boolean {

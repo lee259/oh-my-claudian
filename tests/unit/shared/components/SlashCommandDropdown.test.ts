@@ -149,6 +149,37 @@ describe('SlashCommandDropdown', () => {
     }
   });
 
+  it('dispatches the selected session action without inserting a command or replacing the remaining draft', () => {
+    const run = jest.fn();
+    const canRun = jest.fn().mockReturnValue(true);
+    const instance = new SlashCommandDropdown(containerEl, inputEl, callbacks, {
+      sessionActions: [{ name: 'plan', description: 'Plan next turn', label: 'Switch mode', canRun, run }],
+    });
+    try {
+      inputEl.value = '/pl my draft';
+      inputEl.selectionStart = 3;
+      instance.handleInputChange();
+      expect(getRenderedCommandNames(containerEl)).toEqual(['plan']);
+      expect(containerEl.querySelectorAll('.claudian-slash-group-heading')[0]?.textContent).toBe('Session actions');
+      expect(containerEl.querySelectorAll('.claudian-slash-action')[0]?.textContent).toBe('Switch mode');
+      const event = { key: 'Enter', preventDefault: jest.fn() } as unknown as KeyboardEvent;
+
+      canRun.mockReturnValue(false);
+      instance.handleKeydown(event);
+      expect(inputEl.value).toBe('/pl my draft');
+      expect(run).not.toHaveBeenCalled();
+
+      canRun.mockReturnValue(true);
+      instance.handleInputChange();
+      instance.handleKeydown(event);
+      expect(inputEl.value).toBe('my draft');
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(callbacks.onSelect).not.toHaveBeenCalled();
+    } finally {
+      instance.destroy();
+    }
+  });
+
   it.each([
     ['/clear keep', 3, '/clear keep', 7],
     ['/clear', 3, '/clear ', 7],
@@ -284,7 +315,7 @@ describe('SlashCommandDropdown', () => {
       dropdownWithEntries.destroy();
     });
 
-    it('keeps empty searches alphabetically sorted', async () => {
+    it('orders the empty query by group and sorts names within each group', async () => {
       const dropdownWithEntries = new SlashCommandDropdown(
         containerEl,
         inputEl,
@@ -300,7 +331,7 @@ describe('SlashCommandDropdown', () => {
       dropdownWithEntries.handleInputChange();
       await new Promise(resolve => setTimeout(resolve, 10));
 
-      expect(getRenderedCommandNames(containerEl)).toEqual(['add-dir', 'alpha', 'clear', 'zebra']);
+      expect(getRenderedCommandNames(containerEl)).toEqual(['add-dir', 'clear', 'alpha', 'zebra']);
       dropdownWithEntries.destroy();
     });
   });

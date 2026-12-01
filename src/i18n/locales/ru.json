@@ -37,7 +37,13 @@
   },
   "chat": {
     "slashMenu": {
-      "skill": "Навык",
+      "sessionActions": "Действия сеанса",
+      "agentCommands": "Команды агента",
+      "skills": "Навыки",
+      "insertCommand": "Вставить команду",
+      "addSkill": "В черновик",
+      "switchMode": "Сменить режим",
+      "openHistory": "Открыть историю",
       "navigate": "Перемещение",
       "select": "Выбрать"
     },

@@ -37,7 +37,13 @@
   },
   "chat": {
     "slashMenu": {
-      "skill": "スキル",
+      "sessionActions": "セッション操作",
+      "agentCommands": "エージェントコマンド",
+      "skills": "スキル",
+      "insertCommand": "コマンドを挿入",
+      "addSkill": "下書きに追加",
+      "switchMode": "モードを切り替え",
+      "openHistory": "履歴を開く",
       "navigate": "移動",
       "select": "選択"
     },

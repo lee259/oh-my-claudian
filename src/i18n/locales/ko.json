@@ -37,7 +37,13 @@
   },
   "chat": {
     "slashMenu": {
-      "skill": "스킬",
+      "sessionActions": "세션 작업",
+      "agentCommands": "에이전트 명령",
+      "skills": "스킬",
+      "insertCommand": "명령 입력",
+      "addSkill": "초안에 추가",
+      "switchMode": "모드 전환",
+      "openHistory": "기록 열기",
       "navigate": "이동",
       "select": "선택"
     },
