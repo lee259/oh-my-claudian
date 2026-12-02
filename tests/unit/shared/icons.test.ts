@@ -32,7 +32,7 @@ describe('createProviderIconSvg', () => {
 
   it('renders the Hermes brand image', () => {
     const svg = createProviderIconSvg(HERMES_PROVIDER_ICON, { parent: document.body });
-    expect(svg.querySelector('image')?.getAttribute('href')).toMatch(/^data:image\/jpeg;base64,/u);
+    expect(svg.querySelector('image')?.getAttribute('href')).toMatch(/^data:image\/webp;base64,/u);
   });
 
   it('renders composite provider icons with theme variants', () => {
