@@ -37,6 +37,7 @@
   "license": "MIT",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@modelcontextprotocol/client": "^2.3.1",
     "@testing-library/dom": "^10.4.2",
     "@types/cross-spawn": "6.0.6",
     "@types/jest": "^30.0.0",
@@ -64,7 +65,6 @@
     "@codemirror/state": "^6.5.0",
     "@codemirror/view": "^6.38.6",
     "@lezer/markdown": "1.7.2",
-    "@modelcontextprotocol/client": "^2.3.1",
     "@modelcontextprotocol/sdk": "~1.32.0",
     "cross-spawn": "7.1.0",
     "preact": "^10.29.8",
