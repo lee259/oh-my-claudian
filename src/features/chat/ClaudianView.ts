@@ -40,6 +40,7 @@ import { TabManager } from './tabs/TabManager';
 import type { TabData, TabId } from './tabs/types';
 import { ConversationRenameModal } from './ui/ConversationRenameModal';
 import { HistorySearchView } from './ui/HistorySearchView';
+import { NATIVE_IMAGE_LIGHTBOX_SELECTOR } from './ui/ImagePreviewModal';
 import { recalculateUsageForModel } from './utils/usageInfo';
 import { getZenActivityPreview } from './zen/activityPreview';
 
@@ -1224,6 +1225,8 @@ export class ClaudianView extends ItemView {
     // Returning false consumes Escape before Obsidian uses it for pane navigation.
     this.scope = new Scope(this.app.scope);
     this.scope.register([], 'Escape', (e: KeyboardEvent) => {
+      // Obsidian's keymap runs before the native lightbox's DOM listener.
+      if ((e.target as Element | null)?.closest?.(NATIVE_IMAGE_LIGHTBOX_SELECTOR)) return;
       const activeTab = this.tabManager?.getActiveTab();
       // Composition owns Escape; consuming it keeps Obsidian from refocusing the note.
       if (e.isComposing || activeTab?.dom?.inputEl?.isComposing?.()) return false;
