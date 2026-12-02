@@ -70,7 +70,7 @@
     "preact": "^10.29.8",
     "smol-toml": "^1.9.0",
     "tslib": "^2.8.1",
-    "ws": "^8.22.0",
+    "ws": "^8.23.1",
     "yaml": "^2.9.1",
     "zod": "4.6.6"
   },
@@ -105,13 +105,13 @@
       "qs": "6.16.1",
       "body-parser": "2.4.0",
       "@hono/node-server": "2.1.6",
-      "minimatch": "11.0.3",
+      "minimatch": "11.0.10",
       "glob@>=9 <14.0.6": "14.0.6",
-      "glob@14.0.6>minimatch": "11.0.5",
+      "glob@14.0.6>minimatch": "11.0.8",
       "test-exclude": "8.0.0"
     },
     "patchedDependencies": {
-      "minimatch@11.0.3": "patches/minimatch@11.0.3.patch",
+      "minimatch@11.0.10": "patches/minimatch@11.0.10.patch",
       "picomatch@2.3.2": "patches/picomatch@2.3.2.patch",
       "picomatch@4.0.5": "patches/picomatch@4.0.5.patch"
     }
