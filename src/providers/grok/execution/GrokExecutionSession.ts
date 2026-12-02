@@ -5,6 +5,7 @@ import type {
   ChatRewindPreview,
   ChatRewindResult,
   ModeConfigurableExecutionSession,
+  ProviderBackgroundTask,
   ProviderExecutionEvent,
   ProviderExecutionRequest,
   ProviderExecutionRun,
@@ -77,6 +78,7 @@ import { buildGrokRuntimeEnv } from '../runtime/GrokRuntimeEnvironment';
 import { GrokSessionNotificationMirrorDeduplicator } from '../runtime/GrokSessionNotificationMirrorDeduplicator';
 import { getGrokProviderSettings } from '../settings';
 import { parseGrokProviderState } from '../types';
+import { GrokBackgroundTasks } from './GrokBackgroundTasks';
 import type {
   GrokExecutionNativeConnection,
   GrokExecutionNativeFactory,
@@ -199,6 +201,9 @@ interface ActiveExecution {
 }
 
 interface GrokNativeOwner {
+  readonly backgroundTasks: GrokBackgroundTasks;
+  closed: boolean;
+  closeUnsubscribe: () => void;
   readonly generation: number;
   initialized: boolean;
   loadedSessionConfigurationKey: string | null;
@@ -244,6 +249,7 @@ RewindableExecutionSession {
   private nativeAlwaysApproveOverride = false;
   private selectedPermissionMode = 'normal';
   private revision = 0;
+  private sessionEventSequence = 0;
   private snapshot: ProviderSessionSnapshot;
 
   constructor(
@@ -330,6 +336,26 @@ RewindableExecutionSession {
   cancel(): void {
     const run = this.active?.run;
     if (run) void this.cancelRun(run, 'cancelled');
+  }
+
+  getBackgroundTasks(): readonly ProviderBackgroundTask[] {
+    return this.disposed ? [] : this.nativeOwner?.backgroundTasks.list() ?? [];
+  }
+
+  blocksIdleRelease(): boolean {
+    return !this.disposed && (this.nativeOwner?.backgroundTasks.hasTasks ?? false);
+  }
+
+  async stopBackgroundTask(id: string): Promise<boolean> {
+    const owner = this.nativeOwner;
+    const sessionId = owner?.loadedSessionId;
+    if (this.disposed || !owner || owner.closed || !sessionId || sessionId !== this.providerSessionId) return false;
+    return owner.backgroundTasks.stop(id, task => {
+      const result = task.kind === 'subagent'
+        ? owner.native.cancelSubagent?.(sessionId, task.nativeId)
+        : owner.native.killTask?.(sessionId, task.nativeId);
+      return result ?? Promise.resolve(false);
+    });
   }
 
   getSnapshot(): ProviderSessionSnapshot {
@@ -532,6 +558,7 @@ RewindableExecutionSession {
     if (
       !this.nativeStartupFlight
       && currentOwner?.initialized
+      && !currentOwner.closed
       && currentOwner.native.isAlive?.() !== false
     ) return currentOwner.native;
     let startupFlight = this.nativeStartupFlight;
@@ -599,6 +626,9 @@ RewindableExecutionSession {
       version: this.plugin.manifest?.version ?? '0.0.0',
     });
     const owner: GrokNativeOwner = {
+      backgroundTasks: new GrokBackgroundTasks(() => this.emitBackgroundTasksChanged()),
+      closed: false,
+      closeUnsubscribe: () => {},
       generation,
       initialized: false,
       loadedSessionConfigurationKey: null,
@@ -615,8 +645,17 @@ RewindableExecutionSession {
     try {
       this.mirrorDeduplicator.reset();
       owner.notificationUnsubscribe = native.onNotification((notification, source) => {
-        if (this.isCurrentNativeOwner(owner)) this.handleNotification(notification, source);
+        if (!this.isCurrentNativeOwner(owner) || owner.closed) return;
+        if (notification.sessionId === this.providerSessionId) {
+          owner.backgroundTasks.observe(notification.update, notification.sessionId, owner.loadedSessionId === notification.sessionId);
+        }
+        this.handleNotification(notification, source);
       });
+      owner.closeUnsubscribe = native.onClose?.(() => {
+        if (!this.isCurrentNativeOwner(owner)) return;
+        owner.closed = true;
+        owner.backgroundTasks.dispose();
+      }) ?? (() => {});
       owner.interjectionUnsubscribe = native.onInterjection?.(notification => {
         if (this.isCurrentNativeOwner(owner)) this.handleInterjection(notification);
       }) ?? (() => {});
@@ -1120,7 +1159,9 @@ RewindableExecutionSession {
   private shutdownNativeOwner(owner: GrokNativeOwner): Promise<void> {
     if (this.nativeOwner === owner) {
       this.nativeOwner = null;
+      owner.backgroundTasks.dispose();
       try {
+        owner.closeUnsubscribe();
         owner.notificationUnsubscribe();
       } catch {
         // Listener cleanup cannot prevent process shutdown.
@@ -1353,19 +1394,25 @@ RewindableExecutionSession {
     const event: ProviderSessionEvent = {
       scope: {
         kind: 'session',
-        sequence: this.snapshot.revision,
+        sequence: ++this.sessionEventSequence,
         sessionInstanceId: this.sessionInstanceId,
       },
       snapshot: this.snapshot,
       type: 'session_state_changed',
     };
-    for (const listener of this.listeners) {
-      try {
-        listener(event);
-      } catch {
-        // Session listeners cannot interfere with native Grok lifecycle.
-      }
-    }
+    this.emitSessionEvent(event);
+  }
+
+  private emitBackgroundTasksChanged(): void {
+    if (this.disposed) return;
+    this.emitSessionEvent({
+      scope: {
+        kind: 'session',
+        sequence: ++this.sessionEventSequence,
+        sessionInstanceId: this.sessionInstanceId,
+      },
+      type: 'background_tasks_changed',
+    });
   }
 
   /** Grok's extension only reports always-approve changes; restore the chosen mode when it turns off. */
@@ -1387,12 +1434,16 @@ RewindableExecutionSession {
       mode,
       scope: {
         kind: 'session',
-        sequence: this.revision,
+        sequence: ++this.sessionEventSequence,
         sessionInstanceId: this.sessionInstanceId,
       },
       snapshot: this.snapshot,
       type: 'mode_changed',
     };
+    this.emitSessionEvent(event);
+  }
+
+  private emitSessionEvent(event: ProviderSessionEvent): void {
     for (const listener of this.listeners) {
       try {
         listener(event);

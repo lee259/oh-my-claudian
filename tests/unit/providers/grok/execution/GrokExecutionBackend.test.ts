@@ -348,9 +348,10 @@ class FakeNativeConnection implements GrokExecutionNativeConnection {
     update: Record<string, unknown>,
     source: 'extension' | 'standard' = 'standard',
     metadata?: Record<string, unknown>,
+    sessionId = 'session-existing',
   ): void {
     this.notification?.({
-      sessionId: 'session-existing',
+      sessionId,
       update,
       ...(metadata ? { _meta: metadata } : {}),
     } as unknown as AcpSessionNotification, source);
@@ -384,6 +385,102 @@ describe('GrokExecutionBackend', () => {
         sessionId ? `/trusted/grok/sessions/${sessionId}` : null
       ),
     );
+  });
+
+  it('lists only current live Grok work and stops a selected task by its native kind and key', async () => {
+    const native = new FakeNativeConnection();
+    const taskStop = createDeferred<boolean>();
+    const killTask = jest.fn(() => taskStop.promise);
+    const cancelSubagent = jest.fn(async () => true);
+    Object.assign(native, { killTask, cancelSubagent });
+    const session = new GrokExecutionBackend({ settings: {} } as ProviderHost, {
+      nativeFactory: { create: () => native },
+    }).createSession(sessionConfig);
+    const changed = jest.fn();
+    session.onEvent(changed);
+    const spawn = (id: string, parent = 'session-existing', attempt = 'a1') => ({
+      sessionUpdate: 'subagent_spawned', subagent_id: id, parent_session_id: parent,
+      attempt_id: attempt, subagent_type: 'general-purpose', description: id,
+    });
+    native.loadImplementation = async request => {
+      native.emit(spawn('replayed'), 'extension');
+      return { sessionId: request.sessionId };
+    };
+    await collect(session.execute(executionRequest()).events);
+    const shell = { task_id: 'shared-id', command: 'sleep 30', status: 'running', kind: 'bash' };
+    const monitor = { task_id: 'monitor-id', description: 'Watch output', status: 'running', kind: 'monitor' };
+    const publishTasks = (...tasks: object[]) => native.emit({ sessionUpdate: 'background_tasks', tasks }, 'extension');
+    publishTasks(shell, monitor, { ...shell, task_id: 'finished', status: 'failed' });
+    native.emit(spawn('shared-id'), 'extension');
+    native.emit(spawn('wrong-parent', 'another-session'), 'extension');
+    native.emit({ sessionUpdate: 'background_tasks', tasks: [
+      { ...shell, task_id: 'foreign-shell', description: 'Foreign shell' },
+    ] }, 'extension', undefined, 'another-session');
+    native.emit({ sessionUpdate: 'subagent_finished', subagent_id: 'shared-id', attempt_id: 'old' }, 'extension');
+
+    const tasks = session.getBackgroundTasks?.();
+    expect(tasks?.map(task => task.description)).toEqual(['sleep 30', 'Watch output', 'shared-id']);
+    const [shellRow, monitorRow, agentRow] = tasks!;
+    expect(shellRow.id).not.toBe(agentRow.id);
+    expect(session.blocksIdleRelease?.()).toBe(true);
+    expect(session.getStatus()).toBe('idle');
+    expect(changed).toHaveBeenCalledWith(expect.objectContaining({ type: 'background_tasks_changed' }));
+    expect(await session.stopBackgroundTask?.(JSON.stringify(['subagent', 'wrong-parent', 'a1']))).toBe(false);
+    expect(await session.stopBackgroundTask?.(JSON.stringify(['task', 'foreign-shell']))).toBe(false);
+    expect(cancelSubagent).not.toHaveBeenCalled();
+
+    const stopping = session.stopBackgroundTask?.(shellRow.id);
+    expect(session.getBackgroundTasks?.()[0]).toMatchObject({ stopping: true });
+    expect(await session.stopBackgroundTask?.(shellRow.id)).toBe(false);
+    expect(killTask).toHaveBeenCalledTimes(1);
+    expect(killTask).toHaveBeenCalledWith('session-existing', 'shared-id');
+    publishTasks(monitor);
+    taskStop.resolve(true);
+    expect(await stopping).toBe(true);
+    expect(session.getBackgroundTasks?.().map(task => task.id)).toEqual([monitorRow.id, agentRow.id]);
+
+    expect(await session.stopBackgroundTask?.(agentRow.id)).toBe(true);
+    expect(cancelSubagent).toHaveBeenCalledWith('session-existing', 'shared-id');
+    expect(native.cancelCalls).toBe(0);
+    native.emit({ sessionUpdate: 'subagent_finished', subagent_id: 'shared-id', attempt_id: 'a1' }, 'extension');
+    expect(session.getBackgroundTasks?.().map(task => task.id)).toEqual([monitorRow.id]);
+    publishTasks();
+    expect(session.blocksIdleRelease?.()).toBe(false);
+    await session.dispose();
+    native.emitRetained({ sessionUpdate: 'background_tasks', tasks: [shell] }, 'extension');
+    expect(session.getBackgroundTasks?.()).toEqual([]);
+  });
+
+  it('re-enables a Grok task after native refusal or failure and clears work when its process closes', async () => {
+    const native = new FakeNativeConnection();
+    const killTask = jest.fn()
+      .mockResolvedValueOnce(false)
+      .mockRejectedValueOnce(new Error('Native Stop failed'));
+    const connectionClosures = new Set<() => void>();
+    Object.assign(native, {
+      killTask,
+      onClose(listener: () => void) {
+        connectionClosures.add(listener);
+        return () => connectionClosures.delete(listener);
+      },
+    });
+    const session = new GrokExecutionBackend({ settings: {} } as ProviderHost, {
+      nativeFactory: { create: () => native },
+    }).createSession(sessionConfig);
+    await collect(session.execute(executionRequest()).events);
+    native.emit({ sessionUpdate: 'background_tasks', tasks: [
+      { task_id: 'shell', command: 'sleep 30', status: 'running', kind: 'bash' },
+    ] }, 'extension');
+    const row = session.getBackgroundTasks?.()[0];
+    expect(row).toBeDefined();
+    expect(await session.stopBackgroundTask?.(row!.id)).toBe(false);
+    expect(session.getBackgroundTasks?.()[0].stopping).toBeUndefined();
+    await expect(session.stopBackgroundTask?.(row!.id)).rejects.toThrow('Native Stop failed');
+    expect(session.getBackgroundTasks?.()[0].stopping).toBeUndefined();
+    for (const close of connectionClosures) close();
+    expect(session.getBackgroundTasks?.()).toEqual([]);
+    expect(session.blocksIdleRelease?.()).toBe(false);
+    await session.dispose();
   });
 
   it('loads the fixed native session, configures model/mode, and streams correlated ACP output', async () => {

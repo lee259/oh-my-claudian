@@ -1,5 +1,5 @@
 import type { AcpJsonRpcTransport } from '@/providers/acp';
-import { requestGrokRewind } from '@/providers/grok/runtime/GrokExtensionRequests';
+import { requestGrokCancelSubagent, requestGrokKillTask, requestGrokRewind } from '@/providers/grok/runtime/GrokExtensionRequests';
 
 describe('GrokExtensionRequests rewind', () => {
   it('preserves dry-run conflicts even though native preview success is false', async () => {
@@ -80,5 +80,22 @@ describe('GrokExtensionRequests rewind', () => {
       expect.any(Object),
       { timeoutMs: 0 },
     );
+  });
+});
+
+describe('GrokExtensionRequests background work', () => {
+  it('uses the session and task IDs and reads the nested stop outcome', async () => {
+    const request = jest.fn()
+      .mockResolvedValueOnce({ result: { taskId: 'shell', outcome: 'killed' } })
+      .mockResolvedValueOnce({ result: { taskId: 'shell', outcome: 'not_found' } })
+      .mockResolvedValueOnce({ result: { subagentId: 'child', cancelled: true } })
+      .mockResolvedValueOnce({ result: { subagentId: 'wrong-child', cancelled: true } });
+    const transport = { request } as unknown as AcpJsonRpcTransport;
+    await expect(requestGrokKillTask(transport, 'owner', 'shell')).resolves.toBe(true);
+    await expect(requestGrokKillTask(transport, 'owner', 'shell')).resolves.toBe(false);
+    await expect(requestGrokCancelSubagent(transport, 'owner', 'child')).resolves.toBe(true);
+    await expect(requestGrokCancelSubagent(transport, 'owner', 'child')).rejects.toThrow('malformed');
+    expect(request).toHaveBeenNthCalledWith(1, '_x.ai/task/kill', { sessionId: 'owner', taskId: 'shell' }, expect.anything());
+    expect(request).toHaveBeenNthCalledWith(3, '_x.ai/subagent/cancel', { sessionId: 'owner', subagentId: 'child' }, expect.anything());
   });
 });
