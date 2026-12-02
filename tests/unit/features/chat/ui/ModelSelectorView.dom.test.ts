@@ -84,8 +84,9 @@ describe('ModelSelectorView browsing', () => {
     expect(options().map(option => option.textContent)).toEqual(['Model 8']);
   });
 
-  it('opens on the selected provider and only browses when a provider is clicked', async () => {
-    expect(options().map(option => option.textContent)).toEqual(['Opus', 'Sonnet']);
+  it('opens on all enabled models and only browses when a provider is clicked', async () => {
+    expect(container.querySelector('[data-provider-filter="all"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(options().map(option => option.textContent)).toEqual(['GPT Sol', 'Opus', 'Sonnet']);
     await click('[data-provider-filter="codex"]');
     expect(options().map(option => option.textContent)).toEqual(['GPT Sol']);
     expect(props.onModelChange).not.toHaveBeenCalled();
@@ -94,9 +95,9 @@ describe('ModelSelectorView browsing', () => {
     expect(props.onModelChange).toHaveBeenCalledWith(props.models[2]);
   });
 
-  it('places a stepped reasoning slider in the selected model pane and hides it during unrelated browsing', async () => {
+  it('includes the reasoning slider in the model scroller and hides it during unrelated browsing', async () => {
     const footer = container.querySelector('.claudian-model-menu-footer');
-    expect(container.querySelector('.claudian-model-browser-main')?.contains(footer)).toBe(true);
+    expect(container.querySelector('.claudian-model-options')?.contains(footer)).toBe(true);
     expect(footer?.textContent).toContain('Sonnet');
     const slider = container.querySelector<HTMLInputElement>('input[type="range"]')!;
     expect(slider).not.toBeNull();
@@ -263,18 +264,18 @@ describe('ModelSelectorView browsing', () => {
     await act(() => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })); });
     expect(document.activeElement).toBe(options()[0]);
     await act(() => { options()[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true })); });
-    expect(document.activeElement).toBe(options()[1]);
-    await act(() => { options()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
+    expect(document.activeElement).toBe(options()[2]);
+    await act(() => { options()[2].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
     expect(container.querySelector('.claudian-model-dropdown')?.hasAttribute('hidden')).toBe(true);
     expect(document.activeElement).toBe(container.querySelector('.claudian-model-btn'));
   });
 
-  it('resets browsing and query when reopened', async () => {
+  it('shows all models again and clears the query when reopened', async () => {
     await click('[data-provider-filter="codex"]');
     await search('nothing');
     await click('.claudian-model-btn');
     await click('.claudian-model-btn');
-    expect(options().map(option => option.textContent)).toEqual(['Opus', 'Sonnet']);
+    expect(options().map(option => option.textContent)).toEqual(['GPT Sol', 'Opus', 'Sonnet']);
     expect(container.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('');
   });
 

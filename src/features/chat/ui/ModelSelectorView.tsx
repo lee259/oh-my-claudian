@@ -77,10 +77,10 @@ export function ModelSelectorView({
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
-  const providerListRef = useRef<HTMLDivElement>(null);
+  const optionsRef = useRef<HTMLDivElement>(null);
   const openFromKeyboardRef = useRef(false);
   const [open, setOpen] = useState(false);
-  const [filter, setFilter] = useState<string>(currentProviderId);
+  const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
   const [reasoningPreviewIndex, setReasoningPreviewIndex] = useState<number | null>(null);
   const reasoningInteractionRef = useRef(0);
@@ -104,7 +104,7 @@ export function ModelSelectorView({
   const selectedModelIndex = visibleModels.findIndex(model => model.value === currentModel
     && (model.providerId ?? currentProviderId) === currentProviderId);
   const resetBrowsing = (): void => {
-    setFilter(currentProviderId || 'all');
+    setFilter('all');
     setQuery('');
   };
   const committedReasoningIndex = Math.max(0, reasoningOptions.findIndex(option => option.value === reasoningValue));
@@ -127,20 +127,14 @@ export function ModelSelectorView({
   }, [currentModel, currentProviderId]);
 
   useEffect(() => {
+    if (open && optionsRef.current) optionsRef.current.scrollTop = 0;
+  }, [open, activeFilter, normalizedQuery]);
+
+  useEffect(() => {
     if (!open) return;
     const root = rootRef.current;
     if (!root) return;
     const ownerDocument = root.ownerDocument;
-    const providerList = providerListRef.current;
-    const activeProvider = providerList?.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
-    if (providerList && activeProvider) {
-      const listBounds = providerList.getBoundingClientRect();
-      const activeBounds = activeProvider.getBoundingClientRect();
-      if (listBounds.height > 0 && activeBounds.height > 0) {
-        if (activeBounds.bottom > listBounds.bottom) providerList.scrollTop += activeBounds.bottom - listBounds.bottom;
-        else if (activeBounds.top < listBounds.top) providerList.scrollTop -= listBounds.top - activeBounds.top;
-      }
-    }
     if (openFromKeyboardRef.current) {
       const selectedOption = root?.querySelector<HTMLButtonElement>('.claudian-model-option[aria-pressed="true"]');
       (selectedOption ?? root?.querySelector<HTMLButtonElement>('.claudian-model-option'))?.focus();
@@ -314,7 +308,7 @@ export function ModelSelectorView({
             {renderFilter('favorites', t('chat.modelPicker.favorites'), undefined, 'star')}
             {renderFilter('all', t('chat.modelPicker.all'))}
             <div className="claudian-model-provider-divider" />
-            <div className="claudian-model-provider-list" ref={providerListRef}>
+            <div className="claudian-model-provider-list">
               {providers.map(provider => renderFilter(provider.id, provider.label || t('chat.modelPicker.currentProvider'), provider.icon))}
             </div>
           </nav>
@@ -349,7 +343,7 @@ export function ModelSelectorView({
                 </button>
               )}
             </div>
-            <div className="claudian-model-options">
+            <div className="claudian-model-options" ref={optionsRef}>
               {visibleModels.length > 0
                 ? <div aria-label={t('chat.modelPicker.model')} className="claudian-model-list" role="list">{visibleModels.map(renderModelOption)}</div>
                 : <div className="claudian-model-empty" role="status">{
@@ -359,129 +353,129 @@ export function ModelSelectorView({
                       ? t('chat.modelPicker.noMatches')
                       : t('chat.modelPicker.noFavorites')
                 }</div>}
-            </div>
-            {selectedModelIndex !== -1 && (reasoningHasChoice || serviceTier) && (
-              <section aria-label={t('chat.modelPicker.currentSettings')} className="claudian-model-menu-footer">
-                <div className="claudian-model-settings-heading">
-                  <span className="claudian-model-settings-name" title={displayModelLabel}>{displayModelLabel}</span>
-                  {serviceTier && standardTier && (
-                    serviceTierOptions.length === 2 && serviceTierOptions[1]?.value === serviceTier.fastValue
-                      ? (
-                        <button
-                          aria-checked={isFastModeActive}
-                          aria-label={t('chat.modelPicker.fastMode')}
-                          className={`claudian-model-service-tier${isFastModeActive ? ' active' : ''}`}
-                          role="switch"
-                          title={[
-                            `${t('chat.modelPicker.fastMode')}: ${selectedTier?.label ?? standardTier.label}`,
-                            serviceTierOptions[1]?.description,
-                          ].filter(Boolean).join('\n')}
-                          type="button"
-                          onClick={() => onServiceTierChange(
-                            isFastModeActive ? standardTier.value : serviceTier.fastValue!,
-                          )}
-                        >
-                          <ObsidianIcon className="claudian-model-service-tier-icon" icon="zap" />
-                          <span>{t('chat.modelPicker.fast')}</span>
-                          <span aria-hidden="true" className="claudian-toggle-switch" />
-                        </button>
-                      )
-                      : (
-                        <div
-                          aria-label={t('chat.modelPicker.speed')}
-                          aria-orientation="horizontal"
-                          className="claudian-model-service-tiers"
-                          role="listbox"
-                        >
-                          {serviceTierOptions.map((option, index) => (
-                            <button
-                              aria-label={option.label}
-                              aria-selected={option.value === serviceTier.selectedValue}
-                              className={`claudian-model-service-tier-option${option.value === serviceTier.selectedValue ? ' selected' : ''}`}
-                              key={option.value}
-                              role="option"
-                              title={[option.label, option.description].filter(Boolean).join('\n')}
-                              type="button"
-                              onClick={() => onServiceTierChange(option.value)}
-                            >
-                              <span aria-hidden="true" className="claudian-model-service-tier-glyph">
-                                {index === 0
-                                  ? <ObsidianIcon icon="zap-off" />
-                                  : Array.from({ length: index }, (_, zapIndex) => (
-                                    <ObsidianIcon icon="zap" key={`${option.value}:${zapIndex}`} />
-                                  ))}
-                              </span>
-                              <span className="claudian-model-service-tier-label">{option.label}</span>
-                            </button>
-                          ))}
+              {selectedModelIndex !== -1 && (reasoningHasChoice || serviceTier) && (
+                <section aria-label={t('chat.modelPicker.currentSettings')} className="claudian-model-menu-footer">
+                  <div className="claudian-model-settings-heading">
+                    <span className="claudian-model-settings-name" title={displayModelLabel}>{displayModelLabel}</span>
+                    {serviceTier && standardTier && (
+                      serviceTierOptions.length === 2 && serviceTierOptions[1]?.value === serviceTier.fastValue
+                        ? (
+                          <button
+                            aria-checked={isFastModeActive}
+                            aria-label={t('chat.modelPicker.fastMode')}
+                            className={`claudian-model-service-tier${isFastModeActive ? ' active' : ''}`}
+                            role="switch"
+                            title={[
+                              `${t('chat.modelPicker.fastMode')}: ${selectedTier?.label ?? standardTier.label}`,
+                              serviceTierOptions[1]?.description,
+                            ].filter(Boolean).join('\n')}
+                            type="button"
+                            onClick={() => onServiceTierChange(
+                              isFastModeActive ? standardTier.value : serviceTier.fastValue!,
+                            )}
+                          >
+                            <ObsidianIcon className="claudian-model-service-tier-icon" icon="zap" />
+                            <span>{t('chat.modelPicker.fast')}</span>
+                            <span aria-hidden="true" className="claudian-toggle-switch" />
+                          </button>
+                        )
+                        : (
+                          <div
+                            aria-label={t('chat.modelPicker.speed')}
+                            aria-orientation="horizontal"
+                            className="claudian-model-service-tiers"
+                            role="listbox"
+                          >
+                            {serviceTierOptions.map((option, index) => (
+                              <button
+                                aria-label={option.label}
+                                aria-selected={option.value === serviceTier.selectedValue}
+                                className={`claudian-model-service-tier-option${option.value === serviceTier.selectedValue ? ' selected' : ''}`}
+                                key={option.value}
+                                role="option"
+                                title={[option.label, option.description].filter(Boolean).join('\n')}
+                                type="button"
+                                onClick={() => onServiceTierChange(option.value)}
+                              >
+                                <span aria-hidden="true" className="claudian-model-service-tier-glyph">
+                                  {index === 0
+                                    ? <ObsidianIcon icon="zap-off" />
+                                    : Array.from({ length: index }, (_, zapIndex) => (
+                                      <ObsidianIcon icon="zap" key={`${option.value}:${zapIndex}`} />
+                                    ))}
+                                </span>
+                                <span className="claudian-model-service-tier-label">{option.label}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )
+                    )}
+                  </div>
+                  <div className="claudian-model-settings-controls">
+                    {reasoningHasChoice && (
+                      <section aria-label={reasoningLabel} className="claudian-thinking-selector">
+                        <div className="claudian-model-slider-heading">
+                          <span className="claudian-model-slider-label">{reasoningLabel}</span>
+                          <span className="claudian-model-slider-value">{displayReasoning}</span>
                         </div>
-                      )
-                  )}
-                </div>
-                <div className="claudian-model-settings-controls">
-                  {reasoningHasChoice && (
-                    <section aria-label={reasoningLabel} className="claudian-thinking-selector">
-                      <div className="claudian-model-slider-heading">
-                        <span className="claudian-model-slider-label">{reasoningLabel}</span>
-                        <span className="claudian-model-slider-value">{displayReasoning}</span>
-                      </div>
-                      <div className="claudian-model-slider-endpoints" aria-hidden="true">
-                        <span>{t('chat.modelPicker.faster')}</span>
-                        <span>{t('chat.modelPicker.smarter')}</span>
-                      </div>
-                      <div className="claudian-model-slider">
-                        <div aria-hidden="true" className="claudian-model-slider-track">
+                        <div className="claudian-model-slider-endpoints" aria-hidden="true">
+                          <span>{t('chat.modelPicker.faster')}</span>
+                          <span>{t('chat.modelPicker.smarter')}</span>
+                        </div>
+                        <div className="claudian-model-slider">
+                          <div aria-hidden="true" className="claudian-model-slider-track">
+                            <span
+                              className="claudian-model-slider-fill"
+                              style={{ width: `calc(${sliderProgress * 100}% + ${(0.5 - sliderProgress) * 28}px)` }}
+                            />
+                          </div>
+                          <div aria-hidden="true" className="claudian-model-slider-stops">
+                            {reasoningOptions.map((option, index) => (
+                              <span
+                                className={`claudian-model-slider-tick${index <= selectedIndex ? ' is-filled' : ''}${option.value === reasoningDefaultValue ? ' is-recommended' : ''}`}
+                                key={option.value}
+                              />
+                            ))}
+                          </div>
                           <span
-                            className="claudian-model-slider-fill"
-                            style={{ width: `calc(${sliderProgress * 100}% + ${(0.5 - sliderProgress) * 28}px)` }}
+                            aria-hidden="true"
+                            className="claudian-model-slider-thumb"
+                            style={{ insetInlineStart: `calc(${sliderProgress * 100}% - ${sliderProgress * 28}px)` }}
+                          />
+                          <input
+                            aria-label={reasoningLabel}
+                            aria-description={selectedReasoning?.description}
+                            aria-valuetext={displayReasoning}
+                            className="claudian-model-slider-input"
+                            max={String(reasoningOptions.length - 1)}
+                            min="0"
+                            step="1"
+                            type="range"
+                            value={String(selectedIndex)}
+                            onInput={updateReasoningPreview}
+                            onChange={(event) => {
+                              const index = Number(event.currentTarget.value);
+                              const option = reasoningOptions[index];
+                              if (!option) return;
+                              const interaction = ++reasoningInteractionRef.current;
+                              setReasoningPreviewIndex(index);
+                              void (async () => {
+                                try {
+                                  await onReasoningChange(option.value);
+                                } finally {
+                                  if (reasoningInteractionRef.current === interaction) setReasoningPreviewIndex(null);
+                                }
+                              })();
+                            }}
                           />
                         </div>
-                        <div aria-hidden="true" className="claudian-model-slider-stops">
-                          {reasoningOptions.map((option, index) => (
-                            <span
-                              className={`claudian-model-slider-tick${index <= selectedIndex ? ' is-filled' : ''}${option.value === reasoningDefaultValue ? ' is-recommended' : ''}`}
-                              key={option.value}
-                            />
-                          ))}
-                        </div>
-                        <span
-                          aria-hidden="true"
-                          className="claudian-model-slider-thumb"
-                          style={{ insetInlineStart: `calc(${sliderProgress * 100}% - ${sliderProgress * 28}px)` }}
-                        />
-                        <input
-                          aria-label={reasoningLabel}
-                          aria-description={selectedReasoning?.description}
-                          aria-valuetext={displayReasoning}
-                          className="claudian-model-slider-input"
-                          max={String(reasoningOptions.length - 1)}
-                          min="0"
-                          step="1"
-                          type="range"
-                          value={String(selectedIndex)}
-                          onInput={updateReasoningPreview}
-                          onChange={(event) => {
-                            const index = Number(event.currentTarget.value);
-                            const option = reasoningOptions[index];
-                            if (!option) return;
-                            const interaction = ++reasoningInteractionRef.current;
-                            setReasoningPreviewIndex(index);
-                            void (async () => {
-                              try {
-                                await onReasoningChange(option.value);
-                              } finally {
-                                if (reasoningInteractionRef.current === interaction) setReasoningPreviewIndex(null);
-                              }
-                            })();
-                          }}
-                        />
-                      </div>
-                    </section>
-                  )}
+                      </section>
+                    )}
 
-                </div>
-              </section>
-            )}
+                  </div>
+                </section>
+              )}
+            </div>
           </div>
         </div>
       </div>
