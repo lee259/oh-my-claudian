@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  type ProviderBackgroundTask,
   type ProviderBackgroundTurnCompletedEvent,
   type ProviderBackgroundTurnStartedEvent,
   type ProviderExecutionEvent,
@@ -265,6 +266,25 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
     void this.disposeKernel();
   }
 
+  getBackgroundTasks(): readonly ProviderBackgroundTask[] {
+    return this.disposed ? [] : this.kernel?.getBackgroundTasks?.() ?? [];
+  }
+
+  async stopBackgroundTask(id: string): Promise<boolean> {
+    const kernel = this.kernel;
+    if (this.disposed || !kernel?.stopBackgroundTask) return false;
+    try {
+      return await kernel.stopBackgroundTask(id) && !this.disposed && this.kernel === kernel;
+    } catch (error) {
+      if (this.disposed || this.kernel !== kernel) return false;
+      throw error;
+    }
+  }
+
+  blocksIdleRelease(): boolean {
+    return this.kernel?.blocksIdleRelease?.() ?? false;
+  }
+
   getSnapshot(): ProviderSessionSnapshot {
     return this.snapshot;
   }
@@ -395,6 +415,10 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
             const key = randomUUID();
             const turn = this.openBackgroundScope(key);
             return { turnId: turn.id, close: () => this.closeBackgroundScope(key, 'completed') };
+          },
+          onBackgroundTasksChanged: () => {
+            if (kernelGeneration !== this.kernelGeneration || this.disposed) return;
+            this.emitBackgroundTasksChanged();
           },
           onNativeTaskStarted: (sessionId, originatingTurnId) => {
             if (kernelGeneration !== this.kernelGeneration || this.disposed) return;
@@ -910,10 +934,12 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
       this.backgroundTurn = null;
     }
     const kernel = this.kernel;
+    const hadTasks = this.getBackgroundTasks().length > 0;
     this.kernel = null;
     this.nativeInfo = null;
     this.kernelConfigurationKey = null;
     this.kernelGeneration += 1;
+    if (hadTasks) this.emitBackgroundTasksChanged();
     if (!kernel) return;
 
     const pending = (async () => {
@@ -963,6 +989,17 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
       },
       snapshot: this.snapshot,
       type: 'session_state_changed',
+    });
+  }
+
+  private emitBackgroundTasksChanged(): void {
+    this.emitSessionEvent({
+      scope: {
+        kind: 'session',
+        sequence: ++this.sessionEventSequence,
+        sessionInstanceId: this.sessionInstanceId,
+      },
+      type: 'background_tasks_changed',
     });
   }
 

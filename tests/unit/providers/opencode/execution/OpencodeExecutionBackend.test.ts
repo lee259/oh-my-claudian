@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createProviderExecutionContractCases } from '@test/helpers/providerExecutionContractRunner';
 
 import type {
+  ProviderBackgroundTask,
   ProviderExecutionEvent,
   ProviderExecutionRequest,
   ProviderInteractionPort,
@@ -69,13 +70,13 @@ jest.mock('@/providers/opencode/runtime/OpencodeVersion', () => ({
 
 import type { AcpSessionUpdate } from '@/providers/acp';
 import type { OpencodeCommandCatalog } from '@/providers/opencode/commands/OpencodeCommandCatalog';
-import {
-  type OpencodeAcpSessionKernel,
-  type OpencodeAcpSessionKernelOptions,
-  type OpencodeNativeSessionInfo,
-  OpencodeSessionMissingError,
-} from '@/providers/opencode/execution/OpencodeAcpSessionKernel';
 import { OpencodeExecutionBackend } from '@/providers/opencode/execution/OpencodeExecutionBackend';
+import {
+  type OpencodeNativeSessionInfo,
+  type OpencodeSessionKernel,
+  type OpencodeSessionKernelOptions,
+  OpencodeSessionMissingError,
+} from '@/providers/opencode/execution/OpencodeSessionContract';
 
 interface Deferred<T> {
   readonly promise: Promise<T>;
@@ -90,7 +91,7 @@ function createDeferred<T>(): Deferred<T> {
   return { promise, resolve };
 }
 
-class FakeKernel implements OpencodeAcpSessionKernel {
+class FakeKernel implements OpencodeSessionKernel {
   readonly connectCalls: unknown[] = [];
   readonly openedResumeIds: Array<string | undefined> = [];
   readonly configCalls: Array<Record<string, unknown>> = [];
@@ -101,7 +102,7 @@ class FakeKernel implements OpencodeAcpSessionKernel {
   openSessionError: unknown = null;
   onOpenSession: (() => void) | null = null;
   onSetConfigOption: (() => void) | null = null;
-  promptResult: Awaited<ReturnType<OpencodeAcpSessionKernel['prompt']>> = {
+  promptResult: Awaited<ReturnType<OpencodeSessionKernel['prompt']>> = {
     userMessageId: 'native-user',
   };
   private resolvePrompt: ((value: typeof this.promptResult) => void) | null = null;
@@ -144,7 +145,7 @@ class FakeKernel implements OpencodeAcpSessionKernel {
     },
   };
 
-  constructor(readonly options: OpencodeAcpSessionKernelOptions) {}
+  constructor(readonly options: OpencodeSessionKernelOptions) {}
 
   async connect(options: unknown): Promise<void> {
     this.connectCalls.push(options);
@@ -339,6 +340,45 @@ describe('OpencodeExecutionBackend', () => {
       launchKey: 'launch-key',
       systemPromptPath: '/vault/.claudian/opencode/system.md',
     });
+  });
+
+  it('forwards live v2 tasks and changes from the current kernel without marking the session busy', async () => {
+    const tasks: ProviderBackgroundTask[] = [{ id: 'native-shell', description: 'sleep 45' }];
+    const stop = jest.fn().mockResolvedValue(true);
+    const { session, kernels } = createHarness(createConfig(), kernel => {
+      kernel.sessionInfo = { ...kernel.sessionInfo, nativeVersion: 2 };
+      Object.assign(kernel, {
+        getBackgroundTasks: () => tasks,
+        stopBackgroundTask: stop,
+        blocksIdleRelease: () => tasks.length > 0,
+      });
+    });
+    const listener = jest.fn();
+    session.onEvent(listener);
+    const completion = collect(session.execute(createRequest()).events);
+    await waitForCondition(() => kernels.length > 0);
+    const [kernel] = kernels;
+    await waitForPrompt(kernel);
+    kernel.completePrompt();
+    await completion;
+
+    kernel.options.onBackgroundTasksChanged?.();
+    expect(listener).toHaveBeenCalledWith({
+      type: 'background_tasks_changed',
+      scope: expect.objectContaining({ kind: 'session', sessionInstanceId: session.sessionInstanceId }),
+    });
+    expect(session.getStatus()).toBe('idle');
+    expect(session.getBackgroundTasks?.()).toEqual(tasks);
+    expect(session.blocksIdleRelease?.()).toBe(true);
+    expect(await session.stopBackgroundTask?.('native-shell')).toBe(true);
+    expect(stop).toHaveBeenCalledWith('native-shell');
+    expect(kernel.cancelCalls).toBe(0);
+    await session.dispose();
+    listener.mockClear();
+    kernel.options.onBackgroundTasksChanged?.();
+    expect(listener).not.toHaveBeenCalled();
+    expect(session.getBackgroundTasks?.()).toEqual([]);
+    expect(await session.stopBackgroundTask?.('native-shell')).toBe(false);
   });
 
   it('combines final prompt usage with the current turn context window', async () => {
