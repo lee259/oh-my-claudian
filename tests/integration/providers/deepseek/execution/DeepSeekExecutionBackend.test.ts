@@ -110,6 +110,68 @@ function announceChild(mode: 'continuable' | 'one-shot', running: boolean): void
   peer.send('$events', { type: 'emit', event: 'api-session/added', args: [{ sessionId: 'child', parentSessionId: 'root', origin: 'subagent', agentAvailable: true, running }] });
 }
 
+it('projects live DeepSeek jobs and continuable children and stops only the selected native owner', async () => {
+  create();
+  await completeRequest();
+  expect(session.getBackgroundTasks?.()).toEqual([]);
+  announceChild('continuable', true);
+  await until(() => [...peer.streams.values()].some(stream => stream.endpoint === 'job/list' && jobsOf('child')(stream.args)));
+  const rootJob = { owner: 'root', id: 'shared-id', label: 'Root command', status: 'running' };
+  const childJob = { owner: 'child', id: 'shared-id', label: 'Child command', status: 'running' };
+  const foreground = { owner: 'root', id: 'fore', label: 'Foreground command', status: 'running' };
+  event('job/registered', { jobId: rootJob.id, owner: 'root', toolCall: { callId: 'root-launched' } });
+  event('tool/call', { callId: 'foreground', name: 'bash', arguments: '{}' });
+  event('job/registered', { jobId: foreground.id, owner: 'root', toolCall: { callId: 'foreground' } });
+  const sendJobs = (owner: string, jobs: object[]): void => peer.send('job/list', { type: 'rows', jobs }, jobsOf(owner));
+  sendJobs('root', [rootJob, foreground, { ...foreground, id: 'foreign', owner: 'other' }]);
+  sendJobs('child', [childJob]);
+  const otherCall = peer.onCall;
+  let finishStop!: () => void;
+  peer.onCall = (method, args) => {
+    if (method === 'job/kill' && args.request.sessionId === 'root') throw nativeError('job/not-found', 'Job already left native state.');
+    if (method === 'job/kill') return new Promise(resolve => {
+      finishStop = () => resolve({ outcome: 'requested' });
+    });
+    if (method === 'subagents/interruptByUser') return { accepted: true };
+    return otherCall(method, args);
+  };
+
+  const descriptions = () => session.getBackgroundTasks?.().map(task => task.description).sort();
+  await until(() => descriptions()?.length === 3);
+  expect(descriptions()).toEqual(['Child command', 'Root command', 'child task']);
+  const idOf = (label: string) => session.getBackgroundTasks!().find(task => task.description === label)!.id;
+  expect(idOf('Child command')).not.toBe(idOf('Root command'));
+  expect(await session.stopBackgroundTask?.('foreign')).toBe(false);
+  const childId = idOf('Child command');
+  const stopping = session.stopBackgroundTask!(childId);
+  expect(session.getBackgroundTasks!().find(task => task.id === childId)?.stopping).toBe(true);
+  expect(await session.stopBackgroundTask!(childId)).toBe(false);
+  await until(() => typeof finishStop === 'function');
+  expect(peer.calls.filter(call => call.method === 'job/kill')).toMatchObject([
+    { args: { request: { sessionId: 'child', jobId: 'shared-id' } } },
+  ]);
+  finishStop();
+  expect(await stopping).toBe(true);
+  sendJobs('child', [{ ...childJob, status: 'killed' }]);
+  await until(() => descriptions()?.length === 2);
+  expect(descriptions()).toEqual(['Root command', 'child task']);
+  const rootTaskId = idOf('Root command');
+  expect(await session.stopBackgroundTask!(rootTaskId)).toBe(false);
+  expect(session.getBackgroundTasks!().find(task => task.id === rootTaskId)?.stopping).toBeUndefined();
+
+  expect(await session.stopBackgroundTask!(idOf('child task'))).toBe(true);
+  expect(peer.calls.filter(call => call.method === 'subagents/interruptByUser')).toMatchObject([
+    { args: { childSessionId: 'child' } },
+  ]);
+  expect(peer.calls.some(call => call.method === 'session/cancel')).toBe(false);
+  peer.send('$events', { type: 'emit', event: 'api-session/removed', args: ['child'] });
+  event('job/settled', { jobId: foreground.id });
+  event('tool/result', { message: { toolCallId: 'foreground', content: [], isError: false } });
+  sendJobs('root', []);
+  await until(() => descriptions()?.length === 0);
+  expect(sessionEvents.some(event => event.type === 'background_tasks_changed')).toBe(true);
+});
+
 it.each(['tool-jobs', 'subagent-settled'])('attributes only the matched native user turn to the requested stream after %s', async source => {
   create();
   const run = session.execute(request());
