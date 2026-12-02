@@ -1786,6 +1786,7 @@
     "new": "Nuevo",
     "replace": "Reemplazar conversación actual",
     "closeTab": "Cerrar pestaña actual",
+    "reopenTab": "Reabrir pestaña cerrada",
     "copyDiagnostics": "Copiar diagnóstico de inicio"
   }
 }

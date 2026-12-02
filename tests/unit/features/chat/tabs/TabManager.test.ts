@@ -440,6 +440,80 @@ describe('TabManager provider execution orchestration', () => {
     expect(manager.canCreateTab()).toBe(true);
   });
 
+  it('reopens user-closed conversations newest first and keeps the replacement draft', async () => {
+    const conversations = new Map([
+      ['first', { id: 'first', providerId: 'claude' }],
+      ['second', { id: 'second', providerId: 'claude' }],
+    ]);
+    const getConversation = (id: string) => conversations.get(id) ?? null;
+    const { manager } = createManager(createPlugin({
+      getCachedConversation: getConversation,
+      getConversationSync: getConversation,
+    }));
+
+    await manager.createTab('first');
+    expect(await manager.closeActiveTab()).toBe(true);
+    const draft = manager.getActiveTab();
+
+    await manager.createTab('second');
+    expect(await manager.closeActiveTab()).toBe(true);
+    expect(manager.getActiveTab()).toBe(draft);
+
+    await manager.reopenClosedTab();
+    expect(manager.getActiveTab()?.conversationId).toBe('second');
+    expect(manager.getAllTabs()).toContain(draft);
+
+    await manager.reopenClosedTab();
+    expect(manager.getActiveTab()?.conversationId).toBe('first');
+    expect(manager.canReopenClosedTab()).toBe(false);
+  });
+
+  it('skips unavailable conversations and programmatic or provisional closes', async () => {
+    const conversations = new Map(['saved', 'archived', 'deleted', 'programmatic', 'preview'].map(id =>
+      [id, { id, providerId: 'claude', isArchived: false }],
+    ));
+    const getConversation = (id: string) => conversations.get(id) ?? null;
+    const { manager } = createManager(createPlugin({
+      getCachedConversation: getConversation,
+      getConversationSync: getConversation,
+    }));
+
+    for (const id of ['saved', 'archived', 'deleted']) {
+      await manager.createTab(id);
+      expect(await manager.closeActiveTab()).toBe(true);
+    }
+    conversations.get('archived')!.isArchived = true;
+    conversations.delete('deleted');
+
+    const programmatic = await manager.createTab('programmatic');
+    await manager.closeTab(programmatic!.id);
+    await manager.createTab('preview', undefined, { lifecycleState: 'provisional' });
+    expect(await manager.closeActiveTab()).toBe(true);
+
+    await manager.reopenClosedTab();
+    expect(manager.getActiveTab()?.conversationId).toBe('saved');
+    expect(manager.canReopenClosedTab()).toBe(false);
+  });
+
+  it('reveals an already reopened conversation without creating a duplicate tab', async () => {
+    const conversation = { id: 'saved', providerId: 'claude' };
+    const { manager } = createManager(createPlugin({
+      getCachedConversation: () => conversation,
+      getConversationSync: () => conversation,
+    }));
+
+    await manager.createTab('saved');
+    expect(await manager.closeActiveTab()).toBe(true);
+    await manager.openConversation('saved', { preferNewTab: true });
+    const restored = manager.getActiveTab();
+    await manager.createTab();
+
+    await manager.reopenClosedTab();
+    expect(manager.getActiveTab()).toBe(restored);
+    expect(manager.getAllTabs().filter(tab => tab.conversationId === 'saved')).toHaveLength(1);
+    expect(manager.canReopenClosedTab()).toBe(false);
+  });
+
   it('creates session selections as provisional runtime tabs', async () => {
     const conversation = {
       id: 'conversation-1',

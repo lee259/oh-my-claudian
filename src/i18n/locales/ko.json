@@ -1786,6 +1786,7 @@
     "new": "새로 만들기",
     "replace": "현재 대화 교체",
     "closeTab": "현재 탭 닫기",
+    "reopenTab": "닫은 탭 다시 열기",
     "copyDiagnostics": "시작 진단 복사"
   }
 }

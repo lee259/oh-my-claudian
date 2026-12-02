@@ -2744,12 +2744,36 @@ describe('ClaudianPlugin', () => {
       expect(command.checkCallback(true)).toBe(true);
     });
 
+    it('reopens the most recently closed chat from the command palette', async () => {
+      await plugin.onload();
+
+      const canReopenClosedTab = jest.fn().mockReturnValue(false);
+      const reopenClosedTab = jest.fn().mockResolvedValue(undefined);
+      const closeActiveTab = jest.fn().mockResolvedValue(true);
+      jest.spyOn(plugin, 'getView').mockReturnValue({
+        getTabManager: () => ({ canReopenClosedTab, reopenClosedTab, closeActiveTab }),
+      } as any);
+
+      const reopen = getRegisteredCommand('reopen-closed-tab');
+      expect(reopen.checkCallback(true)).toBe(false);
+      expect(reopen.checkCallback(false)).toBe(false);
+      expect(reopenClosedTab).not.toHaveBeenCalled();
+
+      expect(getRegisteredCommand('close-current-tab').checkCallback(false)).toBe(true);
+      expect(closeActiveTab).toHaveBeenCalledTimes(1);
+      canReopenClosedTab.mockReturnValue(true);
+      expect(reopen.checkCallback(true)).toBe(true);
+      expect(reopenClosedTab).not.toHaveBeenCalled();
+      expect(reopen.checkCallback(false)).toBe(true);
+      expect(reopenClosedTab).toHaveBeenCalledTimes(1);
+    });
+
     it('keeps tab commands unavailable while a Claudian leaf view is not initialized', async () => {
       await plugin.onload();
 
       mockApp.workspace.getLeavesOfType.mockReturnValue([{ view: {} }]);
 
-      for (const commandId of ['new-tab', 'new-session', 'close-current-tab']) {
+      for (const commandId of ['new-tab', 'new-session', 'close-current-tab', 'reopen-closed-tab']) {
         const command = getRegisteredCommand(commandId);
 
         expect(() => command.checkCallback(true)).not.toThrow();

@@ -1786,6 +1786,7 @@
     "new": "Nouveau",
     "replace": "Remplacer la conversation actuelle",
     "closeTab": "Fermer l’onglet actuel",
+    "reopenTab": "Rouvrir l’onglet fermé",
     "copyDiagnostics": "Copier le diagnostic de démarrage"
   }
 }

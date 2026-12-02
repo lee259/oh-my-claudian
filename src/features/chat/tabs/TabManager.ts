@@ -61,6 +61,10 @@ function isTabManagerViewHost(value: unknown): value is TabManagerViewHost {
     && 'getTabManager' in (value as Record<string, unknown>);
 }
 
+const RECENTLY_CLOSED_TAB_LIMIT = 10;
+
+type ClosedTab = { conversationId: string };
+
 type CreateTabOptions = {
   activate?: boolean;
   draftModel?: string;
@@ -121,6 +125,7 @@ export class TabManager implements TabManagerInterface {
 
   private tabs: Map<TabId, TabData> = new Map();
   private activeTabId: TabId | null = null;
+  private closedTabs: ClosedTab[] = [];
   private callbacks: TabManagerCallbacks;
   private providerRuntimeCommandWarmups = new Map<TabId, ProviderCommandWarmupEntry>();
   private providerRuntimeCommandCache = new Map<TabId, ProviderRuntimeCommandCacheEntry>();
@@ -451,6 +456,19 @@ export class TabManager implements TabManagerInterface {
    * @returns True if the tab was closed.
    */
   async closeTab(tabId: TabId, force = false): Promise<boolean> {
+    return this.closeTabInternal(tabId, { force });
+  }
+
+  /** Remembers explicit closes from the command palette. */
+  async closeActiveTab(): Promise<boolean> {
+    const tabId = this.activeTabId;
+    return tabId ? this.closeTabInternal(tabId, { remember: true }) : false;
+  }
+
+  private async closeTabInternal(
+    tabId: TabId,
+    { force = false, remember = false }: { force?: boolean; remember?: boolean },
+  ): Promise<boolean> {
     const tab = this.tabs.get(tabId);
     if (!tab) {
       return false;
@@ -471,6 +489,10 @@ export class TabManager implements TabManagerInterface {
     if (this.tabs.size === 1 && !tab.conversationId && tab.state.messages.length === 0) {
       return false;
     }
+
+    const closedConversationId = remember && (tab.lifecycleState === 'cold' || tab.lifecycleState === 'warm')
+      ? tab.conversationId
+      : null;
 
     // Prevent in-flight hydration from mutating this tab while close awaits persistence.
     if (!this.plugin.conversationRuntimes) tab.lifecycleState = 'closing';
@@ -500,7 +522,13 @@ export class TabManager implements TabManagerInterface {
     this.providerCommandDiscoveryStores.delete(tabId);
     this.tabCommandContextRevisions.delete(tabId);
     this.tabActivationRevisions.delete(tabId);
-    this.tabs.delete(tabId);
+    const removed = this.tabs.delete(tabId);
+    if (removed && closedConversationId && !this.destroyed) {
+      this.closedTabs = [
+        { conversationId: closedConversationId },
+        ...this.closedTabs.filter(closed => closed.conversationId !== closedConversationId),
+      ].slice(0, RECENTLY_CLOSED_TAB_LIMIT);
+    }
     const wasActiveTab = this.activeTabId === tabId;
     if (wasActiveTab) {
       this.activeTabId = null;
@@ -523,6 +551,34 @@ export class TabManager implements TabManagerInterface {
       throw saveError;
     }
     return true;
+  }
+
+  canReopenClosedTab(): boolean {
+    return !this.destroyed && !!this.getReopenableTab();
+  }
+
+  async reopenClosedTab(): Promise<void> {
+    if (this.destroyed || this.provisionalCleanupCoordinator.isRunning()) return;
+    await this.conversationNavigationQueue.enqueue(async () => {
+      if (this.destroyed || this.provisionalCleanupCoordinator.isRunning()) return;
+      const closed = this.getReopenableTab();
+      if (!closed) return;
+
+      const { conversationId } = closed;
+      // The normal navigation path reattaches a retained runtime and keeps the current draft.
+      await this.openConversationImmediately(conversationId, true, true, false);
+      if (this.getAllTabs().some(tab => tab.conversationId === conversationId)
+        || this.plugin.findConversationAcrossViews(conversationId)) {
+        this.closedTabs = this.closedTabs.filter(candidate => candidate !== closed);
+      }
+    });
+  }
+
+  private getReopenableTab(): ClosedTab | undefined {
+    return this.closedTabs.find(({ conversationId }) => {
+      const conversation = this.plugin.getConversationSync(conversationId);
+      return conversation && !conversation.isArchived;
+    });
   }
 
   private isTabAlive(tab: TabData): boolean {
@@ -1606,6 +1662,7 @@ export class TabManager implements TabManagerInterface {
     }));
 
     this.tabs.clear();
+    this.closedTabs = [];
     this.providerRuntimeCommandWarmups.clear();
     this.providerRuntimeCommandCache.clear();
     this.providerCommandDiscoveryStores.clear();

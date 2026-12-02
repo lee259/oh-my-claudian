@@ -355,17 +355,29 @@ export default class ClaudianPlugin extends Plugin {
         id: 'close-current-tab',
         name: t('commands.closeTab'),
         checkCallback: (checking: boolean) => {
-          const view = this.getView();
-          if (!view) return false;
-
-          const tabManager = view.getTabManager();
+          const tabManager = this.getView()?.getTabManager();
           if (!tabManager) return false;
 
           if (!checking) {
-            const activeTabId = tabManager.getActiveTabId();
-            if (activeTabId) {
-              void tabManager.closeTab(activeTabId);
-            }
+            void tabManager.closeActiveTab().catch((error: unknown) => {
+              new Notice(error instanceof Error ? error.message : t('commands.closeTab'));
+            });
+          }
+          return true;
+        },
+      });
+
+      this.addCommand({
+        id: 'reopen-closed-tab',
+        name: t('commands.reopenTab'),
+        checkCallback: (checking: boolean) => {
+          const tabManager = this.getView()?.getTabManager();
+          if (!tabManager?.canReopenClosedTab()) return false;
+
+          if (!checking) {
+            void tabManager.reopenClosedTab().catch((error: unknown) => {
+              new Notice(error instanceof Error ? error.message : t('chat.status.loadFailed'));
+            });
           }
           return true;
         },
