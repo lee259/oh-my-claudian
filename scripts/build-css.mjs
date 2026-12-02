@@ -14,7 +14,9 @@ const ROOT = join(__dirname, '..');
 const STYLE_DIR = join(ROOT, 'src', 'style');
 const OUTPUT = join(ROOT, 'styles.css');
 const INDEX_FILE = join(STYLE_DIR, 'index.css');
-const CSS_SCOPE = '.oh-my-claudian-root';
+const PRODUCTION = process.argv[2] === 'production';
+const LEGACY_CSS_SCOPE = '.oh-my-claudian-root';
+const CSS_SCOPE = PRODUCTION ? '.omc-root' : LEGACY_CSS_SCOPE;
 const ROOT_STATE_CLASSES = new Set([
   'claudian-container',
   'claudian-wide-session-layout',
@@ -106,7 +108,7 @@ function splitSelectorList(selector) {
 
 function scopeSelector(selector) {
   const trimmed = selector.trim();
-  if (!trimmed || trimmed.includes(CSS_SCOPE)) return selector;
+  if (!trimmed || trimmed.includes(LEGACY_CSS_SCOPE) || trimmed.includes(CSS_SCOPE)) return selector;
 
   if (trimmed.startsWith('body.theme-')) {
     const bodyEnd = trimmed.indexOf(' ');
@@ -309,7 +311,7 @@ function build() {
   }
 
   const output = parts.join('\n');
-  const stylesheet = process.argv[2] === 'production'
+  const stylesheet = PRODUCTION
     ? transformSync(output, { loader: 'css', minifyWhitespace: true }).code
     : output;
   writeFileSync(OUTPUT, stylesheet);

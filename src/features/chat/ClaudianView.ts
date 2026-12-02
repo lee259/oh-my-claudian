@@ -240,7 +240,7 @@ export class ClaudianView extends ItemView {
 
     this.viewContainerEl = container;
     this.viewContainerEl.empty();
-    this.viewContainerEl.addClass('claudian-container', OH_MY_CLAUDIAN_ROOT_CLASS);
+    this.viewContainerEl.addClass('claudian-container', OH_MY_CLAUDIAN_ROOT_CLASS, 'omc-root');
 
     this.navRowContent = this.buildNavRowContent();
     this.buildViewLayout();

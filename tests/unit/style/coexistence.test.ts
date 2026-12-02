@@ -34,6 +34,10 @@ describe('Generated coexistence styles', () => {
     expect(development).toContain('/* Claudian Plugin Styles */');
     expect(production.includes('/* Claudian Plugin Styles */')).toBe(false);
     expect(Buffer.byteLength(production)).toBeLessThan(Buffer.byteLength(development));
-    expect(production).toContain('.oh-my-claudian-root .claudian-input-container');
+    expect(development).toContain('.oh-my-claudian-root .claudian-input-container');
+    expect(production).toContain('.omc-root .claudian-input-container');
+    expect(production).toContain('.omc-root .claudian-message-user');
+    expect(production).toContain('.oh-my-claudian-root.claudian-container');
+    expect(production).not.toContain('.oh-my-claudian-root .claudian-input-container');
   });
 });
