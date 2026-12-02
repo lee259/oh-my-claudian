@@ -28,6 +28,7 @@ import { GrokExecutionSession } from './GrokExecutionSession';
 
 export interface GrokExecutionNativeConnection {
   cancel(sessionId: string): void;
+  cancelSubagent?(sessionId: string, subagentId: string): Promise<boolean>;
   flush?(): Promise<void>;
   fork?(request: {
     newCwd: string;
@@ -48,6 +49,7 @@ export interface GrokExecutionNativeConnection {
     sessionId: string;
     text: string;
   }, signal?: AbortSignal): Promise<void>;
+  killTask?(sessionId: string, taskId: string): Promise<boolean>;
   loadSession(request: AcpLoadSessionRequest): Promise<AcpLoadSessionResponse>;
   listCommands(cwd: string, signal?: AbortSignal): Promise<SlashCommand[]>;
   newSession(request: AcpNewSessionRequest): Promise<AcpNewSessionResponse>;

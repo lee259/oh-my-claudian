@@ -5,7 +5,9 @@ import {
   normalizeAcpAvailableCommands,
 } from '../../acp';
 import {
+  requestGrokCancelSubagent,
   requestGrokInterjection,
+  requestGrokKillTask,
   requestGrokRewind,
   requestGrokSessionFork,
 } from '../runtime/GrokExtensionRequests';
@@ -119,6 +121,14 @@ implements GrokExecutionNativeConnection {
 
   cancel(sessionId: string): void {
     this.connection.cancel({ sessionId });
+  }
+
+  cancelSubagent(sessionId: string, subagentId: string): Promise<boolean> {
+    return requestGrokCancelSubagent(this.transport, sessionId, subagentId);
+  }
+
+  killTask(sessionId: string, taskId: string): Promise<boolean> {
+    return requestGrokKillTask(this.transport, sessionId, taskId);
   }
 
   flush(): Promise<void> {

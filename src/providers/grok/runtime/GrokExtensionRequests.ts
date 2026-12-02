@@ -1,5 +1,6 @@
 import type { AcpContentBlock, AcpJsonRpcTransport } from '../../acp';
 
+const GROK_STOP_TASK_TIMEOUT_MS = 10_000;
 const GROK_REWIND_TIMEOUT_MS = 120_000;
 
 export interface GrokInterjectRequest {
@@ -86,6 +87,32 @@ export async function requestGrokSessionFork(
     newSessionId,
     parentSessionId,
   };
+}
+
+export async function requestGrokKillTask(
+  transport: AcpJsonRpcTransport, sessionId: string, taskId: string,
+): Promise<boolean> {
+  const response = await transport.request<unknown>(
+    '_x.ai/task/kill', { sessionId, taskId }, { timeoutMs: GROK_STOP_TASK_TIMEOUT_MS },
+  );
+  const result = isRecord(response) ? response.result : undefined;
+  if (!isRecord(result) || result.taskId !== taskId || typeof result.outcome !== 'string') {
+    throw new Error('Grok Build returned a malformed task stop response.');
+  }
+  return result.outcome === 'killed';
+}
+
+export async function requestGrokCancelSubagent(
+  transport: AcpJsonRpcTransport, sessionId: string, subagentId: string,
+): Promise<boolean> {
+  const response = await transport.request<unknown>(
+    '_x.ai/subagent/cancel', { sessionId, subagentId }, { timeoutMs: GROK_STOP_TASK_TIMEOUT_MS },
+  );
+  const result = isRecord(response) ? response.result : undefined;
+  if (!isRecord(result) || result.subagentId !== subagentId || typeof result.cancelled !== 'boolean') {
+    throw new Error('Grok Build returned a malformed subagent stop response.');
+  }
+  return result.cancelled;
 }
 
 export async function requestGrokRewind(
