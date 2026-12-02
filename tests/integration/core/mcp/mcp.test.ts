@@ -1,9 +1,7 @@
-import {
-  Client,
-  SSEClientTransport,
-  StreamableHTTPClientTransport,
-} from '@modelcontextprotocol/client';
-import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
 import { parseClipboardConfig, tryParseClipboardConfig } from '@/core/mcp/McpConfigParser';
 import { McpServerManager } from '@/core/mcp/McpServerManager';
@@ -27,15 +25,11 @@ import {
   splitCommandString,
 } from '@/utils/mcp';
 
-jest.mock('@modelcontextprotocol/client', () => ({
-  Client: jest.fn(),
-  SSEClientTransport: jest.fn(),
-  StreamableHTTPClientTransport: jest.fn(),
-}));
-
-jest.mock('@modelcontextprotocol/client/stdio', () => ({
-  StdioClientTransport: jest.fn(),
-}));
+jest.mock('@modelcontextprotocol/sdk/client/index.js', () => ({ Client: jest.fn() }));
+jest.mock('@modelcontextprotocol/sdk/client/sse.js', () => ({ SSEClientTransport: jest.fn() }));
+jest.mock('@modelcontextprotocol/sdk/client/stdio.js', () => ({ StdioClientTransport: jest.fn() }));
+jest.mock('@modelcontextprotocol/sdk/client/streamableHttp.js', () => ({ StreamableHTTPClientTransport: jest.fn() }));
+jest.mock('@/core/mcp/ModernHttpDiscovery', () => ({ tryDiscoverModernHttp: jest.fn().mockResolvedValue(null) }));
 
 function createMemoryStorage(initialFile?: Record<string, unknown>): {
   storage: McpStorage;
@@ -741,7 +735,7 @@ describe('McpTester', () => {
       };
 
       const resultPromise = testMcpServer(server);
-      jest.advanceTimersByTime(10000);
+      await jest.advanceTimersByTimeAsync(10000);
       const result = await resultPromise;
 
       expect(result.success).toBe(false);

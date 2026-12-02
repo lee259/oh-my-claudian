@@ -1,9 +1,8 @@
-import {
-  Client,
-  StreamableHTTPClientTransport,
-  type Transport,
-} from '@modelcontextprotocol/client';
-import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import * as http from 'http';
 import * as https from 'https';
 
@@ -11,7 +10,7 @@ import { getEnhancedPath } from '../../utils/env';
 import { parseCommand } from '../../utils/mcp';
 import type { ManagedMcpServer } from '../types';
 import { getMcpServerType } from '../types';
-import { createLegacySseTransport } from './LegacySseTransport';
+import { tryDiscoverModernHttp } from './ModernHttpDiscovery';
 
 const MCP_TEST_TIMEOUT_MS = 10_000;
 
@@ -244,7 +243,7 @@ export async function testMcpServer(server: ManagedMcpServer): Promise<McpTestRe
         requestInit: config.headers ? { headers: config.headers } : undefined,
       };
       transport = type === 'sse'
-        ? createLegacySseTransport(url, options)
+        ? new SSEClientTransport(url, options)
         : new StreamableHTTPClientTransport(url, options);
     }
   } catch (error) {
@@ -256,13 +255,22 @@ export async function testMcpServer(server: ManagedMcpServer): Promise<McpTestRe
   }
 
   const clientInfo = { name: 'claudian-tester', version: '1.0.0' };
-  const client = type === 'http'
-    ? new Client(clientInfo, { versionNegotiation: { mode: 'auto' } })
-    : new Client(clientInfo);
+  const client = new Client(clientInfo);
   const controller = new AbortController();
   const timeout = window.setTimeout(() => controller.abort(), MCP_TEST_TIMEOUT_MS);
 
   try {
+    if (type === 'http') {
+      const config = server.config as UrlServerConfig;
+      const modern = await tryDiscoverModernHttp({
+        url: new URL(config.url),
+        fetch: nodeFetch,
+        requestInit: config.headers ? { headers: config.headers } : undefined,
+        signal: controller.signal,
+        clientInfo,
+      });
+      if (modern) return modern;
+    }
     await client.connect(transport, {
       signal: controller.signal,
       timeout: MCP_TEST_TIMEOUT_MS,
