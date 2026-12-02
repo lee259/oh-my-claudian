@@ -1,4 +1,4 @@
-import type { SDKMessage } from '@anthropic-ai/claude-agent-sdk';
+import type { SDKBackgroundTasksChangedMessage, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 
 import { parseClaudeTaskNotification } from '../normalization/claudeTaskNotification';
 
@@ -7,7 +7,7 @@ export class ClaudeTaskNotificationQueue {
   private readonly backgroundModes = new Map<string, boolean>();
   private readonly pending = new Map<string, { content: string }>();
   private turnNotifications = new Map<string, { content: string }>();
-  private liveBackgroundTasks = new Set<string>();
+  private liveBackgroundTasks: ReadonlyArray<SDKBackgroundTasksChangedMessage['tasks'][number]> = [];
 
   observe(message: SDKMessage): void {
     if (message.type !== 'system') return;
@@ -18,12 +18,12 @@ export class ClaudeTaskNotificationQueue {
     } else if (message.subtype === 'task_updated' && message.patch.is_backgrounded !== undefined) {
       this.backgroundModes.set(message.task_id, message.patch.is_backgrounded);
     } else if (message.subtype === 'background_tasks_changed') {
-      this.liveBackgroundTasks = new Set(message.tasks.filter(task => !task.ambient).map(task => task.task_id));
+      this.liveBackgroundTasks = message.tasks.filter(task => !task.ambient);
     }
   }
 
-  hasLiveBackgroundTask(): boolean {
-    return this.liveBackgroundTasks.size > 0;
+  get backgroundTasks(): ReadonlyArray<SDKBackgroundTasksChangedMessage['tasks'][number]> {
+    return this.liveBackgroundTasks;
   }
 
   complete(message: SDKMessage, content: string | undefined): void {
@@ -62,6 +62,6 @@ export class ClaudeTaskNotificationQueue {
     this.pending.clear();
     this.backgroundModes.clear();
     this.turnNotifications.clear();
-    this.liveBackgroundTasks.clear();
+    this.liveBackgroundTasks = [];
   }
 }

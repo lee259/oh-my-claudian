@@ -217,6 +217,65 @@ describe('ClaudeExecutionBackend', () => {
     } finally { await session.dispose(); }
   });
 
+  it('lists live Claude tasks and stops only the selected native task', async () => {
+    const nextLevel = createDeferred<null>();
+    const end = createDeferred<null>();
+    const stopAck = createDeferred<void>();
+    const shell = { task_id: 'shell', run_id: 'run-1', task_type: 'local_bash', description: 'Run tests' };
+    const agent = { task_id: 'agent', task_type: 'local_agent', description: 'Review code', subagent_type: 'reviewer' };
+    const changed = (tasks: unknown[]) => ({
+      type: 'system', subtype: 'background_tasks_changed', session_id: 'session-1', uuid: 'tasks', tasks,
+    });
+    const query = Object.assign(createScriptedPersistentQuery([[
+      { type: 'system', subtype: 'init', session_id: 'session-1' },
+      changed([shell, agent, { ...shell, task_id: 'watcher', ambient: true }]), nextLevel.promise,
+      changed([agent, { ...shell, run_id: 'run-2' }]), end.promise,
+      { type: 'result', subtype: 'success' },
+    ]]), { stopTask: jest.fn(() => stopAck.promise) });
+    jest.spyOn(await import('@/providers/claude/loadClaudeAgentSdk'), 'loadClaudeAgentQuery')
+      .mockResolvedValueOnce((() => query) as never);
+    const { services } = createServices();
+    const session = new ClaudeExecutionBackend(createHost(), services).createSession(createConfig());
+    const notifications = jest.fn();
+    session.onEvent(notifications);
+    const events = collectEvents(session.execute(createRequest()).events);
+    try {
+      await waitFor(() => session.blocksIdleRelease());
+      const [first, second] = session.getBackgroundTasks();
+      expect(session.getBackgroundTasks()).toHaveLength(2);
+      expect(first).toMatchObject({ description: 'Run tests' });
+      expect(second).toMatchObject({ description: 'Review code', agentType: 'reviewer' });
+      const stopping = session.stopBackgroundTask(first.id);
+      expect(query.stopTask).toHaveBeenCalledTimes(1);
+      expect(query.stopTask).toHaveBeenCalledWith('shell');
+      expect(query.interrupt).not.toHaveBeenCalled();
+      expect(session.getBackgroundTasks()[0].stopping).toBe(true);
+      await expect(session.stopBackgroundTask(first.id)).resolves.toBe(false);
+      stopAck.resolve(undefined);
+      await expect(stopping).resolves.toBe(true);
+      expect(session.getBackgroundTasks()[0].stopping).toBe(true);
+
+      notifications.mockClear();
+      nextLevel.resolve(null);
+      await waitFor(() => session.getBackgroundTasks().some(task => task.description === 'Run tests' && task.id !== first.id));
+      expect(notifications).toHaveBeenCalledWith(expect.objectContaining({ type: 'background_tasks_changed' }));
+      expect(session.getBackgroundTasks()[0]).toEqual(second);
+      await expect(session.stopBackgroundTask(first.id)).resolves.toBe(false);
+      expect(query.stopTask).toHaveBeenCalledTimes(1);
+
+      query.stopTask.mockRejectedValueOnce(new Error('Stop rejected'));
+      await expect(session.stopBackgroundTask(second.id)).rejects.toThrow('Stop rejected');
+      expect(session.getBackgroundTasks()[0]).toEqual(second);
+    } finally {
+      nextLevel.resolve(null);
+      end.resolve(null);
+      stopAck.resolve(undefined);
+      await session.dispose();
+      await events;
+    }
+    expect(session.getBackgroundTasks()).toEqual([]);
+  });
+
   it('keeps tracking the background task level after a requested turn is cancelled', async () => {
     const gate = createDeferred<null>();
     const endGate = createDeferred<null>();

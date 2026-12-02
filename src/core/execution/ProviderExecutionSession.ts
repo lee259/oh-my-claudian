@@ -41,6 +41,14 @@ export interface ProviderReviewDenialOption {
   approve(): Promise<boolean>;
 }
 
+export interface ProviderBackgroundTask {
+  /** Opaque live-task identity, scoped to the provider session. */
+  readonly id: string;
+  readonly description: string;
+  readonly agentType?: string;
+  readonly stopping?: boolean;
+}
+
 export interface ProviderExecutionSession {
   readonly providerId: ProviderId;
   readonly sessionInstanceId: string;
@@ -52,6 +60,10 @@ export interface ProviderExecutionSession {
   hasBackgroundWork?(): boolean;
   /** Process-bound work may prevent cooling without making the chat busy. */
   blocksIdleRelease?(): boolean;
+  /** Live tasks belong to the current session and are never persisted. */
+  getBackgroundTasks?(): readonly ProviderBackgroundTask[];
+  /** Requests Stop for one live task. Stale or already stopping tasks return false. */
+  stopBackgroundTask?(id: string): Promise<boolean>;
   /** Recent denials eligible for an explicit user-approved retry in this session. */
   getReviewDenials?(): readonly ProviderReviewDenialOption[];
   onEvent(listener: (event: ProviderSessionEvent) => void): () => void;

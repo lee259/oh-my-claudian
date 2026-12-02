@@ -105,6 +105,7 @@ export {
   resolveProviderSystemInstructions,
 } from './ProviderExecutionRequest';
 export {
+  type ProviderBackgroundTask,
   type ProviderExecutionRun,
   type ProviderExecutionSession,
   type ProviderReviewDenialOption,

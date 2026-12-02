@@ -36,6 +36,11 @@
     "errorDetails": "{message}：{error}"
   },
   "chat": {
+    "backgroundTasks": {
+      "count": "{count} 个任务运行中",
+      "stopTask": "停止 {task}",
+      "stopFailed": "无法停止此后台任务。"
+    },
     "slashMenu": {
       "sessionActions": "会话操作",
       "agentCommands": "Agent 命令",

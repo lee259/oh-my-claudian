@@ -36,6 +36,11 @@
     "errorDetails": "{message}: {error}"
   },
   "chat": {
+    "backgroundTasks": {
+      "count": "실행 중인 작업 {count}개",
+      "stopTask": "{task} 중지",
+      "stopFailed": "백그라운드 작업을 중지하지 못했습니다."
+    },
     "slashMenu": {
       "sessionActions": "세션 작업",
       "agentCommands": "에이전트 명령",
