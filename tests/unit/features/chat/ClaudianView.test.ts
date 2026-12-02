@@ -1881,6 +1881,19 @@ describe('ClaudianView Escape handling', () => {
     expect(result).toBe(false);
   });
 
+  it('lets the Obsidian image lightbox handle Escape during streaming', () => {
+    const { cancelInlineRename, cancelStreaming, view } = createEscapeHarness({ isStreaming: true });
+    view.wireEventHandlers();
+    const escapeHandler = view.scope.handlers.find((handler: any) => handler.key === 'Escape');
+    const lightbox = createMockEl();
+    const target = { closest: jest.fn().mockReturnValue(lightbox) };
+
+    expect(escapeHandler.func({ key: 'Escape', target })).toBeUndefined();
+    expect(target.closest).toHaveBeenCalledWith('body > .lightbox');
+    expect(cancelInlineRename).not.toHaveBeenCalled();
+    expect(cancelStreaming).not.toHaveBeenCalled();
+  });
+
   it('consumes Escape while the composer owns an IME composition', () => {
     const { cancelStreaming, view } = createEscapeHarness({ isStreaming: true });
     const tab = view.tabManager.getActiveTab();
@@ -1897,7 +1910,7 @@ describe('ClaudianView Escape handling', () => {
   it('gives composer mentions scoped Escape before cancelling a running reply', () => {
     const { cancelStreaming, view } = createEscapeHarness({ isStreaming: true });
     const tab = view.tabManager.getActiveTab();
-    const inputEl = createMockEl();
+    const inputEl = Object.assign(createMockEl(), { closest: () => null });
     tab.dom = { inputEl };
     tab.ui.fileContextManager.handleMentionKeydown = jest.fn().mockReturnValueOnce(true).mockReturnValue(false);
     view.wireEventHandlers();
@@ -1919,7 +1932,8 @@ describe('ClaudianView Escape handling', () => {
     tab.ui.fileContextManager.handleMentionKeydown = jest.fn().mockReturnValue(true);
     view.wireEventHandlers();
     const handler = view.scope.handlers.find((entry: any) => entry.key === 'Escape');
-    handler.func({ key: 'Escape', target: createMockEl(), isComposing: false } as unknown as KeyboardEvent);
+    const control = Object.assign(createMockEl(), { closest: () => null });
+    handler.func({ key: 'Escape', target: control, isComposing: false } as unknown as KeyboardEvent);
     expect(tab.ui.fileContextManager.handleMentionKeydown).not.toHaveBeenCalled();
     expect(cancelStreaming).toHaveBeenCalledTimes(1);
   });
@@ -1927,7 +1941,7 @@ describe('ClaudianView Escape handling', () => {
   it('gives the slash menu scoped Escape before cancelling a running reply', () => {
     const { cancelStreaming, view } = createEscapeHarness({ isStreaming: true });
     const tab = view.tabManager.getActiveTab();
-    const inputEl = createMockEl();
+    const inputEl = Object.assign(createMockEl(), { closest: () => null });
     tab.dom = { inputEl };
     const handleSlashKeydown = jest.fn().mockReturnValue(true);
     tab.ui.slashCommandDropdown = { handleKeydown: handleSlashKeydown };

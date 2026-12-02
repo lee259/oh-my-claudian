@@ -1,10 +1,15 @@
-import { type App, Scope } from 'obsidian';
+import { type App, MarkdownPreviewRenderer, Scope } from 'obsidian';
 
 import { t } from '@/i18n/i18n';
 
 import type { ImageAttachment } from '../../../core/types';
 
-export function bindImagePreview(imageEl: HTMLImageElement, onPreview: (image: HTMLImageElement) => void): void {
+export const NATIVE_IMAGE_LIGHTBOX_SELECTOR = 'body > .lightbox';
+
+export function bindImagePreview(
+  imageEl: HTMLImageElement,
+  onPreview: (image: HTMLImageElement, event: Event) => void,
+): void {
   imageEl.classList.add('claudian-message-image-previewable');
   imageEl.setAttribute('role', 'button');
   imageEl.setAttribute('tabindex', '0');
@@ -12,12 +17,39 @@ export function bindImagePreview(imageEl: HTMLImageElement, onPreview: (image: H
   const preview = (event: Event) => {
     event.preventDefault();
     event.stopPropagation();
-    onPreview(imageEl);
+    onPreview(imageEl, event);
   };
   imageEl.addEventListener('click', preview);
   imageEl.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') preview(event);
   });
+}
+
+type MarkdownPreviewSections = { sections: { el: HTMLElement }[] };
+type NativeMarkdownImageHandler = (
+  this: MarkdownPreviewSections, event: Event, image: HTMLImageElement,
+) => void;
+
+export function tryOpenNativeMarkdownImage(
+  contentEl: HTMLElement, imageEl: HTMLImageElement, event: Event,
+): boolean {
+  const ownerDocument = imageEl.ownerDocument;
+  // Obsidian mounts the lightbox in its active document.
+  if (typeof activeDocument !== 'undefined' && activeDocument !== ownerDocument) return false;
+
+  try {
+    const prototype = MarkdownPreviewRenderer?.prototype as { handleMediaClick?: NativeMarkdownImageHandler } | undefined;
+    const handleMediaClick = prototype?.handleMediaClick;
+    if (typeof handleMediaClick !== 'function') return false;
+
+    const previousCount = ownerDocument.querySelectorAll(NATIVE_IMAGE_LIGHTBOX_SELECTOR).length;
+    // Obsidian 1.13+ finds images in the receiver's sections. Supply only the
+    // current Markdown block without modifying any of Obsidian's reading views.
+    handleMediaClick.call({ sections: [{ el: contentEl }] }, event, imageEl);
+    return ownerDocument.querySelectorAll(NATIVE_IMAGE_LIGHTBOX_SELECTOR).length > previousCount;
+  } catch {
+    return false;
+  }
 }
 
 function getFocusableActiveElement(ownerDocument: Document): HTMLElement | null {

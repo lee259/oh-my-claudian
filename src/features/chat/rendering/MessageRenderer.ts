@@ -59,7 +59,7 @@ import {
 import { openVaultFile } from '../../../utils/obsidianCompat';
 import type { FeatureHost } from '../../FeatureHost';
 import { findRewindContext } from '../rewind';
-import { bindImagePreview, ImagePreviewModal } from '../ui/ImagePreviewModal';
+import { bindImagePreview, ImagePreviewModal, tryOpenNativeMarkdownImage } from '../ui/ImagePreviewModal';
 import { formatConversationDirectoryTitle } from '../utils/conversationDirectoryTitle';
 import {
   type ActivityWorkKind,
@@ -3176,7 +3176,11 @@ export class MessageRenderer {
 
       if (!isCurrent()) return;
       el.querySelectorAll<HTMLImageElement>('img').forEach((imageEl) => {
-        bindImagePreview(imageEl, (image) => this.showRenderedImage(image));
+        bindImagePreview(imageEl, (image, event) => {
+          if (isCurrent() && !tryOpenNativeMarkdownImage(el, image, event)) {
+            this.showRenderedImage(image);
+          }
+        });
       });
     } catch {
       if (!isCurrent()) return;

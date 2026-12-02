@@ -3,7 +3,7 @@
 import '@/providers';
 
 import { getByRole } from '@testing-library/dom';
-import { Component, MarkdownRenderer } from 'obsidian';
+import { Component, MarkdownPreviewRenderer, MarkdownRenderer } from 'obsidian';
 
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import type { ProviderId } from '@/core/providers/types';
@@ -58,6 +58,41 @@ function createTurn(
 
 describe('MessageRenderer live turn disclosure in a real DOM', () => {
   afterEach(() => { setLocale('en'); document.body.replaceChildren(); });
+
+  it.each(['native', 'missing', 'throws', 'no-op'] as const)(
+    'previews a Markdown image when the Obsidian lightbox handler is %s',
+    async (behavior) => {
+      const { renderer, component, content } = createTurn();
+      const prototype = MarkdownPreviewRenderer.prototype;
+      const handleMediaClick = jest.fn(function (
+        this: { sections: { el: HTMLElement }[] },
+        _event: Event,
+        image: HTMLImageElement,
+      ) {
+        if (behavior === 'throws') throw new Error('Obsidian lightbox failed');
+        if (behavior !== 'native') return;
+        expect(this.sections[0]?.el.contains(image)).toBe(true);
+        document.body.createDiv({ cls: 'lightbox' });
+      });
+      if (behavior !== 'missing') Object.assign(prototype, { handleMediaClick });
+      jest.mocked(MarkdownRenderer.render).mockImplementationOnce(async (_app, _markdown, el) => {
+        el.createEl('img', { attr: { src: 'https://example.com/diagram.png', alt: 'Markdown diagram' } });
+      });
+      try {
+        await renderer.renderContent(content, '![Markdown diagram](https://example.com/diagram.png)');
+        const image = content.querySelector<HTMLImageElement>('img')!;
+        image.click();
+
+        expect(handleMediaClick).toHaveBeenCalledTimes(behavior === 'missing' ? 0 : 1);
+        expect(document.querySelector('.lightbox') !== null).toBe(behavior === 'native');
+        expect(document.querySelector('.claudian-image-modal-overlay') !== null).toBe(behavior !== 'native');
+      } finally {
+        Reflect.deleteProperty(prototype, 'handleMediaClick');
+        renderer.dispose();
+        component.unload();
+      }
+    },
+  );
 
   it.each([
     ['en', 'Read 1 file, ran 1 command, generated 2 images, and viewed 1 image'],
