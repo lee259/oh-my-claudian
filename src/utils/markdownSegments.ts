@@ -4,7 +4,9 @@
  * maintain competing parsers or depend on internal segment state.
  */
 
-import { parser } from '@lezer/markdown';
+import { parser, Table } from '@lezer/markdown';
+
+const tableParser = parser.configure(Table);
 
 interface ProtectedBlock {
   end: number;
@@ -847,4 +849,33 @@ export function transformMarkdownSegments(
       return parts.join('');
     })
     .join('');
+}
+
+/** Keeps wikilink pipes from becoming column separators when Obsidian parses a table. */
+export function escapeTableWikilinkPipes(markdown: string): string {
+  if (!markdown.includes('[[') || !markdown.includes('|')) return markdown;
+
+  // Mask only wikilink pipes so the parser can recognize a table even when its header
+  // contains an alias. The mask preserves source offsets for the final edits.
+  const masked = transformMarkdownSegments(markdown, {
+    wikilink: link => link.replace(/\|/g, (pipe: string, index: number) =>
+      isBackslashEscaped(link, index) ? pipe : 'x'),
+  });
+  if (masked === markdown) return markdown;
+
+  const parts: string[] = [];
+  let copiedThrough = 0;
+  tableParser.parse(masked).iterate({
+    enter(node) {
+      if (node.name !== 'TableCell') return;
+      for (let index = node.from; index < node.to; index += 1) {
+        if (markdown[index] !== masked[index]) {
+          parts.push(markdown.slice(copiedThrough, index), '\\');
+          copiedThrough = index;
+        }
+      }
+      return false;
+    },
+  });
+  return parts.length ? parts.join('') + markdown.slice(copiedThrough) : markdown;
 }

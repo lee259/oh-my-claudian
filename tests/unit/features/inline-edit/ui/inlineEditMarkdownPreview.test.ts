@@ -1,5 +1,5 @@
 import { createMockEl } from '@test/helpers/MockElement';
-import { MarkdownRenderer } from 'obsidian';
+import { Component, MarkdownRenderer } from 'obsidian';
 
 import { renderInlineEditMarkdownPreview } from '@/features/inline-edit/ui/inlineEditMarkdownPreview';
 
@@ -89,6 +89,33 @@ describe('renderInlineEditMarkdownPreview', () => {
       'math/note.md',
       component
     );
+  });
+
+  it('prepares a quoted table without changing a fenced Markdown example', async () => {
+    const app = { vault: {} } as any;
+    const component = new Component();
+    const container = createMockEl();
+    const markdown = [
+      '> | Link |',
+      '> | --- |',
+      '> | [[Notes/A|Display]] |',
+      '',
+      '```md',
+      '| Link |',
+      '| --- |',
+      '| [[Notes/A|Display]] |',
+      '```',
+    ].join('\n');
+
+    await renderInlineEditMarkdownPreview({ app, component, container, markdown, sourcePath: 'note.md' });
+
+    expect(MarkdownRenderer.renderMarkdown).toHaveBeenCalledWith(
+      markdown.replace('> | [[Notes/A|Display]] |', '> | [[Notes/A\\|Display]] |'),
+      container,
+      'note.md',
+      component,
+    );
+    expect(container.children).toHaveLength(0);
   });
 
   it('falls back to raw markdown when Obsidian rendering fails', async () => {

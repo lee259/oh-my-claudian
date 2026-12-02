@@ -59,6 +59,36 @@ function createTurn(
 describe('MessageRenderer live turn disclosure in a real DOM', () => {
   afterEach(() => { setLocale('en'); document.body.replaceChildren(); });
 
+  it('preserves wikilink header and body cells before Obsidian parses a reply table', async () => {
+    const { renderer, component, content } = createTurn();
+    const markdown = [
+      '| [[Note|Title]] | Notes |',
+      '| --- | --- |',
+      '| [[A|a]] and [[B\\|b]] | $[[Math|literal]]$ |',
+      '',
+      'See [[A|a]] outside the table.',
+    ].join('\n');
+    try {
+      await renderer.renderContent(content, markdown);
+      expect(MarkdownRenderer.render).toHaveBeenLastCalledWith(
+        expect.anything(),
+        [
+          '| [[Note\\|Title]] | Notes |',
+          '| --- | --- |',
+          '| [[A\\|a]] and [[B\\|b]] | $[[Math|literal]]$ |',
+          '',
+          'See [[A|a]] outside the table.',
+        ].join('\n'),
+        content,
+        '',
+        expect.any(Component),
+      );
+    } finally {
+      renderer.dispose();
+      component.unload();
+    }
+  });
+
   it.each(['native', 'missing', 'throws', 'no-op'] as const)(
     'previews a Markdown image when the Obsidian lightbox handler is %s',
     async (behavior) => {

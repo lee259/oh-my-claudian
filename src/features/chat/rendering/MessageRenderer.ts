@@ -56,6 +56,7 @@ import {
   escapeMathDelimitersForStreaming,
   normalizeLatexMathDelimiters,
 } from '../../../utils/markdownMath';
+import { escapeTableWikilinkPipes } from '../../../utils/markdownSegments';
 import { openVaultFile } from '../../../utils/obsidianCompat';
 import type { FeatureHost } from '../../FeatureHost';
 import { findRewindContext } from '../rewind';
@@ -3068,11 +3069,12 @@ export class MessageRenderer {
       const displayOnlyCodeFences = prepareDisplayOnlyCodeFences(safeMarkdown, {
         diagramLanguages: this.resolveDiagramFenceLanguages(options),
       });
-      const processedMarkdown = replaceImageEmbedsWithHtml(
+      const markdownWithImages = replaceImageEmbedsWithHtml(
         displayOnlyCodeFences.markdown,
         this.app,
         { mediaFolder: this.plugin.settings.mediaFolder }
       );
+      const processedMarkdown = escapeTableWikilinkPipes(markdownWithImages);
       await MarkdownRenderer.render(
         this.app,
         processedMarkdown,
