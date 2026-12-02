@@ -71,20 +71,24 @@ async function mountListAgents(ctx) {
 }
 
 // Each agent reaches tools directly ('native') or only through run_code programs ('both'). dsh 0.2.1 declares that with
-// tools.presentAs(); 0.2.2 mounts the matching executor plugin in the agent's scope. Auxiliary agents stay direct with
-// their fixed allow list; chat agents follow Claudian's live code-mode preference, read only between turns.
+// tools.presentAs(). Later versions mount a plugin in the agent's scope, using the registry when tools.setRoot is
+// available. Auxiliary agents stay direct with their fixed allow list; chat agents read the preference between turns.
 async function presentTools(ctx, config) {
-  let executors;
+  let toolPlugins;
   if (typeof ctx.tools.presentAs !== 'function') {
-    const [native, ptc] = await Promise.all(['native', 'ptc'].map(name => ctx.loader.import('@deepseek-ai/dsh-tool-executor-' + name)));
-    executors = { native, both: ptc };
+    const kind = typeof ctx.tools.setRoot === 'function' ? 'registry' : 'executor';
+    const [native, ptc] = await Promise.all([
+      ctx.loader.import('@deepseek-ai/dsh-tool-' + kind + '-native'),
+      ctx.loader.import('@deepseek-ai/dsh-tool-' + kind + '-ptc'),
+    ]);
+    toolPlugins = { native, both: ptc };
   }
   const declared = new WeakMap();
   const present = (agent, mode) => {
     const current = declared.get(agent);
     if (current?.mode === mode) return;
     current?.dispose();
-    declared.set(agent, { mode, dispose: executors ? agent.ctx.plugin(executors[mode]).dispose : agent.ctx.tools.presentAs(mode) });
+    declared.set(agent, { mode, dispose: toolPlugins ? agent.ctx.plugin(toolPlugins[mode]).dispose : agent.ctx.tools.presentAs(mode) });
   };
   if (config.allow !== undefined) {
     ctx.on('agent/created', ({ agent }) => {

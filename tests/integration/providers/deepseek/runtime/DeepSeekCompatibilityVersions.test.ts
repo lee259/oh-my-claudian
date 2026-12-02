@@ -7,28 +7,59 @@ import { promisify } from 'node:util';
 
 import { DEEPSEEK_COMPATIBILITY_SOURCE } from '@/providers/deepseek/runtime/DeepSeekCompatibility';
 
-it('supports native tool presentation and prompt boundaries across supported DSH versions', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'dsh-compat-'));
-  try {
-    const plugin = join(root, 'compat.mjs');
-    await writeFile(plugin, DEEPSEEK_COMPATIBILITY_SOURCE);
-    const host = pathToFileURL(join(__dirname, '../../../../helpers/deepseek/NativePluginHost.mjs')).href;
-    const script = `
-      const plugin = await import(process.argv[1]);
-      const { createNativePluginHost } = await import(process.argv[2]);
-      for (const version of ['0.2.1', '0.2.2']) {
+const toolModes = {
+  '0.2.1': ['native', 'both'],
+  '0.2.2': ['native-tool-executor', 'ptc-tool-executor'],
+  '0.2.3-alpha.3': ['native-tool-registry', 'ptc-tool-registry'],
+} as const;
+
+it.each(['0.2.1', '0.2.2', '0.2.3-alpha.3'] as const)(
+  'starts the native compatibility plugin and presents tools with DSH %s', async (version) => {
+    const root = await mkdtemp(join(tmpdir(), 'dsh-compat-'));
+    try {
+      const plugin = join(root, 'compat.mjs');
+      await writeFile(plugin, DEEPSEEK_COMPATIBILITY_SOURCE);
+      const host = pathToFileURL(join(__dirname, '../../../../helpers/deepseek/NativePluginHost.mjs')).href;
+      const script = `
+        const plugin = await import(process.argv[1]);
+        const { createNativePluginHost } = await import(process.argv[2]);
+        const { writeFileSync } = await import('node:fs');
+        const version = process.argv[4];
+        const config = { promptDirectory: process.argv[3], codeModeFile: process.argv[3] + '/mode', listAgents: true };
         const native = createNativePluginHost(version);
-        await native.apply(plugin, { promptDirectory: process.argv[3], codeModeFile: process.argv[3] + '/mode', listAgents: true });
+        await native.apply(plugin, config);
         const agent = native.agent('root');
         native.setTurn('root', 1);
         native.sections[0].text({ agent });
         native.emit('agent/created', { agent });
-        if (native.log[0] !== 'root present ' + native.presentation.direct) throw new Error('Incorrect presentation: ' + native.log);
-        if (native.mounted.length !== (version === '0.2.1' ? 1 : 0)) throw new Error('Incorrect list_agents registration');
-      }
-    `;
-    await expect(promisify(execFile)(process.execPath, ['--input-type=module', '-e', script, pathToFileURL(plugin).href, host, root])).resolves.toMatchObject({ stderr: '' });
-  } finally {
-    await rm(root, { recursive: true, force: true });
-  }
-});
+        writeFileSync(config.codeModeFile, 'both');
+        native.emit('agent/status', { agent, status: 'running' });
+
+        const auxiliary = createNativePluginHost(version);
+        await auxiliary.apply(plugin, {
+          promptDirectory: config.promptDirectory,
+          allow: ['read', 'read_image', 'glob', 'grep'],
+        });
+        auxiliary.emit('agent/created', { agent: auxiliary.agent('aux') });
+
+        process.stdout.write(JSON.stringify({
+          chat: native.log,
+          auxiliary: auxiliary.log,
+          mounted: native.mounted,
+        }));
+      `;
+      const { stdout, stderr } = await promisify(execFile)(
+        process.execPath, ['--input-type=module', '-e', script, pathToFileURL(plugin).href, host, root, version],
+      );
+      expect(stderr).toBe('');
+      const [direct, code] = toolModes[version];
+      expect(JSON.parse(stdout)).toEqual({
+        chat: [`root present ${direct}`, `root dispose ${direct}`, `root present ${code}`],
+        auxiliary: [`aux present ${direct}`, 'aux allow read,read_image,glob,grep'],
+        mounted: version === '0.2.1' ? ['list-agents'] : [],
+      });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);
