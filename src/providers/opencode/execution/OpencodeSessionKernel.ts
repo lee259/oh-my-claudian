@@ -36,6 +36,12 @@ export class DefaultOpencodeSessionKernel implements OpencodeSessionKernel {
     const kernel = this.disposed ? null : this.kernel;
     return kernel?.steer ? kernel.steer(...args) : Promise.resolve(false);
   }
+  getBackgroundTasks() { return this.disposed ? [] : this.kernel?.getBackgroundTasks?.() ?? []; }
+  stopBackgroundTask(id: string): Promise<boolean> {
+    if (this.disposed) return Promise.resolve(false);
+    return this.kernel?.stopBackgroundTask?.(id) ?? Promise.resolve(false);
+  }
+  blocksIdleRelease(): boolean { return !this.disposed && (this.kernel?.blocksIdleRelease?.() ?? false); }
   cancel(sessionId: string): void { this.kernel?.cancel(sessionId); }
   async dispose(): Promise<void> {
     this.disposed = true;

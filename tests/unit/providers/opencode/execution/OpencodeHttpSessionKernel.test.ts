@@ -63,6 +63,119 @@ describe('OpencodeHttpSessionKernel', () => {
     });
   });
 
+  describe('background tasks', () => {
+    const jobList = '/api/experimental/job?sessionID=ses_test&descendants=true&status=running';
+    const shell = { id: 'sh/a', kind: 'shell', sessionID: 'ses_test', status: 'running', command: 'sleep 45' };
+    const agent = { id: 'ses_child', kind: 'subagent', sessionID: 'ses_test', status: 'running', description: 'Inspect notes', agent: 'General' };
+    const descendant = { id: 'sh_child', kind: 'shell', sessionID: 'ses_child', status: 'running', command: 'sleep 30' };
+    const startedAt = 1_796_198_984_917;
+    const started = (job: object) => ({ ...job, time: { started: startedAt } });
+    const taskId = (job: { id: string }) => `${job.id}:${startedAt}`;
+
+    beforeEach(() => jest.spyOn(Date, 'now').mockReturnValue(startedAt));
+    afterEach(() => jest.restoreAllMocks());
+    const flush = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+
+    async function open(list: () => unknown, cancel = jest.fn().mockResolvedValue(undefined)) {
+      const baseRequest = mockRequest.getMockImplementation()!;
+      mockRequest.mockImplementation(async (route, options) => {
+        if (route === jobList) return list();
+        if (route.endsWith('/cancel')) return cancel(route, options);
+        return baseRequest(route, options);
+      });
+      const changed = jest.fn();
+      const kernel = new OpencodeHttpSessionKernel({
+        config: { vaultWorkingDirectory: '/vault' } as any,
+        getActiveTurnId: () => null, onClosed: jest.fn(), onNotification: jest.fn(),
+        onBackgroundTasksChanged: changed,
+        plugin: { settings: {} } as any,
+        sessionInstanceId: 'instance_test',
+      }, '/opencode', {});
+      await kernel.connect({ profile: 'managed', systemInstructions: { kind: 'none' } });
+      await kernel.openSession();
+      await flush();
+      return { kernel, changed };
+    }
+
+    function jobUpdated(job: object) {
+      emitEvent!({ type: 'experimental.job.updated', data: { info: job } });
+    }
+
+    it('lists current-server jobs in the native session tree, including descendant shells', async () => {
+      let jobs = [started(shell), started(agent), started(descendant)];
+      const { kernel, changed } = await open(() => ({ data: [
+        ...jobs,
+        { ...shell, id: 'old', time: { started: 1 } },
+        started({ ...shell, id: 'finished', status: 'cancelled' }),
+      ] }));
+      try {
+        expect(mockRequest).toHaveBeenCalledWith(jobList, expect.anything());
+        expect(kernel.blocksIdleRelease()).toBe(true);
+        expect(kernel.getBackgroundTasks()).toEqual([
+          { id: taskId(shell), description: 'sleep 45' },
+          { id: taskId(agent), description: 'Inspect notes', agentType: 'General' },
+          { id: taskId(descendant), description: 'sleep 30' },
+        ]);
+        jobs = [started(shell), started(descendant)];
+        jobUpdated({ ...agent, status: 'cancelled' });
+        await flush();
+        expect(kernel.getBackgroundTasks().map(task => task.id)).toEqual([taskId(shell), taskId(descendant)]);
+        expect(changed).toHaveBeenCalledTimes(2);
+        jobs = [];
+        jobUpdated({ ...descendant, status: 'cancelled' });
+        await flush();
+        expect(kernel.getBackgroundTasks()).toEqual([]);
+        expect(kernel.blocksIdleRelease()).toBe(false);
+      } finally {
+        await kernel.dispose();
+      }
+    });
+
+    it('cancels only a listed job, rejects a duplicate, and preserves siblings', async () => {
+      let jobs = [started(shell), started(agent), started(descendant)];
+      let finish!: () => void;
+      const cancel = jest.fn().mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
+      const { kernel } = await open(() => ({ data: jobs }), cancel);
+      try {
+        expect(await kernel.stopBackgroundTask('foreign')).toBe(false);
+        const stopped = kernel.stopBackgroundTask(taskId(shell));
+        expect(kernel.getBackgroundTasks()[0]).toMatchObject({ id: taskId(shell), stopping: true });
+        expect(await kernel.stopBackgroundTask(taskId(shell))).toBe(false);
+        expect(cancel.mock.calls).toEqual([['/api/experimental/job/sh%2Fa/cancel', { method: 'POST' }]]);
+        jobs = [started(agent), started(descendant)];
+        finish();
+        expect(await stopped).toBe(true);
+        await flush();
+        expect(kernel.getBackgroundTasks().map(task => task.id)).toEqual([taskId(agent), taskId(descendant)]);
+        expect(mockRequest.mock.calls.some(([route]) => route.includes('/interrupt'))).toBe(false);
+      } finally {
+        await kernel.dispose();
+      }
+    });
+
+    it('re-enables a failed stop and ignores a listing that resolves after disposal', async () => {
+      const cancel = jest.fn().mockRejectedValue(new Error('Native cancellation failed'));
+      let deferred: Promise<unknown> | undefined;
+      const { kernel, changed } = await open(() => deferred ?? { data: [started(shell)] }, cancel);
+      try {
+        await expect(kernel.stopBackgroundTask(taskId(shell))).rejects.toThrow('Native cancellation failed');
+        expect(kernel.getBackgroundTasks()).toEqual([{ id: taskId(shell), description: 'sleep 45' }]);
+        let finish!: (value: unknown) => void;
+        deferred = new Promise(resolve => { finish = resolve; });
+        jobUpdated(descendant);
+        await flush();
+        await kernel.dispose();
+        const changeCount = changed.mock.calls.length;
+        finish({ data: [started(descendant)] });
+        await flush();
+        expect(kernel.getBackgroundTasks()).toEqual([]);
+        expect(changed).toHaveBeenCalledTimes(changeCount);
+      } finally {
+        await kernel.dispose();
+      }
+    });
+  });
+
   it.each([false, true])('preserves own form-field keys and skips inherited answers (%s)', async inherited => {
     const baseRequest = mockRequest.getMockImplementation()!;
     let reply!: (body: unknown) => void;

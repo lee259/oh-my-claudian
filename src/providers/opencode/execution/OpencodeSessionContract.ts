@@ -1,4 +1,4 @@
-import type { ProviderAsyncSubagentCompletedEvent, ProviderBackgroundOutputEvent, ProviderSessionConfig, ProviderSystemInstructions } from '@/core/execution';
+import type { ProviderAsyncSubagentCompletedEvent, ProviderBackgroundOutputEvent, ProviderBackgroundTask, ProviderSessionConfig, ProviderSystemInstructions } from '@/core/execution';
 import type { ObsidianWorkspaceToolBridgeConnection } from '@/core/obsidian/ObsidianWorkspaceToolBridge';
 import type { ProviderHost } from '@/core/providers/ProviderHost';
 import type { SubagentProgress } from '@/core/types';
@@ -28,6 +28,7 @@ export interface OpencodeNativeSessionInfo {
 
 export interface OpencodeSessionKernelOptions {
   readonly openNativeInteraction?: () => { turnId: string; close(): void } | undefined;
+  readonly onBackgroundTasksChanged?: () => void;
   readonly onNativeTaskStarted?: (sessionId: string, originatingTurnId: string) => string | undefined;
   readonly onNativeTaskCompleted?: (event: Omit<ProviderAsyncSubagentCompletedEvent, 'scope'>) => void;
   readonly onNativeSubagentProgress?: (progress: SubagentProgress) => void;
@@ -59,6 +60,9 @@ export interface OpencodeSessionKernel {
   > & Partial<Pick<AcpPromptResponse, 'stopReason'>> & { readonly nativeAssistantId?: string }>;
   /** Native protocols without an inbox decline running-turn input. */
   steer?(request: AcpPromptRequest, userText?: OpencodeTextRange | null): Promise<boolean>;
+  getBackgroundTasks?(): readonly ProviderBackgroundTask[];
+  stopBackgroundTask?(id: string): Promise<boolean>;
+  blocksIdleRelease?(): boolean;
   cancel(sessionId: string): void;
   dispose(): Promise<void>;
 }

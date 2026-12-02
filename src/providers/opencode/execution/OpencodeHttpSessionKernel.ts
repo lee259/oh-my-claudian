@@ -13,6 +13,7 @@ import { normalizeOpencodeToolInput, normalizeOpencodeToolName, normalizeOpencod
 import type { OpencodeTextRange } from '../runtime/buildOpencodePrompt';
 import { AUX_AGENT_IDS, buildAgentConfig, getSystemPromptSettings } from '../runtime/OpencodeExecutionAgents';
 import { prepareOpencodeLaunchArtifacts } from '../runtime/OpencodeLaunchArtifacts';
+import { OpencodeBackgroundTasks } from './OpencodeBackgroundTasks';
 import {
   type OpencodeKernelConnectOptions,
   type OpencodeNativeOutput,
@@ -42,6 +43,8 @@ interface NativeTool { name: string; input: Record<string, unknown>; sessionId: 
 /** V2 uses native HTTP events and interactions; ACP is only the v1 wire protocol. */
 export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
   private client: OpencodeHttpClient | null = null;
+  private serverStartedAt = 0;
+  private backgroundTasks: OpencodeBackgroundTasks | null = null;
   private disposed = false;
   private readonly controller = new AbortController();
   private sessionId: string | null = null;
@@ -92,6 +95,7 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
     this.client = new OpencodeHttpClient(this.cliPath, this.options.config.vaultWorkingDirectory, {
       ...runtimeEnv, OPENCODE_CONFIG: artifacts.configPath, OPENCODE_CONFIG_CONTENT: artifacts.configContent,
     }, getProviderAdditionalArguments(this.options.plugin.settings, 'opencode'));
+    this.serverStartedAt = Date.now();
     await this.client.subscribe(event => this.handleEvent(event), error => this.fail(error));
     await this.client.waitForActivation(this.controller.signal);
     const deadline = Date.now() + 5000;
@@ -117,6 +121,13 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
     }
     if (typeof data.id !== 'string' || (resumeSessionId && data.id !== resumeSessionId)) throw new Error('Invalid OpenCode session response.');
     this.sessionId = data.id;
+    this.backgroundTasks?.dispose();
+    if (this.options.onBackgroundTasksChanged) {
+      this.backgroundTasks = new OpencodeBackgroundTasks(
+        this.requireClient(), data.id, this.serverStartedAt, this.options.onBackgroundTasksChanged,
+      );
+      this.backgroundTasks.refresh();
+    }
     return {
       sessionId: data.id,
       nativeVersion: 2,
@@ -266,6 +277,12 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
     });
   }
 
+  getBackgroundTasks() { return this.backgroundTasks?.list() ?? []; }
+  stopBackgroundTask(id: string): Promise<boolean> {
+    return this.backgroundTasks?.stop(id) ?? Promise.resolve(false);
+  }
+  blocksIdleRelease(): boolean { return this.backgroundTasks?.blocksIdleRelease ?? false; }
+
   cancel(sessionId: string): void {
     this.previewStops.add(sessionId);
     for (const tool of this.tools.values()) {
@@ -281,6 +298,7 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
     if (this.disposed) return;
     const recalls = this.recallSteers();
     this.disposed = true;
+    this.backgroundTasks?.dispose();
     this.stopTools();
     this.previewStops.clear();
     this.controller.abort();
@@ -298,6 +316,10 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
 
   private handleEvent(event: OpencodeHttpEvent): void {
     if (this.disposed) return;
+    if (event.type === 'experimental.job.updated') {
+      this.backgroundTasks?.refresh();
+      return;
+    }
     const data = event.data;
     const form = isRecord(data.form) ? data.form : undefined;
     const nativeSessionId = String(form?.sessionID ?? data.sessionID);
