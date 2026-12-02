@@ -1786,6 +1786,7 @@
     "new": "新增",
     "replace": "取代目前對話",
     "closeTab": "關閉目前分頁",
+    "reopenTab": "重新開啟已關閉的分頁",
     "copyDiagnostics": "複製啟動診斷"
   }
 }

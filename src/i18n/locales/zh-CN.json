@@ -1786,6 +1786,7 @@
     "new": "新建",
     "replace": "替换当前会话",
     "closeTab": "关闭当前标签页",
+    "reopenTab": "重新打开已关闭的标签页",
     "copyDiagnostics": "复制启动诊断"
   }
 }

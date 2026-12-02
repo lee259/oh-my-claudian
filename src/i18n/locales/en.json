@@ -1786,6 +1786,7 @@
     "new": "New",
     "replace": "Replace current conversation",
     "closeTab": "Close current tab",
+    "reopenTab": "Reopen closed tab",
     "copyDiagnostics": "Copy startup diagnostics"
   }
 }

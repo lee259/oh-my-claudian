@@ -1786,6 +1786,7 @@
     "new": "新規",
     "replace": "現在の会話を置き換え",
     "closeTab": "現在のタブを閉じる",
+    "reopenTab": "閉じたタブを開き直す",
     "copyDiagnostics": "起動診断をコピー"
   }
 }

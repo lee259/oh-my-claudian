@@ -1786,6 +1786,7 @@
     "new": "Neu",
     "replace": "Aktuelle Unterhaltung ersetzen",
     "closeTab": "Aktuellen Tab schließen",
+    "reopenTab": "Geschlossenen Tab erneut öffnen",
     "copyDiagnostics": "Startdiagnose kopieren"
   }
 }
