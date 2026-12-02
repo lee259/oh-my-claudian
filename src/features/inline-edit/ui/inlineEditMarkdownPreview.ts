@@ -4,6 +4,7 @@ import { MarkdownRenderer } from 'obsidian';
 import { processFileLinks, registerFileLinkHandler } from '../../../utils/fileLink';
 import { replaceImageEmbedsWithHtml } from '../../../utils/imageEmbed';
 import { normalizeLatexMathDelimiters } from '../../../utils/markdownMath';
+import { escapeTableWikilinkPipes } from '../../../utils/markdownSegments';
 
 interface RenderInlineEditMarkdownPreviewOptions {
   app: App;
@@ -38,10 +39,11 @@ export async function renderInlineEditMarkdownPreview({
 
   try {
     const normalizedMarkdown = normalizeLatexMathDelimiters(markdown);
-    const processedMarkdown = replaceImageEmbedsWithHtml(normalizedMarkdown, app, {
+    const markdownWithImages = replaceImageEmbedsWithHtml(normalizedMarkdown, app, {
       mediaFolder,
       sourcePath,
     });
+    const processedMarkdown = escapeTableWikilinkPipes(markdownWithImages);
     await MarkdownRenderer.render(app, processedMarkdown, container, sourcePath, component);
 
     if (processedMarkdown.includes('[[') && app.metadataCache) {
