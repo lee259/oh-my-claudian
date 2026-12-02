@@ -236,6 +236,9 @@ export interface CollabAgentToolCallItem {
   id: string;
   tool: string;
   status?: string;
+  senderThreadId?: string;
+  receiverThreadIds?: string[];
+  prompt?: string | null;
   arguments?: Record<string, unknown>;
   result?: unknown;
 }

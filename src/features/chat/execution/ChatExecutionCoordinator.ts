@@ -1233,6 +1233,7 @@ export class ChatExecutionCoordinator {
 
     if (event.type === 'background_tasks_changed') {
       this.publishBackgroundTasks();
+      this.notifyMayCool();
       return;
     }
 

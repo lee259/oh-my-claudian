@@ -506,6 +506,91 @@ describe('CodexExecutionBackend', () => {
     });
   });
 
+  it.each(['modern', 'legacy'])('routes terminal and subagent Stop to their owning thread (%s)', async (protocol) => {
+    jest.useFakeTimers();
+    const root = 'thread-root';
+    const child = 'thread-child';
+    const childLabel = protocol === 'modern' ? '/root/fixture_child' : 'fixture_child';
+    const terminal = (itemId: string, processId: string, command: string) => ({ itemId, processId, command });
+    const first = terminal('item-first', '41', 'sleep 65');
+    const second = terminal('item-second', '42', 'sleep 70');
+    const childShell = terminal('item-child', '43', 'sleep 75');
+    const rows = new Map([[root, [first, second]], [child, [childShell]]]);
+    const notice = (threadId: string, turnId: string, item: typeof first) =>
+      emitNotification('item/started', { threadId, turnId, item: {
+        type: 'commandExecution', id: item.itemId, processId: item.processId, command: item.command,
+        cwd: '/vault', source: 'unifiedExecStartup', status: 'inProgress', commandActions: [],
+      } });
+    mockTransportRequest.mockImplementation(async (method: string, params: { threadId?: string; processId?: string }) => {
+      if (method === 'initialize') return { userAgent: 'codex/0.172.0', codexHome: '/tmp/.codex', platformFamily: 'unix', platformOs: 'macos' };
+      if (method === 'thread/start') return createThreadResult(root);
+      if (method === 'turn/start') return createTurnResult('root-turn');
+      if (method === 'thread/read') return createThreadResult(params.threadId!);
+      if (method === 'thread/backgroundTerminals/list') return { data: rows.get(params.threadId!) ?? [], nextCursor: null };
+      if (method === 'thread/backgroundTerminals/terminate') {
+        rows.set(params.threadId!, rows.get(params.threadId!)!.filter(row => row.processId !== params.processId));
+        return { terminated: true };
+      }
+      if (method === 'turn/interrupt') return {};
+      throw new Error(`Unexpected method: ${method}`);
+    });
+
+    const session = new CodexExecutionBackend(createPlugin()).createSession(createSessionConfig());
+    const updates: ProviderSessionEvent[] = [];
+    session.onEvent(event => updates.push(event));
+    const completion = collectEvents(session.execute(createRequest()).events);
+    try {
+      await waitForCondition(() => mockTransportRequest.mock.calls.some(([method]) => method === 'turn/start'));
+      emitNotification('turn/started', { threadId: root, turn: { id: 'root-turn', items: [], status: 'inProgress' } });
+      notice(root, 'root-turn', first);
+      notice(root, 'root-turn', second);
+      notice('foreign-thread', 'foreign-turn', terminal('foreign', '99', 'foreign'));
+      emitNotification('item/completed', { threadId: root, turnId: 'root-turn', item: {
+        ...(protocol === 'modern'
+          ? { type: 'subAgentActivity', id: 'item-spawn', kind: 'started', agentThreadId: child, agentPath: childLabel }
+          : { type: 'collabAgentToolCall', id: 'item-spawn', tool: 'spawnAgent', status: 'completed',
+            senderThreadId: root, receiverThreadIds: [child], prompt: childLabel }),
+      } });
+      emitNotification('turn/started', { threadId: child, turn: { id: 'child-turn', items: [], status: 'inProgress' } });
+      notice(child, 'child-turn', childShell);
+      expect(session.getBackgroundTasks?.()?.map(task => task.description)).toEqual([childLabel]);
+      completeTurn(root, 'root-turn');
+      await completion;
+      await waitForCondition(() => session.getBackgroundTasks?.().length === 3);
+      const rootTask = session.getBackgroundTasks!().find(task => task.description === 'sleep 65')!;
+      const agentTask = session.getBackgroundTasks!().find(task => task.description === childLabel)!;
+      expect(session.getBackgroundTasks!().map(task => task.description)).not.toContain('sleep 75');
+      expect(session.hasBackgroundWork?.()).toBe(true);
+
+      await expect(session.stopBackgroundTask?.(rootTask.id)).resolves.toBe(true);
+      expect(mockTransportRequest).toHaveBeenCalledWith('thread/backgroundTerminals/terminate', { threadId: root, processId: '41' });
+      await waitForCondition(() => !session.getBackgroundTasks!().some(task => task.id === rootTask.id));
+      expect(session.getBackgroundTasks!().some(task => task.description === 'sleep 70')).toBe(true);
+      await expect(session.stopBackgroundTask?.(rootTask.id)).resolves.toBe(false);
+
+      await expect(session.stopBackgroundTask?.(agentTask.id)).resolves.toBe(true);
+      expect(mockTransportRequest).toHaveBeenCalledWith('turn/interrupt', { threadId: child, turnId: 'child-turn' });
+      emitNotification('turn/completed', { threadId: child, turn: { id: 'child-turn', items: [], status: 'interrupted' } });
+      await waitForCondition(() => session.getBackgroundTasks!().some(task => task.description.includes('sleep 75')));
+      expect(session.getBackgroundTasks!().some(task => task.id === agentTask.id)).toBe(false);
+      expect(session.getBackgroundTasks!().find(task => task.description.includes('sleep 75'))?.description).toContain('fixture_child');
+      expect(session.hasBackgroundWork?.()).toBe(true);
+      expect(mockProcessShutdown).not.toHaveBeenCalled();
+      expect(mockTransportRequest.mock.calls.some(([, params]) => params?.threadId === 'foreign-thread')).toBe(false);
+      expect(updates.some(event => event.type === 'background_tasks_changed')).toBe(true);
+      rows.set(root, []);
+      rows.set(child, []);
+      await jest.advanceTimersByTimeAsync(2_000);
+      expect(session.getBackgroundTasks?.()).toEqual([]);
+      expect(session.hasBackgroundWork?.()).toBe(false);
+    } finally {
+      await session.dispose();
+      await completion;
+      jest.useRealTimers();
+    }
+    expect(session.getBackgroundTasks?.()).toEqual([]);
+  });
+
   it('starts a persistent thread and emits correlated lifecycle and output events', async () => {
     mockTransportRequest.mockImplementation(async (method: string) => {
       if (method === 'initialize') {
