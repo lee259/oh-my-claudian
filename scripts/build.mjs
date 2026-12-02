@@ -10,15 +10,16 @@ import { fileURLToPath } from 'url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(__dirname, '..');
+const buildArgs = process.argv.slice(2);
 
 // Run CSS build silently
-execFileSync(process.execPath, [join(ROOT, 'scripts/build-css.mjs')], {
+execFileSync(process.execPath, [join(ROOT, 'scripts/build-css.mjs'), ...buildArgs], {
   cwd: ROOT,
   stdio: 'inherit',
 });
 
 // Run esbuild with args passed through
-execFileSync(process.execPath, [join(ROOT, 'esbuild.config.mjs'), ...process.argv.slice(2)], {
+execFileSync(process.execPath, [join(ROOT, 'esbuild.config.mjs'), ...buildArgs], {
   cwd: ROOT,
   stdio: 'inherit',
 });
