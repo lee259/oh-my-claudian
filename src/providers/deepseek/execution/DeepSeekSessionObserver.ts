@@ -6,7 +6,7 @@ export interface DeepSeekQueueItem {
   readonly content: readonly unknown[];
   readonly source?: { readonly kind?: string; readonly rpcId?: string };
 }
-export interface DeepSeekJob { readonly id: string; readonly owner: string; readonly status: string }
+export interface DeepSeekJob { readonly id: string; readonly owner: string; readonly status: string; readonly label?: string }
 export interface DeepSeekActiveAgent { readonly id: string; readonly parent?: string; readonly mode?: 'one-shot' | 'continuable'; readonly running: boolean }
 
 interface Followed {
@@ -17,6 +17,9 @@ interface Followed {
   statusRunning: boolean;
   jobs?: DeepSeekJob[];
   readonly tools: Set<string>;
+  readonly jobToolCalls: Set<string>;
+  /** Job IDs mapped to their active tool call, or null once the journal reports settlement. */
+  readonly jobCalls: Map<string, string | null>;
   off: () => void;
   offJobs?: () => void;
 }
@@ -72,6 +75,26 @@ export class DeepSeekSessionObserver {
   owns(id: string): boolean { return this.roster.owner(id) === this.rootId; }
 
   ownedJobs(): DeepSeekJob[] { return this.ownedIds().flatMap(id => this.followed.get(id)?.jobs ?? []).filter(job => isLiveJob(job.status)); }
+
+  backgroundJobs(): DeepSeekJob[] {
+    return this.ownedIds().flatMap(id => {
+      const state = this.followed.get(id);
+      return state?.jobs?.filter(job => {
+        const call = state.jobCalls.get(job.id);
+        return isLiveJob(job.status) && call !== null
+          && (call === undefined ? !state.jobToolCalls.size : !state.jobToolCalls.has(call));
+      }) ?? [];
+    });
+  }
+
+  backgroundAgents(): Array<{ readonly id: string; readonly description: string }> {
+    return this.activeAgents().filter(agent => agent.parent && agent.mode === 'continuable' && agent.running)
+      .map(agent => {
+        const descriptor = this.roster.projection(agent.id)?.subagent;
+        const label = isRecord(descriptor) && typeof descriptor.label === 'string' ? descriptor.label : '';
+        return { id: agent.id, description: label.trim() ? label : agent.id };
+      });
+  }
 
   activeAgents(): DeepSeekActiveAgent[] {
     return this.ownedIds().filter(id => id === this.rootId || this.roster.row(id)?.available).map(id => ({
@@ -199,28 +222,40 @@ export class DeepSeekSessionObserver {
       if (!isRecord(frame) || frame.type !== 'rows' || !Array.isArray(frame.jobs)) throw new Error('Malformed DeepSeek jobs.');
       state.jobs = frame.jobs.filter((job): job is DeepSeekJob => isRecord(job) && job.owner === id
         && typeof job.id === 'string' && typeof job.status === 'string');
+      const liveJobs = new Set(state.jobs.filter(job => isLiveJob(job.status)).map(job => job.id));
+      for (const [id, call] of state.jobCalls) {
+        if (call === null && !liveJobs.has(id)) state.jobCalls.delete(id);
+      }
       this.changed();
     }, fail);
     const address = id === this.rootId ? { kind: 'session', sessionId: id }
       : { kind: 'subagent', childSessionId: id, parentSessionId: parent, mode };
     const statusRunning = !!this.roster.row(id)?.running;
-    const state: Followed = { mode, ready: false, running: statusRunning, statusRunning, tools: new Set(), off: () => {} };
+    const state: Followed = { mode, ready: false, running: statusRunning, statusRunning, tools: new Set(), jobToolCalls: new Set(), jobCalls: new Map(), off: () => {} };
     this.followed.set(id, state);
     state.off = this.client.subscribe('session/follow', { request: { address, assistantStream: true } }, frame => {
       if (!live()) return;
       if (!isRecord(frame)) throw new Error('Malformed DeepSeek follow frame.');
-      if (frame.type === 'snapshot') state.ready = true;
+      if (frame.type === 'snapshot') {
+        state.ready = true;
+        if (Array.isArray(frame.records)) {
+          for (const record of frame.records) {
+            if (isRecord(record) && isRecord(record.event)) trackTaskBoundary(state, record.event);
+          }
+        }
+      }
       if (frame.type === 'event' && isRecord(frame.event)) {
         const event = frame.event;
+        trackTaskBoundary(state, event);
         const data = isRecord(event.data) ? event.data : {};
+        if (event.type === 'tool/call' && typeof data.callId === 'string') state.tools.add(data.callId);
+        if (event.type === 'tool/result' && isRecord(data.message) && typeof data.message.toolCallId === 'string') state.tools.delete(data.message.toolCallId);
         if (event.type === 'turn/start') state.running = true;
         if (event.type === 'turn/end') {
           state.running = false; state.tools.clear();
           // job/list coalesces pushes; reacquire its immediate anchor before publishing quiescence.
           state.offJobs?.(); state.jobs = undefined; state.offJobs = followJobs();
         }
-        if (event.type === 'tool/call' && typeof data.callId === 'string') state.tools.add(data.callId);
-        if (event.type === 'tool/result' && isRecord(data.message) && typeof data.message.toolCallId === 'string') state.tools.delete(data.message.toolCallId);
       }
       const applied = this.onFollow(id, frame);
       // Subscribers apply frames asynchronously; listeners and waiters re-evaluate once this one is applied.
@@ -238,3 +273,17 @@ export class DeepSeekSessionObserver {
 }
 
 function isLiveJob(status: string): boolean { return status === 'running' || status === 'stopping'; }
+
+function trackTaskBoundary(state: Followed, event: Record<string, unknown>): void {
+  const data = isRecord(event.data) ? event.data : {};
+  if (event.type === 'turn/end') state.jobToolCalls.clear();
+  if (event.type === 'tool/call' && typeof data.callId === 'string') state.jobToolCalls.add(data.callId);
+  if (event.type === 'tool/result' && isRecord(data.message) && typeof data.message.toolCallId === 'string') state.jobToolCalls.delete(data.message.toolCallId);
+  if (event.type === 'tool/ptc-dispatch-start' && typeof data.subCallId === 'string') state.jobToolCalls.add(data.subCallId);
+  if (event.type === 'tool/ptc-dispatch' && typeof data.subCallId === 'string') state.jobToolCalls.delete(data.subCallId);
+  if (typeof data.jobId !== 'string') return;
+  if (event.type === 'job/registered' && isRecord(data.toolCall) && typeof data.toolCall.callId === 'string') {
+    state.jobCalls.set(data.jobId, data.toolCall.callId);
+  }
+  if (event.type === 'job/settled') state.jobCalls.set(data.jobId, null);
+}

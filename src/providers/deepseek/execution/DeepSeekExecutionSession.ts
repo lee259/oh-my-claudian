@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import {
   PendingInteractionLedger,
+  type ProviderBackgroundTask,
   type ProviderExecutionRequest,
   type ProviderExecutionRun,
   type ProviderExecutionSession,
@@ -95,6 +96,11 @@ const WRITER_HANDOFF_MS = 5_000;
 const EPHEMERAL_ENDED = 'This temporary DeepSeek session ended when DeepSeek restarted. Start a new one to continue.';
 
 /** One claimed native session in the shared Host, one requested channel, and independently scoped automatic work. */
+type BackgroundTask = ProviderBackgroundTask & {
+  readonly nativeId: string;
+  readonly owner?: string;
+};
+
 export class DeepSeekExecutionSession implements ProviderExecutionSession {
   readonly providerId = 'deepseek';
   readonly sessionInstanceId = randomUUID();
@@ -116,6 +122,8 @@ export class DeepSeekExecutionSession implements ProviderExecutionSession {
   private offLease: Array<() => void> = [];
   private generation = 0;
   private stopTask?: Promise<void>;
+  private backgroundTasks: readonly BackgroundTask[] = [];
+  private readonly stoppingTasks = new Set<string>();
   private disposal?: Promise<void>;
   private detaching?: Promise<void>;
   /** A failed binding kept only so a Stop or closing can still end the native work the live process keeps. */
@@ -152,6 +160,39 @@ export class DeepSeekExecutionSession implements ProviderExecutionSession {
   getStatus() { return this.snapshots.status; }
   onEvent(listener: (event: ProviderSessionEvent) => void): () => void { return this.snapshots.onEvent(listener); }
   hasBackgroundWork(): boolean { return !!this.stopTask || !!this.detaching || (this.observer?.hasWork() ?? false); }
+
+  getBackgroundTasks(): readonly ProviderBackgroundTask[] {
+    return this.backgroundTasks.map(({ id, description, stopping }) => ({
+      id, description, ...(stopping ? { stopping: true } : {}),
+    }));
+  }
+
+  async stopBackgroundTask(id: string): Promise<boolean> {
+    const observer = this.observer;
+    const lease = this.lease;
+    const generation = this.generation;
+    const task = this.backgroundTasks.find(task => task.id === id);
+    if (!lease || !observer?.isReady() || observer.failed || !task || task.stopping
+      || this.stopTask || this.detaching || this.lifetime.signal.aborted) return false;
+    this.stoppingTasks.add(id);
+    this.publishBackgroundTasks();
+    const signal = AbortSignal.any([this.lifetime.signal, AbortSignal.timeout(10_000)]);
+    try {
+      const response = task.owner
+        ? await lease.client.call('job/kill', { request: { sessionId: task.owner, jobId: task.nativeId } }, { signal })
+        : await lease.client.call('subagents/interruptByUser', { childSessionId: task.nativeId }, { signal });
+      if (this.generation !== generation) return false;
+      if (isRecord(response) && (task.owner ? response.outcome === 'requested' : response.accepted === true)) return true;
+      this.stoppingTasks.delete(id);
+      this.publishBackgroundTasks();
+      return false;
+    } catch (error) {
+      if (this.generation !== generation || !this.stoppingTasks.delete(id)) return false;
+      this.publishBackgroundTasks();
+      if (error instanceof DeepSeekRemoteError && error.code === 'job/not-found') return false;
+      throw error;
+    }
+  }
 
   execute(input: ProviderExecutionRequest): ProviderExecutionRun {
     if (this.lifetime.signal.aborted) throw new Error('DeepSeek session is unavailable.');
@@ -1074,7 +1115,35 @@ export class DeepSeekExecutionSession implements ProviderExecutionSession {
     this.snapshots.bumpRevision(); this.publish();
   }
 
+  private publishBackgroundTasks(): void {
+    const observer = this.observer;
+    const current = observer && !observer.failed && !this.retained
+      && !this.lifetime.signal.aborted && this.snapshots.status !== 'invalidated';
+    // Turn boundaries and reconnects can reopen the native streams. Keep their last rows until re-anchored.
+    if (current && !observer.isReady()) return;
+
+    const tasks: BackgroundTask[] = current ? [
+      ...observer.backgroundAgents().map(agent => ({
+        id: JSON.stringify(['subagent', agent.id]), nativeId: agent.id, description: agent.description,
+      })),
+      ...observer.backgroundJobs().map(job => ({
+        id: JSON.stringify(['job', job.owner, job.id]), nativeId: job.id, owner: job.owner,
+        description: typeof job.label === 'string' && job.label.trim() ? job.label : job.id,
+        ...(job.status === 'stopping' ? { stopping: true } : {}),
+      })),
+    ] : [];
+    const active = new Set(tasks.map(task => task.id));
+    for (const id of this.stoppingTasks) {
+      if (!active.has(id)) this.stoppingTasks.delete(id);
+    }
+    const next = tasks.map(task => this.stoppingTasks.has(task.id) ? { ...task, stopping: true } : task);
+    if (JSON.stringify(next) === JSON.stringify(this.backgroundTasks)) return;
+    this.backgroundTasks = next;
+    this.snapshots.emit({ type: 'background_tasks_changed' });
+  }
+
   private publish(): void {
+    this.publishBackgroundTasks();
     const work = this.hasBackgroundWork();
     if (work !== this.publishedWork) { this.publishedWork = work; this.snapshots.bumpRevision(); }
     this.snapshots.emit({ type: 'session_state_changed', snapshot: this.getSnapshot() });
