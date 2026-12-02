@@ -376,6 +376,41 @@ async function reserveProtectedWarmSlots(
 }
 
 describe('ChatExecutionCoordinator', () => {
+  it('publishes task changes and fences Stop against released session bindings', async () => {
+    const harness = createHarness();
+    const { coordinator } = harness;
+    await coordinator.bindConversation({ conversationId: 'conversation-1', providerId: 'claude' });
+    await coordinator.prepare();
+    const session = harness.backends.get('claude')!.sessions[0];
+    const task = { id: 'task-1', description: 'Run tests' };
+    const stop = deferred<boolean>();
+    const stopBackgroundTask = jest.fn(() => stop.promise);
+    Object.assign(session, { getBackgroundTasks: () => [task], stopBackgroundTask });
+    const changes = jest.fn(() => coordinator.getBackgroundTasks());
+    const unsubscribe = coordinator.subscribeBackgroundTasks(changes);
+
+    const persistCalls = harness.repository.persistExecutionSnapshot.mock.calls.length;
+    session.emit({ type: 'background_tasks_changed',
+      scope: { kind: 'session', sessionInstanceId: session.sessionInstanceId, sequence: 1 } });
+    expect(changes).toHaveLastReturnedWith([task]);
+    expect(harness.repository.persistExecutionSnapshot).toHaveBeenCalledTimes(persistCalls);
+    await expect(coordinator.stopBackgroundTask('missing')).resolves.toBe(false);
+    expect(stopBackgroundTask).not.toHaveBeenCalled();
+
+    const stopping = coordinator.stopBackgroundTask(task.id);
+    expect(stopBackgroundTask).toHaveBeenCalledWith(task.id);
+    expect(session.cancelCalls).toBe(0);
+    await coordinator.bindConversation({ conversationId: 'conversation-2', providerId: 'codex' });
+    expect(changes).toHaveLastReturnedWith([]);
+    stop.resolve(true);
+    await expect(stopping).resolves.toBe(false);
+    await expect(coordinator.stopBackgroundTask(task.id)).resolves.toBe(false);
+
+    unsubscribe();
+    await coordinator.dispose();
+    await harness.registry.dispose();
+  });
+
   describe('approveRecentDenial', () => {
     it('reports an empty picker when the session has no denials', async () => {
       const harness = createHarness();

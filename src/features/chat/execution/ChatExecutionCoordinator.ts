@@ -14,6 +14,7 @@ import type {
   ConversationBranchResult,
   ConversationBranchState,
   ProviderApprovalInteractionResponse,
+  ProviderBackgroundTask,
   ProviderExecutionBackend,
   ProviderExecutionConfiguration,
   ProviderExecutionDiagnostics,
@@ -250,6 +251,7 @@ export class ChatExecutionCoordinator {
   private sessionBinding: SessionBinding | null = null;
   private activeExecution: ActiveExecution | null = null;
   private requestController: AbortController | null = null;
+  private readonly backgroundTaskListeners = new Set<() => void>();
   private readonly pendingInteractions = new Map<string, PendingInteraction>();
   private readonly pendingSteerAttempts = new Map<string, PendingSteerAttempt>();
   private disposed = false;
@@ -382,6 +384,7 @@ export class ChatExecutionCoordinator {
       };
       this.sessionBinding = binding;
       this.stale = false;
+      if (this.getBackgroundTasks().length) this.publishBackgroundTasks();
       this.deps.persistence.registerExecutionBinding(
         conversation.conversationId,
         binding.bindingId,
@@ -485,6 +488,41 @@ export class ChatExecutionCoordinator {
     } finally {
       if (this.requestController === requestController) {
         this.requestController = null;
+      }
+    }
+  }
+
+  getBackgroundTasks(): readonly ProviderBackgroundTask[] {
+    const binding = this.sessionBinding;
+    if (!binding || !this.isBindingCurrent(binding)) return [];
+    return binding.session.getBackgroundTasks?.() ?? [];
+  }
+
+  subscribeBackgroundTasks(listener: () => void): () => void {
+    if (this.disposed) return () => undefined;
+    this.backgroundTaskListeners.add(listener);
+    return () => { this.backgroundTaskListeners.delete(listener); };
+  }
+
+  async stopBackgroundTask(id: string): Promise<boolean> {
+    const binding = this.sessionBinding;
+    if (!binding || !this.isBindingCurrent(binding)
+      || !binding.session.getBackgroundTasks?.().some(task => task.id === id)) return false;
+    try {
+      const stopped = await binding.session.stopBackgroundTask?.(id);
+      return this.isBindingCurrent(binding) && stopped === true;
+    } catch (error) {
+      if (!this.isBindingCurrent(binding)) return false;
+      throw error;
+    }
+  }
+
+  private publishBackgroundTasks(): void {
+    for (const listener of this.backgroundTaskListeners) {
+      try {
+        listener();
+      } catch {
+        // Presentation failures must not prevent binding release.
       }
     }
   }
@@ -858,7 +896,8 @@ export class ChatExecutionCoordinator {
     this.disposePromise = this.preparationTail
       .catch(() => undefined)
       .then(() => this.releaseSessionBinding())
-      .then(() => this.bindingReleases);
+      .then(() => this.bindingReleases)
+      .finally(() => this.backgroundTaskListeners.clear());
     return this.disposePromise;
   }
 
@@ -1192,6 +1231,11 @@ export class ChatExecutionCoordinator {
       binding.sessionSequence = event.scope.sequence;
     }
 
+    if (event.type === 'background_tasks_changed') {
+      this.publishBackgroundTasks();
+      return;
+    }
+
     const eventWork: Promise<unknown>[] = [];
     if (event.type === 'session_state_changed' || event.type === 'mode_changed') {
       eventWork.push(this.persistSnapshot(binding, event.snapshot));
@@ -1297,6 +1341,7 @@ export class ChatExecutionCoordinator {
     const binding = this.sessionBinding;
     if (!binding) return;
     this.sessionBinding = null;
+    this.publishBackgroundTasks();
     this.stale = true;
     this.pendingSteerAttempts.clear();
     this.invalidateActiveExecution('invalidated', 'provider-transition');
@@ -1308,6 +1353,7 @@ export class ChatExecutionCoordinator {
   private async releaseSessionBinding(): Promise<void> {
     const binding = this.sessionBinding;
     this.sessionBinding = null;
+    if (binding) this.publishBackgroundTasks();
     const settle = binding ? this.holdReleasedBinding(binding) : null;
     const release = this.supervisor.release();
     try {

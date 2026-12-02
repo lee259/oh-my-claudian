@@ -36,6 +36,11 @@
     "errorDetails": "{message}: {error}"
   },
   "chat": {
+    "backgroundTasks": {
+      "count": "Активные задачи ({count})",
+      "stopTask": "Остановить {task}",
+      "stopFailed": "Не удалось остановить фоновую задачу."
+    },
     "slashMenu": {
       "sessionActions": "Действия сеанса",
       "agentCommands": "Команды агента",

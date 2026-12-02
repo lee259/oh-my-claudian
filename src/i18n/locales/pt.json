@@ -36,6 +36,11 @@
     "errorDetails": "{message}: {error}"
   },
   "chat": {
+    "backgroundTasks": {
+      "count": "Tarefas em execução ({count})",
+      "stopTask": "Parar {task}",
+      "stopFailed": "Não foi possível parar a tarefa em segundo plano."
+    },
     "slashMenu": {
       "sessionActions": "Ações da sessão",
       "agentCommands": "Comandos do agente",

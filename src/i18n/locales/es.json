@@ -36,6 +36,11 @@
     "errorDetails": "{message}: {error}"
   },
   "chat": {
+    "backgroundTasks": {
+      "count": "Tareas en ejecución ({count})",
+      "stopTask": "Detener {task}",
+      "stopFailed": "No se pudo detener la tarea en segundo plano."
+    },
     "slashMenu": {
       "sessionActions": "Acciones de sesión",
       "agentCommands": "Comandos del agente",

@@ -36,6 +36,11 @@
     "errorDetails": "{message}: {error}"
   },
   "chat": {
+    "backgroundTasks": {
+      "count": "Laufende Aufgaben ({count})",
+      "stopTask": "{task} stoppen",
+      "stopFailed": "Die Hintergrundaufgabe konnte nicht gestoppt werden."
+    },
     "slashMenu": {
       "sessionActions": "Sitzungsaktionen",
       "agentCommands": "Agentenbefehle",

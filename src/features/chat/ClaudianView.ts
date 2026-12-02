@@ -38,6 +38,7 @@ import {
 } from './tabs/Tab';
 import { TabManager } from './tabs/TabManager';
 import type { TabData, TabId } from './tabs/types';
+import { BackgroundTasksControl } from './ui/BackgroundTasksControl';
 import { ConversationRenameModal } from './ui/ConversationRenameModal';
 import { HistorySearchView } from './ui/HistorySearchView';
 import { NATIVE_IMAGE_LIGHTBOX_SELECTOR } from './ui/ImagePreviewModal';
@@ -62,6 +63,7 @@ export class ClaudianView extends ItemView {
   private tabContentEl: HTMLElement | null = null;
   private navRowContent: HTMLElement | null = null;
   private inputFooterEl: HTMLElement | null = null;
+  private backgroundTasksControl: BackgroundTasksControl | null = null;
   private inputNavRowHostEl: HTMLElement | null = null;
   private activeInputSlotEl: HTMLElement | null = null;
   private activeInputTabId: TabId | null = null;
@@ -341,6 +343,8 @@ export class ClaudianView extends ItemView {
   async onClose() {
     this.releaseZen?.();
     this.releaseZen = null;
+    this.backgroundTasksControl?.dispose();
+    this.backgroundTasksControl = null;
     this.cancelHistoryRendering();
     this.destroyHistorySurface();
     if (this.pendingHistorySurfaceUpdate) {
@@ -544,6 +548,7 @@ export class ClaudianView extends ItemView {
     this.inputNavRowHostEl = this.inputFooterEl.createDiv({
       cls: 'claudian-input-nav-row claudian-view-input-nav-row',
     });
+    this.backgroundTasksControl = new BackgroundTasksControl(this.inputFooterEl);
     this.activeInputSlotEl = this.inputFooterEl.createDiv({ cls: 'claudian-active-input-slot' });
   }
 
@@ -653,6 +658,7 @@ export class ClaudianView extends ItemView {
   }
 
   private updateTabBar(): void {
+    this.backgroundTasksControl?.setSource(this.tabManager?.getActiveTab()?.executionCoordinator ?? null);
     this.plugin.zenMode?.refresh();
     // Internal tab state remains available to the runtime, but numbered tab
     // navigation is no longer rendered in the composer.
@@ -1182,7 +1188,9 @@ export class ClaudianView extends ItemView {
 
     // Document-level click to close dropdowns
     this.registerDomEvent(activeDocument, 'click', (event: MouseEvent) => {
-      if (event.target && this.historyDropdown?.contains(event.target as Node)) {
+      const target = event.target as Node | null;
+      if (target && !this.backgroundTasksControl?.contains(target)) this.backgroundTasksControl?.close();
+      if (target && this.historyDropdown?.contains(target)) {
         return;
       }
       this.closeHistoryDropdown();
@@ -1244,6 +1252,7 @@ export class ClaudianView extends ItemView {
         this.toggleHistoryDropdown();
         return false;
       }
+      if (this.backgroundTasksControl?.close(true)) return false;
       if (!e.defaultPrevented) {
         if (activeTab?.state.isStreaming) {
           activeTab.controllers.inputController?.cancelStreaming();

@@ -385,7 +385,8 @@ export type ProviderSessionEvent =
   | (ProviderSessionStateChangedEvent & { readonly scope: ProviderSessionEventScope })
   | (ProviderModeChangedEvent & { readonly scope: ProviderSessionEventScope })
   | ProviderSessionErrorEvent
-  | ProviderPromptSuggestionEvent;
+  | ProviderPromptSuggestionEvent
+  | ProviderEventBase<'background_tasks_changed', ProviderSessionEventScope>;
 
 export type ProviderExecutionEvent = ProviderRequestedExecutionEvent;
 

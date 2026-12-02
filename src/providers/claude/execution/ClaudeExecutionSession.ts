@@ -9,6 +9,7 @@ import {
   type ChatRewindPreview,
   type ChatRewindResult,
   type ModeConfigurableExecutionSession,
+  type ProviderBackgroundTask,
   type ProviderExecutionEvent,
   type ProviderExecutionRequest,
   type ProviderExecutionRun,
@@ -129,6 +130,8 @@ ClaudeExecutionStrategySink {
   private readonly eventNormalizer = new ClaudeExecutionEventNormalizer();
   private readonly taskNotifications = new ClaudeTaskNotificationQueue();
   private nativeQuery: Query | null = null;
+  private backgroundTaskGeneration = 0;
+  private readonly stoppingBackgroundTasks = new Set<string>();
   private authoritativeContextWindow: {
     readonly model: string;
     readonly contextWindow: number;
@@ -340,7 +343,56 @@ ClaudeExecutionStrategySink {
   }
 
   blocksIdleRelease(): boolean {
-    return this.taskNotifications.hasLiveBackgroundTask();
+    return this.taskNotifications.backgroundTasks.length > 0;
+  }
+
+  getBackgroundTasks(): readonly ProviderBackgroundTask[] {
+    if (this.disposed || typeof this.nativeQuery?.stopTask !== 'function') return [];
+    return this.taskNotifications.backgroundTasks.map(task => {
+      const id = this.getBackgroundTaskId(task.task_id, task.run_id);
+      return {
+        id,
+        description: task.description,
+        ...(task.subagent_type ? { agentType: task.subagent_type } : {}),
+        ...(this.stoppingBackgroundTasks.has(id) ? { stopping: true } : {}),
+      };
+    });
+  }
+
+  async stopBackgroundTask(id: string): Promise<boolean> {
+    const query = this.nativeQuery;
+    const task = this.taskNotifications.backgroundTasks.find(
+      task => this.getBackgroundTaskId(task.task_id, task.run_id) === id,
+    );
+    if (this.disposed || !task || typeof query?.stopTask !== 'function'
+      || this.stoppingBackgroundTasks.has(id)) return false;
+
+    this.stoppingBackgroundTasks.add(id);
+    this.emitSession({ type: 'background_tasks_changed' });
+    try {
+      await query.stopTask(task.task_id);
+      return !this.disposed && this.nativeQuery === query;
+    } catch (error) {
+      if (!this.stoppingBackgroundTasks.delete(id)) return false;
+      this.emitSession({ type: 'background_tasks_changed' });
+      throw error;
+    }
+  }
+
+  private getBackgroundTaskId(taskId: string, runId?: string): string {
+    return JSON.stringify([this.sessionInstanceId, this.backgroundTaskGeneration, taskId, runId]);
+  }
+
+  private publishBackgroundTaskLevel(wasBlocked: boolean): void {
+    const tasks = this.taskNotifications.backgroundTasks;
+    const activeIds = new Set(tasks.map(task => this.getBackgroundTaskId(task.task_id, task.run_id)));
+    for (const id of this.stoppingBackgroundTasks) {
+      if (!activeIds.has(id)) this.stoppingBackgroundTasks.delete(id);
+    }
+    if (wasBlocked || tasks.length > 0) this.emitSession({ type: 'background_tasks_changed' });
+    if (wasBlocked !== this.blocksIdleRelease()) {
+      this.emitSession({ type: 'session_state_changed', snapshot: this.getSnapshot() });
+    }
   }
 
   getStatus(): ProviderSessionStatus {
@@ -374,6 +426,7 @@ ClaudeExecutionStrategySink {
     });
     this.sessionListeners.clear();
     this.taskNotifications.reset();
+    this.stoppingBackgroundTasks.clear();
     this.backgroundTurn = null;
     this.suppressedPersistentQueryTokens.clear();
     this.suppressedEphemeralQueryTokens.clear();
@@ -510,9 +563,7 @@ ClaudeExecutionStrategySink {
     if (message.type === 'system' && message.subtype === 'background_tasks_changed') {
       const wasBlocked = this.blocksIdleRelease();
       this.taskNotifications.observe(message);
-      if (wasBlocked !== this.blocksIdleRelease()) {
-        this.emitSession({ type: 'session_state_changed', snapshot: this.getSnapshot() });
-      }
+      this.publishBackgroundTaskLevel(wasBlocked);
       return;
     }
     if (this.suppressedPersistentQueryTokens.has(queryToken)) {
@@ -878,10 +929,11 @@ ClaudeExecutionStrategySink {
   handleNativeQueryOpened(query: Query): void {
     if (this.nativeQuery === query) return;
     this.nativeQuery = query;
+    this.backgroundTaskGeneration += 1;
     const wasBlocked = this.blocksIdleRelease();
     this.taskNotifications.reset();
     this.authoritativeContextWindow = null;
-    if (wasBlocked && !this.disposed) this.emitSession({ type: 'session_state_changed', snapshot: this.getSnapshot() });
+    if (!this.disposed) this.publishBackgroundTaskLevel(wasBlocked);
   }
 
   handleNativeQueryClosed(query: Query, { endFollows }: { endFollows: boolean }): void {
@@ -892,7 +944,7 @@ ClaudeExecutionStrategySink {
     if (this.backgroundTurn) this.publishTurnNotifications();
     this.taskNotifications.reset();
     this.authoritativeContextWindow = null;
-    if (wasBlocked && !this.disposed) this.emitSession({ type: 'session_state_changed', snapshot: this.getSnapshot() });
+    if (!this.disposed) this.publishBackgroundTaskLevel(wasBlocked);
     if (endFollows) return;
     // No result or end will arrive, so the automatic turn ends here.
     this.finishBackgroundTurn('provider-ended');

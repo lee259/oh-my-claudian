@@ -36,6 +36,11 @@
     "errorDetails": "{message}: {error}"
   },
   "chat": {
+    "backgroundTasks": {
+      "count": "実行中のタスク（{count}）",
+      "stopTask": "{task}を停止",
+      "stopFailed": "バックグラウンドタスクを停止できませんでした。"
+    },
     "slashMenu": {
       "sessionActions": "セッション操作",
       "agentCommands": "エージェントコマンド",
