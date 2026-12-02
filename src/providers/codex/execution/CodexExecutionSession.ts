@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 
 import {
+  type ProviderBackgroundTask,
   type ProviderExecutionErrorCategory,
   type ProviderExecutionEvent,
   type ProviderExecutionRequest,
@@ -108,6 +109,7 @@ import type {
   CodexPendingForkTarget,
   CodexProviderState,
 } from '../types';
+import { CodexBackgroundTasks } from './CodexBackgroundTasks';
 import { adaptCodexStreamChunk } from './CodexExecutionEventAdapter';
 import { CodexExecutionServerRequestRouter } from './CodexExecutionServerRequestRouter';
 import { CodexSubagentTracker } from './CodexSubagentTracker';
@@ -290,6 +292,7 @@ export class CodexExecutionSession
     new Set<(event: ProviderSessionEvent) => void>();
   private sessionEventSequence = 0;
   private readonly subagents: CodexSubagentTracker;
+  private readonly backgroundTasks: CodexBackgroundTasks;
   private readonly activeInputBundles = new Set<CodexInputBundle>();
 
   private process: CodexAppServerProcess | null = null;
@@ -332,6 +335,12 @@ export class CodexExecutionSession
     private readonly config: ProviderSessionConfig,
   ) {
     this.seedState = Object.freeze({ ...(config.resumeSeed?.providerState ?? {}) });
+    this.backgroundTasks = new CodexBackgroundTasks(
+      this.sessionInstanceId,
+      () => this.loadedThreadId,
+      () => this.transport,
+      () => this.emitBackgroundTasksChanged(),
+    );
     this.subagents = new CodexSubagentTracker(
       subagent => this.emitSubagentUpdate(subagent),
       async threadId => {
@@ -396,7 +405,18 @@ export class CodexExecutionSession
   }
 
   hasBackgroundWork(): boolean {
-    return this.subagents.hasBackgroundWork();
+    return this.subagents.hasBackgroundWork()
+      || this.backgroundTasks.hasRunningAgent
+      || this.backgroundTasks.hasTerminalWork;
+  }
+
+  getBackgroundTasks(): readonly ProviderBackgroundTask[] {
+    return this.disposed ? [] : this.backgroundTasks.tasks;
+  }
+
+  stopBackgroundTask(id: string): Promise<boolean> {
+    if (this.disposed) return Promise.resolve(false);
+    return this.backgroundTasks.stop(id);
   }
 
   getSnapshot(): ProviderSessionSnapshot {
@@ -785,6 +805,7 @@ export class CodexExecutionSession
       'turn/completed',
       'error',
       'thread/started',
+      'thread/closed',
       'thread/status/changed',
       'turn/started',
       'serverRequest/resolved',
@@ -852,6 +873,7 @@ export class CodexExecutionSession
       return;
     }
 
+    this.backgroundTasks.observe(method, params);
     if (method === 'item/completed') {
       const notification = params as ItemCompletedNotification;
       if (notification.item.type === 'subAgentActivity') {
@@ -1170,6 +1192,11 @@ export class CodexExecutionSession
     if (event) run.emit(event);
   }
 
+  private setLoadedThread(threadId: string): void {
+    if (this.loadedThreadId && this.loadedThreadId !== threadId) this.backgroundTasks.reset();
+    this.loadedThreadId = threadId;
+  }
+
   private async ensureThread(
     run: CodexExecutionRun,
     request: ProviderExecutionRequest,
@@ -1220,7 +1247,7 @@ export class CodexExecutionSession
         },
       );
       this.subagents.seed(result.thread);
-      this.loadedThreadId = result.thread.id;
+      this.setLoadedThread(result.thread.id);
       this.setLoadedThreadSandbox(sandboxModeOf(result.sandbox));
       return {
         threadId: result.thread.id,
@@ -1264,7 +1291,7 @@ export class CodexExecutionSession
       },
     );
     this.subagents.seed(result.thread);
-    this.loadedThreadId = result.thread.id;
+    this.setLoadedThread(result.thread.id);
     this.setLoadedThreadSandbox(sandboxModeOf(result.sandbox));
     this.workspaceDependencyToolVersion = dynamicTools.some(spec =>
       spec.namespace === CODEX_WORKSPACE_DEPENDENCY_TOOL_NAMESPACE
@@ -1366,7 +1393,7 @@ export class CodexExecutionSession
       throw new Error('Codex resumed a different thread than the owned fork target.');
     }
 
-    this.loadedThreadId = target.threadId;
+    this.setLoadedThread(target.threadId);
     this.setLoadedThreadSandbox(sandboxModeOf(resumeResult.sandbox));
     const checkpointIndex = resumeResult.thread.turns.findIndex(
       turn => turn.id === fork.resumeAt,
@@ -1719,6 +1746,7 @@ export class CodexExecutionSession
     this.runtimeContext = null;
     this.recentDenials = [];
     this.loadedThreadId = null;
+    this.backgroundTasks.reset();
     this.setLoadedThreadSandbox(null);
     this.dynamicToolRegistry = new CodexDynamicToolRegistry();
     this.serverRequestRouter.setDynamicToolRegistry(null);
@@ -1779,6 +1807,24 @@ export class CodexExecutionSession
         listener(event);
       } catch {
         // Session listeners cannot interfere with native lifecycle cleanup.
+      }
+    }
+  }
+
+  private emitBackgroundTasksChanged(): void {
+    const event: ProviderSessionEvent = {
+      type: 'background_tasks_changed',
+      scope: {
+        kind: 'session',
+        sessionInstanceId: this.sessionInstanceId,
+        sequence: ++this.sessionEventSequence,
+      },
+    };
+    for (const listener of this.sessionEventListeners) {
+      try {
+        listener(event);
+      } catch {
+        // Presentation listeners cannot interfere with native work.
       }
     }
   }
