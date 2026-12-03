@@ -291,7 +291,7 @@ describe('Tab provider execution ownership', () => {
       plugin: plugin as any, state: tab.state, renderer: tab.session.messagePresentation,
       subagentManager: tab.services.subagentManager, getProviderId: () => 'claude',
       getMessagesEl: () => tab.session.presentation?.dom.messagesEl ?? null,
-      getFileContextManager: () => null, updateQueueIndicator: () => undefined,
+      getFileContextManager: () => null,
     });
     const save = jest.fn().mockResolvedValue(undefined);
     tab.controllers.conversationController = { save, detachPresentation: jest.fn() } as any;
@@ -1587,7 +1587,7 @@ describe('Tab provider execution ownership', () => {
       taskId: 'subagent-1',
       type: 'async_subagent_completion',
     });
-    expect(showThinkingIndicator).toHaveBeenCalledTimes(1);
+    expect(showThinkingIndicator).not.toHaveBeenCalled();
     expect(recoverAsyncSubagentCompletion).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
 
@@ -2020,7 +2020,7 @@ describe('Tab provider execution ownership', () => {
     expect(tab.dom.stopButtonEl.getAttribute('aria-label')).toBe('Stop');
   });
 
-  it('keeps the original send appearance without a third toolbar button', () => {
+  it('keeps Stop available alongside the follow-up action while composing', () => {
     const tab = createTab({ plugin: createPlugin(), containerEl: createMockEl() as any });
     tab.state.isStreaming = true;
     tab.dom.inputEl.value = '21';
@@ -2028,7 +2028,7 @@ describe('Tab provider execution ownership', () => {
     expect(setIcon).toHaveBeenLastCalledWith(tab.dom.sendButtonEl, 'send');
     expect(tab.dom.sendButtonEl.classList.contains('is-streaming')).toBe(false);
     expect(tab.dom.sendButtonEl.classList.contains('claudian-hidden')).toBe(false);
-    expect(tab.dom.stopButtonEl.classList.contains('claudian-hidden')).toBe(true);
+    expect(tab.dom.stopButtonEl.classList.contains('claudian-hidden')).toBe(false);
     expect(tab.dom.inputContainerEl.querySelector('.claudian-follow-up-mode')).toBeNull();
     tab.dom.inputEl.value = '';
     updateSendButton(tab);
@@ -2059,17 +2059,20 @@ describe('Tab provider execution ownership', () => {
     expect(cancelStreaming).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps Escape available while a busy draft hides the Stop button', () => {
-    const cancelStreaming = jest.fn();
+  it('stops with a draft intact and shows cancellation feedback', () => {
     const tab = createTab({ plugin: createPlugin(), containerEl: createMockEl() as any });
+    const cancelStreaming = jest.fn(() => { tab.state.cancelRequested = true; });
     tab.controllers.inputController = { cancelStreaming, handleResumeKeydown: () => false } as any;
     tab.state.isStreaming = true;
     tab.dom.inputEl.value = 'Keep this draft';
     wireTabInputEvents(tab, createPlugin());
     updateSendButton(tab);
-    expect(tab.dom.stopButtonEl.classList.contains('claudian-hidden')).toBe(true);
-    tab.dom.inputEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+
+    expect(tab.dom.stopButtonEl.classList.contains('claudian-hidden')).toBe(false);
+    tab.dom.stopButtonEl.click();
     expect(cancelStreaming).toHaveBeenCalledTimes(1);
+    expect(tab.dom.stopButtonEl.disabled).toBe(true);
+    expect(tab.dom.stopButtonEl.getAttribute('aria-label')).toBe('Stopping…');
     expect(tab.dom.inputEl.value).toBe('Keep this draft');
   });
 

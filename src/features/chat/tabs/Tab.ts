@@ -1014,7 +1014,6 @@ function enqueueTabSessionEvent(
     });
     if (!subagent) return undefined;
 
-    streamController.showThinkingIndicator();
     const pending = enqueueTabBackgroundWork(tab, async () => {
       if (!isCurrent()) return;
       await streamController.recoverAsyncSubagentCompletion(
@@ -1111,6 +1110,7 @@ export function updateSendButton(tab: TabData): void {
   if (!tab.session.presentation) return;
   const { inputEl, sendButtonEl, stopButtonEl } = tab.dom;
   const isStreaming = tab.state.isStreaming;
+  const isStopping = isStreaming && tab.state.cancelRequested;
   const supportsSteer = getLiveTabCapabilities(tab).supportsTurnSteer === true;
   if (!supportsSteer) tab.state.followUpMode = 'queue';
   const canSteer = tab.controllers.inputController?.canSteerFollowUp?.() ?? supportsSteer;
@@ -1126,11 +1126,14 @@ export function updateSendButton(tab: TabData): void {
   sendButtonEl.setAttribute('title', isStreaming && supportsSteer
     ? `${label} · ${t('chat.followUp.mode')} (${Platform.isMacOS ? 'Cmd' : 'Ctrl'}+Shift+Enter)` : label);
   sendButtonEl.setAttribute('aria-haspopup', isStreaming && supportsSteer ? 'menu' : 'false');
-  stopButtonEl.toggleClass('claudian-hidden', !isStreaming || canSend);
-  stopButtonEl.toggleClass('claudian-input-stop-button--primary', isStreaming && !canSend);
-  stopButtonEl.disabled = tab.state.cancelRequested;
-  stopButtonEl.setAttribute('aria-label', t('chat.followUp.stop'));
-  stopButtonEl.setAttribute('title', `${t('chat.followUp.stop')} (Esc)`);
+  stopButtonEl.toggleClass('claudian-hidden', !isStreaming);
+  stopButtonEl.toggleClass('claudian-input-stop-button--primary', isStreaming);
+  stopButtonEl.disabled = isStopping;
+  const stopLabel = t(isStopping ? 'chat.backgroundTasks.stopping' : 'chat.followUp.stop');
+  if (isStopping) stopButtonEl.setAttribute('data-stopping-label', stopLabel);
+  else stopButtonEl.removeAttribute('data-stopping-label');
+  stopButtonEl.setAttribute('aria-label', stopLabel);
+  stopButtonEl.setAttribute('title', isStopping ? stopLabel : `${stopLabel} (Esc)`);
 }
 
 /**
@@ -1615,8 +1618,8 @@ function initializeInputToolbar(
   });
 
   // Keep the primary action in the toolbar flow so it never overlaps provider controls.
-  toolbarComponents.sendButtonSlot.appendChild(dom.stopButtonEl);
   toolbarComponents.sendButtonSlot.appendChild(dom.sendButtonEl);
+  toolbarComponents.sendButtonSlot.appendChild(dom.stopButtonEl);
 
   dom.eventCleanups.push(() => {
     toolbarComponents.destroy();

@@ -2,6 +2,7 @@ import type { App, Command, EventRef, Scope, WorkspaceLeaf } from 'obsidian';
 import { Platform } from 'obsidian';
 
 import { VIEW_TYPE_CLAUDIAN } from '@/core/types';
+import type { BackgroundTasksDisclosure } from '@/features/chat/ui/BackgroundTasksControl';
 import { t } from '@/i18n/i18n';
 
 import { ZenModePanel } from './ZenModePanel';
@@ -23,6 +24,10 @@ export interface ZenModeSource {
     readonly element: HTMLElement;
     toggle(trigger: HTMLButtonElement): void;
     close(): void;
+  };
+  readonly backgroundTasks?: {
+    getDisclosure(): BackgroundTasksDisclosure | null;
+    toggle(trigger: HTMLButtonElement): void;
   };
   focusInput(): void;
   getPreview(): ZenPreview;

@@ -141,6 +141,23 @@ describe('ClaudianView history runtime status', () => {
     expect(historyDropdown.querySelector('.claudian-session-running-indicator')).toBeNull();
   });
 
+  it('shows input needed instead of a running animation until the request is answered', () => {
+    const harness = createHistoryHarness();
+    cleanup = harness.cleanup;
+    const { historyDropdown, state } = harness;
+    const row = () => historyDropdown.querySelector('.claudian-history-item');
+
+    expect(row()?.classList.contains('running')).toBe(true);
+    state.beginActionRequired('approval-1');
+    expect(state.isStreaming).toBe(true);
+    expect(row()?.classList.contains('running')).toBe(false);
+    expect(row()?.querySelector('.claudian-session-running-indicator')).toBeNull();
+    expect(row()?.querySelector('.claudian-history-item-date')?.textContent).toBe('Waiting for your input');
+
+    state.endActionRequired('approval-1');
+    expect(row()?.classList.contains('running')).toBe(true);
+  });
+
   it('marks a history row the user still has to read or answer', () => {
     const harness = createHistoryHarness();
     cleanup = harness.cleanup;

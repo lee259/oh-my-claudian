@@ -117,7 +117,7 @@
 .oh-my-claudian-root .claudian-input-toolbar > .claudian-input-toolbar-slot:last-child { display: flex; align-items: center; flex: 0 0 auto; gap: 4px; }
 
 
-/* An empty busy composer keeps the original single primary Stop action. */
+/* Keep Stop at the trailing edge when a follow-up action is visible. */
 .oh-my-claudian-root .claudian-input-stop-button--primary,
 .oh-my-claudian-root .claudian-input-stop-button--primary:is(:hover, :focus-visible, :active) {
   width: clamp(32px, 18cqi, 36px);
@@ -137,6 +137,17 @@
   color: var(--text-faint);
   cursor: default;
 }
+
+.oh-my-claudian-root .claudian-input-stop-button[data-stopping-label] {
+  width: auto;
+  padding-inline: 8px;
+  border-radius: var(--radius-m);
+  font-size: var(--font-ui-smaller);
+  white-space: nowrap;
+}
+
+.oh-my-claudian-root .claudian-input-stop-button[data-stopping-label] svg { display: none; }
+.oh-my-claudian-root .claudian-input-stop-button[data-stopping-label]::after { content: attr(data-stopping-label); }
 
 .oh-my-claudian-root .claudian-follow-up-handle { min-width: 16px; width: 16px; padding: 0; color: var(--text-faint); cursor: grab; }
 .oh-my-claudian-root .claudian-follow-up-handle:is(:hover, :focus-visible) { color: var(--text-muted); cursor: grab; }

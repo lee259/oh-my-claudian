@@ -27,7 +27,6 @@ export function createTabStreamController(
     subagentManager: services.subagentManager,
     getMessagesEl: () => tab.session.messagePresentation.messagesElement,
     getFileContextManager: () => tab.ui.fileContextManager,
-    updateQueueIndicator: () => tab.controllers.inputController?.updateQueueIndicator(),
     getProviderId: () => getTabProviderId(tab, plugin),
     getProviderSessionId: () => tab.executionCoordinator?.snapshot?.providerSessionId ?? null,
     loadSubagentToolCalls: async (request) => {

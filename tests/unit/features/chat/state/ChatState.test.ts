@@ -64,7 +64,6 @@ describe('ChatState', () => {
       expect(state.attention).toBeNull();
       expect(state.autoScrollEnabled).toBe(true);
       expect(state.responseStartTime).toBeNull();
-      expect(state.flavorTimerInterval).toBeNull();
     });
   });
 
@@ -540,38 +539,6 @@ describe('ChatState', () => {
       expect(chatState.responseStartTime).toBe(12345);
     });
 
-    it('stores flavorTimerInterval', () => {
-      const chatState = new ChatState();
-      const interval = window.setInterval(() => {}, 1000);
-      chatState.flavorTimerInterval = interval;
-      expect(chatState.flavorTimerInterval).toBe(interval);
-      window.clearInterval(interval);
-    });
-  });
-
-  describe('clearFlavorTimerInterval', () => {
-    it('clears active interval', () => {
-      const chatState = new ChatState();
-      const clearSpy = jest.spyOn(window, 'clearInterval');
-      const interval = window.setInterval(() => {}, 1000);
-      chatState.flavorTimerInterval = interval;
-
-      chatState.clearFlavorTimerInterval();
-
-      expect(clearSpy).toHaveBeenCalledWith(interval);
-      expect(chatState.flavorTimerInterval).toBeNull();
-      clearSpy.mockRestore();
-    });
-
-    it('is a no-op when no interval is active', () => {
-      const chatState = new ChatState();
-      const clearSpy = jest.spyOn(window, 'clearInterval');
-
-      chatState.clearFlavorTimerInterval();
-
-      expect(clearSpy).not.toHaveBeenCalled();
-      clearSpy.mockRestore();
-    });
   });
 
   describe('resetStreamingState', () => {
@@ -596,8 +563,6 @@ describe('ChatState', () => {
       chatState.cancelRequested = true;
       const timeout = window.setTimeout(() => {}, 1000);
       chatState.thinkingIndicatorTimeout = timeout;
-      const interval = window.setInterval(() => {}, 1000);
-      chatState.flavorTimerInterval = interval;
       chatState.responseStartTime = 12345;
 
       chatState.resetStreamingState();
@@ -609,7 +574,6 @@ describe('ChatState', () => {
       expect(chatState.isStreaming).toBe(false);
       expect(chatState.cancelRequested).toBe(false);
       expect(chatState.thinkingIndicatorTimeout).toBeNull();
-      expect(chatState.flavorTimerInterval).toBeNull();
       expect(chatState.responseStartTime).toBeNull();
     });
   });

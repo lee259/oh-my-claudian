@@ -331,6 +331,13 @@ export class ClaudianView extends ItemView {
           toggle: trigger => this.toggleHistoryDropdown(trigger),
           close: () => this.closeHistoryDropdown(),
         },
+        backgroundTasks: {
+          getDisclosure: () => this.backgroundTasksControl?.getDisclosure() ?? null,
+          toggle: trigger => {
+            this.closeHistoryDropdown();
+            this.backgroundTasksControl?.toggle(trigger);
+          },
+        },
         focusInput: () => this.focusActiveInput(),
         getPreview: () => {
           const tab = this.getActiveTab();
@@ -567,6 +574,7 @@ export class ClaudianView extends ItemView {
           void controller?.openBackgroundTaskTranscript(task.description, transcript.read, transcript.isRunning);
         }
       },
+      () => this.plugin.zenMode?.refresh(),
     );
     this.activeInputSlotEl = this.inputFooterEl.createDiv({ cls: 'claudian-active-input-slot' });
   }

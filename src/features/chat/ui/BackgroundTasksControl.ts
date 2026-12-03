@@ -9,6 +9,12 @@ interface BackgroundTaskSource {
   stopBackgroundTask(id: string): Promise<boolean>;
 }
 
+export interface BackgroundTasksDisclosure {
+  id: string;
+  count: number;
+  expanded: boolean;
+}
+
 interface BackgroundTaskRow {
   element: HTMLLIElement;
   description: HTMLElement;
@@ -28,11 +34,13 @@ export class BackgroundTasksControl {
   private readonly rows = new Map<string, BackgroundTaskRow>();
   private source: BackgroundTaskSource | null = null;
   private unsubscribe: (() => void) | null = null;
+  private opener: HTMLButtonElement | null = null;
 
   constructor(
     parent: HTMLElement,
     private readonly focusComposer: () => void,
     private readonly openTranscript?: (task: ProviderBackgroundTask, source: BackgroundTaskSource) => void,
+    private readonly onDisclosureChanged?: () => void,
   ) {
     const listId = `claudian-background-tasks-${++nextListId}`;
     this.element = parent.createDiv({ cls: 'claudian-background-tasks' });
@@ -42,20 +50,30 @@ export class BackgroundTasksControl {
     });
     this.list = this.element.createEl('ul', {
       cls: 'claudian-background-tasks-list claudian-panel',
-      attr: { id: listId },
+      attr: { id: listId, tabindex: '-1' },
     });
     this.list.hidden = true;
     this.element.hidden = true;
-    this.trigger.addEventListener('click', () => {
-      if (this.close()) return;
-      this.list.hidden = false;
-      this.trigger.setAttribute('aria-expanded', 'true');
-    });
+    this.trigger.addEventListener('click', () => this.toggle());
+  }
+
+  getDisclosure(): BackgroundTasksDisclosure | null {
+    return this.rows.size ? { id: this.list.id, count: this.rows.size, expanded: !this.list.hidden } : null;
+  }
+
+  toggle(opener = this.trigger): void {
+    if (this.close() || !this.rows.size) return;
+    this.opener = opener;
+    this.list.hidden = false;
+    this.trigger.setAttribute('aria-expanded', 'true');
+    if (opener !== this.trigger) this.list.focus();
+    this.onDisclosureChanged?.();
   }
 
   setSource(source: BackgroundTaskSource | null): void {
     if (this.source === source) return;
     const hadFocus = this.element.contains(this.element.ownerDocument.activeElement);
+    const openedFromZen = this.opener !== null && this.opener !== this.trigger;
     this.unsubscribe?.();
     this.close();
     this.list.replaceChildren();
@@ -63,7 +81,10 @@ export class BackgroundTasksControl {
     this.source = source;
     this.unsubscribe = source?.subscribeBackgroundTasks(() => this.refresh()) ?? null;
     this.refresh();
-    if (hadFocus) this.focusDisclosure();
+    if (hadFocus) {
+      if (openedFromZen) this.focusComposer();
+      else this.focusDisclosure();
+    }
   }
 
   contains(node: Node): boolean {
@@ -72,10 +93,14 @@ export class BackgroundTasksControl {
 
   close(restoreFocus = false): boolean {
     if (this.list.hidden) return false;
-    const shouldRestore = restoreFocus && this.element.contains(this.element.ownerDocument.activeElement);
+    const opener = this.opener;
+    const active = this.element.ownerDocument.activeElement;
+    const shouldRestore = restoreFocus && (this.element.contains(active) || opener === active);
+    this.opener = null;
     this.list.hidden = true;
     this.trigger.setAttribute('aria-expanded', 'false');
-    if (shouldRestore) this.trigger.focus();
+    if (shouldRestore) (opener?.isConnected ? opener : this.trigger).focus();
+    this.onDisclosureChanged?.();
     return true;
   }
 
@@ -86,7 +111,7 @@ export class BackgroundTasksControl {
 
   private refresh(): void {
     const focused = this.element.ownerDocument.activeElement;
-    const hadFocus = this.element.contains(focused);
+    const hadFocus = this.element.contains(focused) || this.opener === focused;
     const previousRows = Array.from(this.rows.values());
     const focusedIndex = previousRows.findIndex(row => row.stop === focused || row.open === focused);
     const tasks = this.source?.getBackgroundTasks() ?? [];
@@ -126,7 +151,7 @@ export class BackgroundTasksControl {
         ...this.rows.values(),
       ];
       const next = alternatives.find(row => this.list.contains(row.element) && !row.stop.disabled);
-      (next?.stop ?? this.trigger).focus();
+      (next?.stop ?? (this.opener?.isConnected ? this.opener : this.trigger)).focus();
     }
   }
 

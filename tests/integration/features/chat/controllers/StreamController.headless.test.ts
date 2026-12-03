@@ -27,7 +27,7 @@ function createFixture(attached: boolean, providerId: ProviderId = 'claude', mes
   const controller = new StreamController({ plugin, renderer, state, subagentManager: subagents,
     updateToolActivity: activity => { activities.set(activity.id, activity); },
     removeToolActivity: id => { activities.delete(id); },
-    getProviderId: () => providerId, getMessagesEl: () => messagesAvailable ? messages : null, getFileContextManager: () => null, updateQueueIndicator: () => undefined });
+    getProviderId: () => providerId, getMessagesEl: () => messagesAvailable ? messages : null, getFileContextManager: () => null });
   subagents.setCallback(info => controller.onAsyncSubagentStateChange(info));
   const message: ChatMessage = { id: 'answer', role: 'assistant', content: '', timestamp: 1, contentBlocks: [], toolCalls: [] };
   state.addMessage(message);

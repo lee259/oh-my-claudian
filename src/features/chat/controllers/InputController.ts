@@ -908,9 +908,6 @@ export class InputController {
       if (this.activeDelivery === options?.onDelivery) this.activeDelivery = undefined;
       const finalAssistantMsg = this.activeStreamingAssistantMessage ?? assistantMsg;
 
-      // ALWAYS clear the timer interval, even on stream invalidation (prevents memory leaks)
-      state.clearFlavorTimerInterval();
-
       try {
         // Skip remaining cleanup if stream was invalidated (tab closed or conversation switched)
         if (
@@ -1686,7 +1683,6 @@ export class InputController {
     this.deps.state.addMessage(assistantMessage);
     this.activeStreamingAssistantMessage = assistantMessage;
     this.activateStreamingAssistantMessage(assistantMessage);
-    this.deps.streamController.showThinkingIndicator();
   }
 
   private shouldDiscardPendingAssistantPlaceholder(message: ChatMessage | null): boolean {
@@ -1864,9 +1860,9 @@ export class InputController {
       );
     }
     state.followUps.pause();
+    if (state.isStreaming) state.cancelRequested = true;
     this.updateQueueIndicator();
     if (!state.isStreaming) return;
-    state.cancelRequested = true;
     this.pendingSteersByConversation.clearCurrentUi(this.deps.state.currentConversationId);
     this.getExecutionCoordinator()?.cancel();
     streamController.hideThinkingIndicator();

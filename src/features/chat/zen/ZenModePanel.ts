@@ -92,8 +92,17 @@ export class ZenModePanel {
   }
 
   private render(): void {
+    const activity = this.source.getPreview();
+    const backgroundTasks = !activity.working && !activity.requiresAction
+      ? this.source.backgroundTasks?.getDisclosure() ?? null
+      : null;
+    const previousTaskTrigger = this.root.querySelector('.claudian-zen-background-tasks');
+    const restoreFocus = !backgroundTasks && previousTaskTrigger
+      && previousTaskTrigger === this.root.ownerDocument.activeElement;
+    this.root.toggleAttribute('data-background-tasks', !this.minimized && !!backgroundTasks);
     this.view.render(h(ZenModePanelView, {
-      activity: this.source.getPreview(),
+      activity,
+      backgroundTasks,
       expanded: this.expanded,
       minimized: this.minimized,
       historyId: this.historyId,
@@ -106,8 +115,10 @@ export class ZenModePanel {
       minimizeRef: this.setMinimizeButton,
       onToggleHistory: this.onToggleHistory,
       onToggleConversationPicker: this.onToggleConversationPicker,
+      onToggleBackgroundTasks: this.onToggleBackgroundTasks,
       onToggleMinimized: this.onToggleMinimized,
     }));
+    if (restoreFocus) this.source.focusInput();
   }
 
   private setDisclosure = (element: HTMLButtonElement | null): void => { this.disclosure = element; };
@@ -117,6 +128,11 @@ export class ZenModePanel {
 
   private onToggleConversationPicker = (trigger: HTMLButtonElement): void => {
     this.source.conversationPicker.toggle(trigger);
+    this.refresh();
+  };
+
+  private onToggleBackgroundTasks = (trigger: HTMLButtonElement): void => {
+    this.source.backgroundTasks?.toggle(trigger);
     this.refresh();
   };
 

@@ -1,8 +1,4 @@
 .claudian-thinking {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
   color: var(--text-muted);
   font-size: calc(12 * var(--claudian-font-px));
   font-style: normal;
@@ -10,17 +6,6 @@
   padding: 4px 0;
   text-align: start;
   overflow-wrap: anywhere;
-}
-
-.claudian-thinking > span {
-  min-width: 0;
-  max-width: 100%;
-}
-
-.claudian-thinking-hint {
-  color: var(--text-muted);
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
 }
 
 .claudian-thinking-block {

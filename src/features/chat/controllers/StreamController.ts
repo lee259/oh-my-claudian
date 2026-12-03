@@ -42,19 +42,18 @@ import type {
   UsageInfo,
 } from '../../../core/types';
 import type { SDKToolUseResult } from '../../../core/types/diff';
+import { t } from '../../../i18n/i18n';
 import {
   cancelScheduledAnimationFrame,
   scheduleAnimationFrame,
   type ScheduledAnimationFrame,
   scheduleDelayedFrame,
 } from '../../../utils/animationFrame';
-import { formatDurationMmSs } from '../../../utils/date';
 import { extractDiffData } from '../../../utils/diff';
 import { hasStreamingMathDelimiters } from '../../../utils/markdownMath';
 import { openVaultFile } from '../../../utils/obsidianCompat';
 import { getVaultPath, normalizePathForVault } from '../../../utils/path';
 import type { FeatureHost } from '../../FeatureHost';
-import { FLAVOR_TEXTS } from '../constants';
 import { renderCompactBoundary } from '../rendering/CompactBoundaryRenderer';
 import { hasDiagramFence } from '../rendering/DisplayOnlyCodeFences';
 import type { RenderContentOptions } from '../rendering/MessageRenderer';
@@ -105,7 +104,6 @@ export interface StreamControllerDeps {
   subagentManager: SubagentManager;
   getMessagesEl: () => HTMLElement | null;
   getFileContextManager: () => FileContextManager | null;
-  updateQueueIndicator: () => void;
   getProviderId?: () => ProviderId;
   getProviderSessionId?: () => string | null;
   loadSubagentToolCalls?: (
@@ -536,6 +534,10 @@ export class StreamController {
     if (syncStreamingActivity) {
       this.deps.renderer.syncStreamingActivity?.(msg, state.currentContentEl, liveBlock, state.messages);
     }
+    if ((state.thinkingEl || state.thinkingIndicatorTimeout) && state.currentContentEl
+      && Array.from(state.currentContentEl.children).some(element => element !== state.thinkingEl)) {
+      this.hideThinkingIndicator();
+    }
     if (shouldFollowScroll) this.scrollToBottom();
   }
 
@@ -700,7 +702,6 @@ export class StreamController {
         toolCall,
         parentEl: state.currentContentEl,
       });
-      this.showThinkingIndicator();
     }
   }
 
@@ -717,7 +718,6 @@ export class StreamController {
       toolCall,
       parentEl: state.currentContentEl,
     });
-    this.showThinkingIndicator();
   }
 
   private rebuildRenderedToolRenderer(toolCall: ToolCallInfo): boolean {
@@ -878,6 +878,7 @@ export class StreamController {
         onOpenFile: (filePath) => { void openVaultFile(this.deps.plugin.app, filePath); },
       });
     }
+    if (parentEl === state.currentContentEl) this.hideThinkingIndicator();
     this.deps.renderer.startCompletedWork?.(parentEl, state.responseStartTime);
     state.pendingTools.delete(toolId);
   }
@@ -900,7 +901,6 @@ export class StreamController {
     if (chunk.continuesInBackground) existingToolCall.continuesInBackground = true;
     existingToolCall.result = (existingToolCall.result ?? '') + chunk.content;
     this.scheduleToolOutputRender(chunk.id, existingToolCall);
-    this.showThinkingIndicator();
   }
 
   // ============================================
@@ -1339,18 +1339,15 @@ export class StreamController {
 
     // Check if it's an async task result
     if (await this.handleAsyncTaskToolResult(chunk)) {
-      this.showThinkingIndicator();
       return;
     }
 
     // Check if it's an agent output result
     if (await this.handleAgentOutputToolResult(chunk)) {
-      this.showThinkingIndicator();
       return;
     }
 
     if (this.handleProviderSubagentResult(chunk, msg)) {
-      this.showThinkingIndicator();
       return;
     }
 
@@ -1431,8 +1428,6 @@ export class StreamController {
         this.notifyApplyPatchFileChanges(existingToolCall.input);
       }
     }
-
-    this.showThinkingIndicator();
   }
 
   // ============================================
@@ -1706,17 +1701,14 @@ export class StreamController {
     switch (result.action) {
       case 'created_sync':
         this.recordSubagentInMessage(msg, result.subagentState.info, chunk.id);
-        this.showThinkingIndicator();
         break;
       case 'created_async':
         this.recordSubagentInMessage(msg, result.info, chunk.id, 'async');
         this.reportSubagentActivity(result.info);
-        this.showThinkingIndicator();
         break;
       case 'buffered': {
         const info = subagentManager.getSyncSubagentInfo(chunk.id) ?? subagentManager.getByTaskId(chunk.id);
         if (info) this.recordSubagentInMessage(msg, info, chunk.id, info.mode === 'async' ? 'async' : undefined);
-        this.showThinkingIndicator();
         break;
       }
       case 'label_updated':
@@ -1835,7 +1827,6 @@ export class StreamController {
           isExpanded: false,
         };
         subagentManager.addSyncToolCall(parentToolUseId, toolCall);
-        this.showThinkingIndicator();
         break;
       }
 
@@ -1881,8 +1872,6 @@ export class StreamController {
     if (finalized) {
       this.applySubagentToTaskToolCall(taskToolCall, finalized);
     }
-
-    this.showThinkingIndicator();
   }
 
   // ============================================
@@ -1903,9 +1892,6 @@ export class StreamController {
     };
 
     this.deps.subagentManager.handleAgentOutputToolUse(toolCall);
-
-    // Show flavor text while waiting for TaskOutput result
-    this.showThinkingIndicator();
   }
 
   private async handleAsyncTaskToolResult(
@@ -1956,9 +1942,6 @@ export class StreamController {
   ): Promise<boolean> {
     const handled = this.applyAsyncSubagentCompletion(completion);
     await this.recoverAsyncSubagentCompletion(handled, completion.providerSessionId);
-    if (handled) {
-      this.showThinkingIndicator();
-    }
     return handled !== undefined;
   }
 
@@ -2312,74 +2295,25 @@ export class StreamController {
   /** Debounce delay before showing thinking indicator (ms). */
   private static readonly THINKING_INDICATOR_DELAY = 400;
 
-  /**
-   * Schedules showing the thinking indicator after a delay.
-   * If content arrives before the delay, the indicator won't show.
-   * This prevents the indicator from appearing during active streaming.
-   * Note: Flavor text is hidden when model thinking block is active (thinking takes priority).
-   */
+  /** Shows the initial wait only if a turn has no visible output after the delay. */
   showThinkingIndicator(overrideText?: string, overrideCls?: string): void {
     const { state } = this.deps;
+    const contentEl = state.currentContentEl;
+    if (!contentEl || state.thinkingEl || state.currentThinkingState || contentEl.children.length) return;
 
-    // Early return if no content element
-    if (!state.currentContentEl) return;
-
-    // Keep the first pending deadline unless a caller supplies an explicit status.
+    const timerWindow = contentEl.ownerDocument.defaultView ?? window;
     if (state.thinkingIndicatorTimeout) {
       if (!overrideText) return;
-      const timerWindow = state.currentContentEl.ownerDocument.defaultView ?? window;
       state.clearThinkingIndicatorTimeout(timerWindow);
     }
 
-    // Don't show flavor text while model thinking block is active
-    if (state.currentThinkingState) {
-      return;
-    }
-
-    // If indicator already exists, just re-append it to the bottom
-    if (state.thinkingEl) {
-      state.currentContentEl.appendChild(state.thinkingEl);
-      this.deps.updateQueueIndicator();
-      return;
-    }
-
-    // Schedule showing the indicator after a delay
-    const timerWindow = state.currentContentEl.ownerDocument.defaultView ?? window;
     state.setThinkingIndicatorTimeout(timerWindow.setTimeout(() => {
       state.setThinkingIndicatorTimeout(null, null);
-      // Double-check we still have a content element, no indicator exists, and no thinking block
-      if (!state.currentContentEl || state.thinkingEl || state.currentThinkingState) return;
-
-      const cls = overrideCls
-        ? `claudian-thinking ${overrideCls}`
-        : 'claudian-thinking';
-      state.thinkingEl = state.currentContentEl.createDiv({ cls });
-      const text = overrideText || FLAVOR_TEXTS[Math.floor(Math.random() * FLAVOR_TEXTS.length)];
-      state.thinkingEl.createSpan({ text });
-
-      // Create timer span with initial value
-      const timerSpan = state.thinkingEl.createSpan({ cls: 'claudian-thinking-hint' });
-      const updateTimer = () => {
-        if (!state.responseStartTime) return;
-        // Check if element is still connected to DOM (prevents orphaned interval updates)
-        if (!timerSpan.isConnected) {
-          if (state.flavorTimerInterval) {
-            state.clearFlavorTimerInterval();
-          }
-          return;
-        }
-        const elapsedSeconds = Math.floor((performance.now() - state.responseStartTime) / 1000);
-        timerSpan.setText(` (esc to interrupt · ${formatDurationMmSs(elapsedSeconds)})`);
-      };
-      updateTimer(); // Initial update
-
-      // Start interval to update timer every second
-      if (state.flavorTimerInterval) {
-        state.clearFlavorTimerInterval();
-      }
-      const thinkingWindow = state.currentContentEl.ownerDocument.defaultView ?? timerWindow;
-      state.setFlavorTimerInterval(thinkingWindow.setInterval(updateTimer, 1000), thinkingWindow);
-
+      const activeContent = state.currentContentEl;
+      if (!activeContent || state.thinkingEl || state.currentThinkingState || activeContent.children.length) return;
+      const cls = overrideCls ? `claudian-thinking ${overrideCls}` : 'claudian-thinking';
+      state.thinkingEl = activeContent.createDiv({ cls, attr: { role: 'status' } });
+      state.thinkingEl.createSpan({ text: overrideText || t('chat.zen.working') });
     }, StreamController.THINKING_INDICATOR_DELAY), timerWindow);
   }
 
@@ -2392,9 +2326,6 @@ export class StreamController {
       const activeWindow = this.deps.getMessagesEl()?.ownerDocument.defaultView ?? window;
       state.clearThinkingIndicatorTimeout(activeWindow);
     }
-
-    // Clear timer interval (but preserve responseStartTime for duration capture)
-    state.clearFlavorTimerInterval();
 
     if (state.thinkingEl) {
       state.thinkingEl.remove();
