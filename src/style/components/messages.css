@@ -741,7 +741,8 @@ button.claudian-message-input-context-file:focus-visible,
   overflow-wrap: anywhere;
 }
 
-button.claudian-text-copy-btn {
+/* Scope the resets so mobile theme button rules cannot override them. */
+:is(.claudian-text-block, .claudian-message-actions) button.claudian-text-copy-btn {
   appearance: none;
   position: absolute;
   bottom: 0;
@@ -765,7 +766,7 @@ button.claudian-text-copy-btn {
   gap: 4px;
 }
 
-button.claudian-text-copy-btn svg {
+:is(.claudian-text-block, .claudian-message-actions) button.claudian-text-copy-btn svg {
   width: 16px;
   height: 16px;
 }
@@ -774,9 +775,9 @@ button.claudian-text-copy-btn svg {
   opacity: 1;
 }
 
-button.claudian-text-copy-btn:hover,
-button.claudian-text-copy-btn:focus-visible,
-button.claudian-text-copy-btn:active {
+:is(.claudian-text-block, .claudian-message-actions) button.claudian-text-copy-btn:hover,
+:is(.claudian-text-block, .claudian-message-actions) button.claudian-text-copy-btn:focus-visible,
+:is(.claudian-text-block, .claudian-message-actions) button.claudian-text-copy-btn:active {
   padding: 0;
   border: 0;
   background: transparent;
@@ -784,13 +785,13 @@ button.claudian-text-copy-btn:active {
   color: var(--text-normal);
 }
 
-button.claudian-text-copy-btn:focus-visible {
+:is(.claudian-text-block, .claudian-message-actions) button.claudian-text-copy-btn:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: 2px;
   opacity: 1;
 }
 
-button.claudian-text-copy-btn:disabled {
+:is(.claudian-text-block, .claudian-message-actions) button.claudian-text-copy-btn:disabled {
   padding: 0;
   border: 0;
   background: transparent;
@@ -799,7 +800,7 @@ button.claudian-text-copy-btn:disabled {
   cursor: default;
 }
 
-button.claudian-text-copy-btn.copied {
+:is(.claudian-text-block, .claudian-message-actions) button.claudian-text-copy-btn.copied {
   color: var(--text-accent);
   font-size: calc(11 * var(--claudian-font-px));
   font-family: var(--font-monospace);
@@ -1318,7 +1319,7 @@ button.claudian-activity-phase-header[aria-expanded='true'] > .claudian-activity
   z-index: auto;
 }
 
-.claudian-message-action-row button {
+.claudian-message-action-row.claudian-message-actions button {
   appearance: none;
   width: auto;
   min-width: 28px;
@@ -1337,14 +1338,14 @@ button.claudian-activity-phase-header[aria-expanded='true'] > .claudian-activity
   transition: color var(--claudian-motion-standard, 180ms);
 }
 
-.claudian-message-action-row button svg {
+.claudian-message-action-row.claudian-message-actions button svg {
   width: 16px;
   height: 16px;
 }
 
-.claudian-message-action-row button:hover,
-.claudian-message-action-row button:focus-visible,
-.claudian-message-action-row button:active {
+.claudian-message-action-row.claudian-message-actions button:hover,
+.claudian-message-action-row.claudian-message-actions button:focus-visible,
+.claudian-message-action-row.claudian-message-actions button:active {
   padding: 0;
   border: 0;
   background: transparent;
@@ -1352,12 +1353,12 @@ button.claudian-activity-phase-header[aria-expanded='true'] > .claudian-activity
   color: var(--text-normal);
 }
 
-.claudian-message-action-row button:focus-visible {
+.claudian-message-action-row.claudian-message-actions button:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: 2px;
 }
 
-.claudian-message-action-row button:disabled {
+.claudian-message-action-row.claudian-message-actions button:disabled {
   padding: 0;
   border: 0;
   background: transparent;
@@ -1379,19 +1380,19 @@ button.claudian-activity-phase-header[aria-expanded='true'] > .claudian-activity
     inset-block-start: calc(100% - 44px);
   }
 
-  .claudian-message-action-row button,
+  .claudian-message-action-row.claudian-message-actions button,
   .claudian-message-actions button.claudian-text-copy-btn {
     min-width: 44px;
     min-height: 44px;
     border-radius: 8px;
   }
 
-  .claudian-message-action-row button:active {
+  .claudian-message-action-row.claudian-message-actions button:active {
     background: var(--background-modifier-hover);
   }
 }
 
-.claudian-message-action-row button.copied {
+.claudian-message-action-row.claudian-message-actions button.copied {
   color: var(--text-accent);
   font-size: calc(11 * var(--claudian-font-px));
   font-family: var(--font-monospace);

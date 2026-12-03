@@ -219,6 +219,18 @@ describe('Message styles', () => {
     );
   });
 
+  it('scopes message button resets to outrank mobile theme chrome', () => {
+    const css = readFileSync(path.resolve('src/style/components/messages.css'), 'utf8');
+    const actionButton = '.claudian-message-action-row.claudian-message-actions button';
+    const copyButton = ':is(.claudian-text-block, .claudian-message-actions) button.claudian-text-copy-btn';
+
+    for (const selector of [actionButton, copyButton]) {
+      expect(css).toContain(`${selector} {`);
+      expect(css).toContain(`${selector}:active {`);
+      expect(css).toContain(`${selector}:disabled {`);
+    }
+  });
+
   it('replaces a recent-conversation timestamp with its archive action in place', () => {
     const css = readFileSync(path.resolve('src/style/components/messages.css'), 'utf8');
 
