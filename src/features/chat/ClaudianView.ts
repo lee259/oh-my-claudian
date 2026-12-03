@@ -548,7 +548,9 @@ export class ClaudianView extends ItemView {
     this.inputNavRowHostEl = this.inputFooterEl.createDiv({
       cls: 'claudian-input-nav-row claudian-view-input-nav-row',
     });
-    this.backgroundTasksControl = new BackgroundTasksControl(this.inputFooterEl);
+    this.backgroundTasksControl = new BackgroundTasksControl(this.inputFooterEl, () => {
+      this.tabManager?.getActiveTab()?.dom?.inputEl?.focus();
+    });
     this.activeInputSlotEl = this.inputFooterEl.createDiv({ cls: 'claudian-active-input-slot' });
   }
 
@@ -1198,7 +1200,8 @@ export class ClaudianView extends ItemView {
 
     // View-level Shift+Tab cycles the active provider's permission modes.
     this.registerDomEvent(this.viewContainerEl ?? this.containerEl, 'keydown', (e: KeyboardEvent) => {
-      if (e.key === 'Tab' && e.shiftKey && !e.isComposing) {
+      if (e.key === 'Tab' && e.shiftKey && !e.isComposing
+        && !(e.target && this.backgroundTasksControl?.contains(e.target as Node))) {
         const activeTab = this.tabManager?.getActiveTab();
         if (!activeTab) return;
         const permissionToggle = activeTab.ui.permissionToggle;

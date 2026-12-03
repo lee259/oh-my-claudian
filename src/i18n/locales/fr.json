@@ -39,9 +39,19 @@
     "backgroundTasks": {
       "count": "Tâches en cours ({count})",
       "stopTask": "Arrêter {task}",
+      "stopping": "Arrêt en cours…",
+      "stoppingTask": "Arrêt de {task} en cours",
       "stopFailed": "Impossible d’arrêter la tâche en arrière-plan."
     },
     "slashMenu": {
+      "noMatchingSkills": "Aucune compétence correspondante",
+      "noMatchingCommands": "Aucune commande correspondante",
+      "loadingSkills": "Chargement des compétences du fournisseur…",
+      "loadingCommands": "Chargement des commandes du fournisseur…",
+      "noSkills": "Aucune compétence disponible",
+      "noCommands": "Le fournisseur ne propose aucune commande",
+      "retrySkills": "Recharger les compétences",
+      "retryCommands": "Réessayer",
       "sessionActions": "Actions de session",
       "agentCommands": "Commandes de l’agent",
       "skills": "Compétences",

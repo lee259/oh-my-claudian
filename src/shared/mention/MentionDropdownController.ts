@@ -8,6 +8,7 @@ import { isImeKeyEvent } from '@/utils/keyboard';
 import { buildExternalContextDisplayEntries } from '../../utils/externalContext';
 import { type ExternalContextFile, externalContextScanner } from '../../utils/externalContextScanner';
 import { extractMcpMentions } from '../../utils/mcp';
+import { positionFixedPanel } from '../components/positionFixedPanel';
 import { SelectableDropdown } from '../components/SelectableDropdown';
 import { appendMcpIcon } from '../icons';
 import { formatVaultFileMention } from './formatMention';
@@ -91,12 +92,12 @@ export class MentionDropdownController {
     this.inputEl.addEventListener('compositionend', this.compositionEndHandler);
 
     this.dropdown = new SelectableDropdown<MentionItem>(this.containerEl, {
-      listClassName: 'claudian-mention-dropdown',
-      itemClassName: 'claudian-mention-item',
-      emptyClassName: 'claudian-mention-empty',
+      listClassName: 'claudian-mention-dropdown claudian-panel claudian-panel--popup',
+      itemClassName: 'claudian-mention-item claudian-panel-option',
+      emptyClassName: 'claudian-mention-empty claudian-panel-message',
       accessibility: { inputEl: this.inputEl, label: t('common.inputSuggestions') },
       fixed: this.fixed,
-      fixedClassName: 'claudian-mention-dropdown-fixed',
+      fixedClassName: 'claudian-mention-dropdown-fixed claudian-panel--fixed',
     });
   }
 
@@ -177,7 +178,14 @@ export class MentionDropdownController {
   handleInputChange(): void {
     this.clearDebounce();
     if (this.destroyed || this.composing) return;
-    this.updateMcpMentionsFromText(this.inputEl.value);
+    const text = this.inputEl.value;
+    if (this.dismissedMention && text[this.dismissedMention.atIndex] !== '@') {
+      this.dismissedMention = null;
+    }
+    if (this.rejectedSpacedQuery && text[this.rejectedSpacedQuery.atIndex] !== '@') {
+      this.rejectedSpacedQuery = null;
+    }
+    this.updateMcpMentionsFromText(text);
 
     this.debounceTimer = window.setTimeout(() => {
       this.debounceTimer = null;
@@ -630,7 +638,7 @@ export class MentionDropdownController {
         }
       },
       renderItem: (item, itemEl) => {
-        const iconEl = itemEl.createSpan({ cls: 'claudian-mention-icon' });
+        const iconEl = itemEl.createSpan({ cls: 'claudian-mention-icon claudian-panel-icon', attr: { 'aria-hidden': 'true' } });
         switch (item.type) {
           case 'mcp-server':
             appendMcpIcon(iconEl);
@@ -740,21 +748,8 @@ export class MentionDropdownController {
       },
     });
 
-    if (this.fixed) {
-      this.positionFixed();
-    }
-  }
-
-  private positionFixed(): void {
-    const dropdownEl = this.dropdown.getElement();
-    if (!dropdownEl) return;
-
-    const inputRect = this.inputEl.getBoundingClientRect();
-    dropdownEl.setCssProps({
-      '--claudian-fixed-dropdown-bottom': `${window.innerHeight - inputRect.top + 4}px`,
-      '--claudian-fixed-dropdown-left': `${inputRect.left}px`,
-      '--claudian-fixed-dropdown-width': `${Math.max(inputRect.width, 280)}px`,
-    });
+    const panel = this.dropdown.getElement();
+    if (this.fixed && panel) positionFixedPanel(this.inputEl, panel, panel);
   }
 
   private insertReplacement(beforeAt: string, replacement: string, afterCursor: string): void {

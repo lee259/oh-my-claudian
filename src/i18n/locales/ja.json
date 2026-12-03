@@ -39,9 +39,19 @@
     "backgroundTasks": {
       "count": "実行中のタスク（{count}）",
       "stopTask": "{task}を停止",
+      "stopping": "停止中…",
+      "stoppingTask": "{task} を停止中",
       "stopFailed": "バックグラウンドタスクを停止できませんでした。"
     },
     "slashMenu": {
+      "noMatchingSkills": "一致するスキルがありません",
+      "noMatchingCommands": "一致するコマンドがありません",
+      "loadingSkills": "プロバイダーのスキルを読み込み中…",
+      "loadingCommands": "プロバイダーのコマンドを読み込み中…",
+      "noSkills": "利用できるスキルがありません",
+      "noCommands": "プロバイダーからコマンドが提供されていません",
+      "retrySkills": "スキルの読み込みを再試行",
+      "retryCommands": "再試行",
       "sessionActions": "セッション操作",
       "agentCommands": "エージェントコマンド",
       "skills": "スキル",

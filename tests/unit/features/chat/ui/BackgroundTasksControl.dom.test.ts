@@ -9,7 +9,8 @@ import { BackgroundTasksControl } from '@/features/chat/ui/BackgroundTasksContro
 it('shows active task rows and sends Stop for just the selected task', async () => {
   const root = document.createElement('div');
   document.body.appendChild(root);
-  const control = new BackgroundTasksControl(root);
+  const composer = root.createEl('textarea', { attr: { 'aria-label': 'Message' } });
+  const control = new BackgroundTasksControl(root, () => composer.focus());
   const shell: ProviderBackgroundTask = { id: 'shell', description: 'Run tests' };
   const agent: ProviderBackgroundTask = { id: 'agent', description: 'Review code', agentType: 'reviewer' };
   let tasks: readonly ProviderBackgroundTask[] = [];
@@ -33,12 +34,19 @@ it('shows active task rows and sends Stop for just the selected task', async () 
     const trigger = getByRole(root, 'button', { name: 'Running tasks (2)' });
     trigger.click();
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(getByRole(root, 'list').textContent).toContain('reviewer');
-    getByRole(root, 'button', { name: 'Stop Run tests' }).click();
+    const list = getByRole(root, 'list');
+    expect(trigger.getAttribute('aria-controls')).toBe(list.id);
+    expect(list.textContent).toContain('reviewer');
+    const shellStop = getByRole(root, 'button', { name: 'Stop Run tests' });
+    const agentStop = getByRole(root, 'button', { name: 'Stop Review code' });
+    shellStop.focus();
+    shellStop.click();
     expect(stopBackgroundTask).toHaveBeenCalledWith('shell');
+    expect(shellStop).toHaveProperty('disabled', true);
+    expect(document.activeElement).toBe(agentStop);
     update([{ ...shell, stopping: true }, agent]);
-    expect(getByRole(root, 'button', { name: 'Stop Run tests' })).toHaveProperty('disabled', true);
-    expect(getByRole(root, 'button', { name: 'Stop Review code' })).toHaveProperty('disabled', false);
+    expect(getByRole(root, 'button', { name: 'Stopping Run tests' })).toBe(shellStop);
+    expect(agentStop).toHaveProperty('disabled', false);
 
     update([agent]);
     expect(queryByRole(root, 'button', { name: 'Stop Run tests' })).toBeNull();
@@ -50,9 +58,59 @@ it('shows active task rows and sends Stop for just the selected task', async () 
     getByRole(root, 'button', { name: 'Stop Review code' }).click();
     await Promise.resolve();
     expect(Notice).toHaveBeenCalledWith('Could not stop the background task.');
+    jest.mocked(Notice).mockClear();
+    stopBackgroundTask.mockResolvedValueOnce(false);
+    agentStop.click();
+    await Promise.resolve();
+    expect(Notice).toHaveBeenCalledWith('Could not stop the background task.');
+    expect(agentStop).toHaveProperty('disabled', false);
+
+    jest.mocked(Notice).mockClear();
+    stopBackgroundTask.mockResolvedValueOnce(false);
+    agentStop.click();
+    trigger.focus();
+    update([]);
+    await Promise.resolve();
+    expect(Notice).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(composer);
+    update([agent]);
+    composer.focus();
+    update([]);
+    expect(document.activeElement).toBe(composer);
     control.setSource(null);
     expect(queryByRole(root, 'button')).toBeNull();
     expect(listeners.size).toBe(0);
+  } finally {
+    control.dispose();
+    root.remove();
+  }
+});
+
+it('ignores a late Stop rejection after the source changes to a task with the same id', async () => {
+  const root = document.body.createDiv();
+  const control = new BackgroundTasksControl(root, jest.fn());
+  let rejectFirstStop!: (error: Error) => void;
+  const firstStop = new Promise<boolean>((_resolve, reject) => {
+    rejectFirstStop = reject;
+  });
+  const replacementStop = jest.fn().mockResolvedValue(true);
+  const makeSource = (description: string, stopBackgroundTask: (id: string) => Promise<boolean>) => ({
+    getBackgroundTasks: () => [{ id: 'same-id', description }],
+    subscribeBackgroundTasks: () => jest.fn(),
+    stopBackgroundTask,
+  });
+  jest.mocked(Notice).mockClear();
+  try {
+    control.setSource(makeSource('First task', () => firstStop));
+    getByRole(root, 'button', { name: 'Running tasks (1)' }).click();
+    getByRole(root, 'button', { name: 'Stop First task' }).click();
+    control.setSource(makeSource('Replacement task', replacementStop));
+    getByRole(root, 'button', { name: 'Running tasks (1)' }).click();
+    rejectFirstStop(new Error('stale failure'));
+    await Promise.resolve();
+    expect(Notice).not.toHaveBeenCalled();
+    getByRole(root, 'button', { name: 'Stop Replacement task' }).click();
+    expect(replacementStop).toHaveBeenCalledWith('same-id');
   } finally {
     control.dispose();
     root.remove();

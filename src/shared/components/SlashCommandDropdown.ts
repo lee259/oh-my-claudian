@@ -17,6 +17,7 @@ import type {
 import type { ProviderId } from '../../core/providers/types';
 import type { SlashCommand } from '../../core/types';
 import { normalizeArgumentHint } from '../../utils/slashCommand';
+import { positionFixedPanel } from './positionFixedPanel';
 import { SelectableDropdown } from './SelectableDropdown';
 
 const GROUP_ORDER = { session: 0, agent: 1, skill: 2 } as const;
@@ -479,10 +480,10 @@ export class SlashCommandDropdown {
 
   private render(): void {
     if (!this.dropdownEl || !this.scrollEl) {
-      const cls = this.isFixed
-        ? 'claudian-slash-dropdown claudian-slash-dropdown-fixed'
-        : 'claudian-slash-dropdown';
-      this.dropdownEl = this.containerEl.createDiv({ cls });
+      const cls = 'claudian-slash-dropdown claudian-panel claudian-panel--popup';
+      this.dropdownEl = this.containerEl.createDiv({
+        cls: this.isFixed ? `${cls} claudian-slash-dropdown-fixed claudian-panel--fixed` : cls,
+      });
       this.scrollEl = this.dropdownEl.createDiv({ cls: 'claudian-slash-scroll' });
       this.createShortcutFooter(this.dropdownEl);
     }
@@ -494,20 +495,20 @@ export class SlashCommandDropdown {
     ) {
       this.commandList ??= new SelectableDropdown(this.scrollEl, {
         listClassName: 'claudian-slash-list',
-        itemClassName: 'claudian-slash-item',
-        emptyClassName: 'claudian-slash-empty',
+        itemClassName: 'claudian-slash-item claudian-panel-option',
+        emptyClassName: 'claudian-slash-empty claudian-panel-message',
         groupStyle: { groupClassName: 'claudian-slash-group', headingClassName: 'claudian-slash-group-heading' },
         accessibility: { inputEl: this.inputEl, label: t('common.inputSuggestions') },
       });
       this.commandList.render({
         items: this.filteredItems,
         selectedIndex: this.selectedIndex,
-        emptyText: this.isSkillOnlyTrigger() ? 'No matching skills' : 'No matching commands',
+        emptyText: t(this.isSkillOnlyTrigger() ? 'chat.slashMenu.noMatchingSkills' : 'chat.slashMenu.noMatchingCommands'),
         getGroupLabel: item => t(GROUP_LABELS[item.group]),
         renderItem: (item, itemEl) => {
           const kind = item.providerEntry?.showKind === false ? null : item.providerEntry?.kind ?? 'command';
           const iconEl = itemEl.createSpan({
-            cls: 'claudian-slash-icon',
+            cls: 'claudian-slash-icon claudian-panel-icon',
             attr: { 'aria-hidden': 'true' },
           });
           setIcon(iconEl, kind === 'skill' ? 'sparkles' : kind === 'command' ? 'terminal' : 'slash');
@@ -515,8 +516,9 @@ export class SlashCommandDropdown {
           const name = `${item.displayPrefix}${item.name}`;
           itemEl.createSpan({ cls: 'claudian-slash-name', text: name, attr: { title: name } });
 
+          const insertHint = !item.action?.run && item.group !== 'skill';
           itemEl.createSpan({
-            cls: 'claudian-slash-action',
+            cls: insertHint ? 'claudian-slash-action claudian-slash-action--insert' : 'claudian-slash-action',
             text: item.action?.label ?? t(item.group === 'skill' ? 'chat.slashMenu.addSkill' : 'chat.slashMenu.insertCommand'),
           });
 
@@ -552,7 +554,7 @@ export class SlashCommandDropdown {
     this.dropdownEl.addClass('visible');
 
     if (this.isFixed) {
-      this.positionFixed();
+      positionFixedPanel(this.inputEl, this.dropdownEl, this.scrollEl);
     }
     this.commandList?.updateSelection();
   }
@@ -575,7 +577,7 @@ export class SlashCommandDropdown {
 
     const stateEl = this.providerStateEl ?? this.scrollEl.createDiv();
     this.providerStateEl = stateEl;
-    stateEl.className = `claudian-slash-provider-state is-${state.status}`;
+    stateEl.className = `claudian-slash-provider-state claudian-panel-message is-${state.status}`;
     stateEl.empty();
     const messageEl = stateEl.createSpan({
       cls: 'claudian-slash-provider-state-message',
@@ -584,14 +586,10 @@ export class SlashCommandDropdown {
 
     switch (state.status) {
       case 'loading':
-        messageEl.setText(this.isSkillOnlyTrigger()
-          ? 'Loading provider skills…'
-          : 'Loading provider commands…');
+        messageEl.setText(t(this.isSkillOnlyTrigger() ? 'chat.slashMenu.loadingSkills' : 'chat.slashMenu.loadingCommands'));
         break;
       case 'empty':
-        messageEl.setText(this.isSkillOnlyTrigger()
-          ? 'No skills available'
-          : 'No provider commands advertised');
+        messageEl.setText(t(this.isSkillOnlyTrigger() ? 'chat.slashMenu.noSkills' : 'chat.slashMenu.noCommands'));
         break;
       case 'requires-session':
         messageEl.setText(state.message);
@@ -600,9 +598,7 @@ export class SlashCommandDropdown {
         messageEl.setText(state.message);
         const retryEl = stateEl.createEl('button', {
           cls: 'claudian-slash-provider-retry',
-          text: this.isSkillOnlyTrigger()
-            ? 'Retry skill discovery'
-            : 'Retry',
+          text: t(this.isSkillOnlyTrigger() ? 'chat.slashMenu.retrySkills' : 'chat.slashMenu.retryCommands'),
           attr: { type: 'button' },
         });
         retryEl.addEventListener('click', () => {
@@ -634,33 +630,6 @@ export class SlashCommandDropdown {
       }
       shortcut.createSpan({ cls: 'claudian-slash-shortcut-label', text: label });
     }
-  }
-
-  private positionFixed(): void {
-    if (!this.dropdownEl || !this.scrollEl || !this.isFixed) return;
-
-    const inputRect = this.inputEl.getBoundingClientRect();
-    const inputWindow = this.inputEl.ownerDocument?.defaultView;
-    const viewportWidth = inputWindow?.innerWidth ?? window.innerWidth;
-    const viewportHeight = inputWindow?.innerHeight ?? window.innerHeight;
-    const dropdown = this.dropdownEl;
-    const scrollEl = this.scrollEl;
-    const width = Math.min(Math.max(inputRect.width, 280), Math.max(0, viewportWidth - 16));
-    const left = Math.max(8, Math.min(inputRect.left, viewportWidth - width - 8));
-    dropdown.setCssProps({
-      '--claudian-fixed-dropdown-left': `${left}px`,
-      '--claudian-fixed-dropdown-width': `${width}px`,
-    });
-    const scrollOverflow = Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight);
-    const naturalHeight = Math.min(300, dropdown.offsetHeight + scrollOverflow);
-    const above = Math.max(0, inputRect.top - 8);
-    const below = Math.max(0, viewportHeight - inputRect.bottom - 8);
-    const openAbove = naturalHeight <= above || above >= below;
-    dropdown.setCssProps({
-      '--claudian-fixed-dropdown-top': openAbove ? 'auto' : `${inputRect.bottom + 8}px`,
-      '--claudian-fixed-dropdown-bottom': openAbove ? `${viewportHeight - inputRect.top + 8}px` : 'auto',
-      '--claudian-fixed-dropdown-max-height': `${Math.min(300, openAbove ? above : below)}px`,
-    });
   }
 
   private navigate(direction: number): void {

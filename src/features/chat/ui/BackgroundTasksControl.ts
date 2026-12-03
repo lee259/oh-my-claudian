@@ -14,7 +14,10 @@ interface BackgroundTaskRow {
   description: HTMLElement;
   agentType: HTMLElement;
   stop: HTMLButtonElement;
+  requesting: boolean;
 }
+
+let nextListId = 0;
 
 /** A disclosure for the current chat's live provider tasks. */
 export class BackgroundTasksControl {
@@ -25,13 +28,17 @@ export class BackgroundTasksControl {
   private source: BackgroundTaskSource | null = null;
   private unsubscribe: (() => void) | null = null;
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, private readonly focusComposer: () => void) {
+    const listId = `claudian-background-tasks-${++nextListId}`;
     this.element = parent.createDiv({ cls: 'claudian-background-tasks' });
     this.trigger = this.element.createEl('button', {
       cls: 'claudian-background-tasks-trigger',
-      attr: { type: 'button', 'aria-expanded': 'false' },
+      attr: { type: 'button', 'aria-expanded': 'false', 'aria-controls': listId },
     });
-    this.list = this.element.createEl('ul', { cls: 'claudian-background-tasks-list' });
+    this.list = this.element.createEl('ul', {
+      cls: 'claudian-background-tasks-list claudian-panel',
+      attr: { id: listId },
+    });
     this.list.hidden = true;
     this.element.hidden = true;
     this.trigger.addEventListener('click', () => {
@@ -43,6 +50,7 @@ export class BackgroundTasksControl {
 
   setSource(source: BackgroundTaskSource | null): void {
     if (this.source === source) return;
+    const hadFocus = this.element.contains(this.element.ownerDocument.activeElement);
     this.unsubscribe?.();
     this.close();
     this.list.replaceChildren();
@@ -50,6 +58,7 @@ export class BackgroundTasksControl {
     this.source = source;
     this.unsubscribe = source?.subscribeBackgroundTasks(() => this.refresh()) ?? null;
     this.refresh();
+    if (hadFocus) this.focusDisclosure();
   }
 
   contains(node: Node): boolean {
@@ -58,18 +67,23 @@ export class BackgroundTasksControl {
 
   close(restoreFocus = false): boolean {
     if (this.list.hidden) return false;
+    const shouldRestore = restoreFocus && this.element.contains(this.element.ownerDocument.activeElement);
     this.list.hidden = true;
     this.trigger.setAttribute('aria-expanded', 'false');
-    if (restoreFocus) this.trigger.focus();
+    if (shouldRestore) this.trigger.focus();
     return true;
   }
 
   dispose(): void {
-    this.setSource(null);
     this.element.remove();
+    this.setSource(null);
   }
 
   private refresh(): void {
+    const focused = this.element.ownerDocument.activeElement;
+    const hadFocus = this.element.contains(focused);
+    const previousRows = Array.from(this.rows.values());
+    const focusedIndex = previousRows.findIndex(row => row.stop === focused);
     const tasks = this.source?.getBackgroundTasks() ?? [];
     this.element.hidden = tasks.length === 0;
     if (!tasks.length) this.close();
@@ -86,10 +100,30 @@ export class BackgroundTasksControl {
       row.description.textContent = task.description;
       row.agentType.textContent = task.agentType ?? '';
       row.agentType.hidden = !task.agentType;
-      row.stop.disabled = task.stopping === true;
-      row.stop.setAttribute('aria-busy', String(row.stop.disabled));
-      row.stop.setAttribute('aria-label', t('chat.backgroundTasks.stopTask', { task: task.description }));
+      row.stop.disabled = row.requesting || task.stopping === true;
+      row.stop.setAttribute('aria-label', t(
+        row.stop.disabled ? 'chat.backgroundTasks.stoppingTask' : 'chat.backgroundTasks.stopTask',
+        { task: task.description },
+      ));
     }
+    if (hadFocus && this.element.hidden) {
+      this.focusComposer();
+    } else if (focusedIndex >= 0) {
+      const focusedRow = previousRows[focusedIndex];
+      if (this.list.contains(focusedRow.element) && !focusedRow.stop.disabled) return;
+      const alternatives = [
+        ...previousRows.slice(focusedIndex + 1),
+        ...previousRows.slice(0, focusedIndex).reverse(),
+        ...this.rows.values(),
+      ];
+      const next = alternatives.find(row => this.list.contains(row.element) && !row.stop.disabled);
+      (next?.stop ?? this.trigger).focus();
+    }
+  }
+
+  private focusDisclosure(): void {
+    if (this.element.hidden) this.focusComposer();
+    else this.trigger.focus();
   }
 
   private createRow(id: string): BackgroundTaskRow {
@@ -100,19 +134,33 @@ export class BackgroundTasksControl {
     const agentType = details.createDiv({ cls: 'claudian-background-tasks-agent' });
     const stop = element.createEl('button', {
       cls: 'claudian-background-tasks-stop',
-      text: t('chat.followUp.stop'),
       attr: { type: 'button' },
     });
+    stop.createSpan({ cls: 'claudian-background-tasks-stop-label', text: t('chat.followUp.stop') });
+    stop.createSpan({ cls: 'claudian-background-tasks-stopping-label', text: t('chat.backgroundTasks.stopping') });
+    const row = { element, description, agentType, stop, requesting: false };
     stop.addEventListener('click', () => {
-      if (!source || source !== this.source || this.rows.get(id)?.element !== element) return;
-      void source.stopBackgroundTask(id).catch(() => {
-        if (source === this.source && this.rows.get(id)?.element === element) {
-          new Notice(t('chat.backgroundTasks.stopFailed'));
-        }
-      });
+      if (!source || stop.disabled || source !== this.source || this.rows.get(id) !== row) return;
+      void this.stopTask(source, id, row);
     });
-    const row = { element, description, agentType, stop };
     this.rows.set(id, row);
     return row;
+  }
+
+  private async stopTask(source: BackgroundTaskSource, id: string, row: BackgroundTaskRow): Promise<void> {
+    row.requesting = true;
+    this.refresh();
+    let accepted: boolean;
+    try {
+      accepted = await source.stopBackgroundTask(id);
+    } catch {
+      accepted = false;
+    }
+    if (source !== this.source || this.rows.get(id) !== row) return;
+    row.requesting = false;
+    this.refresh();
+    if (!accepted && this.rows.get(id) === row && !row.stop.disabled) {
+      new Notice(t('chat.backgroundTasks.stopFailed'));
+    }
   }
 }
