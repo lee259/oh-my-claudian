@@ -2,6 +2,7 @@ import type { Ref } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 import { VisibilityGatedPoller } from '@/features/chat/controllers/VisibilityGatedPoller';
+import type { BackgroundTasksDisclosure } from '@/features/chat/ui/BackgroundTasksControl';
 import { t } from '@/i18n/i18n';
 import { ObsidianIcon } from '@/shared/ui/ObsidianIcon';
 
@@ -9,6 +10,7 @@ import type { ZenPreview } from './ZenModeController';
 
 interface ZenModePanelViewProps {
   activity: ZenPreview;
+  backgroundTasks: BackgroundTasksDisclosure | null;
   expanded: boolean;
   minimized: boolean;
   historyId: string;
@@ -21,13 +23,14 @@ interface ZenModePanelViewProps {
   minimizeRef: Ref<HTMLButtonElement>;
   onToggleHistory: () => void;
   onToggleConversationPicker: (trigger: HTMLButtonElement) => void;
+  onToggleBackgroundTasks: (trigger: HTMLButtonElement) => void;
   onToggleMinimized: () => void;
 }
 
 /** Owns Zen controls; the slot hosts the existing chat without reconciling its children. */
 export function ZenModePanelView({
-  activity, expanded, minimized, historyId, conversationPickerId, conversationPickerOpen, surface, surfaceId,
-  disclosureRef, gripRef, minimizeRef, onToggleHistory, onToggleConversationPicker, onToggleMinimized,
+  activity, backgroundTasks, expanded, minimized, historyId, conversationPickerId, conversationPickerOpen, surface, surfaceId,
+  disclosureRef, gripRef, minimizeRef, onToggleHistory, onToggleConversationPicker, onToggleBackgroundTasks, onToggleMinimized,
 }: ZenModePanelViewProps) {
   const slot = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -38,8 +41,11 @@ export function ZenModePanelView({
   const title = activity.title ?? (activity.text || t('chat.home.title'));
   const disclosureLabel = t(showHistory ? 'chat.zen.hideHistory' : 'chat.zen.showHistory');
   const status = activity.requiresAction ? t('chat.zen.actionRequired') : activity.working ? t('chat.zen.working') : '';
+  const taskLabel = backgroundTasks ? t('chat.backgroundTasks.count', { count: backgroundTasks.count }) : '';
+  const restoreStatus = status || taskLabel;
   const toggleLabel = t(minimized ? 'chat.zen.restore' : 'chat.zen.minimize');
-  const toggleIcon = activity.requiresAction ? 'circle-alert' : activity.working ? 'loader-circle' : 'messages-square';
+  const toggleIcon = activity.requiresAction ? 'circle-alert' : activity.working ? 'loader-circle'
+    : backgroundTasks ? 'list-todo' : 'messages-square';
   return (
     <>
       <div className="claudian-zen-header">
@@ -73,6 +79,23 @@ export function ZenModePanelView({
               : <ZenElapsedTime startedAt={activity.startedAt} ownerDocument={surface.ownerDocument} />)}
           </span>
         )}
+        {!minimized && backgroundTasks && (
+          <button
+            className="claudian-zen-status claudian-zen-background-tasks"
+            type="button"
+            aria-controls={backgroundTasks.id}
+            aria-expanded={backgroundTasks.expanded}
+            aria-label={taskLabel}
+            data-tooltip-position="left"
+            onClick={event => {
+              event.stopPropagation();
+              onToggleBackgroundTasks(event.currentTarget);
+            }}
+          >
+            <ObsidianIcon icon="list-todo" />
+            <span className="claudian-zen-preview">{taskLabel}</span>
+          </button>
+        )}
         <button
           ref={disclosureRef}
           className="claudian-zen-disclosure"
@@ -93,7 +116,7 @@ export function ZenModePanelView({
           type="button"
           aria-controls={surfaceId}
           aria-expanded={!minimized}
-          aria-label={minimized && status ? `${toggleLabel}, ${status}` : toggleLabel}
+          aria-label={minimized && restoreStatus ? `${toggleLabel}, ${restoreStatus}` : toggleLabel}
           data-tooltip-position={minimized ? 'top' : 'left'}
           onClick={onToggleMinimized}
         >

@@ -149,7 +149,7 @@ export type HistoryConversationStatus = {
 
 type HistoryAttentionDotState = 'needs-you' | 'done' | 'error';
 
-/** The dot a history row shows for unfinished attention; a running row already shows its spinner. */
+/** The dot a history row shows for unfinished attention. */
 function readHistoryAttentionDot(
   status: HistoryConversationStatus,
 ): { state: HistoryAttentionDotState; label: string } | null {
@@ -1390,6 +1390,8 @@ export class ConversationController {
       options,
     );
     const { openState, isRunning } = conversationStatus;
+    const awaitingInput = conversationStatus.attention?.kind === 'action-required';
+    const showRunning = isRunning && !awaitingInput;
     const showOpenStateIndicators = options.showOpenStateIndicators !== false;
     const isCurrent = openState === 'current';
     const isOpen = openState === 'open';
@@ -1399,7 +1401,7 @@ export class ConversationController {
         'claudian-history-item',
         showOpenStateIndicators && isCurrent ? 'active' : '',
         showOpenStateIndicators && isOpen ? 'open' : '',
-        isRunning ? 'running' : '',
+        showRunning ? 'running' : '',
         options.allowConversationSelection === false
           ? 'claudian-history-item--noninteractive'
           : '',
@@ -1436,7 +1438,7 @@ export class ConversationController {
     const iconEl = item.createDiv({ cls: 'claudian-history-item-icon' });
     setIcon(
       iconEl,
-      this.getHistoryItemIcon(showOpenStateIndicators ? openState : 'closed', isRunning),
+      this.getHistoryItemIcon(showOpenStateIndicators ? openState : 'closed', showRunning),
     );
 
     const content = item.createDiv({ cls: 'claudian-history-item-content' });
@@ -1490,7 +1492,7 @@ export class ConversationController {
       });
     }
     content.createDiv({
-      cls: 'claudian-history-item-date',
+      cls: awaitingInput ? 'claudian-history-item-date claudian-history-item-awaiting-input' : 'claudian-history-item-date',
       text: this.getHistoryItemStatusText(
         conversationStatus,
         conversation.lastActivityAt,
@@ -1641,7 +1643,7 @@ export class ConversationController {
       createDeleteButton();
     }
 
-    if (isRunning && options.showOpenStateLabels === false) {
+    if (showRunning && options.showOpenStateLabels === false) {
       const runningIndicator = item.createSpan({
         cls: 'claudian-session-running-indicator',
       });
@@ -1684,6 +1686,7 @@ export class ConversationController {
   ): string {
     const { openState, isRunning } = status;
     const location = status.location ?? 'current-view';
+    if (status.attention?.kind === 'action-required') return t('chat.history.awaitingInput');
 
     if (!showOpenStateLabels) {
       return this.formatDate(timestamp);

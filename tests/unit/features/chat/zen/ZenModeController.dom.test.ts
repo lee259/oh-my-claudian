@@ -3,6 +3,7 @@ import { getByRole } from '@testing-library/dom';
 import type { App, WorkspaceLeaf } from 'obsidian';
 import { act } from 'preact/test-utils';
 
+import { BackgroundTasksControl } from '@/features/chat/ui/BackgroundTasksControl';
 import { ZenModeController, type ZenModeSource } from '@/features/chat/zen/ZenModeController';
 
 function fixture() {
@@ -503,5 +504,59 @@ it('returns focus to the disclosure before the history command hides a focused t
   action.focus();
   toggle(false);
   expect(document.activeElement).toBe(f.center.querySelector('.claudian-zen-disclosure'));
+  f.controller.dispose();
+});
+
+
+it('opens the retained task list after the foreground reply and gives pending input priority', () => {
+  const f = fixture();
+  const control = new BackgroundTasksControl(f.source.surface, () => f.input.focus(), undefined, () => f.controller.refresh());
+  let tasks = [{ id: 'one', description: 'Read existing notes' }, { id: 'two', description: 'Summarize findings' }];
+  let notifyTasks = () => {};
+  let activity = f.source.getPreview();
+  const dispose = f.controller.register({
+    ...f.source,
+    backgroundTasks: {
+      getDisclosure: () => control.getDisclosure(),
+      toggle: trigger => control.toggle(trigger),
+    },
+    getPreview: () => activity,
+  });
+  f.release();
+  control.setSource({
+    getBackgroundTasks: () => tasks,
+    subscribeBackgroundTasks: listener => { notifyTasks = listener; return () => {}; },
+    stopBackgroundTask: async () => true,
+  });
+  f.sidebar.collapsed = true;
+  f.controller.refresh();
+  expect(f.center.querySelector('.claudian-zen-background-tasks')).toBeNull();
+
+  activity = { ...activity, working: false };
+  f.controller.refresh();
+  const button = getByRole(f.center.querySelector('.claudian-zen-header')!, 'button', { name: 'Running tasks (2)', expanded: false });
+  const list = document.getElementById(button.getAttribute('aria-controls')!);
+  expect(list?.hidden).toBe(true);
+  button.click();
+  expect(list?.hidden).toBe(false);
+  expect(button.getAttribute('aria-expanded')).toBe('true');
+  expect(document.activeElement).toBe(list);
+  expect(list?.textContent).toContain('Read existing notes');
+  expect(control.close(true)).toBe(true);
+  expect(button.getAttribute('aria-expanded')).toBe('false');
+  expect(document.activeElement).toBe(button);
+
+  activity = { ...activity, requiresAction: true };
+  f.controller.refresh();
+  expect(f.center.querySelector('.claudian-zen-background-tasks')).toBeNull();
+  expect(f.center.querySelector('.claudian-zen-status')?.getAttribute('aria-label')).toBe('Needs your input');
+
+  activity = { ...activity, requiresAction: false };
+  tasks = [];
+  notifyTasks();
+  f.controller.refresh();
+  expect(f.center.querySelector('.claudian-zen-background-tasks')).toBeNull();
+  expect(list?.hidden).toBe(true);
+  dispose();
   f.controller.dispose();
 });

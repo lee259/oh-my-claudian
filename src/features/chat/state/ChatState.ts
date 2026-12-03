@@ -51,7 +51,6 @@ function createInitialState(): ChatStateData {
     autoScrollEnabled: true, // Default; controllers will override based on settings
     navigationScrollIntent: null,
     responseStartTime: null,
-    flavorTimerInterval: null,
     pendingNewSessionPlan: null,
     planFilePath: null,
     prePlanPermissionMode: null,
@@ -71,7 +70,6 @@ export class ChatState {
   private pendingReview: { outcome?: TabReviewOutcome; since: number } | null = null;
   private diffNotesValue: readonly DiffNote[] = [];
   private thinkingIndicatorTimeoutWindow: Window | null = null;
-  private flavorTimerIntervalWindow: Window | null = null;
 
   constructor(callbacks: ChatStateCallbacks = {}) {
     this.state = createInitialState();
@@ -469,15 +467,6 @@ export class ChatState {
     this.state.responseStartTime = value;
   }
 
-  get flavorTimerInterval(): number | null {
-    return this.state.flavorTimerInterval;
-  }
-
-  set flavorTimerInterval(value: number | null) {
-    this.state.flavorTimerInterval = value;
-    this.flavorTimerIntervalWindow = value === null ? null : this.getDefaultTimerWindow();
-  }
-
   get pendingNewSessionPlan(): string | null {
     return this.state.pendingNewSessionPlan;
   }
@@ -520,20 +509,6 @@ export class ChatState {
     }
   }
 
-  setFlavorTimerInterval(value: number | null, ownerWindow: Window | null): void {
-    this.state.flavorTimerInterval = value;
-    this.flavorTimerIntervalWindow = value === null ? null : ownerWindow;
-  }
-
-  clearFlavorTimerInterval(): void {
-    if (this.state.flavorTimerInterval) {
-      const ownerWindow = this.flavorTimerIntervalWindow ?? this.getDefaultTimerWindow();
-      ownerWindow?.clearInterval(this.state.flavorTimerInterval);
-      this.state.flavorTimerInterval = null;
-      this.flavorTimerIntervalWindow = null;
-    }
-  }
-
   resetStreamingState(): void {
     this.state.currentContentEl = null;
     this.state.currentTextEl = null;
@@ -543,8 +518,6 @@ export class ChatState {
     this.state.cancelRequested = false;
     // Clear thinking indicator timeout
     this.clearThinkingIndicatorTimeout();
-    // Clear response timer
-    this.clearFlavorTimerInterval();
     this.state.responseStartTime = null;
   }
 

@@ -181,7 +181,6 @@ function createMockDeps(): MockStreamControllerDeps {
     } as any,
     getMessagesEl: () => messagesEl,
     getFileContextManager: () => fileContextManager as any,
-    updateQueueIndicator: jest.fn(),
     getProviderId: () => 'claude',
     getProviderSessionId: () => 'session-1',
     loadSubagentFinalResult: jest.fn().mockResolvedValue(null),
@@ -1683,27 +1682,6 @@ describe('StreamController - Text Content', () => {
   });
 
   describe('Timer lifecycle', () => {
-    it('should create timer interval when showing thinking indicator', () => {
-      deps.state.responseStartTime = performance.now();
-
-      controller.showThinkingIndicator();
-      jest.advanceTimersByTime(500); // Past the debounce delay
-
-      expect(deps.state.flavorTimerInterval).not.toBeNull();
-    });
-
-    it('should clear timer interval when hiding thinking indicator', () => {
-      deps.state.responseStartTime = performance.now();
-
-      controller.showThinkingIndicator();
-      jest.advanceTimersByTime(500);
-      expect(deps.state.flavorTimerInterval).not.toBeNull();
-
-      controller.hideThinkingIndicator();
-
-      expect(deps.state.flavorTimerInterval).toBeNull();
-    });
-
     it('uses the content owner window for thinking timers', () => {
       const ownerSetTimeout = jest.fn<ReturnType<Window['setTimeout']>, Parameters<Window['setTimeout']>>(
         (callback, timeout) => globalThis.setTimeout(callback, timeout) as unknown as number,
@@ -1711,18 +1689,10 @@ describe('StreamController - Text Content', () => {
       const ownerClearTimeout = jest.fn<void, [number]>((handle) => {
         globalThis.clearTimeout(handle as unknown as ReturnType<typeof setTimeout>);
       });
-      const ownerSetInterval = jest.fn<ReturnType<Window['setInterval']>, Parameters<Window['setInterval']>>(
-        (callback, timeout) => globalThis.setInterval(callback, timeout) as unknown as number,
-      );
-      const ownerClearInterval = jest.fn<void, [number]>((handle) => {
-        globalThis.clearInterval(handle as unknown as ReturnType<typeof setInterval>);
-      });
       const ownerWindow = {
         ...deps.state.currentContentEl!.ownerDocument.defaultView,
         setTimeout: ownerSetTimeout,
         clearTimeout: ownerClearTimeout,
-        setInterval: ownerSetInterval,
-        clearInterval: ownerClearInterval,
       };
       Object.defineProperty(deps.state.currentContentEl!.ownerDocument, 'defaultView', {
         configurable: true,
@@ -1737,42 +1707,14 @@ describe('StreamController - Text Content', () => {
       controller.hideThinkingIndicator();
       expect(ownerClearTimeout).toHaveBeenCalled();
 
-      controller.showThinkingIndicator();
-      jest.advanceTimersByTime(500);
-      expect(ownerSetInterval).toHaveBeenCalledWith(expect.any(Function), 1000);
-
-      controller.hideThinkingIndicator();
-      expect(ownerClearInterval).toHaveBeenCalled();
     });
 
-    it('should clear timer interval in resetStreamingState', () => {
-      deps.state.responseStartTime = performance.now();
-
+    it('cancels a pending initial wait when resetting the stream', () => {
       controller.showThinkingIndicator();
-      jest.advanceTimersByTime(500);
-      expect(deps.state.flavorTimerInterval).not.toBeNull();
-
       controller.resetStreamingState();
-
-      expect(deps.state.flavorTimerInterval).toBeNull();
-    });
-
-    it('should not create duplicate intervals on multiple showThinkingIndicator calls', () => {
-      deps.state.responseStartTime = performance.now();
-      const clearIntervalSpy = jest.spyOn(global, 'clearInterval');
-
-      controller.showThinkingIndicator();
       jest.advanceTimersByTime(500);
-      const firstInterval = deps.state.flavorTimerInterval;
-
-      // Second call while indicator exists should not create a new interval
-      controller.showThinkingIndicator();
-      jest.advanceTimersByTime(500);
-
-      // Should still have the same interval (no new one created since element exists)
-      expect(deps.state.flavorTimerInterval).toBe(firstInterval);
-
-      clearIntervalSpy.mockRestore();
+      expect(deps.state.thinkingEl).toBeNull();
+      expect(deps.state.thinkingIndicatorTimeout).toBeNull();
     });
   });
 
@@ -1953,25 +1895,35 @@ describe('StreamController - Text Content', () => {
   });
 
   describe('Thinking indicator - edge cases', () => {
-    it('shows the waiting indicator at the original deadline during continued tool activity', async () => {
+    it('hands off the initial wait to visible tool activity for the rest of the turn', async () => {
       const msg = createTestMessage();
-
-      await controller.handleStreamChunk({
-        type: 'tool_use',
-        id: 'read-1',
-        name: 'Read',
-        input: { file_path: 'a.md' },
-      }, msg);
-      jest.advanceTimersByTime(300);
-      await controller.handleStreamChunk({
-        type: 'tool_use',
-        id: 'read-2',
-        name: 'Read',
-        input: { file_path: 'b.md' },
-      }, msg);
-      jest.advanceTimersByTime(100);
-
+      controller.showThinkingIndicator();
+      jest.advanceTimersByTime(400);
       expect(deps.state.thinkingEl).not.toBeNull();
+
+      await controller.handleStreamChunk({
+        type: 'tool_use', id: 'read-1', name: 'Read', input: { file_path: 'a.md' },
+      }, msg);
+      await controller.handleStreamChunk({
+        type: 'tool_result', id: 'read-1', content: 'A note',
+      }, msg);
+      expect(deps.state.thinkingEl).toBeNull();
+
+      await controller.handleStreamChunk({
+        type: 'tool_use', id: 'read-2', name: 'Read', input: { file_path: 'b.md' },
+      }, msg);
+      jest.advanceTimersByTime(800);
+      expect(deps.state.thinkingEl).toBeNull();
+      expect(deps.state.thinkingIndicatorTimeout).toBeNull();
+    });
+
+    it('uses a single localized wait label without a second timer or shortcut hint', () => {
+      controller.showThinkingIndicator();
+      jest.advanceTimersByTime(399);
+      expect(deps.state.thinkingEl).toBeNull();
+      jest.advanceTimersByTime(1);
+      expect(deps.state.thinkingEl?.children).toHaveLength(1);
+      expect(deps.state.thinkingEl?.children[0]?.textContent).toBe('Working…');
     });
 
     it('should not show indicator when no currentContentEl', () => {
@@ -1993,7 +1945,7 @@ describe('StreamController - Text Content', () => {
       expect(deps.state.thinkingEl).toBeNull();
     });
 
-    it('should re-append existing indicator to bottom when called again', () => {
+    it('does not duplicate the waiting row when called again', () => {
       deps.state.responseStartTime = performance.now();
 
       controller.showThinkingIndicator();
@@ -2005,7 +1957,6 @@ describe('StreamController - Text Content', () => {
       controller.showThinkingIndicator();
 
       expect(deps.state.thinkingEl).toBe(thinkingEl);
-      expect(deps.updateQueueIndicator).toHaveBeenCalled();
     });
   });
 
@@ -4927,70 +4878,6 @@ describe('StreamController - Text Content', () => {
     });
   });
 
-  describe('showThinkingIndicator - timer disconnection cleanup', () => {
-    it('should clear interval when timerSpan becomes disconnected from DOM', () => {
-      // Use a non-zero value: with fake timers, performance.now() starts at 0,
-      // and !0 is truthy which would cause updateTimer to return early.
-      jest.advanceTimersByTime(1);
-      deps.state.responseStartTime = performance.now();
-
-      controller.showThinkingIndicator();
-      jest.advanceTimersByTime(500); // Past debounce delay
-
-      expect(deps.state.flavorTimerInterval).not.toBeNull();
-
-      const thinkingEl = deps.state.thinkingEl;
-      expect(thinkingEl).not.toBeNull();
-
-      // The timer span is the second child (first is flavor text, second is hint)
-      const timerSpan = thinkingEl!.children[1];
-      expect(timerSpan).toBeDefined();
-
-      // Mock elements don't have isConnected by default (undefined = falsy),
-      // so first set it to true so the timer runs normally on its first tick.
-      Object.defineProperty(timerSpan, 'isConnected', { value: true, writable: true, configurable: true });
-
-      // Advance time - interval should still run (isConnected is true)
-      jest.advanceTimersByTime(1000);
-      expect(deps.state.flavorTimerInterval).not.toBeNull();
-      // Verify the interval callback actually ran by checking the timer text was updated
-      expect((timerSpan as any).textContent).toContain('esc to interrupt');
-
-      // Now simulate disconnection from DOM
-      (timerSpan as any).isConnected = false;
-
-      // Advance time to trigger the interval callback
-      jest.advanceTimersByTime(1000);
-
-      // Interval should have been cleared because isConnected is false
-      expect(deps.state.flavorTimerInterval).toBeNull();
-    });
-  });
-
-  describe('showThinkingIndicator - pre-existing interval', () => {
-    it('should clear pre-existing interval before creating new one', () => {
-      // Advance fake clock so performance.now() returns non-zero
-      jest.advanceTimersByTime(1);
-      deps.state.responseStartTime = performance.now();
-      const activeWindow = deps.state.currentContentEl!.ownerDocument.defaultView!;
-      const clearIntervalSpy = jest.spyOn(activeWindow, 'clearInterval');
-
-      // Manually set a pre-existing interval
-      deps.state.setFlavorTimerInterval(activeWindow.setInterval(() => {}, 9999), activeWindow);
-
-      controller.showThinkingIndicator();
-      jest.advanceTimersByTime(500);
-
-      // clearInterval should have been called for the pre-existing interval
-      expect(clearIntervalSpy).toHaveBeenCalled();
-
-      // A new interval should have been created
-      expect(deps.state.flavorTimerInterval).not.toBeNull();
-
-      clearIntervalSpy.mockRestore();
-    });
-  });
-
   describe('appendThinking - no currentContentEl', () => {
     it('should not create thinking state when currentContentEl is null', async () => {
       const msg = createTestMessage();
@@ -5003,51 +4890,6 @@ describe('StreamController - Text Content', () => {
     });
   });
 
-  describe('showThinkingIndicator - responseStartTime null in timer', () => {
-    it('should not update timer text when responseStartTime is null', () => {
-      // Advance fake clock so performance.now() returns non-zero
-      jest.advanceTimersByTime(1);
-      deps.state.responseStartTime = performance.now();
-
-      controller.showThinkingIndicator();
-      jest.advanceTimersByTime(500);
-
-      expect(deps.state.thinkingEl).not.toBeNull();
-
-      // Get timerSpan and set isConnected to true for proper timer operation
-      const timerSpan = deps.state.thinkingEl!.children[1];
-      Object.defineProperty(timerSpan, 'isConnected', { value: true, configurable: true });
-
-      // Clear responseStartTime to trigger early return in updateTimer
-      deps.state.responseStartTime = null;
-
-      // Advance time to trigger timer callback - should not throw
-      jest.advanceTimersByTime(1000);
-
-      // Timer should still be set (interval not cleared by the null check)
-      expect(deps.state.flavorTimerInterval).not.toBeNull();
-    });
-  });
-});
-
-describe('StreamController - Plan Mode', () => {
-  let controller: StreamController;
-  let deps: MockStreamControllerDeps;
-
-  beforeEach(() => {
-    jest.clearAllMocks();
-    jest.useFakeTimers();
-    installTestWindow();
-    deps = createMockDeps();
-    controller = new StreamController(deps);
-    deps.state.currentContentEl = createMockEl();
-  });
-
-  afterEach(() => {
-    deps.state.resetStreamingState();
-    restoreTestWindow();
-    jest.useRealTimers();
-  });
 
   describe('capturePlanFilePath', () => {
     it('should capture plan file path from Write tool_use', async () => {

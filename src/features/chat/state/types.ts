@@ -130,7 +130,6 @@ export interface ChatStateData {
 
   // Response timer state
   responseStartTime: number | null;
-  flavorTimerInterval: number | null;
 
   // Pending plan content for approve-new-session (auto-sends in new session after stream ends)
   pendingNewSessionPlan: string | null;
