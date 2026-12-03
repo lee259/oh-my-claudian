@@ -803,14 +803,15 @@ export class MessageRenderer {
     if (shouldRenderTimestamp) {
       this.renderMessageTimestamp(msgEl, msg.timestamp);
     }
-    if (msg.role === 'assistant' && options?.deferCompletedWork) {
+    if (msg.role === 'assistant' && (options?.deferCompletedWork || options?.collapseCompletedWork !== false)) {
       const isLatestReply = this.getCapabilities().forkMode !== 'full-session'
         || allMessages?.at(-1)?.id === msg.id;
-      this.finalizeCompletedWork(msg, isLatestReply, false);
-    } else if (msg.role === 'assistant' && options?.collapseCompletedWork !== false) {
-      const isLatestReply = this.getCapabilities().forkMode !== 'full-session'
-        || allMessages?.at(-1)?.id === msg.id;
-      this.finalizeCompletedWork(msg, isLatestReply);
+      if (options?.deferCompletedWork && !msg.isInterrupt) {
+        // Stored runs can expose their actions before their turn-level fold is built.
+        this.syncAssistantMessageActions(msg, msgEl, contentEl, isLatestReply);
+      } else {
+        this.finalizeCompletedWork(msg, isLatestReply);
+      }
     }
   }
 
@@ -1091,8 +1092,7 @@ export class MessageRenderer {
     if (!msgEl || !contentEl) return;
     if (!collapseWork && !msg.isInterrupt) {
       // A provider assistant-run boundary is not the end of the user turn.
-      // Keep the live rail and its controls mounted until the turn settles.
-      this.syncAssistantMessageActions(msg, msgEl, contentEl, allowFork);
+      // Keep the live rail mounted and defer message actions until the turn settles.
       this.transcriptExecutionScopes.delete(msg.id);
       return;
     }
@@ -1232,6 +1232,7 @@ export class MessageRenderer {
       ? createTurnStats(msg.turnStats?.outputTokens, msg.turnStats?.durationMs)
       : undefined;
     const canFork = !!this.forkCallback
+      && !this.suppressConversationActions
       && (!!msg.assistantMessageId || this.getCapabilities().forkMode === 'full-session')
       && !msg.isInterrupt
       && allowFork
