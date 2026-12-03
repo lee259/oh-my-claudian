@@ -250,6 +250,24 @@ describe('normalizeCodexToolCall', () => {
     });
   });
 
+  it('preserves literal shell substitutions inside a static template', () => {
+    const source = 'text(await tools.exec_command({cmd:`printf "%s" "\\${HOME}"`}));';
+
+    expect(normalizeCodexToolCall('exec', { raw: source })).toEqual({
+      name: 'Bash',
+      input: { command: 'printf "%s" "${HOME}"' },
+    });
+  });
+
+  it('leaves a template with JavaScript interpolation opaque', () => {
+    const source = 'text(await tools.exec_command({cmd:`echo ${tools.other()}`}));';
+
+    expect(normalizeCodexToolCall('exec', { raw: source })).toEqual({
+      name: 'exec',
+      input: { raw: source },
+    });
+  });
+
   it('unwraps exec envelopes containing apply_patch as a native patch', () => {
     const patch = '*** Begin Patch\n*** Update File: note.md\n@@\n-old\n+new\n*** End Patch';
     const source = `const patch = ${JSON.stringify(patch)};\ntext(await tools.apply_patch(patch));`;
