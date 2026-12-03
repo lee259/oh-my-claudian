@@ -1338,6 +1338,26 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionFile - persisted tools', () => {
+    it('replays a command passed as a multiline template without exposing its result envelope', () => {
+      const command = 'pwd;\nnode --version';
+      const records = [
+        { type: 'response_item', payload: { type: 'custom_tool_call', name: 'exec', call_id: 'command',
+          input: 'text(await tools.exec_command({cmd:`' + command + '`,max_output_tokens:500}));' } },
+        { type: 'response_item', payload: { type: 'custom_tool_call_output', call_id: 'command', output: [
+          { type: 'input_text', text: 'Script completed\nOutput:\n' },
+          { type: 'input_text', text: JSON.stringify({
+            chunk_id: 'abc123', wall_time_seconds: 0.1, exit_code: 0, original_token_count: 5,
+            output: '/vault\nv24.16.0\n',
+          }) },
+        ] } },
+      ];
+      expect(parseCodexSessionContent(records.map(record => JSON.stringify(record)).join('\n'))
+        .flatMap(message => message.toolCalls ?? [])).toEqual([expect.objectContaining({
+          id: 'command', name: 'Bash', input: { command }, result: '/vault\nv24.16.0\n',
+          status: 'completed', exitCode: 0,
+        })]);
+    });
+
     it('restores exec_command as Bash with normalized result', () => {
       const filePath = path.join(FIXTURES_DIR, 'codex-session-persisted-tools.jsonl');
       const messages = parseCodexSessionFile(filePath);

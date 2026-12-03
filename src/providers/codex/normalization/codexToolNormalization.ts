@@ -236,11 +236,16 @@ function tokenizeExecEnvelope(source: string): JavaScriptToken[] | null {
       continue;
     }
 
-    // Template literals and slash expressions need a full JavaScript lexer.
-    // Preserve the generic exec envelope instead of guessing when they are present.
-    if (char === '`' || char === '/') {
-      return null;
+    if (char === '`') {
+      const template = readStaticTemplateToken(source, index);
+      if (!template) return null;
+      tokens.push({ kind: 'string', value: template.value });
+      index = template.end;
+      continue;
     }
+
+    // Slash expressions require a full JavaScript lexer.
+    if (char === '/') return null;
 
     if (/[A-Za-z_$]/.test(char)) {
       let end = index + 1;
@@ -265,6 +270,17 @@ function tokenizeExecEnvelope(source: string): JavaScriptToken[] | null {
   }
 
   return tokens;
+}
+
+function readStaticTemplateToken(source: string, startIndex: number): { value: string; end: number } | null {
+  // Decode literal templates only. Interpolation and unsupported escapes stay opaque.
+  const match = /^`((?:[^`\\$]|\$(?!\{)|\\[`\\$])*)`/.exec(source.slice(startIndex));
+  if (!match) return null;
+
+  return {
+    value: match[1].replace(/\r\n?/g, '\n').replace(/\\([`\\$])/g, '$1'),
+    end: startIndex + match[0].length,
+  };
 }
 
 function readJavaScriptStringToken(
