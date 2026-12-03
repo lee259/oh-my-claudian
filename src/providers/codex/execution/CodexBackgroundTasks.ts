@@ -1,8 +1,10 @@
 import type { ProviderBackgroundTask } from '@/core/execution';
 
+import { mapCodexThreadTranscript } from '../history/CodexThreadTranscript';
 import type {
   ItemCompletedNotification,
   ItemStartedNotification,
+  ThreadReadResult,
   TurnCompletedNotification,
   TurnStartedNotification,
 } from '../runtime/codexAppServerTypes';
@@ -58,7 +60,23 @@ export class CodexBackgroundTasks {
   ) {}
 
   get tasks(): readonly ProviderBackgroundTask[] {
-    return this.entries.map(({ id, description, stopping }) => ({ id, description, ...(stopping ? { stopping } : {}) }));
+    const generation = this.generation;
+    const transport = this.getTransport();
+    const root = this.getRootThread();
+    return this.entries.map(({ id, description, stopping, target }) => ({
+      id, description, ...(stopping ? { stopping } : {}),
+      ...(target.kind === 'agent' && transport && root ? {
+        readTranscript: async () => {
+          const isCurrent = () => generation === this.generation && this.getTransport() === transport
+            && this.getRootThread() === root;
+          if (!isCurrent()) return null;
+          const { thread } = await transport.request<ThreadReadResult>(
+            'thread/read', { threadId: target.threadId, includeTurns: true }, TERMINAL_LIST_TIMEOUT_MS,
+          );
+          return isCurrent() && thread.id === target.threadId ? mapCodexThreadTranscript(thread) : null;
+        },
+      } : {}),
+    }));
   }
 
   get hasTerminalWork(): boolean {

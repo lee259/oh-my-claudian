@@ -24,6 +24,7 @@ import {
   isTerminalSubagentTranscriptStatus,
   OPEN_SUBAGENT_TRANSCRIPT_EVENT,
   type OpenSubagentTranscriptDetail,
+  type SubagentTranscriptStatus,
 } from '../OpenSubagentTranscriptEvent';
 import { cleanupThinkingBlock } from '../rendering/ThinkingBlockRenderer';
 import {
@@ -243,9 +244,9 @@ export class ConversationController {
   private readonly historyViewport = new HistoryViewport();
   private subagentTranscriptPanel: SubagentTranscriptPanel | null = null;
   private subagentTranscriptRefreshTimer: number | null = null;
-  private subagentTranscriptTaskToolId: string | null = null;
-  private subagentTranscriptAgentId: string | null = null;
-  private subagentTranscriptProviderSessionId: string | null = null;
+  private subagentTranscriptRead: (() => Promise<ChatMessage[] | null>) | null = null;
+  private subagentTranscriptStatus: (() => SubagentTranscriptStatus | undefined) | null = null;
+  private subagentTranscriptHasMessages = false;
   private subagentTranscriptOpenSeq = 0;
   private subagentTranscriptBinding: { messagesEl: HTMLElement } | null = null;
   private pendingProgressSave: { supersede: () => void } | null = null;
@@ -298,37 +299,53 @@ export class ConversationController {
    * The panel overlays the live message area; the main conversation keeps
    * streaming underneath and reappears when the user navigates back.
    */
-  async openSubagentTranscript(detail: OpenSubagentTranscriptDetail): Promise<void> {
+  async openSubagentTranscript(detail: OpenSubagentTranscriptDetail, isBackgroundTaskRunning?: () => boolean): Promise<void> {
+    const { agentId, taskToolId, description, status = 'running' } = detail;
+    const load = this.deps.loadSubagentConversation;
+    if (!agentId || !load) return;
+    const providerSessionId = this.deps.resolveTranscriptProviderSessionId?.();
+    await this.openTranscript(
+      description,
+      status,
+      () => load({ subagentId: agentId, ...(providerSessionId ? { providerSessionId } : {}) }),
+      () => {
+        if (status !== 'running') return status;
+        const runtimeStatus = this.deps.subagentManager.getByTaskId?.(taskToolId)?.asyncStatus;
+        if (isTerminalSubagentTranscriptStatus(runtimeStatus)) return runtimeStatus;
+        if (runtimeStatus === 'pending' || runtimeStatus === 'running' || isBackgroundTaskRunning?.()) return 'running';
+        return undefined;
+      },
+      Boolean(isBackgroundTaskRunning),
+    );
+  }
+
+  async openBackgroundTaskTranscript(
+    description: string,
+    read: () => Promise<ChatMessage[] | null>,
+    isRunning: () => boolean,
+  ): Promise<void> {
+    await this.openTranscript(description, 'running', read, () => isRunning() ? 'running' : undefined, true);
+  }
+
+  private async openTranscript(
+    description: string | undefined,
+    status: SubagentTranscriptStatus,
+    read: () => Promise<ChatMessage[] | null>,
+    readStatus: () => SubagentTranscriptStatus | undefined,
+    hideUnknownStatus: boolean,
+  ): Promise<void> {
     if (this.deps.isDisposed?.()) return;
-    const agentId = detail.agentId;
-    if (!agentId || !this.deps.loadSubagentConversation) return;
-
-    // Guard against superseded opens: a slower load for a previously opened
-    // subagent must never render into the panel of a newer target.
-    const openSeq = ++this.subagentTranscriptOpenSeq;
-    this.subagentTranscriptTaskToolId = detail.taskToolId;
-    this.subagentTranscriptAgentId = agentId;
-    // Pin the owning provider session when the transcript opens. Polling must
-    // keep reading the sidecar of the session that spawned the subagent, even
-    // if the main conversation resumes or forks into a new session meanwhile.
-    this.subagentTranscriptProviderSessionId
-      = this.deps.resolveTranscriptProviderSessionId?.() ?? null;
-
     const panel = this.ensureSubagentTranscriptPanel();
     if (!panel) return;
-
+    const openSeq = ++this.subagentTranscriptOpenSeq;
+    this.clearSubagentTranscriptRefresh();
+    this.subagentTranscriptRead = read;
+    this.subagentTranscriptStatus = readStatus;
+    this.subagentTranscriptHasMessages = false;
     panel.setBackHandler(() => this.closeSubagentTranscript());
-    panel.open({
-      description: detail.description,
-      status: detail.status ?? 'running',
-    });
-
-    await this.refreshSubagentTranscript();
-    if (openSeq !== this.subagentTranscriptOpenSeq) return;
-
-    if ((detail.status ?? 'running') === 'running' && this.shouldContinueSubagentTranscriptRefresh()) {
-      this.scheduleSubagentTranscriptRefresh();
-    }
+    panel.open({ description, status });
+    panel.renderMessages([]);
+    await this.refreshSubagentTranscript(openSeq, hideUnknownStatus);
   }
 
   /** Closes the subagent transcript overlay and stops any live refresh. */
@@ -336,9 +353,8 @@ export class ConversationController {
     this.subagentTranscriptOpenSeq++;
     this.clearSubagentTranscriptRefresh();
     this.subagentTranscriptPanel?.close();
-    this.subagentTranscriptTaskToolId = null;
-    this.subagentTranscriptAgentId = null;
-    this.subagentTranscriptProviderSessionId = null;
+    this.subagentTranscriptRead = null;
+    this.subagentTranscriptStatus = null;
   }
 
   /** True while the subagent transcript overlay is visible. */
@@ -378,100 +394,32 @@ export class ConversationController {
     });
   }
 
-  private async refreshSubagentTranscript(): Promise<void> {
-    const openSeq = this.subagentTranscriptOpenSeq;
-    const agentId = this.subagentTranscriptAgentId;
+  private async refreshSubagentTranscript(openSeq: number, hideUnknownStatus: boolean, finalRead = false): Promise<void> {
     const panel = this.subagentTranscriptPanel;
-    const loader = this.deps.loadSubagentConversation;
-    if (!agentId || !panel || !panel.isOpen()) return;
+    const read = this.subagentTranscriptRead;
+    if (!panel?.isOpen() || !read || this.deps.isDisposed?.()) return;
 
-    if (!loader) {
+    const wasRunning = hideUnknownStatus && !finalRead && this.subagentTranscriptStatus?.() === 'running';
+    const messages = await Promise.resolve().then(read).catch(() => null);
+    if (this.deps.isDisposed?.() || !panel.isOpen() || openSeq !== this.subagentTranscriptOpenSeq) return;
+    if (messages && (messages.length > 0 || !this.subagentTranscriptHasMessages)) {
+      panel.renderMessages(messages);
+      this.subagentTranscriptHasMessages = messages.length > 0;
+    } else if (!this.subagentTranscriptHasMessages) {
       panel.showUnavailable();
+    }
+
+    const status = this.subagentTranscriptStatus?.();
+    if (wasRunning && status !== 'running') {
+      await this.refreshSubagentTranscript(openSeq, hideUnknownStatus, true);
       return;
     }
-
-    try {
-      const providerSessionId = this.subagentTranscriptProviderSessionId;
-      const messages = await loader(providerSessionId
-        ? { subagentId: agentId, providerSessionId }
-        : { subagentId: agentId });
-      if (
-        this.deps.isDisposed?.()
-        || !panel.isOpen()
-        || openSeq !== this.subagentTranscriptOpenSeq
-      ) return;
-      if (!messages) {
-        panel.showUnavailable();
-        // The terminal check must not depend on a successful load: a task that
-        // reached a terminal state in the manager stops the poll loop even when
-        // the sidecar loader keeps returning null (e.g. missing transcript).
-        this.syncSubagentTranscriptStatusFromManager();
-        return;
-      }
-      panel.renderMessages(messages);
-      this.syncSubagentTranscriptStatusFromManager();
-    } catch {
-      if (
-        !this.deps.isDisposed?.()
-        && panel.isOpen()
-        && openSeq === this.subagentTranscriptOpenSeq
-      ) {
-        panel.showUnavailable();
-        this.syncSubagentTranscriptStatusFromManager();
-      }
-    }
-  }
-
-  /**
-   * Whether the refresh loop should keep scheduling ticks. Polling continues
-   * only while the owning runtime still tracks a pending/running subagent:
-   * terminal states stop the loop via syncSubagentTranscriptStatusFromManager,
-   * and reload-recovered stored cards without a live manager record have no
-   * source of updates, so their transcript is a static snapshot.
-   */
-  private shouldContinueSubagentTranscriptRefresh(): boolean {
-    const taskToolId = this.subagentTranscriptTaskToolId;
-    if (!taskToolId) return false;
-    const subagent = this.deps.subagentManager.getByTaskId?.(taskToolId);
-    if (!subagent) return false;
-    return subagent.asyncStatus === 'pending' || subagent.asyncStatus === 'running';
-  }
-
-  /**
-   * When the owning async subagent has reached a terminal runtime state,
-   * stop live polling and reflect that state on the panel. Live cards are
-   * tracked by the subagent manager; stored cards keep their snapshot state.
-   */
-  private syncSubagentTranscriptStatusFromManager(): void {
-    const taskToolId = this.subagentTranscriptTaskToolId;
-    if (!taskToolId) return;
-    const subagent = this.deps.subagentManager.getByTaskId?.(taskToolId);
-    const asyncStatus = subagent?.asyncStatus;
-    if (!isTerminalSubagentTranscriptStatus(asyncStatus)) return;
-
-    this.subagentTranscriptPanel?.setStatus(asyncStatus);
-    this.clearSubagentTranscriptRefresh();
-    this.subagentTranscriptTaskToolId = null;
-  }
-
-  private scheduleSubagentTranscriptRefresh(): void {
-    this.clearSubagentTranscriptRefresh();
-    if (this.deps.isDisposed?.()) return;
+    if (status) panel.setStatus(status);
+    else if (hideUnknownStatus) panel.hideStatus();
+    if (status !== 'running') return;
     this.subagentTranscriptRefreshTimer = window.setTimeout(() => {
       this.subagentTranscriptRefreshTimer = null;
-      void (async () => {
-        if (this.deps.isDisposed?.()) return;
-        if (!this.subagentTranscriptPanel?.isOpen()) return;
-        if (!this.subagentTranscriptTaskToolId) return;
-        await this.refreshSubagentTranscript();
-        if (this.deps.isDisposed?.() || !this.subagentTranscriptPanel?.isOpen()) return;
-        // Terminal states stop the loop in syncSubagentTranscriptStatusFromManager;
-        // stored cards without a live manager record stop because nothing updates
-        // their sidecar snapshot anymore.
-        if (this.shouldContinueSubagentTranscriptRefresh()) {
-          this.scheduleSubagentTranscriptRefresh();
-        }
-      })();
+      void this.refreshSubagentTranscript(openSeq, hideUnknownStatus);
     }, SUBAGENT_TRANSCRIPT_REFRESH_MS);
   }
 

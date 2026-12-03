@@ -203,6 +203,18 @@ function hydrateStoredMessages(
   });
 }
 
+export function mapOpencodeV2Messages(messages: StoredRow[], sessionId: string): ChatMessage[] {
+  let parentID: string | undefined;
+  return mapOpencodeMessages(messages.map(message => {
+    const role = message.type;
+    if (role === 'user') parentID = getString(message.id) ?? undefined;
+    return {
+      info: { ...message, role, ...(role === 'assistant' && parentID ? { parentID } : {}) },
+      parts: buildV2MessageParts(role, message),
+    };
+  }), { sessionId });
+}
+
 function buildV2MessageParts(type: unknown, data: StoredRow | null): StoredRow[] {
   if (!data) return [];
   if (type === 'user') {

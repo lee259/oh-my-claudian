@@ -276,6 +276,42 @@ describe('ClaudeExecutionBackend', () => {
     expect(session.getBackgroundTasks()).toEqual([]);
   });
 
+  it('publishes a Claude subagent transcript target only for the matching native run', async () => {
+    const { services } = createServices();
+    const session = new ClaudeExecutionBackend(createHost(), services).createSession(createConfig()) as any;
+    const changed = (run_id: string) => ({
+      type: 'system', subtype: 'background_tasks_changed', session_id: 'session-1', uuid: 'level',
+      tasks: [{ task_id: 'agent-id', run_id, task_type: 'local_agent', description: 'Review code' }],
+    });
+    const started = (run_id: string, tool_use_id: string) => ({
+      type: 'system', subtype: 'task_started', session_id: 'session-1', uuid: 'started',
+      task_id: 'agent-id', run_id, task_type: 'local_agent', tool_use_id, description: 'Review code',
+    });
+    const notices = jest.fn();
+    session.onEvent(notices);
+    try {
+      session.handleNativeQueryOpened({ stopTask: jest.fn() });
+      await session.handleNativeMessage(changed('run-1'), 1);
+      expect(session.getBackgroundTasks()[0]).not.toHaveProperty('subagentTranscript');
+
+      notices.mockClear();
+      await session.handleNativeMessage(started('run-1', 'tool-1'), 1);
+      expect(session.getBackgroundTasks()[0].subagentTranscript).toEqual({
+        agentId: 'agent-id', taskToolId: 'tool-1',
+      });
+      expect(notices).toHaveBeenCalledWith(expect.objectContaining({ type: 'background_tasks_changed' }));
+
+      await session.handleNativeMessage(started('run-2', 'tool-2'), 1);
+      await session.handleNativeMessage(started('run-1', 'tool-1'), 1);
+      await session.handleNativeMessage(changed('run-2'), 1);
+      expect(session.getBackgroundTasks()[0].subagentTranscript).toEqual({
+        agentId: 'agent-id', taskToolId: 'tool-2',
+      });
+      await session.handleNativeMessage(changed('run-3'), 1);
+      expect(session.getBackgroundTasks()[0]).not.toHaveProperty('subagentTranscript');
+    } finally { await session.dispose(); }
+  });
+
   it('keeps tracking the background task level after a requested turn is cancelled', async () => {
     const gate = createDeferred<null>();
     const endGate = createDeferred<null>();

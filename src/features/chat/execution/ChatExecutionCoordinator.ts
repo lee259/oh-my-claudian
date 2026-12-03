@@ -498,6 +498,22 @@ export class ChatExecutionCoordinator {
     return binding.session.getBackgroundTasks?.() ?? [];
   }
 
+  openBackgroundTaskTranscript(id: string) {
+    const binding = this.sessionBinding;
+    if (!binding || !this.isBindingCurrent(binding)) return null;
+    const read = binding.session.getBackgroundTasks?.().find(task => task.id === id)?.readTranscript;
+    if (!read) return null;
+    return {
+      read: async () => {
+        if (!this.isBindingCurrent(binding)) return null;
+        const messages = await read();
+        return this.isBindingCurrent(binding) ? messages : null;
+      },
+      isRunning: () => this.isBindingCurrent(binding)
+        && binding.session.getBackgroundTasks?.().some(task => task.id === id) === true,
+    };
+  }
+
   subscribeBackgroundTasks(listener: () => void): () => void {
     if (this.disposed) return () => undefined;
     this.backgroundTaskListeners.add(listener);

@@ -50,7 +50,7 @@ describe('loadSubagentConversation', () => {
     fs.rmSync(tempConfigDir, { recursive: true, force: true });
   });
 
-  it('replays a full subagent transcript as chat messages', async () => {
+  it('replays native sidechain records in the subagent transcript', async () => {
     writeAgentSidecar(
       tempConfigDir,
       'session-1',
@@ -59,6 +59,7 @@ describe('loadSubagentConversation', () => {
         JSON.stringify({
           type: 'user',
           uuid: 'user-1',
+          isSidechain: true,
           parentUuid: null,
           timestamp: '2024-01-15T10:00:00Z',
           message: { content: 'Summarize the repository layout.' },
@@ -66,6 +67,7 @@ describe('loadSubagentConversation', () => {
         JSON.stringify({
           type: 'assistant',
           uuid: 'asst-1',
+          isSidechain: true,
           parentUuid: 'user-1',
           timestamp: '2024-01-15T10:00:01Z',
           message: {
@@ -84,6 +86,7 @@ describe('loadSubagentConversation', () => {
         JSON.stringify({
           type: 'user',
           uuid: 'user-2',
+          isSidechain: true,
           parentUuid: 'asst-1',
           timestamp: '2024-01-15T10:00:02Z',
           message: {
@@ -100,6 +103,7 @@ describe('loadSubagentConversation', () => {
         JSON.stringify({
           type: 'assistant',
           uuid: 'asst-2',
+          isSidechain: true,
           parentUuid: 'user-2',
           timestamp: '2024-01-15T10:00:03Z',
           message: {
@@ -110,6 +114,7 @@ describe('loadSubagentConversation', () => {
         JSON.stringify({
           type: 'system',
           uuid: 'duration-1',
+          isSidechain: true,
           parentUuid: 'asst-2',
           subtype: 'turn_duration',
           duration_ms: 100_000,

@@ -7,11 +7,14 @@ import { DeepSeekSubagents } from '../normalization/DeepSeekSubagents';
 import { type DeepSeekReader,isRecord } from '../remote/DeepSeekRemoteClient';
 import { encodeDeepSeekCheckpoint } from '../types';
 import { materializeDeepSeekToolImages, readDeepSeekImages } from './DeepSeekImages';
-import { type DeepSeekRecord, readDeepSeekJournal, readDeepSeekProjection } from './DeepSeekJournal';
+import { type DeepSeekAddress, type DeepSeekRecord, readDeepSeekJournal, readDeepSeekProjection } from './DeepSeekJournal';
 
-export async function loadDeepSeekHistory(client: DeepSeekReader, sessionId: string, throughSeq: number): Promise<ChatMessage[]> {
+export async function loadDeepSeekHistory(
+  client: DeepSeekReader, sessionId: string, throughSeq: number,
+  address?: Extract<DeepSeekAddress, { kind: 'subagent' }>,
+): Promise<ChatMessage[]> {
   const records: DeepSeekRecord[] = [];
-  for await (const page of readDeepSeekJournal(client, sessionId, throughSeq)) records.unshift(...page);
+  for await (const page of readDeepSeekJournal(client, sessionId, throughSeq, address)) records.unshift(...page);
   const messages: ChatMessage[] = [];
   let assistant: ChatMessage | undefined;
   let turnStart = 0;

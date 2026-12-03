@@ -26,6 +26,7 @@ import { appendContextFiles, appendCurrentNote, appendCurrentNoteContent } from 
 import { appendEditorContext } from '@/utils/editor';
 
 import { readDeepSeekCommands } from '../commands/DeepSeekCommandCatalog';
+import { loadDeepSeekHistory } from '../history/DeepSeekHistoryStore';
 import { materializeDeepSeekToolImages } from '../history/DeepSeekImages';
 import { readDeepSeekJournal, readDeepSeekProjection } from '../history/DeepSeekJournal';
 import { decodeDeepSeekModelId } from '../models';
@@ -162,9 +163,26 @@ export class DeepSeekExecutionSession implements ProviderExecutionSession {
   hasBackgroundWork(): boolean { return !!this.stopTask || !!this.detaching || (this.observer?.hasWork() ?? false); }
 
   getBackgroundTasks(): readonly ProviderBackgroundTask[] {
-    return this.backgroundTasks.map(({ id, description, stopping }) => ({
-      id, description, ...(stopping ? { stopping: true } : {}),
-    }));
+    const lease = this.lease;
+    const observer = this.observer;
+    const generation = this.generation;
+    return this.backgroundTasks.map(({ id, description, stopping, nativeId, owner }) => {
+      const parent = lease?.roster.row(nativeId)?.parent;
+      return {
+        id, description, ...(stopping ? { stopping: true } : {}),
+        ...(!owner && lease && observer?.owns(nativeId) && parent ? {
+          readTranscript: async () => {
+            if (generation !== this.generation || this.lease !== lease
+              || !observer.owns(nativeId) || lease.roster.row(nativeId)?.parent !== parent) return null;
+            const projection = await readDeepSeekProjection(lease.client, nativeId);
+            const messages = await loadDeepSeekHistory(lease.client, nativeId, projection.asOfSeq, {
+              kind: 'subagent', childSessionId: nativeId, parentSessionId: parent, mode: 'continuable',
+            });
+            return generation === this.generation && this.lease === lease ? messages : null;
+          },
+        } : {}),
+      };
+    });
   }
 
   async stopBackgroundTask(id: string): Promise<boolean> {

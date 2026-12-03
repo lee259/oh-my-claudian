@@ -111,6 +111,10 @@ export class SubagentTranscriptPanel {
     this.updateStatus();
   }
 
+  hideStatus(): void {
+    this.statusEl?.parentElement?.addClass('claudian-hidden');
+  }
+
   /** Render a read-only transcript into the panel body. */
   renderMessages(messages: ChatMessage[]): void {
     this.ensureDom();
@@ -271,6 +275,7 @@ export class SubagentTranscriptPanel {
 
   private updateStatus(): void {
     if (!this.statusTextEl || !this.statusEl) return;
+    this.statusEl.parentElement?.removeClass('claudian-hidden');
     this.statusTextEl.setText(t(STATUS_LABEL_KEYS[this.status]));
     this.statusTextEl.removeAttribute('aria-label');
     this.statusEl.empty();

@@ -128,6 +128,17 @@ it('projects live DeepSeek jobs and continuable children and stops only the sele
   const otherCall = peer.onCall;
   let finishStop!: () => void;
   peer.onCall = (method, args) => {
+    if (method === 'session/projections' && args.request.sessionId === 'child') {
+      return { asOfSeq: 2, values: {} };
+    }
+    if (method === 'session/page' && args.request.address.childSessionId === 'child') {
+      return { hasMore: false, records: [
+        { type: 'event', event: { type: 'turn/start', seq: 1, time: 1, data: { turn: 1 } } },
+        { type: 'event', event: { type: 'user/message', seq: 2, time: 2, data: {
+          source: { kind: 'user' }, content: [{ type: 'text', text: 'child prompt' }],
+        } } },
+      ] };
+    }
     if (method === 'job/kill' && args.request.sessionId === 'root') throw nativeError('job/not-found', 'Job already left native state.');
     if (method === 'job/kill') return new Promise(resolve => {
       finishStop = () => resolve({ outcome: 'requested' });
@@ -139,6 +150,15 @@ it('projects live DeepSeek jobs and continuable children and stops only the sele
   const descriptions = () => session.getBackgroundTasks?.().map(task => task.description).sort();
   await until(() => descriptions()?.length === 3);
   expect(descriptions()).toEqual(['Child command', 'Root command', 'child task']);
+  const tasks = session.getBackgroundTasks!();
+  expect(tasks.find(task => task.description === 'Child command')?.readTranscript).toBeUndefined();
+  await expect(tasks.find(task => task.description === 'child task')?.readTranscript?.()).resolves.toEqual([
+    expect.objectContaining({ role: 'user', content: 'child prompt' }),
+  ]);
+  expect(peer.calls.find(call => call.method === 'session/page' && call.args.request.address.childSessionId === 'child'))
+    .toMatchObject({ args: { request: { address: {
+      kind: 'subagent', childSessionId: 'child', parentSessionId: 'root', mode: 'continuable',
+    } } } });
   const idOf = (label: string) => session.getBackgroundTasks!().find(task => task.description === label)!.id;
   expect(idOf('Child command')).not.toBe(idOf('Root command'));
   expect(await session.stopBackgroundTask?.('foreign')).toBe(false);
