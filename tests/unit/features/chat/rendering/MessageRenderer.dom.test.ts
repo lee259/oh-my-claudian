@@ -784,6 +784,39 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
     } finally { renderer.dispose(); component.unload(); }
   });
 
+  it('waits for turn completion before showing copy actions for Codex assistant runs', () => {
+    const { renderer, component, messagesEl, user } = createTurn('codex');
+    const first: ChatMessage = {
+      id: 'codex-progress', role: 'assistant', content: 'I will check the references.', timestamp: 3,
+      contentBlocks: [{ type: 'text', content: 'I will check the references.' }],
+    };
+    const last: ChatMessage = {
+      id: 'codex-answer', role: 'assistant', content: 'The references are verified.', timestamp: 4,
+      contentBlocks: [{ type: 'text', content: 'The references are verified.' }],
+    };
+    try {
+      renderer.renderMessages([user], () => '');
+      const messages = [user, first, last];
+      const firstContent = renderer.addMessage(first).querySelector<HTMLElement>('.claudian-message-content')!;
+      firstContent.createDiv({ cls: 'claudian-text-block', text: first.content });
+      renderer.startCompletedWork(firstContent);
+      renderer.syncStreamingActivity(first, firstContent, undefined, [user, first]);
+      renderer.finalizeCompletedWork(first, false, false);
+
+      const lastContent = renderer.addMessage(last).querySelector<HTMLElement>('.claudian-message-content')!;
+      lastContent.createDiv({ cls: 'claudian-text-block', text: last.content });
+      renderer.syncStreamingActivity(last, lastContent, undefined, messages);
+      expect(messagesEl.querySelector('.claudian-completed-work-status')).not.toBeNull();
+      expect(messagesEl.querySelectorAll('.claudian-text-copy-btn')).toHaveLength(0);
+
+      renderer.finalizeTranscriptTurn(projectTranscript(messages)[0], last.id);
+      expect(messagesEl.querySelectorAll('.claudian-message-action-row .claudian-text-copy-btn')).toHaveLength(2);
+
+      renderer.renderMessages(messages, () => '');
+      expect(messagesEl.querySelectorAll('.claudian-message-action-row .claudian-text-copy-btn')).toHaveLength(2);
+    } finally { renderer.dispose(); component.unload(); }
+  });
+
   it('keeps an explicitly opened phase and exposes tool errors when live work settles', () => {
     const { renderer, component, messagesEl, assistant, content, text, tool, sync } = createTurn();
     try {
