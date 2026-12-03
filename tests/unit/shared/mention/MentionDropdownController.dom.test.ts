@@ -9,18 +9,22 @@ jest.mock('@/utils/externalContextScanner', () => ({
 }));
 
 HTMLElement.prototype.setText ??= function (text: string): void { this.textContent = text; };
+HTMLElement.prototype.setCssProps ??= function (props: Record<string, string>): void {
+  for (const [name, value] of Object.entries(props)) this.style.setProperty(name, value);
+};
 HTMLElement.prototype.scrollIntoView ??= jest.fn();
 
 describe('mention picker interactions', () => {
   let container: HTMLElement;
   let input: HTMLTextAreaElement;
   let controller: MentionDropdownController;
+  let callbacks: MentionDropdownCallbacks;
 
   beforeEach(() => {
     jest.useFakeTimers();
     container = document.body.createDiv();
     input = container.createEl('textarea', { attr: { 'aria-label': 'Message' } });
-    const callbacks: MentionDropdownCallbacks = {
+    callbacks = {
       getMentionedMcpServers: () => new Set(),
       setMentionedMcpServers: () => false,
       addMentionedMcpServer: jest.fn(),
@@ -39,6 +43,7 @@ describe('mention picker interactions', () => {
   afterEach(() => {
     controller.destroy();
     container.remove();
+    jest.restoreAllMocks();
     jest.useRealTimers();
   });
 
@@ -108,5 +113,33 @@ describe('mention picker interactions', () => {
   it('does not reopen from an old mention after starting a new line', () => {
     type('@plan\nnext');
     expect(controller.isVisible()).toBe(false);
+  });
+
+  it('reopens when a dismissed trigger is deleted and typed again at the same position', () => {
+    type('Review @');
+    expect(controller.isVisible()).toBe(true);
+    controller.handleKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+    type('Review @plan');
+    expect(controller.isVisible()).toBe(false);
+
+    input.value = 'Review ';
+    input.dispatchEvent(new Event('input'));
+    type('Review @');
+    expect(controller.isVisible()).toBe(true);
+  });
+
+  it('keeps the fixed picker within a narrow viewport and opens below a top anchor', () => {
+    controller.destroy();
+    controller = new MentionDropdownController(container, input, callbacks, { fixed: true });
+    jest.replaceProperty(window, 'innerWidth', 240);
+    jest.replaceProperty(window, 'innerHeight', 300);
+    jest.spyOn(input, 'getBoundingClientRect').mockReturnValue(new DOMRect(110, 4, 120, 40));
+    type('@');
+    const panel = container.querySelector<HTMLElement>('.claudian-mention-dropdown-fixed')!;
+    Object.defineProperty(panel, 'offsetHeight', { value: 80 });
+    type('@plan');
+    expect(panel.style.getPropertyValue('--claudian-fixed-dropdown-top')).toBe('52px');
+    expect(panel.style.getPropertyValue('--claudian-fixed-dropdown-left')).toBe('8px');
+    expect(panel.style.getPropertyValue('--claudian-fixed-dropdown-width')).toBe('224px');
   });
 });

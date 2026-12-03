@@ -39,9 +39,19 @@
     "backgroundTasks": {
       "count": "Running tasks ({count})",
       "stopTask": "Stop {task}",
+      "stopping": "Stopping…",
+      "stoppingTask": "Stopping {task}",
       "stopFailed": "Could not stop the background task."
     },
     "slashMenu": {
+      "noMatchingSkills": "No matching skills",
+      "noMatchingCommands": "No matching commands",
+      "loadingSkills": "Loading provider skills…",
+      "loadingCommands": "Loading provider commands…",
+      "noSkills": "No skills available",
+      "noCommands": "No provider commands advertised",
+      "retrySkills": "Retry skill discovery",
+      "retryCommands": "Retry",
       "sessionActions": "Session actions",
       "agentCommands": "Agent commands",
       "skills": "Skills",

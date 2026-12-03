@@ -1,0 +1,80 @@
+.claudian-panel {
+  --claudian-panel-inset: 4px;
+  --claudian-panel-gap: 8px;
+  --claudian-panel-row-height: 40px;
+  --claudian-panel-icon-slot: 24px;
+
+  box-sizing: border-box;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-primary);
+}
+
+.claudian-panel--popup {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + var(--claudian-panel-gap));
+  max-height: var(--claudian-panel-max-height, none);
+  box-shadow: var(--shadow-s);
+  z-index: 1000;
+}
+
+.claudian-panel--fixed {
+  position: fixed;
+  inset: var(--claudian-fixed-dropdown-top) auto var(--claudian-fixed-dropdown-bottom) var(--claudian-fixed-dropdown-left);
+  width: var(--claudian-fixed-dropdown-width);
+  max-height: var(--claudian-fixed-dropdown-max-height, 300px);
+  z-index: 10001;
+}
+
+.claudian-panel-option {
+  box-sizing: border-box;
+  min-height: var(--claudian-panel-row-height);
+  gap: 0 var(--claudian-panel-gap);
+  padding: var(--claudian-panel-inset) var(--claudian-panel-gap);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.claudian-panel-option:hover {
+  background: var(--background-modifier-hover);
+}
+
+.claudian-panel-option.selected {
+  position: relative;
+  background: color-mix(in srgb, var(--interactive-accent) 12%, var(--background-primary));
+}
+
+.claudian-panel-option.selected::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-inline-start: 2px solid var(--interactive-accent);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.claudian-panel-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--claudian-panel-icon-slot);
+  height: var(--claudian-panel-icon-slot);
+  color: var(--text-muted);
+}
+
+.claudian-panel-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.claudian-panel-option.selected .claudian-panel-icon {
+  color: var(--interactive-accent);
+}
+
+.claudian-panel-message {
+  padding: var(--claudian-panel-gap);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+}

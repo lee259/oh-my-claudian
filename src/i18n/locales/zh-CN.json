@@ -39,9 +39,19 @@
     "backgroundTasks": {
       "count": "{count} 个任务运行中",
       "stopTask": "停止 {task}",
+      "stopping": "正在停止…",
+      "stoppingTask": "正在停止 {task}",
       "stopFailed": "无法停止此后台任务。"
     },
     "slashMenu": {
+      "noMatchingSkills": "没有匹配的技能",
+      "noMatchingCommands": "没有匹配的命令",
+      "loadingSkills": "正在加载服务商技能…",
+      "loadingCommands": "正在加载服务商命令…",
+      "noSkills": "没有可用技能",
+      "noCommands": "服务商未提供命令",
+      "retrySkills": "重新加载技能",
+      "retryCommands": "重试",
       "sessionActions": "会话操作",
       "agentCommands": "Agent 命令",
       "skills": "技能",

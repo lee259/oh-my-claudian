@@ -44,23 +44,22 @@ button.claudian-background-tasks-stop {
 }
 
 .claudian-background-tasks-list {
-  box-sizing: border-box;
   max-height: min(180px, 25vh);
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   margin: 0;
-  padding: 2px 4px;
+  padding: var(--claudian-panel-inset);
   list-style: none;
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
-  background: var(--background-primary);
 }
 
 .claudian-background-tasks-row {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
-  padding: 4px;
+  gap: var(--claudian-panel-gap);
+  min-height: var(--claudian-panel-row-height);
+  box-sizing: border-box;
+  padding: var(--claudian-panel-inset) var(--claudian-panel-gap);
 }
 
 .claudian-background-tasks-row + .claudian-background-tasks-row {
@@ -80,5 +79,28 @@ button.claudian-background-tasks-stop {
 }
 
 button.claudian-background-tasks-stop {
+  display: grid;
   flex: none;
+  max-inline-size: 45%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.claudian-background-tasks-stop-label,
+.claudian-background-tasks-stopping-label {
+  grid-area: 1 / 1;
+  place-self: center;
+}
+
+.claudian-background-tasks-stopping-label,
+.claudian-background-tasks-stop:disabled .claudian-background-tasks-stop-label {
+  visibility: hidden;
+}
+
+.claudian-background-tasks-stop:disabled .claudian-background-tasks-stopping-label {
+  visibility: visible;
+}
+
+.claudian-background-tasks-stop:disabled > span {
+  transition: visibility 0s 1s;
 }

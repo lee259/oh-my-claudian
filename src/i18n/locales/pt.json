@@ -39,9 +39,19 @@
     "backgroundTasks": {
       "count": "Tarefas em execução ({count})",
       "stopTask": "Parar {task}",
+      "stopping": "Interrompendo…",
+      "stoppingTask": "Interrompendo {task}",
       "stopFailed": "Não foi possível parar a tarefa em segundo plano."
     },
     "slashMenu": {
+      "noMatchingSkills": "Nenhuma habilidade correspondente",
+      "noMatchingCommands": "Nenhum comando correspondente",
+      "loadingSkills": "Carregando habilidades do provedor…",
+      "loadingCommands": "Carregando comandos do provedor…",
+      "noSkills": "Nenhuma habilidade disponível",
+      "noCommands": "O provedor não disponibiliza comandos",
+      "retrySkills": "Recarregar habilidades",
+      "retryCommands": "Tentar novamente",
       "sessionActions": "Ações da sessão",
       "agentCommands": "Comandos do agente",
       "skills": "Habilidades",

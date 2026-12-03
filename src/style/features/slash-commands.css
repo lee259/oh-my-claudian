@@ -1,32 +1,15 @@
 /* Slash Command Dropdown */
 .claudian-slash-dropdown {
+  --claudian-panel-max-height: min(300px, 45vh);
+
   display: none;
-  position: absolute;
-  inset-inline: 0;
-  bottom: calc(100% + 8px);
-  box-sizing: border-box;
-  max-height: min(300px, 45vh);
   overflow: hidden;
   container-type: inline-size;
-  background: var(--background-primary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 12px;
-  box-shadow: var(--shadow-s, 0 8px 24px rgb(0 0 0 / 18%));
-  z-index: 1000;
 }
 
 .claudian-slash-dropdown.visible {
   display: flex;
   flex-direction: column;
-}
-
-/* Fixed positioning for inline editor */
-.claudian-slash-dropdown-fixed {
-  position: fixed;
-  inset: var(--claudian-fixed-dropdown-top) auto var(--claudian-fixed-dropdown-bottom) var(--claudian-fixed-dropdown-left);
-  width: var(--claudian-fixed-dropdown-width);
-  max-height: var(--claudian-fixed-dropdown-max-height, 300px);
-  z-index: 10001;
 }
 
 .claudian-slash-scroll {
@@ -40,7 +23,7 @@
 .claudian-slash-list {
   display: grid;
   gap: 2px;
-  padding: 5px;
+  padding: var(--claudian-panel-inset);
 }
 
 .claudian-slash-group {
@@ -57,39 +40,18 @@
 .claudian-slash-group-heading {
   padding: 5px 7px 2px;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: var(--font-ui-smaller);
   font-weight: 600;
 }
 
 .claudian-slash-item {
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) fit-content(22%) fit-content(36%);
+  grid-template-columns: var(--claudian-panel-icon-slot) minmax(0, 1fr) fit-content(30%) fit-content(32%);
   align-items: center;
-  column-gap: 7px;
-  min-height: 38px;
-  padding: 5px 7px;
-  border-radius: 7px;
-  cursor: pointer;
-}
-
-.claudian-slash-item.selected {
-  background: var(--background-modifier-hover);
 }
 
 .claudian-slash-icon {
-  display: grid;
   grid-row: 1 / span 2;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 6px;
-  background: var(--background-secondary);
-  color: var(--text-muted);
-}
-
-.claudian-slash-icon svg {
-  width: 14px;
-  height: 14px;
 }
 
 .claudian-slash-name,
@@ -107,7 +69,7 @@
   grid-row: 1;
   color: var(--text-normal);
   font-family: var(--font-monospace);
-  font-size: 12px;
+  font-size: var(--font-ui-small);
   font-weight: 600;
 }
 
@@ -116,7 +78,7 @@
   grid-row: 1;
   color: var(--text-muted);
   font-family: var(--font-monospace);
-  font-size: 11px;
+  font-size: var(--font-ui-smaller);
 }
 
 .claudian-slash-action {
@@ -138,14 +100,7 @@
   grid-column: 2 / -1;
   grid-row: 2;
   color: var(--text-muted);
-  font-size: 11px;
-}
-
-.claudian-slash-empty,
-.claudian-slash-provider-state {
-  padding: 10px 12px;
-  color: var(--text-muted);
-  font-size: 12px;
+  font-size: var(--font-ui-smaller);
 }
 
 .claudian-slash-provider-state {
@@ -218,6 +173,35 @@ button.claudian-slash-provider-retry:disabled {
   font: inherit;
   line-height: 15px;
   text-align: center;
+}
+
+@container (max-width: 300px) {
+  .claudian-slash-item {
+    grid-template-columns: var(--claudian-panel-icon-slot) minmax(0, 1fr) fit-content(36%);
+  }
+
+  .claudian-slash-icon {
+    grid-row: 1;
+  }
+
+  .claudian-slash-action {
+    grid-column: 3;
+  }
+
+  .claudian-slash-action--insert {
+    display: none;
+  }
+
+  .claudian-slash-hint {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .claudian-slash-desc {
+    grid-row: 3;
+  }
 }
 
 @container (max-width: 260px) {

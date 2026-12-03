@@ -39,9 +39,19 @@
     "backgroundTasks": {
       "count": "Laufende Aufgaben ({count})",
       "stopTask": "{task} stoppen",
+      "stopping": "Wird gestoppt…",
+      "stoppingTask": "{task} wird gestoppt",
       "stopFailed": "Die Hintergrundaufgabe konnte nicht gestoppt werden."
     },
     "slashMenu": {
+      "noMatchingSkills": "Keine passenden Skills",
+      "noMatchingCommands": "Keine passenden Befehle",
+      "loadingSkills": "Skills des Anbieters werden geladen…",
+      "loadingCommands": "Befehle des Anbieters werden geladen…",
+      "noSkills": "Keine Skills verfügbar",
+      "noCommands": "Der Anbieter stellt keine Befehle bereit",
+      "retrySkills": "Skills erneut laden",
+      "retryCommands": "Erneut versuchen",
       "sessionActions": "Sitzungsaktionen",
       "agentCommands": "Agentenbefehle",
       "skills": "Skills",

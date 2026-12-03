@@ -39,9 +39,19 @@
     "backgroundTasks": {
       "count": "Активные задачи ({count})",
       "stopTask": "Остановить {task}",
+      "stopping": "Остановка…",
+      "stoppingTask": "Остановка задачи {task}",
       "stopFailed": "Не удалось остановить фоновую задачу."
     },
     "slashMenu": {
+      "noMatchingSkills": "Подходящие навыки не найдены",
+      "noMatchingCommands": "Подходящие команды не найдены",
+      "loadingSkills": "Загрузка навыков провайдера…",
+      "loadingCommands": "Загрузка команд провайдера…",
+      "noSkills": "Нет доступных навыков",
+      "noCommands": "Провайдер не предоставил команды",
+      "retrySkills": "Повторить загрузку навыков",
+      "retryCommands": "Повторить",
       "sessionActions": "Действия сеанса",
       "agentCommands": "Команды агента",
       "skills": "Навыки",

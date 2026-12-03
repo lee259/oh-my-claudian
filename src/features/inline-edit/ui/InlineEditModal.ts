@@ -12,6 +12,7 @@ import { resolveConversationModel } from '../../../core/providers/conversationMo
 import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
 import { ProviderWorkspaceRegistry } from '../../../core/providers/ProviderWorkspaceRegistry';
 import { type InlineEditMode, type InlineEditService, type ProviderId } from '../../../core/providers/types';
+import { OH_MY_CLAUDIAN_ROOT_CLASS } from '../../../core/types/chat';
 import { hideSelectionHighlight, showSelectionHighlight } from '../../../shared/components/SelectionHighlight';
 import { SlashCommandDropdown } from '../../../shared/components/SlashCommandDropdown';
 import { MentionDropdownController } from '../../../shared/mention/MentionDropdownController';
@@ -321,6 +322,7 @@ export class InlineEditSession {
   private resolvedProviderId: ProviderId;
   private slashCommandDropdown: SlashCommandDropdown | null = null;
   private mentionDropdown: MentionDropdownController | null = null;
+  private dropdownHost: HTMLElement | null = null;
   private mentionDataProvider: VaultMentionDataProvider;
   private vaultEventRefs: EventRef[] = [];
   private agentReplyRenderVersion = 0;
@@ -481,8 +483,14 @@ export class InlineEditSession {
     this.spinnerEl = inputWrap.createDiv({ cls: 'claudian-inline-spinner claudian-hidden' });
 
     const inlineCatalog = ProviderWorkspaceRegistry.getCommandCatalog(this.resolvedProviderId);
+    // Keep fixed panels outside the editor's clipping and inside the plugin's CSS scope.
+    const dropdownHost = this.dropdownHost ??= ownerDocument.body.createDiv({
+      cls: `${OH_MY_CLAUDIAN_ROOT_CLASS} omc-root`,
+    });
+    this.slashCommandDropdown?.destroy();
+    this.mentionDropdown?.destroy();
     this.slashCommandDropdown = new SlashCommandDropdown(
-      ownerDocument.body,
+      dropdownHost,
       inputEl,
       {
         onSelect: () => {},
@@ -501,7 +509,7 @@ export class InlineEditSession {
     );
 
     this.mentionDropdown = new MentionDropdownController(
-      ownerDocument.body,
+      dropdownHost,
       inputEl,
       {
         // Inline-edit resolves @mentions at send time from input text.
@@ -871,6 +879,8 @@ export class InlineEditSession {
 
     this.mentionDropdown?.destroy();
     this.mentionDropdown = null;
+    this.dropdownHost?.remove();
+    this.dropdownHost = null;
 
     if (activeController === this) {
       activeController = null;

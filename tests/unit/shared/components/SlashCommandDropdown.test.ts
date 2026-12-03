@@ -124,8 +124,8 @@ describe('SlashCommandDropdown', () => {
     });
   });
 
-  it('consumes plain Enter while the menu is loading without a matching command', () => {
-    const discovery = createEntryDiscovery(() => new Promise(() => {}));
+  it('consumes plain Enter while the menu is loading without a matching command', async () => {
+    const discovery = createEntryDiscovery(async () => []);
     const instance = new SlashCommandDropdown(containerEl, inputEl, callbacks, {
       providerConfig: CLAUDE_CONFIG,
       providerDiscovery: discovery,
@@ -145,6 +145,7 @@ describe('SlashCommandDropdown', () => {
       expect(callbacks.onSelect).not.toHaveBeenCalled();
     } finally {
       instance.destroy();
+      await discovery.load();
       discovery.invalidate();
     }
   });
@@ -618,8 +619,6 @@ describe('SlashCommandDropdown', () => {
 });
 
 describe('SlashCommandDropdown fixed positioning', () => {
-  const originalInnerHeight = window.innerHeight;
-  const originalInnerWidth = window.innerWidth;
   let containerEl: any;
   let inputEl: any;
   let dropdown: SlashCommandDropdown;
@@ -631,6 +630,7 @@ describe('SlashCommandDropdown fixed positioning', () => {
   beforeEach(() => {
     containerEl = createMockEl();
     inputEl = createMockInput();
+    Object.assign(inputEl.ownerDocument.defaultView, { innerWidth: 1024, innerHeight: 768 });
     dropdown = new SlashCommandDropdown(containerEl, inputEl, createMockCallbacks(), { fixed: true });
     inputEl.value = '/';
     inputEl.selectionStart = 1;
@@ -638,12 +638,10 @@ describe('SlashCommandDropdown fixed positioning', () => {
 
   afterEach(() => {
     dropdown.destroy();
-    Object.defineProperty(window, 'innerHeight', { value: originalInnerHeight, configurable: true });
-    Object.defineProperty(window, 'innerWidth', { value: originalInnerWidth, configurable: true });
   });
 
   it('opens below and clamps the list when the input sits near the top', async () => {
-    Object.defineProperty(window, 'innerHeight', { value: 300, configurable: true });
+    inputEl.ownerDocument.defaultView.innerHeight = 300;
     inputEl.getBoundingClientRect = () => ({
       top: 100, bottom: 140, left: 10, width: 320, height: 40, right: 330, x: 10, y: 100, toJSON() {},
     });
@@ -660,11 +658,11 @@ describe('SlashCommandDropdown fixed positioning', () => {
 
     expect(dropdownEl.style['--claudian-fixed-dropdown-top']).toBe('148px');
     expect(dropdownEl.style['--claudian-fixed-dropdown-bottom']).toBe('auto');
-    expect(dropdownEl.style['--claudian-fixed-dropdown-max-height']).toBe('152px');
+    expect(dropdownEl.style['--claudian-fixed-dropdown-max-height']).toBe('144px');
   });
 
   it('opens above when the input sits near the bottom', async () => {
-    Object.defineProperty(window, 'innerHeight', { value: 800, configurable: true });
+    inputEl.ownerDocument.defaultView.innerHeight = 800;
     inputEl.getBoundingClientRect = () => ({
       top: 700, bottom: 740, left: 10, width: 320, height: 40, right: 330, x: 10, y: 700, toJSON() {},
     });
@@ -685,7 +683,7 @@ describe('SlashCommandDropdown fixed positioning', () => {
   });
 
   it('fits a narrow input near the right edge inside its viewport', () => {
-    Object.defineProperty(window, 'innerWidth', { value: 400, configurable: true });
+    inputEl.ownerDocument.defaultView.innerWidth = 400;
     inputEl.getBoundingClientRect = () => ({
       top: 200, bottom: 240, left: 250, width: 130, height: 40, right: 380, x: 250, y: 200, toJSON() {},
     });
