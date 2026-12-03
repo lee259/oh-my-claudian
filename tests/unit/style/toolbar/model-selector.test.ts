@@ -22,6 +22,14 @@ describe('Model selector popover styles', () => {
     );
   });
 
+  it('gives the provider list the same scroll area for every filter', () => {
+    const providerList = css.match(/\.claudian-model-provider-list\s*\{([^}]*)\}/)?.[1];
+    expect(providerList).toMatch(/\bflex:\s*1 1 auto;/);
+    expect(providerList).toMatch(/min-height:\s*0;[^}]*overflow-y:\s*auto;/);
+    expect(providerList).not.toMatch(/max-height:/);
+    expect(css).not.toMatch(/\[data-provider-filter[^\n{]*\.claudian-model-provider-list\s*\{/);
+  });
+
   it('anchors the popover to the composer when the composer is narrow', () => {
     expect(css).toMatch(
       /@container \(max-width: 480px\)\s*\{[\s\S]*?\.claudian-model-selector\s*\{\s*position:\s*static;[\s\S]*?\.claudian-model-dropdown\s*\{[\s\S]*?inset-inline-start:\s*8px;[\s\S]*?width:\s*min\(360px, calc\(100cqi - 16px\)\);/,
