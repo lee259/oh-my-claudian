@@ -548,9 +548,26 @@ export class ClaudianView extends ItemView {
     this.inputNavRowHostEl = this.inputFooterEl.createDiv({
       cls: 'claudian-input-nav-row claudian-view-input-nav-row',
     });
-    this.backgroundTasksControl = new BackgroundTasksControl(this.inputFooterEl, () => {
-      this.tabManager?.getActiveTab()?.dom?.inputEl?.focus();
-    });
+    this.backgroundTasksControl = new BackgroundTasksControl(
+      this.inputFooterEl,
+      () => this.tabManager?.getActiveTab()?.dom?.inputEl?.focus(),
+      (task, source) => {
+        const tab = this.tabManager?.getActiveTab();
+        if (!tab || tab.executionCoordinator !== source) return;
+        const controller = tab.controllers.conversationController;
+        if (task.subagentTranscript) {
+          void controller?.openSubagentTranscript(
+            { ...task.subagentTranscript, description: task.description },
+            () => source.getBackgroundTasks().some(current => current.id === task.id),
+          );
+          return;
+        }
+        const transcript = tab.executionCoordinator.openBackgroundTaskTranscript(task.id);
+        if (transcript) {
+          void controller?.openBackgroundTaskTranscript(task.description, transcript.read, transcript.isRunning);
+        }
+      },
+    );
     this.activeInputSlotEl = this.inputFooterEl.createDiv({ cls: 'claudian-active-input-slot' });
   }
 

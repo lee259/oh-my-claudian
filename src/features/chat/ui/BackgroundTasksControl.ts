@@ -1,4 +1,4 @@
-import { Notice } from 'obsidian';
+import { Notice, setIcon } from 'obsidian';
 
 import type { ProviderBackgroundTask } from '@/core/execution';
 import { t } from '@/i18n/i18n';
@@ -13,6 +13,7 @@ interface BackgroundTaskRow {
   element: HTMLLIElement;
   description: HTMLElement;
   agentType: HTMLElement;
+  open: HTMLButtonElement;
   stop: HTMLButtonElement;
   requesting: boolean;
 }
@@ -28,7 +29,11 @@ export class BackgroundTasksControl {
   private source: BackgroundTaskSource | null = null;
   private unsubscribe: (() => void) | null = null;
 
-  constructor(parent: HTMLElement, private readonly focusComposer: () => void) {
+  constructor(
+    parent: HTMLElement,
+    private readonly focusComposer: () => void,
+    private readonly openTranscript?: (task: ProviderBackgroundTask, source: BackgroundTaskSource) => void,
+  ) {
     const listId = `claudian-background-tasks-${++nextListId}`;
     this.element = parent.createDiv({ cls: 'claudian-background-tasks' });
     this.trigger = this.element.createEl('button', {
@@ -83,7 +88,7 @@ export class BackgroundTasksControl {
     const focused = this.element.ownerDocument.activeElement;
     const hadFocus = this.element.contains(focused);
     const previousRows = Array.from(this.rows.values());
-    const focusedIndex = previousRows.findIndex(row => row.stop === focused);
+    const focusedIndex = previousRows.findIndex(row => row.stop === focused || row.open === focused);
     const tasks = this.source?.getBackgroundTasks() ?? [];
     this.element.hidden = tasks.length === 0;
     if (!tasks.length) this.close();
@@ -100,6 +105,9 @@ export class BackgroundTasksControl {
       row.description.textContent = task.description;
       row.agentType.textContent = task.agentType ?? '';
       row.agentType.hidden = !task.agentType;
+      row.open.hidden = (!task.subagentTranscript && !task.readTranscript) || !this.openTranscript;
+      const openLabel = t('chat.subagent.openConversation', { description: task.description });
+      row.open.setAttribute('aria-label', openLabel);
       row.stop.disabled = row.requesting || task.stopping === true;
       row.stop.setAttribute('aria-label', t(
         row.stop.disabled ? 'chat.backgroundTasks.stoppingTask' : 'chat.backgroundTasks.stopTask',
@@ -110,7 +118,8 @@ export class BackgroundTasksControl {
       this.focusComposer();
     } else if (focusedIndex >= 0) {
       const focusedRow = previousRows[focusedIndex];
-      if (this.list.contains(focusedRow.element) && !focusedRow.stop.disabled) return;
+      if (this.list.contains(focusedRow.element)
+        && (focusedRow.open === focused ? !focusedRow.open.hidden : !focusedRow.stop.disabled)) return;
       const alternatives = [
         ...previousRows.slice(focusedIndex + 1),
         ...previousRows.slice(0, focusedIndex).reverse(),
@@ -132,13 +141,26 @@ export class BackgroundTasksControl {
     const details = element.createDiv({ cls: 'claudian-background-tasks-details' });
     const description = details.createDiv();
     const agentType = details.createDiv({ cls: 'claudian-background-tasks-agent' });
-    const stop = element.createEl('button', {
+    const actions = element.createDiv({ cls: 'claudian-background-tasks-actions' });
+    const open = actions.createEl('button', {
+      cls: 'claudian-background-tasks-open',
+      attr: { type: 'button', 'data-tooltip-position': 'top' },
+    });
+    setIcon(open, 'external-link');
+    const stop = actions.createEl('button', {
       cls: 'claudian-background-tasks-stop',
       attr: { type: 'button' },
     });
     stop.createSpan({ cls: 'claudian-background-tasks-stop-label', text: t('chat.followUp.stop') });
     stop.createSpan({ cls: 'claudian-background-tasks-stopping-label', text: t('chat.backgroundTasks.stopping') });
-    const row = { element, description, agentType, stop, requesting: false };
+    const row = { element, description, agentType, open, stop, requesting: false };
+    open.addEventListener('click', () => {
+      if (!source || source !== this.source || this.rows.get(id) !== row || open.hidden) return;
+      const task = source.getBackgroundTasks().find(item => item.id === id);
+      if (!task || (!task.subagentTranscript && !task.readTranscript) || !this.openTranscript) return;
+      this.close(true);
+      this.openTranscript(task, source);
+    });
     stop.addEventListener('click', () => {
       if (!source || stop.disabled || source !== this.source || this.rows.get(id) !== row) return;
       void this.stopTask(source, id, row);

@@ -1,3 +1,4 @@
+import type { ChatMessage } from '../types';
 import type { ProviderId } from '../types/provider';
 import type {
   ProviderExecutionEvent,
@@ -46,6 +47,9 @@ export interface ProviderBackgroundTask {
   readonly id: string;
   readonly description: string;
   readonly agentType?: string;
+  /** Read-only transcript identity, when the provider can identify the live subagent. */
+  readonly subagentTranscript?: { readonly agentId: string; readonly taskToolId: string };
+  readonly readTranscript?: () => Promise<ChatMessage[] | null>;
   readonly stopping?: boolean;
 }
 

@@ -1,8 +1,10 @@
 import type { ProviderBackgroundTask } from '@/core/execution';
 
+import { mapOpencodeV2Messages } from '../history/OpencodeHistoryStore';
 import { isRecord, type OpencodeHttpClient } from '../http/OpencodeHttpClient';
+import { readOpencodeHttpMessages } from '../http/OpencodeHttpHistory';
 
-type LiveJob = ProviderBackgroundTask & { readonly nativeId: string };
+type LiveJob = ProviderBackgroundTask & { readonly nativeId: string; readonly childSessionId?: string };
 
 /** Live jobs belong to a single native session tree and server process. */
 export class OpencodeBackgroundTasks {
@@ -24,9 +26,16 @@ export class OpencodeBackgroundTasks {
   }
 
   list(): readonly ProviderBackgroundTask[] {
-    return this.jobs.map(({ id, description, agentType }) => ({
+    return this.jobs.map(({ id, description, agentType, childSessionId }) => ({
       id, description,
       ...(agentType ? { agentType } : {}),
+      ...(childSessionId ? {
+        readTranscript: async () => {
+          if (this.disposed) return null;
+          const messages = await readOpencodeHttpMessages(this.client, childSessionId);
+          return this.disposed ? null : mapOpencodeV2Messages(messages, childSessionId);
+        },
+      } : {}),
       ...(this.stopping.has(id) ? { stopping: true } : {}),
     }));
   }
@@ -96,6 +105,9 @@ export class OpencodeBackgroundTasks {
       nativeId: value.id,
       description: description ?? value.id,
       ...(value.kind === 'subagent' && typeof value.agent === 'string' ? { agentType: value.agent } : {}),
+      ...(value.kind === 'subagent' && typeof value.childSessionID === 'string'
+        && value.childSessionID !== this.rootSessionId && value.childSessionID !== value.sessionID
+        ? { childSessionId: value.childSessionID } : {}),
     }];
   }
 }

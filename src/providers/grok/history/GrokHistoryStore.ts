@@ -91,6 +91,7 @@ export interface GrokHistoryLineConsumer<T> {
 export function createGrokHistoryParser(
   sessionId: string,
   resumeAt?: string,
+  includePending = false,
 ): GrokHistoryLineConsumer<ParsedGrokHistory> {
   let completedTurns: CompletedTurn[] = [];
   let pending: PendingTurn | null = null;
@@ -284,6 +285,7 @@ export function createGrokHistoryParser(
     }
 
     const messages = completedTurns.flatMap(turn => turn.messages);
+    if (includePending && pending) messages.push(...finalizeTurn(pending, sessionId));
     let lastUsage: GrokHistoryUsage | undefined;
     for (let index = completedTurns.length - 1; index >= 0; index -= 1) {
       if (completedTurns[index].usage) {
@@ -376,6 +378,14 @@ export async function loadGrokHistory(
 ): Promise<ParsedGrokHistory> {
   return await readGrokUpdates(sessionDirectory, createGrokHistoryParser(sessionId, resumeAt))
     ?? { messages: [] };
+}
+
+export async function loadGrokLiveTranscript(
+  sessionDirectory: string,
+  sessionId: string,
+): Promise<ChatMessage[] | null> {
+  const history = await readGrokUpdates(sessionDirectory, createGrokHistoryParser(sessionId, undefined, true));
+  return history?.messages ?? null;
 }
 
 export async function loadGrokPromptIndexAfterAssistant(

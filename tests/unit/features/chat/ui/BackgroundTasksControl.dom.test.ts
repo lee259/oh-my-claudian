@@ -6,6 +6,46 @@ import { Notice } from 'obsidian';
 import type { ProviderBackgroundTask } from '@/core/execution';
 import { BackgroundTasksControl } from '@/features/chat/ui/BackgroundTasksControl';
 
+it('opens only a linked subagent transcript and keeps Stop independent', () => {
+  const root = document.body.createDiv();
+  const open = jest.fn();
+  const control = new BackgroundTasksControl(root, jest.fn(), open);
+  const agent: ProviderBackgroundTask = {
+    id: 'agent', description: 'Review code', subagentTranscript: { agentId: 'native-agent', taskToolId: 'tool-1' },
+  };
+  const stopBackgroundTask = jest.fn();
+  let tasks: readonly ProviderBackgroundTask[] = [
+    { id: 'shell', description: 'Run tests' },
+    agent,
+  ];
+  const source = {
+    getBackgroundTasks: () => tasks,
+    subscribeBackgroundTasks: () => jest.fn(),
+    stopBackgroundTask,
+  };
+  try {
+    control.setSource(source);
+    const trigger = getByRole(root, 'button', { name: 'Running tasks (2)' });
+    trigger.click();
+    expect(queryByRole(root, 'button', { name: 'Open full conversation of Run tests' })).toBeNull();
+    const openButton = getByRole(root, 'button', { name: 'Open full conversation of Review code' });
+    openButton.focus();
+    openButton.click();
+    expect(open).toHaveBeenCalledWith(agent, source);
+    expect(stopBackgroundTask).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+    trigger.click();
+    tasks = [];
+    openButton.click();
+    expect(open).toHaveBeenCalledTimes(1);
+  } finally {
+    control.dispose();
+    root.remove();
+  }
+});
+
 it('shows active task rows and sends Stop for just the selected task', async () => {
   const root = document.createElement('div');
   document.body.appendChild(root);

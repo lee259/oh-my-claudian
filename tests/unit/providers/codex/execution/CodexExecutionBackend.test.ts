@@ -525,7 +525,19 @@ describe('CodexExecutionBackend', () => {
       if (method === 'initialize') return { userAgent: 'codex/0.172.0', codexHome: '/tmp/.codex', platformFamily: 'unix', platformOs: 'macos' };
       if (method === 'thread/start') return createThreadResult(root);
       if (method === 'turn/start') return createTurnResult('root-turn');
-      if (method === 'thread/read') return createThreadResult(params.threadId!);
+      if (method === 'thread/read') {
+        const result = createThreadResult(params.threadId!);
+        return params.threadId === child ? {
+          ...result,
+          thread: { ...result.thread, turns: [{
+            id: 'child-turn', status: 'inProgress', error: null,
+            items: [
+              { id: 'child-prompt', type: 'userMessage', content: [{ type: 'text', text: 'child prompt' }] },
+              { id: 'child-reply', type: 'agentMessage', text: 'child reply', phase: 'commentary' },
+            ],
+          }] },
+        } : result;
+      }
       if (method === 'thread/backgroundTerminals/list') return { data: rows.get(params.threadId!) ?? [], nextCursor: null };
       if (method === 'thread/backgroundTerminals/terminate') {
         rows.set(params.threadId!, rows.get(params.threadId!)!.filter(row => row.processId !== params.processId));
@@ -561,6 +573,11 @@ describe('CodexExecutionBackend', () => {
       const agentTask = session.getBackgroundTasks!().find(task => task.description === childLabel)!;
       expect(session.getBackgroundTasks!().map(task => task.description)).not.toContain('sleep 75');
       expect(session.hasBackgroundWork?.()).toBe(true);
+      expect(rootTask.readTranscript).toBeUndefined();
+      await expect(agentTask.readTranscript?.()).resolves.toEqual([
+        expect.objectContaining({ role: 'user', content: 'child prompt' }),
+        expect.objectContaining({ role: 'assistant', content: 'child reply' }),
+      ]);
 
       await expect(session.stopBackgroundTask?.(rootTask.id)).resolves.toBe(true);
       expect(mockTransportRequest).toHaveBeenCalledWith('thread/backgroundTerminals/terminate', { threadId: root, processId: '41' });

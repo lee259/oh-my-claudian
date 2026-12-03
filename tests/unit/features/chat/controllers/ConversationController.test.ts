@@ -4,6 +4,7 @@ import '@test/helpers/ObsidianSettingsDOM';
 import { createMockEl } from '@test/helpers/MockElement';
 import { Menu, Notice } from 'obsidian';
 
+import type { ChatMessage } from '@/core/types';
 import { ConversationController, type ConversationControllerDeps } from '@/features/chat/controllers/ConversationController';
 import { OPEN_SUBAGENT_TRANSCRIPT_EVENT, type OpenSubagentTranscriptDetail } from '@/features/chat/OpenSubagentTranscriptEvent';
 import { ChatState } from '@/features/chat/state/ChatState';
@@ -2921,6 +2922,19 @@ describe('ConversationController subagent transcript view', () => {
     expect(controller.isSubagentTranscriptOpen()).toBe(false);
   });
 
+  it('discards a background transcript read when another task is opened', async () => {
+    let resolveFirst!: (messages: ChatMessage[]) => void;
+    const firstRead = new Promise<ChatMessage[]>(resolve => { resolveFirst = resolve; });
+    const message = (content: string): ChatMessage => ({ id: content, role: 'assistant', content, timestamp: 1 });
+    const first = controller.openBackgroundTaskTranscript('First task', () => firstRead, () => false);
+    await controller.openBackgroundTaskTranscript('Second task', async () => [message('second reply')], () => false);
+    resolveFirst([message('first reply')]);
+    await first;
+    const root = messagesEl.querySelector('.claudian-subagent-transcript');
+    expect(root.querySelector('.claudian-subagent-transcript-entry-text')?.textContent).toBe('second reply');
+    expect(loadSubagentConversation).not.toHaveBeenCalled();
+  });
+
   it('opens from the delegated card event', async () => {
     messagesEl.dispatchEvent({
       type: OPEN_SUBAGENT_TRANSCRIPT_EVENT,
@@ -2999,6 +3013,27 @@ describe('ConversationController running transcript refresh', () => {
     expect(loadSubagentConversation).toHaveBeenCalledWith({ subagentId: 'agent-1' });
     timerSpy.mockRestore();
     controller.closeSubagentTranscript();
+  });
+
+  it('keeps the last background transcript when the task leaves the live list', async () => {
+    jest.useFakeTimers();
+    try {
+      let running = true;
+      const read = jest.fn().mockResolvedValueOnce([
+        { id: 'm1', role: 'assistant', content: 'last visible reply', timestamp: 1 },
+      ]).mockResolvedValue(null);
+      await controller.openBackgroundTaskTranscript('Task', read, () => running);
+      running = false;
+      await jest.runOnlyPendingTimersAsync();
+      expect(read).toHaveBeenCalledTimes(2);
+      const root = messagesEl.querySelector('.claudian-subagent-transcript');
+      expect(root.querySelector('.claudian-subagent-transcript-entry-text')?.textContent).toBe('last visible reply');
+      await jest.runOnlyPendingTimersAsync();
+      expect(read).toHaveBeenCalledTimes(2);
+    } finally {
+      controller.closeSubagentTranscript();
+      jest.useRealTimers();
+    }
   });
 
   it('stops polling and reflects the terminal state once the manager reports completed', async () => {

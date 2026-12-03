@@ -180,13 +180,15 @@ async function assembleSDKChatMessages(
     checkpointPolicy?: SDKCheckpointPolicy;
     sessionPath?: string;
     pathContext?: ProviderHistoryPathContext;
+    includeSidechain?: boolean;
   },
 ): Promise<ChatMessage[]> {
   const resumeAtMessageId = options?.resumeAtMessageId;
   const sessionPath = options?.sessionPath;
   const pathContext = options?.pathContext;
 
-  const filteredEntries = filterActiveBranch(entries.filter(entry => !entry.isSidechain), resumeAtMessageId, options?.checkpointPolicy);
+  const transcriptEntries = options?.includeSidechain ? entries : entries.filter(entry => !entry.isSidechain);
+  const filteredEntries = filterActiveBranch(transcriptEntries, resumeAtMessageId, options?.checkpointPolicy);
   const manualCompactBoundaryIds = collectManualCompactBoundaryIds(filteredEntries);
   const realUserMessageIds = new Set(
     filteredEntries
@@ -236,8 +238,8 @@ async function assembleSDKChatMessages(
 
   // Progress parents disappear from the active projection but still date queued prompts.
   const effectiveTimestamps = new Map<string, string | undefined>();
-  for (const entry of entries) {
-    if (entry.isSidechain || !entry.uuid) continue;
+  for (const entry of transcriptEntries) {
+    if (!entry.uuid) continue;
     effectiveTimestamps.set(entry.uuid, getSdkUserMessageTimestamp(
       entry, entry.parentUuid ? effectiveTimestamps.get(entry.parentUuid) : undefined,
     ));
@@ -565,6 +567,7 @@ export async function loadSubagentConversation(
   return assembleSDKChatMessages(vaultPath, sessionId, result.messages, {
     sessionPath,
     pathContext,
+    includeSidechain: true,
   });
 }
 

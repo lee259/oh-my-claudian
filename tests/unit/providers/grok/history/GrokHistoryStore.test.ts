@@ -4,6 +4,7 @@ import * as path from 'node:path';
 
 import {
   loadGrokHistory,
+  loadGrokLiveTranscript,
   parseGrokHistoryContent,
   resolveGrokPromptIndexAfterAssistant,
 } from '@/providers/grok/history/GrokHistoryStore';
@@ -55,6 +56,29 @@ describe('GrokHistoryStore', () => {
       fs.mkdirSync(path.join(dir, 'updates.jsonl'));
       await expect(loadGrokHistory(dir, 'session')).rejects.toMatchObject({ code: 'EISDIR' });
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it('includes the unfinished child turn only in the live transcript', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'grok-live-transcript-'));
+    const update = (sessionId: string, sessionUpdate: string, text: string) => JSON.stringify({
+      timestamp: 1_700_000_000_000,
+      method: 'session/update',
+      params: { sessionId, update: { sessionUpdate, content: { type: 'text', text } } },
+    });
+    try {
+      fs.writeFileSync(path.join(dir, 'updates.jsonl'), [
+        update('parent', 'user_message_chunk', 'parent prompt'),
+        update('child', 'user_message_chunk', 'child prompt'),
+        update('child', 'agent_message_chunk', 'child partial reply'),
+      ].join('\n'));
+      await expect(loadGrokHistory(dir, 'child')).resolves.toEqual({ messages: [] });
+      await expect(loadGrokLiveTranscript(dir, 'child')).resolves.toEqual([
+        expect.objectContaining({ content: 'child prompt', role: 'user' }),
+        expect.objectContaining({ content: 'child partial reply', role: 'assistant' }),
+      ]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('hydrates complete turns while tolerating malformed, unknown, and incomplete tails', () => {

@@ -350,10 +350,12 @@ ClaudeExecutionStrategySink {
     if (this.disposed || typeof this.nativeQuery?.stopTask !== 'function') return [];
     return this.taskNotifications.backgroundTasks.map(task => {
       const id = this.getBackgroundTaskId(task.task_id, task.run_id);
+      const subagentTranscript = this.taskNotifications.getSubagentTranscript(task);
       return {
         id,
         description: task.description,
         ...(task.subagent_type ? { agentType: task.subagent_type } : {}),
+        ...(subagentTranscript ? { subagentTranscript } : {}),
         ...(this.stoppingBackgroundTasks.has(id) ? { stopping: true } : {}),
       };
     });
@@ -573,7 +575,7 @@ ClaudeExecutionStrategySink {
       return;
     }
 
-    this.taskNotifications.observe(message);
+    if (this.taskNotifications.observe(message)) this.emitSession({ type: 'background_tasks_changed' });
     const active = this.activeRun;
     if (message.type === 'system' && message.subtype === 'session_state_changed') {
       if (message.state === 'idle' && active?.queryToken === queryToken) {

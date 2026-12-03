@@ -55,7 +55,7 @@ import {
   resolveGrokSessionCwd,
   resolveGrokSessionDirectory,
 } from '../history/GrokHistoryPathResolver';
-import { resolveGrokLiveMessageId } from '../history/GrokHistoryStore';
+import { loadGrokLiveTranscript, resolveGrokLiveMessageId } from '../history/GrokHistoryStore';
 import {
   decodeGrokModelId,
   findGrokModel,
@@ -339,7 +339,20 @@ RewindableExecutionSession {
   }
 
   getBackgroundTasks(): readonly ProviderBackgroundTask[] {
-    return this.disposed ? [] : this.nativeOwner?.backgroundTasks.list() ?? [];
+    const owner = this.nativeOwner;
+    const parent = owner?.loadedSessionId;
+    if (this.disposed || !owner || owner.closed || !parent || parent !== this.providerSessionId) return [];
+    const environment = buildGrokRuntimeEnv(this.plugin.settings, '');
+    const vaultPath = this.config.vaultWorkingDirectory;
+    return owner.backgroundTasks.list(async childSessionId => {
+      if (owner !== this.nativeOwner || owner.closed || parent !== this.providerSessionId) return null;
+      const directory = resolveGrokSessionDirectory(null, childSessionId, vaultPath, {
+        environment, hostPlatform: process.platform, settings: this.plugin.settings, vaultPath,
+      });
+      if (!directory) return null;
+      const messages = await loadGrokLiveTranscript(directory, childSessionId);
+      return owner === this.nativeOwner && !owner.closed && parent === this.providerSessionId ? messages : null;
+    });
   }
 
   blocksIdleRelease(): boolean {

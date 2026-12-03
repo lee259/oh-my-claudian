@@ -1,9 +1,11 @@
 import type { ProviderBackgroundTask } from '@/core/execution';
+import type { ChatMessage } from '@/core/types';
 
 type Task = Omit<ProviderBackgroundTask, 'stopping'> & {
   readonly nativeId: string;
   readonly kind: 'task' | 'subagent';
   readonly attemptId?: string;
+  readonly childSessionId?: string;
 };
 
 /** Projects live work for the root session of one Grok process. */
@@ -19,11 +21,14 @@ export class GrokBackgroundTasks {
     return this.tasks.size > 0 || this.agents.size > 0;
   }
 
-  list(): readonly ProviderBackgroundTask[] {
-    return [...this.tasks.values(), ...this.agents.values()].map(task => ({
+  list(readChild?: (sessionId: string) => Promise<ChatMessage[] | null>): readonly ProviderBackgroundTask[] {
+    return [...this.tasks.values(), ...this.agents.values()].map(({ childSessionId, ...task }) => ({
       id: task.id,
       description: task.description,
       ...(task.agentType ? { agentType: task.agentType } : {}),
+      ...(childSessionId && readChild ? {
+        readTranscript: () => this.disposed ? Promise.resolve(null) : readChild(childSessionId),
+      } : {}),
       ...(this.stopping.has(task.id) ? { stopping: true } : {}),
     }));
   }
@@ -47,6 +52,7 @@ export class GrokBackgroundTasks {
         kind: 'subagent',
         nativeId,
         attemptId,
+        childSessionId: update.child_session_id !== sessionId ? readText(update.child_session_id) : undefined,
       };
       if (JSON.stringify(previous) === JSON.stringify(agent)) return;
       if (previous && previous.id !== agent.id) this.stopping.delete(previous.id);

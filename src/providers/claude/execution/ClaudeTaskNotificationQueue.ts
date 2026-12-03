@@ -1,35 +1,59 @@
 import type { SDKBackgroundTasksChangedMessage, SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 
+import type { ProviderBackgroundTask } from '@/core/execution';
+
 import { parseClaudeTaskNotification } from '../normalization/claudeTaskNotification';
+
+type NativeBackgroundTask = SDKBackgroundTasksChangedMessage['tasks'][number];
 
 /** Delays notification presentation until Claude's native transcript shows consumption. */
 export class ClaudeTaskNotificationQueue {
   private readonly backgroundModes = new Map<string, boolean>();
   private readonly pending = new Map<string, { content: string }>();
   private turnNotifications = new Map<string, { content: string }>();
-  private liveBackgroundTasks: ReadonlyArray<SDKBackgroundTasksChangedMessage['tasks'][number]> = [];
+  private liveBackgroundTasks: readonly NativeBackgroundTask[] = [];
+  private readonly agentStarts = new Map<string, { runId?: string; taskToolId: string }>();
 
-  observe(message: SDKMessage): void {
-    if (message.type !== 'system') return;
+  /** Returns whether a start event may have changed an already visible task's target. */
+  observe(message: SDKMessage): boolean {
+    if (message.type !== 'system') return false;
     if (message.subtype === 'init') {
       this.turnNotifications = new Map(this.pending);
-    } else if (message.subtype === 'task_started' && message.is_backgrounded !== undefined) {
-      this.backgroundModes.set(message.task_id, message.is_backgrounded);
+    } else if (message.subtype === 'task_started') {
+      if (message.is_backgrounded !== undefined) {
+        this.backgroundModes.set(message.task_id, message.is_backgrounded);
+      }
+      if (message.task_type === 'local_agent' && !message.ambient && !message.skip_transcript && message.tool_use_id) {
+        const previous = this.agentStarts.get(message.task_id);
+        if (previous?.runId && (!message.run_id || message.run_id < previous.runId)) return false;
+        this.agentStarts.set(message.task_id, { runId: message.run_id, taskToolId: message.tool_use_id });
+        return this.liveBackgroundTasks.some(task => task.task_id === message.task_id);
+      }
     } else if (message.subtype === 'task_updated' && message.patch.is_backgrounded !== undefined) {
       this.backgroundModes.set(message.task_id, message.patch.is_backgrounded);
     } else if (message.subtype === 'background_tasks_changed') {
       this.liveBackgroundTasks = message.tasks.filter(task => !task.ambient);
     }
+    return false;
   }
 
-  get backgroundTasks(): ReadonlyArray<SDKBackgroundTasksChangedMessage['tasks'][number]> {
+  get backgroundTasks(): readonly NativeBackgroundTask[] {
     return this.liveBackgroundTasks;
+  }
+
+  getSubagentTranscript(task: NativeBackgroundTask): ProviderBackgroundTask['subagentTranscript'] {
+    const start = this.agentStarts.get(task.task_id);
+    if (!start || task.task_type !== 'local_agent' || start.runId !== task.run_id) return undefined;
+    return { agentId: task.task_id, taskToolId: start.taskToolId };
   }
 
   complete(message: SDKMessage, content: string | undefined): void {
     if (message.type !== 'system' || message.subtype !== 'task_notification') return;
     const backgrounded = this.backgroundModes.get(message.task_id) !== false;
     this.backgroundModes.delete(message.task_id);
+    if (this.agentStarts.get(message.task_id)?.runId === message.run_id) {
+      this.agentStarts.delete(message.task_id);
+    }
     if (backgrounded && !message.skip_transcript && content) {
       this.pending.set(message.task_id, { content });
     }
@@ -61,6 +85,7 @@ export class ClaudeTaskNotificationQueue {
   reset(): void {
     this.pending.clear();
     this.backgroundModes.clear();
+    this.agentStarts.clear();
     this.turnNotifications.clear();
     this.liveBackgroundTasks = [];
   }

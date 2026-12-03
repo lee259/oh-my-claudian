@@ -131,6 +131,31 @@ describe('OpencodeHttpSessionKernel', () => {
       }
     });
 
+    it('reads only the associated child transcript through the current HTTP kernel', async () => {
+      const { kernel } = await open(() => ({ data: [
+        started(shell), started({ ...agent, childSessionID: 'actual-child' }),
+      ] }));
+      const baseRequest = mockRequest.getMockImplementation()!;
+      const childRoute = '/api/session/actual-child/message?limit=200&order=asc';
+      mockRequest.mockImplementation(async (route, options) => {
+        if (route === childRoute) return { data: [
+          { id: 'question', type: 'user', text: 'child prompt', time: { created: startedAt } },
+          { id: 'answer', type: 'assistant', content: [{ type: 'text', text: 'child reply' }], time: { created: startedAt } },
+        ] };
+        return baseRequest(route, options);
+      });
+      try {
+        const [shellTask, childTask] = kernel.getBackgroundTasks();
+        expect(shellTask.readTranscript).toBeUndefined();
+        await expect(childTask.readTranscript?.()).resolves.toEqual([
+          expect.objectContaining({ role: 'user', content: 'child prompt' }),
+          expect.objectContaining({ role: 'assistant', content: 'child reply' }),
+        ]);
+      } finally {
+        await kernel.dispose();
+      }
+    });
+
     it('cancels only a listed job, rejects a duplicate, and preserves siblings', async () => {
       let jobs = [started(shell), started(agent), started(descendant)];
       let finish!: () => void;
