@@ -1,7 +1,7 @@
 {
   "id": "oh-my-claudian",
   "name": "Oh My Claudian",
-  "version": "2.5.29",
+  "version": "2.5.30",
   "minAppVersion": "1.7.2",
   "description": "Chat with Claude Code, Antigravity, Codex, Cursor, Grok, OpenCode, Oh My Pi, Pi, DeepSeek Harness, and Hermes Agent. Review file diffs and use inline editing with supported providers.",
   "author": "Lee",
