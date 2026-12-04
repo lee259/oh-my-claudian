@@ -2,7 +2,7 @@
 
 import '@/providers';
 
-import { getByRole } from '@testing-library/dom';
+import { getByRole, queryByRole } from '@testing-library/dom';
 import { Component, MarkdownPreviewRenderer, MarkdownRenderer } from 'obsidian';
 
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
@@ -58,6 +58,60 @@ function createTurn(
 
 describe('MessageRenderer live turn disclosure in a real DOM', () => {
   afterEach(() => { setLocale('en'); document.body.replaceChildren(); });
+
+  it.each(['live', 'stored'] as const)('folds overflowing %s prompts and toggles the same rendered Markdown', (mode) => {
+    setLocale('zh-CN');
+    const { renderer, component, messagesEl, user } = createTurn();
+    const originalResizeObserver = Object.getOwnPropertyDescriptor(window, 'ResizeObserver');
+    let resize = () => {};
+    const disconnect = jest.fn();
+    Object.defineProperty(window, 'ResizeObserver', {
+      configurable: true,
+      value: class {
+        constructor(callback: () => void) { resize = callback; }
+        observe() {}
+        disconnect = disconnect;
+      },
+    });
+    const prompt = { ...user, id: 'long-prompt', content: 'A long paragraph. '.repeat(50) };
+    try {
+      if (mode === 'live') renderer.addMessage(prompt);
+      else renderer.renderStoredMessage(prompt);
+
+      const message = messagesEl.querySelector<HTMLElement>('[data-message-id="long-prompt"]')!;
+      expect(queryByRole(message, 'button', { name: '展开全文' })).toBeNull();
+
+      const preview = message.querySelector<HTMLElement>('.claudian-user-message-preview')!;
+      Object.defineProperties(preview, {
+        clientHeight: { value: 120 },
+        scrollHeight: { configurable: true, value: 300 },
+      });
+      resize();
+
+      const toggle = getByRole(message, 'button', { name: '展开全文' });
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(toggle.getAttribute('aria-controls')).toBe(preview.id);
+      const markdown = preview.firstElementChild;
+
+      toggle.click();
+      expect(getByRole(message, 'button', { name: '收起全文' }).getAttribute('aria-expanded')).toBe('true');
+      expect(preview.firstElementChild).toBe(markdown);
+
+      toggle.click();
+      expect(getByRole(message, 'button', { name: '展开全文' }).getAttribute('aria-expanded')).toBe('false');
+      Object.defineProperty(preview, 'scrollHeight', { value: 120 });
+      resize();
+      expect(queryByRole(message, 'button', { name: '展开全文' })).toBeNull();
+
+      renderer.removeMessage(prompt.id);
+      expect(disconnect).toHaveBeenCalledTimes(1);
+    } finally {
+      renderer.dispose();
+      component.unload();
+      if (originalResizeObserver) Object.defineProperty(window, 'ResizeObserver', originalResizeObserver);
+      else Reflect.deleteProperty(window, 'ResizeObserver');
+    }
+  });
 
   it('preserves wikilink header and body cells before Obsidian parses a reply table', async () => {
     const { renderer, component, content } = createTurn();

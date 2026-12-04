@@ -369,6 +369,8 @@
       "linkedPaths": "Verknüpfte Sitzungsnotizpfade konnten nicht aktualisiert werden"
     },
     "rendering": {
+      "expandUserMessage": "Ganze Nachricht anzeigen",
+      "collapseUserMessage": "Nachricht einklappen",
       "showEarlier": "Frühere Nachrichten anzeigen ({count})",
       "noChanges": "Keine Änderungen",
       "copied": "Kopiert!",

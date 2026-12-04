@@ -369,6 +369,8 @@
       "linkedPaths": "更新关联会话的笔记路径失败"
     },
     "rendering": {
+      "expandUserMessage": "展开全文",
+      "collapseUserMessage": "收起全文",
       "showEarlier": "显示更早的消息（{count} 条）",
       "noChanges": "没有变化",
       "copied": "已复制！",

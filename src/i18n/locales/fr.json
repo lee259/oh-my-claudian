@@ -369,6 +369,8 @@
       "linkedPaths": "Impossible de mettre à jour les chemins des notes liées"
     },
     "rendering": {
+      "expandUserMessage": "Afficher le message complet",
+      "collapseUserMessage": "Réduire le message",
       "showEarlier": "Afficher les messages précédents ({count})",
       "noChanges": "Aucune modification",
       "copied": "Copié !",

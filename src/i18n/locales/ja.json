@@ -369,6 +369,8 @@
       "linkedPaths": "関連セッションのノートパスを更新できませんでした"
     },
     "rendering": {
+      "expandUserMessage": "全文を表示",
+      "collapseUserMessage": "メッセージを折りたたむ",
       "showEarlier": "以前のメッセージを表示（{count} 件）",
       "noChanges": "変更なし",
       "copied": "コピーしました！",

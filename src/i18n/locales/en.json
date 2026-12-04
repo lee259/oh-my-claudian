@@ -369,6 +369,8 @@
       "linkedPaths": "Failed to update linked session note paths"
     },
     "rendering": {
+      "expandUserMessage": "Show full message",
+      "collapseUserMessage": "Collapse message",
       "showEarlier": "Show earlier messages ({count})",
       "noChanges": "No changes",
       "copied": "Copied!",
