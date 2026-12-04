@@ -37,6 +37,7 @@ describe('Claude model tiers', () => {
     expect(fable.supportsOneMillionSuffix).toBe(false);
     expect(fable.aliasSupportsXHigh).toBe(true);
     expect(haiku.aliasHasOneMillionContext).toBe(false);
-    expect(haiku.aliasSupportsXHigh).toBe(false);
+    expect(haiku.aliasSupportsXHigh).toBe(true);
+    expect(haiku.versionedXHighFrom).toEqual({ major: 5, minor: 5 });
   });
 });

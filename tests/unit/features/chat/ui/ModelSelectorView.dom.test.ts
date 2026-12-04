@@ -90,14 +90,28 @@ describe('ModelSelectorView browsing', () => {
     await click('[data-provider-filter="codex"]');
     expect(options().map(option => option.textContent)).toEqual(['GPT Sol']);
     expect(props.onModelChange).not.toHaveBeenCalled();
-    expect(container.querySelector('.claudian-model-menu-footer')).toBeNull();
+    expect(container.querySelector('.claudian-model-menu-footer')?.textContent).toContain('Sonnet');
     await click('.claudian-model-option');
     expect(props.onModelChange).toHaveBeenCalledWith(props.models[2]);
   });
 
-  it('includes the reasoning slider in the model scroller and hides it during unrelated browsing', async () => {
+  it('keeps reasoning and fast mode outside the model results scroller', async () => {
+    const moreModels = Array.from({ length: 24 }, (_, index) => ({
+      value: `model-${index}`, label: `Model ${index}`, providerId: 'codex', group: 'Codex',
+    }));
+    await act(() => render(h(ModelSelectorView, {
+      ...props,
+      models: [...props.models, ...moreModels],
+      serviceTier: {
+        fastValue: 'fast',
+        options: [{ label: 'Standard', value: 'default' }, { label: 'Fast', value: 'fast' }],
+        selectedValue: 'default',
+      },
+    }), container));
     const footer = container.querySelector('.claudian-model-menu-footer');
-    expect(container.querySelector('.claudian-model-options')?.contains(footer)).toBe(true);
+    expect(container.querySelector('.claudian-model-options')?.contains(footer)).toBe(false);
+    await click('[role="switch"]');
+    expect(props.onServiceTierChange).toHaveBeenCalledWith('fast');
     expect(footer?.textContent).toContain('Sonnet');
     const slider = container.querySelector<HTMLInputElement>('input[type="range"]')!;
     expect(slider).not.toBeNull();
@@ -112,7 +126,7 @@ describe('ModelSelectorView browsing', () => {
     await act(() => { slider.dispatchEvent(new Event('change', { bubbles: true })); });
     expect(props.onReasoningChange).toHaveBeenCalledWith('low');
     await search('opus');
-    expect(container.querySelector('.claudian-model-menu-footer')).toBeNull();
+    expect(container.querySelector('.claudian-model-menu-footer')?.textContent).toContain('Sonnet');
     await search('sonnet');
     expect(container.querySelector('.claudian-model-menu-footer')).not.toBeNull();
   });
@@ -165,7 +179,7 @@ describe('ModelSelectorView browsing', () => {
     await click('[data-provider-filter="codex"]');
     await click('.claudian-model-option');
     expect(container.querySelector('.claudian-model-dropdown')?.hasAttribute('hidden')).toBe(false);
-    expect(container.querySelector('.claudian-model-menu-footer')).toBeNull();
+    expect(container.querySelector('.claudian-model-menu-footer')?.textContent).toContain('Sonnet');
     // The owner publishes the successful provider switch and its native options.
     props = { ...props, currentProviderId: 'codex', currentModel: 'shared-id', displayModelLabel: 'GPT Sol',
       reasoningOptions: [{ value: 'medium', label: 'Medium' }, { value: 'xhigh', label: 'Extra high' }],

@@ -761,6 +761,40 @@ describe('CodexExecutionBackend', () => {
     await session.dispose();
   });
 
+  it('starts a turn without sending an effort for a model with no reasoning controls', async () => {
+    const model = 'copilot/gpt-4.1';
+    const threadId = 'thread-no-reasoning';
+    const turnId = 'turn-no-reasoning';
+    configureSteerTransport(threadId, turnId, () => ({}));
+    const plugin = createPlugin();
+    plugin.settings.providerConfigs = { codex: {
+      visibleModels: [model],
+      discoveredModels: [{ model, supportedReasoningEfforts: [], defaultReasoningEffort: 'none' }],
+    } };
+    const session = new CodexExecutionBackend(plugin).createSession(createSessionConfig());
+    const request = createRequest();
+    const run = session.execute({
+      ...request,
+      configuration: { ...request.configuration, model },
+    });
+    try {
+      await waitForCondition(() => mockTransportRequest.mock.calls.some(([method]) => method === 'turn/start'));
+      const options = mockTransportRequest.mock.calls.find(([method]) => method === 'turn/start')?.[1];
+      expect(options).toEqual(expect.objectContaining({
+        model,
+        summary: 'none',
+        collaborationMode: expect.objectContaining({
+          settings: expect.objectContaining({ reasoning_effort: null }),
+        }),
+      }));
+      expect(options).not.toHaveProperty('effort');
+      completeTurn(threadId, turnId);
+      await collectEvents(run.events);
+    } finally {
+      await session.dispose();
+    }
+  });
+
   it('does not add Claudian base instructions when system instructions are disabled', async () => {
     mockTransportRequest.mockImplementation(async (method: string) => {
       if (method === 'initialize') {

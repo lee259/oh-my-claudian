@@ -74,7 +74,8 @@ export function parseGrokModelUpdateState(
   value: unknown,
 ): AcpSessionModelState | null {
   if (!isRecord(value)) return null;
-  const candidate = isRecord(value.models) ? value.models : value;
+  const payload = isRecord(value.result) ? value.result : value;
+  const candidate = isRecord(payload.models) ? payload.models : payload;
   if (
     !Array.isArray(candidate.availableModels)
     || typeof candidate.currentModelId !== 'string'
