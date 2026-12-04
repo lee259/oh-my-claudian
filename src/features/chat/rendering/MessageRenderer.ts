@@ -157,6 +157,7 @@ function isFailedToolStatus(status?: string): boolean {
 
 export class MessageRenderer {
   private static nextCompletedWorkId = 0;
+  private static nextUserMessagePreviewId = 0;
   private readonly completedWorkStatusTimers = new Map<HTMLElement, {
     timerId: number;
     timerWindow: Window;
@@ -344,6 +345,61 @@ export class MessageRenderer {
     };
   }
 
+  private renderUserMessageBody(contentEl: HTMLElement, markdown: string): void {
+    if (!markdown) return;
+
+    const previewId = `claudian-user-message-preview-${MessageRenderer.nextUserMessagePreviewId++}`;
+    const previewEl = contentEl.createDiv({
+      cls: 'claudian-user-message-preview',
+      attr: { id: previewId },
+    });
+    const textEl = previewEl.createDiv({ cls: 'claudian-text-block' });
+    const toggle = contentEl.createEl('button', {
+      cls: 'claudian-user-message-toggle',
+      text: t('chat.rendering.expandUserMessage'),
+      attr: { type: 'button', 'aria-expanded': 'false', 'aria-controls': previewId },
+    });
+    toggle.hidden = true;
+
+    let expanded = false;
+    const syncOverflow = () => {
+      if (expanded) return;
+      const overflowing = previewEl.scrollHeight > previewEl.clientHeight;
+      toggle.hidden = !overflowing;
+      previewEl.classList.toggle('is-clipped', overflowing);
+    };
+    const setExpanded = (value: boolean) => {
+      expanded = value;
+      previewEl.classList.toggle('is-expanded', expanded);
+      toggle.setAttribute('aria-expanded', String(expanded));
+      toggle.setText(t(expanded ? 'chat.rendering.collapseUserMessage' : 'chat.rendering.expandUserMessage'));
+      if (expanded) previewEl.classList.remove('is-clipped');
+      else syncOverflow();
+    };
+    toggle.addEventListener('click', () => {
+      setExpanded(!expanded);
+      if (!expanded && !toggle.hidden) toggle.scrollIntoView?.({ block: 'nearest' });
+    });
+    previewEl.addEventListener('focusin', () => {
+      // Reveal links and code actions reached by keyboard inside clipped content.
+      if (!expanded && !toggle.hidden) setExpanded(true);
+    });
+
+    const rendered = this.renderContent(textEl, markdown);
+    const scope = this.contentRenders.get(textEl);
+    const Observer = textEl.ownerDocument?.defaultView?.ResizeObserver;
+    if (scope && Observer) {
+      const observer = new Observer(syncOverflow);
+      // Text can grow even when the preview is already at its height limit.
+      observer.observe(textEl);
+      observer.observe(previewEl);
+      scope.register(() => observer.disconnect());
+    }
+    void rendered.then(() => {
+      if (scope && !scope.isReleased) syncOverflow();
+    });
+  }
+
   private renderQuotedMessageContext(msgEl: HTMLElement, quote: string): void {
     if (!quote) return;
     const quoteEl = msgEl.createDiv({ cls: 'claudian-message-quote-context' });
@@ -466,8 +522,7 @@ export class MessageRenderer {
     if (msg.role === 'user') {
       const textToShow = userPresentation?.body ?? '';
       if (textToShow) {
-        const textEl = contentEl.createDiv({ cls: 'claudian-text-block' });
-        void this.renderContent(textEl, textToShow);
+        this.renderUserMessageBody(contentEl, textToShow);
         this.addUserCopyButton(msgEl, userPresentation?.source ?? textToShow);
       }
       this.applyUserTocTitle(msgEl, msg, textToShow || userPresentation?.quote || '');
@@ -501,16 +556,14 @@ export class MessageRenderer {
       return;
     }
 
+    this.releaseContentRenders(contentEl);
     contentEl.empty();
 
     const presentation = this.getUserMessagePresentation(msg);
     msgEl.querySelector('.claudian-message-quote-context')?.remove();
     if (presentation.quote) this.renderQuotedMessageContext(msgEl, presentation.quote);
     const textToShow = presentation.body;
-    if (textToShow) {
-      const textEl = contentEl.createDiv({ cls: 'claudian-text-block' });
-      void this.renderContent(textEl, textToShow);
-    }
+    this.renderUserMessageBody(contentEl, textToShow);
     this.applyUserTocTitle(msgEl, msg, textToShow || presentation.quote);
 
     const toolbar = msgEl.querySelector<HTMLElement>('.claudian-message-action-row');
@@ -778,8 +831,7 @@ export class MessageRenderer {
     if (msg.role === 'user') {
       const textToShow = userPresentation?.body ?? '';
       if (textToShow) {
-        const textEl = contentEl.createDiv({ cls: 'claudian-text-block' });
-        void this.renderContent(textEl, textToShow);
+        this.renderUserMessageBody(contentEl, textToShow);
         this.addUserCopyButton(msgEl, userPresentation?.source ?? textToShow);
       }
       this.applyUserTocTitle(msgEl, msg, textToShow || userPresentation?.quote || '');

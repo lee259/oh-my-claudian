@@ -369,6 +369,8 @@
       "linkedPaths": "Falha ao atualizar caminhos das notas vinculadas"
     },
     "rendering": {
+      "expandUserMessage": "Mostrar mensagem completa",
+      "collapseUserMessage": "Recolher mensagem",
       "showEarlier": "Mostrar mensagens anteriores ({count})",
       "noChanges": "Sem alterações",
       "copied": "Copiado!",

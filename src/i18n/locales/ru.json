@@ -369,6 +369,8 @@
       "linkedPaths": "Не удалось обновить пути связанных заметок"
     },
     "rendering": {
+      "expandUserMessage": "Показать сообщение целиком",
+      "collapseUserMessage": "Свернуть сообщение",
       "showEarlier": "Показать предыдущие сообщения ({count})",
       "noChanges": "Изменений нет",
       "copied": "Скопировано!",

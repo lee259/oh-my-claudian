@@ -2691,7 +2691,7 @@ describe('MessageRenderer', () => {
     const quote = message?.children.find((element: MockElement) => element.hasClass('claudian-message-quote-context'));
     const content = message?.children.find((element: MockElement) => element.hasClass('claudian-message-content'));
     expect(quote?.textContent).toBe('Selected passage\nsecond line');
-    expect(content?.children[0]?.textContent).toBe('What does this mean?');
+    expect(content?.querySelector('.claudian-text-block')?.textContent).toBe('What does this mean?');
   });
 
   it('shows the saved source and selected text with the user message', () => {
