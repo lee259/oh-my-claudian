@@ -700,8 +700,8 @@ export class CodexExecutionSession
         approvalPolicy: policy.approvalPolicy,
         model,
         serviceTier,
-        effort,
-        summary: getEffectiveCodexReasoningSummary(settings, model),
+        ...(effort !== null ? { effort } : {}),
+        summary: effort === null ? 'none' : getEffectiveCodexReasoningSummary(settings, model),
         ...(sandboxPolicy ? { sandboxPolicy } : {}),
         collaborationMode,
       });
@@ -1982,9 +1982,11 @@ export class CodexExecutionSession
     request: ProviderExecutionRequest,
     settings: Record<string, unknown>,
     model: string,
-  ): string {
+  ): string | null {
     const codexSettings = getCodexProviderSettings(settings);
     const modelMetadata = findCodexModel(codexSettings.discoveredModels, model);
+    if (modelMetadata?.supportedReasoningEfforts.length === 0) return null;
+
     const requestedEffort = request.configuration.reasoning === null
       ? null
       : normalizeString(request.configuration.reasoning)

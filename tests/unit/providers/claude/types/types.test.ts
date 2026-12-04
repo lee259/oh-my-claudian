@@ -768,8 +768,8 @@ describe('types.ts', () => {
       expect(supportsXHighEffort('claude-sonnet-6')).toBe(true);
     });
 
-    it('returns false for non-opus/non-sonnet-5 models and older ids', () => {
-      expect(supportsXHighEffort('haiku')).toBe(false);
+    it('returns false for Claude models older than their tier supports', () => {
+      expect(supportsXHighEffort('claude-haiku-4-5')).toBe(false);
       expect(supportsXHighEffort('claude-sonnet-4-5')).toBe(false);
       expect(supportsXHighEffort('claude-sonnet-4-6')).toBe(false);
       expect(supportsXHighEffort('claude-opus-4-6')).toBe(false);
@@ -791,7 +791,7 @@ describe('types.ts', () => {
 
     it('clamps unsupported xhigh values to the model default', () => {
       expect(normalizeEffortLevel('claude-sonnet-4-5', 'xhigh')).toBe('high');
-      expect(normalizeEffortLevel('haiku', 'xhigh')).toBe('high');
+      expect(normalizeEffortLevel('claude-haiku-4-5', 'xhigh')).toBe('high');
     });
 
     it('falls back to high for unknown or missing effort values', () => {

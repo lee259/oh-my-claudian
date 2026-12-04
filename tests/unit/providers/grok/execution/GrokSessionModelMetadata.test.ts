@@ -114,6 +114,8 @@ describe('GrokSessionModelMetadata', () => {
     }));
     expect(normalizeGrokModelUpdateMetadata({ models: state }))
       .toEqual(normalizeGrokModelUpdateMetadata(state));
+    expect(normalizeGrokModelUpdateMetadata({ result: state }))
+      .toEqual(normalizeGrokModelUpdateMetadata(state));
     expect(normalizeGrokModelUpdateMetadata({ invalid: true })).toBeNull();
   });
 });

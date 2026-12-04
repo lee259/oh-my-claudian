@@ -161,9 +161,13 @@ export function normalizeCodexDiscoveredModels(value: unknown): CodexDiscoveredM
 
     const supportedReasoningEfforts = normalizeReasoningEfforts(entry.supportedReasoningEfforts);
     const defaultReasoningEffort = normalizeNonEmptyString(entry.defaultReasoningEffort);
+    const hasNoReasoningControls = defaultReasoningEffort === 'none'
+      && Array.isArray(entry.supportedReasoningEfforts)
+      && entry.supportedReasoningEfforts.length === 0;
     if (
       !defaultReasoningEffort
-      || !supportedReasoningEfforts.some(option => option.value === defaultReasoningEffort)
+      || (!hasNoReasoningControls
+        && !supportedReasoningEfforts.some(option => option.value === defaultReasoningEffort))
     ) {
       continue;
     }
@@ -245,7 +249,8 @@ export function isCodexModelAvailable(
   model: CodexDiscoveredModel,
   enableUltraEffort: boolean,
 ): boolean {
-  return getCodexReasoningEffortOptions(model, enableUltraEffort).length > 0;
+  return model.supportedReasoningEfforts.length === 0
+    || getCodexReasoningEffortOptions(model, enableUltraEffort).length > 0;
 }
 
 export function resolveCodexReasoningEffort(

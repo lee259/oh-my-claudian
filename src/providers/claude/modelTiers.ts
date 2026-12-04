@@ -16,8 +16,8 @@ export const CLAUDE_MODEL_TIER_DEFINITIONS = [
     supportsOneMillionSuffix: false,
     aliasHasOneMillionContext: false,
     versionedOneMillionContextFrom: null,
-    aliasSupportsXHigh: false,
-    versionedXHighFrom: null,
+    aliasSupportsXHigh: true,
+    versionedXHighFrom: { major: 5, minor: 5 },
   },
   {
     id: 'sonnet',

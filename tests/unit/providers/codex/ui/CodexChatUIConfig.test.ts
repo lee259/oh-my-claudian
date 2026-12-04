@@ -444,6 +444,24 @@ describe('CodexChatUIConfig', () => {
       })).toBe('ultra');
     });
 
+    it('offers a native model that advertises no reasoning controls', () => {
+      const model = 'copilot/gpt-4.1';
+      const settings = { providerConfigs: { codex: {
+        discoveredModels: [{
+          ...DISCOVERED_MODELS[0],
+          model,
+          displayName: 'GPT-4.1',
+          defaultReasoningEffort: 'none',
+          supportedReasoningEfforts: [],
+        }],
+        visibleModels: [model],
+      } } };
+
+      expect(codexChatUIConfig.getModelOptions(settings))
+        .toEqual([expect.objectContaining({ value: model, label: 'GPT-4.1' })]);
+      expect(codexChatUIConfig.getReasoningOptions(model, settings)).toEqual([]);
+    });
+
     it('makes an ultra-only model unavailable while ultra effort is disabled', () => {
       const discoveredModels = [{
         model: 'gpt-ultra-only',

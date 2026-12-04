@@ -413,6 +413,11 @@ describe('claudeChatUIConfig', () => {
       expect(options.map(option => option.value)).toEqual(['low', 'medium', 'high', 'max']);
     });
 
+    it.each(['haiku', 'claude-haiku-5-5'])('shows xhigh for %s', model => {
+      expect(claudeChatUIConfig.getReasoningOptions(model, {}).map(option => option.value))
+        .toEqual(['low', 'medium', 'high', 'xhigh', 'max']);
+    });
+
     it('keeps xhigh on supported opus models', () => {
       const options = claudeChatUIConfig.getReasoningOptions('claude-opus-4-7', {});
 
@@ -533,8 +538,7 @@ describe('claudeChatUIConfig', () => {
     it('clamps an effort the projected model cannot use', () => {
       const settings: Record<string, unknown> = { effortLevel: 'xhigh' };
 
-      // The haiku alias does not support xhigh -> fall back to the default.
-      claudeChatUIConfig.applyModelProjectionDefaults?.('haiku', settings);
+      claudeChatUIConfig.applyModelProjectionDefaults?.('claude-haiku-4-5', settings);
 
       expect(settings.effortLevel).toBe('high');
     });
