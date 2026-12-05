@@ -1,0 +1,10 @@
+.claudian-session-handoff-preview {
+  max-height: 50vh;
+  padding: var(--size-4-3);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: var(--background-secondary);
+  border-radius: var(--radius-s);
+  font-family: var(--font-interface);
+}

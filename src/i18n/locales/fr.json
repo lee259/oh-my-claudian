@@ -267,6 +267,21 @@
       "scopePermissions": "{scope}. Les écritures restent soumises aux autorisations du fournisseur choisi.",
       "addFileMenu": "Ajouter à Oh My Claudian"
     },
+    "handoff": {
+      "unavailable": "Impossible de restaurer la session du fournisseur",
+      "preview": "Aperçu de la reprise",
+      "description": "Vérifiez le contenu du brouillon de la nouvelle conversation. Vous pourrez le modifier avant de l’envoyer.",
+      "openDraft": "Ouvrir un nouveau brouillon",
+      "openFailed": "Impossible d’ouvrir le brouillon de reprise",
+      "instruction": "Poursuivez la tâche précédente à l’aide des extraits ci-dessous. Vérifiez l’état actuel avant de répéter une action.",
+      "original": "Demande initiale",
+      "recent": "Conversation récente",
+      "user": "Utilisateur",
+      "assistant": "Assistant",
+      "lastUnsent": "Dernière demande (non envoyée)",
+      "lastUncertain": "Dernière demande (envoi incertain)",
+      "notes": "Notes associées"
+    },
     "history": {
       "newTab": "Nouvel onglet",
       "new": "Nouveau",
@@ -415,6 +430,7 @@
       "retryFinished": "Pi a terminé la relance."
     },
     "followUp": {
+      "persistenceFailed": "Impossible d’enregistrer ou de restaurer la file des messages en attente",
       "title": "Messages suivants ({count})",
       "paused": "File en pause",
       "resume": "Reprendre la file",

@@ -267,6 +267,21 @@
       "scopePermissions": "{scope}。寫入操作仍受所選 Provider 的權限控制。",
       "addFileMenu": "新增至 Oh My Claudian"
     },
+    "handoff": {
+      "unavailable": "無法復原提供者工作階段",
+      "preview": "預覽續做草稿",
+      "description": "確認要帶入新對話的內容。開啟草稿後，可編輯再傳送。",
+      "openDraft": "開啟新對話草稿",
+      "openFailed": "無法開啟續做草稿",
+      "instruction": "請參考下方摘錄繼續原任務。再次執行操作前，請檢查目前狀態。",
+      "original": "原始請求",
+      "recent": "近期對話",
+      "user": "使用者",
+      "assistant": "助理",
+      "lastUnsent": "最近請求（未傳送）",
+      "lastUncertain": "最近請求（傳送結果不確定）",
+      "notes": "相關筆記"
+    },
     "history": {
       "newTab": "新分頁",
       "new": "新增",
@@ -415,6 +430,7 @@
       "retryFinished": "Pi 重試已完成。"
     },
     "followUp": {
+      "persistenceFailed": "無法儲存或還原待傳送訊息佇列",
       "title": "後續訊息（{count}）",
       "paused": "佇列已暫停",
       "resume": "繼續佇列",

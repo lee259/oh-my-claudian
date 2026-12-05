@@ -5,9 +5,11 @@ import { h } from 'preact';
 import { StartupProfiler } from '../../core/performance/StartupProfiler';
 import { getHiddenProviderCommandSet } from '../../core/providers/commands/hiddenCommands';
 import {
+  findProviderModelOption,
   getProviderSettingsSnapshotWithModel,
   resolveConversationModel,
 } from '../../core/providers/conversationModel';
+import { getEnabledProviderForModel } from '../../core/providers/modelRouting';
 import { resolveProviderCustomContextLimit } from '../../core/providers/modelSelection';
 import { ProviderRegistry } from '../../core/providers/ProviderRegistry';
 import { ProviderSettingsCoordinator } from '../../core/providers/ProviderSettingsCoordinator';
@@ -42,6 +44,7 @@ import { BackgroundTasksControl } from './ui/BackgroundTasksControl';
 import { ConversationRenameModal } from './ui/ConversationRenameModal';
 import { HistorySearchView } from './ui/HistorySearchView';
 import { NATIVE_IMAGE_LIGHTBOX_SELECTOR } from './ui/ImagePreviewModal';
+import { SessionHandoffModal } from './ui/SessionHandoffModal';
 import { recalculateUsageForModel } from './utils/usageInfo';
 import { getZenActivityPreview } from './zen/activityPreview';
 
@@ -367,6 +370,7 @@ export class ClaudianView extends ItemView {
       await Promise.all([
         this.flushCurrentTabState(),
         ...((this.tabManager?.getAllTabs?.() ?? []).map(tab => tab.session?.flushComposerDraft?.())),
+        ...((this.tabManager?.getAllTabs?.() ?? []).map(tab => tab.session?.flushFollowUps?.())),
       ]);
     } catch {
       // The storage boundary reports persistence failures. Teardown must still complete.
@@ -536,6 +540,28 @@ export class ClaudianView extends ItemView {
       new Notice(t('chat.errors.approvedPlan'));
     });
     return true;
+  }
+
+  offerSessionHandoff(text: string, draftModel: string | null): void {
+    const fragment = createFragment();
+    const button = createEl('button', { text: t('chat.handoff.preview') });
+    fragment.append(t('chat.handoff.unavailable'), ' ', button);
+    const notice = new Notice(fragment, 15000);
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      notice.hide();
+      new SessionHandoffModal(this.plugin.app, text, async () => {
+        const { settings } = this.plugin;
+        const model = draftModel
+          ? findProviderModelOption(getEnabledProviderForModel(draftModel, settings), draftModel, settings)
+          : null;
+        const tab = await this.tabManager?.createTab(null, undefined, { draftModel: model ?? undefined });
+        if (!tab) throw new Error('New conversation input is unavailable');
+        tab.session.composer.value = text;
+        tab.session.composer.focus();
+        await tab.session.flushComposerDraft();
+      }).open();
+    }, { once: true });
   }
 
   private findMostRecentUnboundTab(): TabData | null {

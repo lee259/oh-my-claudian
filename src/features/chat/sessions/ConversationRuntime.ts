@@ -13,6 +13,7 @@ import { NativeHistoryGuard } from './NativeHistoryGuard';
 import { RuntimeComposer } from './RuntimeComposer';
 import { RuntimeContext } from './RuntimeContext';
 import { RuntimeDraftPersistence } from './RuntimeDraftPersistence';
+import { RuntimeFollowUpPersistence } from './RuntimeFollowUpPersistence';
 import { RuntimeMessagePresentation } from './RuntimeMessagePresentation';
 import type { RuntimePresentation } from './RuntimePresentation';
 import { createEmptyPresentationUI } from './RuntimePresentation';
@@ -69,6 +70,7 @@ export class ConversationRuntime {
   private nativeHistoryPreflightCount = 0;
   private draftPersistence: RuntimeDraftPersistence | null = null;
   private draftInitialization: Promise<void> | null = null;
+  private followUpPersistence: RuntimeFollowUpPersistence | null = null;
 
   constructor(
     private readonly binding: ConversationRuntimeBinding,
@@ -280,6 +282,7 @@ export class ConversationRuntime {
     this.draftPersistence?.rebind(value
       ? { scope: 'conversation', id: value }
       : { scope: 'tab', id: this.id });
+    void this.followUpPersistence?.bind(value);
   }
 
   initializeComposerDraft(storage: ComposerDraftStorage, onError: (error: unknown) => void): Promise<void> {
@@ -296,6 +299,21 @@ export class ConversationRuntime {
   }
 
   async flushComposerDraft(): Promise<void> { await this.draftPersistence?.flush(); }
+
+  initializeFollowUps(storage: ComposerDraftStorage, onError: (error: unknown) => void): Promise<void> {
+    this.followUpPersistence ??= new RuntimeFollowUpPersistence(this.state.followUps, storage, onError);
+    return this.followUpPersistence.bind(this.conversationId).catch(() => undefined);
+  }
+
+  async flushFollowUps(): Promise<void> { await this.followUpPersistence?.flush(); }
+
+  get hasFollowUpPersistence(): boolean { return this.followUpPersistence !== null; }
+
+  async disposeFollowUps(): Promise<void> {
+    const persistence = this.followUpPersistence;
+    this.followUpPersistence = null;
+    await persistence?.dispose();
+  }
 
   async disposeComposerDraft(): Promise<void> {
     const persistence = this.draftPersistence;

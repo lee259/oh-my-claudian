@@ -13,6 +13,7 @@ export interface TabInputControllerOptions {
   openConversation?: (conversationId: string) => Promise<void>;
   handleNewConversationCommand?: () => Promise<boolean>;
   handleNewSessionPlan?: (planContent: string) => Promise<boolean>;
+  offerSessionHandoff?: (text: string) => boolean;
   onForkAll?: () => Promise<void>;
   openSideChat?: (question: string) => Promise<boolean>;
   toggleFastMode: () => Promise<boolean>;
@@ -77,6 +78,7 @@ export function createTabInputController(
     openConversation: options.openConversation,
     handleNewConversationCommand: options.handleNewConversationCommand,
     handleNewSessionPlan: options.handleNewSessionPlan,
+    offerSessionHandoff: options.offerSessionHandoff,
     onForkAll: options.onForkAll,
     openSideChat: options.openSideChat,
     toggleFastMode: options.toggleFastMode,
@@ -84,6 +86,7 @@ export function createTabInputController(
     captureReviewableSettlement: outcome => tab.session.captureReviewableSettlement(outcome),
     onDiagnosticError: options.onDiagnosticError,
     onFollowUpStateChanged: options.onFollowUpStateChanged,
+    flushFollowUps: () => tab.session.flushFollowUps(),
     preflightExecution: async () => {
       if (tab.session.ensureNativeHistoryCurrent && !await tab.session.ensureNativeHistoryCurrent(plugin, { preflight: true })) {
         return new Error('Conversation history changed or could not be reloaded. Try again after current work finishes.');

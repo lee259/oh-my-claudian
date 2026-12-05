@@ -267,6 +267,21 @@
       "scopePermissions": "{scope}. Schreibzugriffe unterliegen den Berechtigungen des gewählten Anbieters.",
       "addFileMenu": "Zu Oh My Claudian hinzufügen"
     },
+    "handoff": {
+      "unavailable": "Anbietersitzung konnte nicht wiederhergestellt werden",
+      "preview": "Übergabe ansehen",
+      "description": "Prüfe den Inhalt des neuen Chatentwurfs. Vor dem Senden kannst du ihn bearbeiten.",
+      "openDraft": "Neuen Chatentwurf öffnen",
+      "openFailed": "Übergabeentwurf konnte nicht geöffnet werden",
+      "instruction": "Setze die vorherige Aufgabe anhand der folgenden Auszüge fort. Prüfe den aktuellen Stand, bevor du Aktionen wiederholst.",
+      "original": "Ursprüngliche Anfrage",
+      "recent": "Letzter Gesprächsverlauf",
+      "user": "Benutzer",
+      "assistant": "Assistent",
+      "lastUnsent": "Letzte Anfrage (nicht gesendet)",
+      "lastUncertain": "Letzte Anfrage (Zustellung unklar)",
+      "notes": "Zugehörige Notizen"
+    },
     "history": {
       "newTab": "Neuer Tab",
       "new": "Neu",
@@ -415,6 +430,7 @@
       "retryFinished": "Pi-Wiederholung abgeschlossen."
     },
     "followUp": {
+      "persistenceFailed": "Die Warteschlange für Folgemeldungen konnte nicht gespeichert oder wiederhergestellt werden",
       "title": "Folgenachrichten ({count})",
       "paused": "Warteschlange pausiert",
       "resume": "Warteschlange fortsetzen",

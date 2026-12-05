@@ -267,6 +267,21 @@
       "scopePermissions": "{scope}. Las escrituras se rigen por los permisos del proveedor seleccionado.",
       "addFileMenu": "Añadir a Oh My Claudian"
     },
+    "handoff": {
+      "unavailable": "No se pudo restaurar la sesión del proveedor",
+      "preview": "Vista previa de la transferencia",
+      "description": "Revisa el contenido del borrador del chat nuevo. Podrás editarlo antes de enviarlo.",
+      "openDraft": "Abrir borrador del chat nuevo",
+      "openFailed": "No se pudo abrir el borrador de transferencia",
+      "instruction": "Continúa la tarea anterior con los siguientes extractos. Comprueba el estado actual antes de repetir cualquier acción.",
+      "original": "Solicitud original",
+      "recent": "Conversación reciente",
+      "user": "Usuario",
+      "assistant": "Asistente",
+      "lastUnsent": "Última solicitud (sin enviar)",
+      "lastUncertain": "Última solicitud (entrega incierta)",
+      "notes": "Notas relacionadas"
+    },
     "history": {
       "newTab": "Nueva pestaña",
       "new": "Nuevo",
@@ -415,6 +430,7 @@
       "retryFinished": "Pi terminó el reintento."
     },
     "followUp": {
+      "persistenceFailed": "No se pudo guardar o restaurar la cola de mensajes pendientes",
       "title": "Mensajes siguientes ({count})",
       "paused": "Cola pausada",
       "resume": "Reanudar cola",

@@ -267,6 +267,21 @@
       "scopePermissions": "{scope}. Writes remain governed by the selected provider's permissions.",
       "addFileMenu": "Add to Oh My Claudian"
     },
+    "handoff": {
+      "unavailable": "Could not restore the provider session",
+      "preview": "Preview handoff",
+      "description": "Review what will go into the new chat draft. You can edit it there before sending.",
+      "openDraft": "Open new chat draft",
+      "openFailed": "Could not open the handoff draft",
+      "instruction": "Continue the previous task using the excerpts below. Check the current state before repeating any action.",
+      "original": "Original request",
+      "recent": "Recent conversation",
+      "user": "User",
+      "assistant": "Assistant",
+      "lastUnsent": "Latest request (not sent)",
+      "lastUncertain": "Latest request (delivery uncertain)",
+      "notes": "Related notes"
+    },
     "history": {
       "newTab": "New tab",
       "new": "New",
@@ -415,6 +430,7 @@
       "retryFinished": "Pi retry finished."
     },
     "followUp": {
+      "persistenceFailed": "Unable to save or restore the follow-up queue",
       "title": "Follow-ups ({count})",
       "paused": "Queue paused",
       "resume": "Resume queue",

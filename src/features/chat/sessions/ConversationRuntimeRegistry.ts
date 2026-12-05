@@ -27,7 +27,9 @@ export class ConversationRuntimeRegistry {
       await runtime.controllers.conversationController?.save(false);
     } finally {
       try { await runtime.disposeExecutionCoordinator(); } finally {
-        try { await runtime.disposeComposerDraft(); } finally { runtime.disposeModels(); }
+        try {
+          await Promise.all([runtime.disposeComposerDraft(), runtime.disposeFollowUps()]);
+        } finally { runtime.disposeModels(); }
       }
     }
   }, private readonly onChanged: () => void = () => undefined) {}
