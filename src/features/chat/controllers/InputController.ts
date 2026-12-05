@@ -67,7 +67,7 @@ import { BuiltInCommandController } from './BuiltInCommandController';
 import type { CanvasSelectionController } from './CanvasSelectionController';
 import { syncComposerAutoScroll } from './ComposerAutoScroll';
 import { alignPickedSkills, captureComposerDraft, mergeComposerDraftContent } from './ComposerDraft';
-import type { ConversationController } from './ConversationController';
+import type { ConversationController, RestoredComposerMessage } from './ConversationController';
 import { DeferredReviewableSettlement } from './DeferredReviewableSettlement';
 import { InputContainerVisibility } from './InputContainerVisibility';
 import { InstructionSubmissionController } from './InstructionSubmissionController';
@@ -1257,7 +1257,7 @@ export class InputController {
   }
 
   restoreRewoundMessageToComposer(
-    message: Pick<ChatMessage, 'content' | 'images'>,
+    message: RestoredComposerMessage,
   ): void {
     this.restoreMessageToInput({
       canvasContext: null,
@@ -1265,6 +1265,9 @@ export class InputController {
       editorContext: null,
       images: message.images,
     });
+    if (message.contextFiles?.length) {
+      this.deps.getFileContextManager()?.restoreAttachedVaultFiles(message.contextFiles);
+    }
     const inputEl = this.getComposer();
     dispatchComposerInputEvent(inputEl);
   }

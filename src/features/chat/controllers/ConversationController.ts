@@ -67,6 +67,10 @@ const PROGRESS_SAVE_DELAY_MS = 1_000;
 /** Poll interval for refreshing a running subagent's transcript overlay. */
 const SUBAGENT_TRANSCRIPT_REFRESH_MS = 1500;
 
+export type RestoredComposerMessage = Pick<ChatMessage, 'content' | 'images'> & {
+  contextFiles?: readonly string[];
+};
+
 function buildRewindConflictConfirmation(conflicts: readonly ChatRewindConflict[]): string {
   const visiblePaths = conflicts
     .slice(0, MAX_REWIND_CONFLICT_PATHS)
@@ -95,7 +99,7 @@ export interface ConversationControllerDeps {
   setWelcomeEl: (el: HTMLElement | null) => void;
   getMessagesEl: () => HTMLElement | null;
   getInputEl: () => Pick<HTMLTextAreaElement, 'value' | 'focus'>;
-  restoreMessageToComposer?: (message: Pick<ChatMessage, 'content' | 'images'>) => void;
+  restoreMessageToComposer?: (message: RestoredComposerMessage) => void;
   getMetadataContext?: () => ConversationMetadataContext;
   getFileContextManager: () => FileContextManager | null;
   getImageContextManager: () => ImageContextManager | null;
@@ -797,9 +801,12 @@ export class ConversationController {
         ?? extractUserDisplayContent(userMsg.content)
         ?? userMsg.content;
       if (this.deps.restoreMessageToComposer) {
+        const context = userMsg.executionInput?.context;
+        const contextFiles = context?.contextFiles?.filter(file => file !== (context.currentNote?.path ?? userMsg.currentNote));
         this.deps.restoreMessageToComposer({
           content: restoredContent,
           images: userMsg.images,
+          ...(contextFiles?.length ? { contextFiles } : {}),
         });
       } else {
         const inputEl = this.deps.getInputEl();

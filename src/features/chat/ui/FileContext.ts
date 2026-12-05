@@ -19,6 +19,7 @@ import { buildExternalContextDisplayEntries } from '../../../utils/externalConte
 import { externalContextScanner } from '../../../utils/externalContextScanner';
 import {
   getVaultPath,
+  isPathWithinVault,
   normalizePathForFilesystem,
   normalizePathForVault as normalizePathForVaultUtil,
   rewriteVaultPathAfterRename,
@@ -150,6 +151,26 @@ export class FileContextManager {
 
   getManualFiles(): string[] {
     return [...this.manualFiles];
+  }
+
+  /** Reattach saved file references using the current vault and context policy. */
+  restoreAttachedVaultFiles(filePaths: readonly string[]): void {
+    const vaultPath = getVaultPath(this.app);
+    let changed = false;
+    for (const filePath of filePaths) {
+      const relative = normalizePathForVaultUtil(filePath, vaultPath);
+      if (!relative || path.posix.isAbsolute(relative) || path.win32.isAbsolute(relative)
+        || relative.split('/').includes('..') || this.manualFiles.has(relative)
+        || (vaultPath && !isPathWithinVault(relative, vaultPath))) continue;
+      const file = this.app.vault.getAbstractFileByPath(relative);
+      if (!(file instanceof TFile) || this.getExcludedTagState(file) !== 'not-excluded') continue;
+      this.manualFiles.add(relative);
+      this.state.attachFile(relative);
+      changed = true;
+    }
+    if (!changed) return;
+    this.renderAttachedFiles();
+    this.callbacks.onUserChipsChanged?.();
   }
 
   restoreSessionContext(context: { files: string[]; manualFiles?: string[]; currentNoteSent: boolean; sessionStarted: boolean }, restoredCurrentNote?: string): void {
