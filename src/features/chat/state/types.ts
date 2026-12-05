@@ -60,12 +60,17 @@ export interface PendingToolCall {
 
 export type TabAttentionKind = 'review' | 'action-required';
 export type TabReviewOutcome = 'completed' | 'error';
+export interface TabReviewTarget {
+  messageId: string;
+  nativeMessageId?: string;
+}
 export type AutoScrollNavigationIntent = 'away' | 'bottom';
 
 export type TabAttention = {
   kind: TabAttentionKind;
   since: number;
   outcome?: TabReviewOutcome;
+  target?: TabReviewTarget;
 } | null;
 
 /** Stored selection state from editor polling. */

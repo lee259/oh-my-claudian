@@ -75,6 +75,7 @@ type OpenConversationOptions = {
   preferNewTab?: boolean;
   activate?: boolean;
   provisional?: boolean;
+  revealPendingResult?: boolean;
 };
 
 type ProviderRuntimeCommandCacheEntry = {
@@ -269,8 +270,8 @@ export class TabManager implements TabManagerInterface {
             tab.executionCoordinator?.notifyMayCool();
           }
         },
-        captureReviewableSettlement: (outcome) => {
-          if (runtime) return runtime.captureReviewableSettlement(outcome);
+        captureReviewableSettlement: (outcome, target) => {
+          if (runtime) return runtime.captureReviewableSettlement(outcome, target);
           const shouldReport = this.isTabAlive(tab) && this.activeTabId !== tab.id;
           const activationRevision = this.tabActivationRevisions.get(tab.id) ?? 0;
           return () => {
@@ -279,7 +280,7 @@ export class TabManager implements TabManagerInterface {
               && this.isTabAlive(tab)
               && (this.tabActivationRevisions.get(tab.id) ?? 0) === activationRevision
             ) {
-              tab.state.markReviewRequired(outcome);
+              tab.state.markReviewRequired(outcome, target);
             }
           };
         },
@@ -413,7 +414,7 @@ export class TabManager implements TabManagerInterface {
         (this.tabActivationRevisions.get(requestedTabId) ?? 0) + 1,
       );
       activateTab(requestedTab);
-      requestedTab.state.acknowledgeReview();
+      if (!requestedTab.state.attention?.target) requestedTab.state.acknowledgeReview();
       this.callbacks.onActiveTabChanged?.(previousTabId, requestedTabId);
 
       const activationResult = await activateTabContent({
@@ -765,12 +766,14 @@ export class TabManager implements TabManagerInterface {
     const provisional = typeof options === 'boolean'
       ? false
       : options.provisional ?? false;
+    const revealPendingResult = activate && typeof options !== 'boolean' && options.revealPendingResult === true;
 
     await this.enqueueConversationNavigation(
       conversationId,
       preferNewTab,
       activate,
       provisional,
+      revealPendingResult,
     );
   }
 
@@ -779,6 +782,7 @@ export class TabManager implements TabManagerInterface {
     preferNewTab: boolean,
     activate: boolean,
     provisional: boolean,
+    revealPendingResult: boolean,
   ): Promise<void> {
     if (this.destroyed || this.provisionalCleanupCoordinator.isRunning()) return;
     await this.conversationNavigationQueue.enqueue(async () => {
@@ -789,7 +793,41 @@ export class TabManager implements TabManagerInterface {
           activate,
           provisional,
         );
+      if (!revealPendingResult || this.destroyed) return;
+      if (this.getActiveTab()?.conversationId === conversationId) {
+        await this.revealPendingResult(conversationId);
+      } else {
+        const destination = this.plugin.findConversationAcrossViews(conversationId);
+        await destination?.view.getTabManager()?.revealPendingResult?.(conversationId);
+      }
     });
+  }
+
+  async revealPendingResult(conversationId: string): Promise<void> {
+    await this.waitForTabSwitchIdle();
+    const tab = this.getActiveTab();
+    if (this.destroyed || tab?.conversationId !== conversationId || tab.hydrationState !== 'ready') return;
+    const review = tab.state.attention;
+    const target = review?.kind === 'review' ? review.target : undefined;
+    if (!target) return;
+
+    const messageId = tab.state.messages.find(message => message.id === target.messageId)?.id
+      ?? (target.nativeMessageId
+        ? tab.state.messages.find(message => message.role === 'assistant'
+          && message.assistantMessageId === target.nativeMessageId)?.id
+        : undefined)
+      ?? target.messageId;
+    const message = tab.renderer?.revealMessage(messageId);
+    const { messagesEl } = tab.dom;
+    if (!message || !messagesEl.contains(message)) return;
+
+    tab.state.autoScrollEnabled = false;
+    tab.state.navigationScrollIntent = 'away';
+    const top = messagesEl.scrollTop + message.getBoundingClientRect().top - messagesEl.getBoundingClientRect().top;
+    messagesEl.scrollTo({ top: Math.max(0, top - 10), behavior: 'instant' });
+    message.tabIndex = -1;
+    message.focus({ preventScroll: true });
+    if (tab.state.attention === review) tab.state.acknowledgeReview();
   }
 
   private async invalidateAndDrainConversationNavigation(): Promise<void> {

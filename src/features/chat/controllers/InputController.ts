@@ -51,7 +51,7 @@ import type { MessagePresentation } from '../sessions/RuntimeMessagePresentation
 import type { AsyncQuestionPrompts } from '../state/AsyncQuestionPrompts';
 import type { ChatState } from '../state/ChatState';
 import type { FollowUpItem } from '../state/FollowUpQueue';
-import type { QueuedMessage } from '../state/types';
+import type { QueuedMessage, TabReviewOutcome, TabReviewTarget } from '../state/types';
 import type { ChatTurnRequest } from '../state/types';
 import { dispatchComposerInputEvent } from '../ui/ComposerInputEvents';
 import { composerSteerShortcut } from '../ui/ComposerKeyIntent';
@@ -186,7 +186,7 @@ export interface InputControllerDeps {
   toggleFastMode?: () => Promise<boolean>;
   restorePrePlanPermissionModeIfNeeded?: () => void | Promise<void>;
   /** Captures a review reporter when a terminal provider turn becomes visible. */
-  captureReviewableSettlement?: (outcome?: 'completed' | 'error') => () => void;
+  captureReviewableSettlement?: (outcome?: TabReviewOutcome, target?: TabReviewTarget) => () => void;
   /** Opens provider diagnostics for failures before execution handoff. */
   onDiagnosticError?: (error: unknown) => void;
   /** Performs a lightweight provider check before starting a new turn. */
@@ -857,9 +857,11 @@ export class InputController {
       shouldReportReviewableSettlement = result.status === 'completed'
         || (result.status === 'error' && result.accepted);
       if (shouldReportReviewableSettlement) {
+        const reply = this.activeStreamingAssistantMessage ?? assistantMsg;
         currentReviewableSettlementReporter =
           this.deps.captureReviewableSettlement?.(
             result.status === 'error' ? 'error' : 'completed',
+            { messageId: reply.id, nativeMessageId: result.nativeAssistantMessageId ?? reply.assistantMessageId },
           ) ?? null;
       }
       if (result.status === 'cancelled') {
@@ -906,8 +908,12 @@ export class InputController {
         shouldReportReviewableSettlement = true;
         const errorMsg = stringifyDiagnosticError(error);
         await streamController.appendText(`\n\n**Error:** ${errorMsg}`);
+        const reply = this.activeStreamingAssistantMessage ?? assistantMsg;
         currentReviewableSettlementReporter =
-          this.deps.captureReviewableSettlement?.('error') ?? null;
+          this.deps.captureReviewableSettlement?.('error', {
+            messageId: reply.id,
+            nativeMessageId: reply.assistantMessageId,
+          }) ?? null;
       }
     } finally {
       if (this.activeDelivery === options?.onDelivery) this.activeDelivery = undefined;

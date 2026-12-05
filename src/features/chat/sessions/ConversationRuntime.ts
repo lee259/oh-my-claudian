@@ -225,7 +225,7 @@ export class ConversationRuntime {
   }
 
   /** A deferred attention reporter retains only runtime identity and numeric UI revision. */
-  captureReviewableSettlement(outcome?: 'completed' | 'error'): () => void {
+  captureReviewableSettlement(...review: Parameters<ChatState['markReviewRequired']>): () => void {
     const stamp = {
       epoch: this.presentation?.epoch,
       revision: this.presentation?.getActivationRevision?.(),
@@ -235,7 +235,7 @@ export class ConversationRuntime {
       if (!this.presentation || (stamp.wasBackground
         && this.presentation.epoch === stamp.epoch
         && this.presentation.getActivationRevision?.() === stamp.revision)) {
-        this.state.markReviewRequired(outcome);
+        this.state.markReviewRequired(...review);
       }
     };
   }

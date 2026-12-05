@@ -943,7 +943,10 @@ async function handleTabSessionEvent(
     }
     if (isCurrent()) {
       const reportReviewableSettlement = hasVisibleOutput
-        ? tab.captureReviewableSettlement?.()
+        ? tab.captureReviewableSettlement?.('completed', {
+          messageId: turn.assistantMsg.id,
+          nativeMessageId: turn.assistantMsg.assistantMessageId,
+        })
         : null;
       try {
         await tab.controllers.conversationController?.save(true);
@@ -1021,8 +1024,11 @@ function enqueueTabSessionEvent(
         providerSessionId,
       );
       if (!isCurrent()) return;
+      const owner = subagent && tab.state.messages.find(message => message.toolCalls
+        ?.some(tool => tool.subagent?.id === subagent.id));
       const reportReviewableSettlement = tab.captureReviewableSettlement?.(
         event.status === 'error' ? 'error' : 'completed',
+        owner ? { messageId: owner.id, nativeMessageId: owner.assistantMessageId } : undefined,
       );
       try {
         await tab.controllers.conversationController?.save(true);

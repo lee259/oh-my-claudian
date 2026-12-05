@@ -250,10 +250,11 @@ it('retains review attention after detach without keeping a presentation callbac
   revision++;
   stale();
   expect(runtime.state.attention).toBeNull();
-  const detached = runtime.captureReviewableSettlement('completed');
+  const target = { messageId: 'background-reply', nativeMessageId: 'native-reply' };
+  const detached = runtime.captureReviewableSettlement('completed', target);
   runtime.presentation = null;
   detached();
-  expect(runtime.state.attention).toMatchObject({ kind: 'review', outcome: 'completed' });
+  expect(runtime.state.attention).toMatchObject({ kind: 'review', outcome: 'completed', target });
 });
 
 

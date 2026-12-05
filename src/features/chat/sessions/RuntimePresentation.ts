@@ -1,6 +1,6 @@
 import type { MessageRenderer } from '../rendering/MessageRenderer';
 import type { ForkContext } from '../tabs/Tab';
-import type { ProviderCatalogResolver, TabControllers, TabDOMElements, TabManagerViewHost, TabUIComponents } from '../tabs/types';
+import type { ProviderCatalogResolver, TabControllers, TabCreateOptions, TabDOMElements, TabManagerViewHost, TabUIComponents } from '../tabs/types';
 
 export type PresentationControllers = Pick<TabControllers,
   'selectionController' | 'browserSelectionController' | 'canvasSelectionController' | 'navigationController'
@@ -16,7 +16,7 @@ export interface RuntimePresentation {
   readonly epoch: symbol;
   isActive?: () => boolean;
   getActivationRevision?: () => number;
-  captureReviewableSettlement?: (outcome?: 'completed' | 'error') => () => void;
+  captureReviewableSettlement?: TabCreateOptions['captureReviewableSettlement'];
   hooks?: RuntimePresentationHooks;
   dom: TabDOMElements;
   ui: TabUIComponents;
