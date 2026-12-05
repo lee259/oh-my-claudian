@@ -2290,6 +2290,44 @@ describe('InputController coordinator execution', () => {
     expect(fixture.deps.conversationController.save).not.toHaveBeenCalled();
   });
 
+  it.each([false, true])('offers bounded handoff context after a missing session (accepted: %s)', async (accepted) => {
+    const offerSessionHandoff = jest.fn<boolean, [string]>().mockReturnValue(true);
+    const fixture = createFixture({ offerSessionHandoff });
+    fixture.state.messages = [
+      { id: 'original', timestamp: 1, role: 'user', content: 'Organize my research notes', currentNote: 'Research/Index.md' },
+      { id: 'progress', timestamp: 2, role: 'assistant', content: 'I grouped the papers by subject. '.repeat(5000) },
+      { id: 'private', timestamp: 3, role: 'user', content: 'Native continuation payload', isProviderContinuation: true },
+    ];
+    fixture.coordinator.execute.mockResolvedValueOnce({
+      accepted,
+      missingSessionResolution: 'preserved',
+      planCompleted: false,
+      status: 'missing-session',
+    });
+
+    await fixture.controller.sendMessage({
+      content: 'Keep the existing headings',
+      turnRequestOverride: {
+        text: 'Keep the existing headings',
+        contextFiles: ['Research/Papers.md'],
+        externalContextPaths: ['/private/credentials'],
+      },
+    });
+
+    expect(offerSessionHandoff).toHaveBeenCalledTimes(1);
+    const preview = offerSessionHandoff.mock.calls[0][0];
+    expect(preview).toContain('Organize my research notes');
+    expect(preview).toContain('I grouped the papers by subject.');
+    expect(preview).toContain('Keep the existing headings');
+    expect(preview).toContain('[[Research/Index.md]]');
+    expect(preview).toContain('[[Research/Papers.md]]');
+    expect(preview).toContain(accepted ? '(delivery uncertain)' : '(not sent)');
+    expect(preview.length).toBeLessThan(2000);
+    expect(preview).not.toMatch(/Native continuation payload|\/private\/credentials/);
+    expect(fixture.coordinator.execute).toHaveBeenCalledTimes(1);
+    expect(fixture.input.value).toBe(accepted ? '' : 'Keep the existing headings');
+  });
+
   it('keeps an accepted missing-session turn non-retryable while resetting recovery state', async () => {
     const fixture = createFixture();
     fixture.input.value = 'already handed off';

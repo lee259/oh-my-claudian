@@ -267,6 +267,21 @@
       "scopePermissions": "{scope}. As gravações seguem as permissões do provedor selecionado.",
       "addFileMenu": "Adicionar ao Oh My Claudian"
     },
+    "handoff": {
+      "unavailable": "Não foi possível restaurar a sessão do provedor",
+      "preview": "Visualizar retomada",
+      "description": "Confira o conteúdo do rascunho da nova conversa. Você poderá editá-lo antes de enviar.",
+      "openDraft": "Abrir rascunho da nova conversa",
+      "openFailed": "Não foi possível abrir o rascunho de retomada",
+      "instruction": "Continue a tarefa anterior com os trechos abaixo. Verifique o estado atual antes de repetir qualquer ação.",
+      "original": "Pedido original",
+      "recent": "Conversa recente",
+      "user": "Usuário",
+      "assistant": "Assistente",
+      "lastUnsent": "Último pedido (não enviado)",
+      "lastUncertain": "Último pedido (envio incerto)",
+      "notes": "Notas relacionadas"
+    },
     "history": {
       "newTab": "Nova aba",
       "new": "Novo",

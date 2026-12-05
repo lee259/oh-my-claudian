@@ -13,6 +13,7 @@ export interface TabInputControllerOptions {
   openConversation?: (conversationId: string) => Promise<void>;
   handleNewConversationCommand?: () => Promise<boolean>;
   handleNewSessionPlan?: (planContent: string) => Promise<boolean>;
+  offerSessionHandoff?: (text: string) => boolean;
   onForkAll?: () => Promise<void>;
   openSideChat?: (question: string) => Promise<boolean>;
   toggleFastMode: () => Promise<boolean>;
@@ -77,6 +78,7 @@ export function createTabInputController(
     openConversation: options.openConversation,
     handleNewConversationCommand: options.handleNewConversationCommand,
     handleNewSessionPlan: options.handleNewSessionPlan,
+    offerSessionHandoff: options.offerSessionHandoff,
     onForkAll: options.onForkAll,
     openSideChat: options.openSideChat,
     toggleFastMode: options.toggleFastMode,
