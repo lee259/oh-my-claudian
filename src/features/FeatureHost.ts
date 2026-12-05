@@ -85,7 +85,7 @@ export interface FeatureHost {
   ): Promise<'deleted' | 'reset' | 'preserved' | 'not_found'>;
   renameConversation(id: string, title: string): Promise<void>;
   setConversationPinned(id: string, isPinned: boolean): Promise<void>;
-  setConversationArchived(id: string, isArchived: boolean): Promise<void>;
+  setConversationArchived(id: string, isArchived: boolean): Promise<(() => Promise<boolean>) | void>;
   archiveConversationsIf(
     ids: readonly string[],
     isEligible: (conversation: Readonly<ConversationMeta>) => boolean,

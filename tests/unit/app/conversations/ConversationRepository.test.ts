@@ -829,6 +829,41 @@ describe('ConversationRepository hydration', () => {
     expect(conversation).toMatchObject({ isArchived: false, isPinned: false });
   });
 
+  it('undoes manual archive with the original pin state in one metadata write', async () => {
+    const conversation = createConversation();
+    conversation.isPinned = true;
+    conversation.lastActivityAt = 42;
+    const { repository, persistence } = createRepository(conversation);
+
+    const archive = await repository.setArchived(conversation.id, true);
+    expect(archive).toEqual({ undo: expect.any(Function) });
+    persistence.saveMetadata.mockClear();
+    if (!archive) throw new Error('Expected an undo action');
+    await expect(archive.undo?.()).resolves.toBe(true);
+
+    expect(persistence.saveMetadata).toHaveBeenCalledTimes(1);
+    expect(persistence.saveMetadata).toHaveBeenCalledWith(expect.objectContaining({
+      isArchived: false,
+      isPinned: true,
+      lastActivityAt: 42,
+    }));
+    await expect(archive.undo?.()).resolves.toBe(false);
+  });
+
+  it('ignores an undo action after the session has been restored and archived again', async () => {
+    const conversation = createConversation();
+    conversation.isPinned = true;
+    const { repository } = createRepository(conversation);
+
+    const firstArchive = await repository.setArchived(conversation.id, true);
+    await repository.setArchived(conversation.id, false);
+    await repository.archiveConversationsIf([conversation.id], () => true);
+
+    if (!firstArchive) throw new Error('Expected an undo action');
+    await expect(firstArchive.undo?.()).resolves.toBe(false);
+    expect(repository.getMetadata(conversation.id)).toMatchObject({ isArchived: true, isPinned: false });
+  });
+
   it('archives only current eligible conversations and clears their pin state', async () => {
     const eligible = createConversation('eligible');
     const pinned = createConversation('pinned');
