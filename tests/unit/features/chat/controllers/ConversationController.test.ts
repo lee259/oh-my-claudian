@@ -2594,7 +2594,7 @@ describe('ConversationController - Rewind', () => {
     truncateSpy.mockRestore();
   });
 
-  it('should restore the rewound message through the composer owner', async () => {
+  it('restores the rewound text, images and attached note references without reattaching its focused note', async () => {
     const restoreMessageToComposer = jest.fn();
     deps = createMockDeps({
       getExecutionCoordinator: () => mockCoordinator,
@@ -2610,6 +2610,11 @@ describe('ConversationController - Rewind', () => {
         displayContent: 'restore this prompt',
         id: 'm2',
         images: images as any,
+        executionInput: {
+          schemaVersion: 1,
+          canonicalText: 'restore this prompt',
+          context: { currentNote: { path: 'Old focus.md' }, contextFiles: ['Old focus.md', 'Notes/Reference.md'] },
+        },
         role: 'user',
         timestamp: 2,
         userMessageId: 'user-uuid',
@@ -2622,6 +2627,7 @@ describe('ConversationController - Rewind', () => {
     expect(restoreMessageToComposer).toHaveBeenCalledWith({
       content: 'restore this prompt',
       images,
+      contextFiles: ['Notes/Reference.md'],
     });
   });
 

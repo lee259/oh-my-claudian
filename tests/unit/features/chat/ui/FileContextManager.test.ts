@@ -145,6 +145,38 @@ describe('FileContextManager', () => {
     manager.destroy();
   });
 
+  it('merges existing vault attachments from a rewound message without selecting missing or excluded files', () => {
+    const app = createMockApp({
+      files: ['Active.md', 'Notes/Reference.md', 'Private.md', 'Pending.md'],
+      fileCacheByPath: new Map([
+        ['Active.md', {}],
+        ['Notes/Reference.md', {}],
+        ['Private.md', { tags: [{ tag: '#excluded' }] }],
+      ]),
+      folders: ['Notes'],
+    });
+    const onUserChipsChanged = jest.fn();
+    const callbacks = { ...createMockCallbacks({ excludedTags: ['excluded'] }), onUserChipsChanged };
+    const manager = new FileContextManager(app, containerEl, inputEl, callbacks);
+    manager.setCurrentNote('Active.md');
+    manager.addExternalFiles(['/outside/already-attached.md']);
+    onUserChipsChanged.mockClear();
+
+    manager.restoreAttachedVaultFiles([
+      'Notes/Reference.md', 'Notes/Reference.md', 'Notes', 'Missing.md',
+      'Private.md', 'Pending.md', '/outside/old.md', '../old.md', 'C:/old.md',
+    ]);
+
+    expect([...manager.getAttachedFiles()]).toEqual([
+      'Active.md', '/outside/already-attached.md', 'Notes/Reference.md',
+    ]);
+    expect(manager.getManualFiles()).toEqual(['Notes/Reference.md']);
+    expect(manager.getCurrentNotePath()).toBe('Active.md');
+    expect(onUserChipsChanged).toHaveBeenCalledTimes(1);
+    expect(containerEl.querySelector('[data-context-id="Notes/Reference.md"]')).not.toBeNull();
+    manager.destroy();
+  });
+
   it('does not restore an automatic note into a retained session when disabled', () => {
     const app = createMockApp({ files: ['old.md'] });
     const callbacks = { ...createMockCallbacks(), getAutoAttachFocusedNote: () => false };
