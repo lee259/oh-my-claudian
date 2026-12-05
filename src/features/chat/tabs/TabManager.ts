@@ -345,7 +345,6 @@ export class TabManager implements TabManagerInterface {
         tab.ui.externalContextSelector?.setExternalContexts([...context.externalContextPaths]);
         tab.ui.mcpServerSelector?.setEnabledServers([...context.enabledMcpServers]);
         tab.ui.imageContextManager?.setImages([...runtime.retainedImages]);
-        tab.ui.quotedMessages = runtime.retainedQuotes.map(quote => ({ ...quote }));
         tab.ui.statusPanel?.updateTodos(runtime.state.currentTodos);
         runtime.controllers.inputController?.attachInteractionPresentation();
       }

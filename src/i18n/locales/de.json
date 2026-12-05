@@ -421,6 +421,8 @@
       "label": "Vorgeschlagener nächster Schritt: {suggestion}"
     },
     "quote": {
+      "jumpToSource": "Zur Quellnachricht",
+      "sourceUnavailable": "Die Quellnachricht ist nicht mehr verfügbar",
       "buttonLabel": "Zitieren"
     },
     "pi": {

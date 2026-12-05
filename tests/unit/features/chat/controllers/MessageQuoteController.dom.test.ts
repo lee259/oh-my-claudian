@@ -87,6 +87,7 @@ describe('MessageQuoteController', () => {
   });
 
   it('shows a non-focus-stealing quote button for text selected in message content', () => {
+    contentEl.parentElement!.dataset.messageId = 'source-reply';
     select('selected text');
 
     const button = hostEl.querySelector<HTMLButtonElement>('.claudian-message-quote-btn');
@@ -97,7 +98,7 @@ describe('MessageQuoteController', () => {
 
     button?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
     button?.click();
-    expect(onQuote).toHaveBeenCalledWith('selected text');
+    expect(onQuote).toHaveBeenCalledWith('selected text', 'source-reply');
   });
 
   it('does not offer quoting for a selection outside message content', () => {
