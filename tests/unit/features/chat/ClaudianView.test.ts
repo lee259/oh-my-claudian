@@ -1342,7 +1342,7 @@ describe('ClaudianView tab controls', () => {
 
     await view.openHistoryConversation('history-target');
 
-    expect(openConversation).toHaveBeenCalledWith('history-target', { preferNewTab: true });
+    expect(openConversation).toHaveBeenCalledWith('history-target', { preferNewTab: true, revealPendingResult: true });
     expect(historyDropdown.hasClass('visible')).toBe(false);
     expect(view.cancelHistoryRendering).toHaveBeenCalledTimes(1);
   });

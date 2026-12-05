@@ -110,7 +110,7 @@ export interface TabCreateOptions {
   onRewindingChanged?: (isRewinding: boolean) => void;
   onTitleChanged?: (title: string) => void;
   onAttentionChanged?: (attention: TabAttention) => void;
-  captureReviewableSettlement?: (outcome?: TabReviewOutcome) => () => void;
+  captureReviewableSettlement?: (outcome?: TabReviewOutcome, target?: NonNullable<TabAttention>['target']) => () => void;
   onConversationIdChanged?: (conversationId: string | null) => void;
 }
 
@@ -255,7 +255,7 @@ export interface TabData {
   providerCatalogResolver: ProviderCatalogResolver | null;
 
   /** Captures whether completed runtime work will need review after finalization. */
-  captureReviewableSettlement: ((outcome?: TabReviewOutcome) => () => void) | null;
+  captureReviewableSettlement: NonNullable<TabCreateOptions['captureReviewableSettlement']> | null;
 
   /** Per-tab chat state. */
   state: ChatState;

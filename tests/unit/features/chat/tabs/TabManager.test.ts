@@ -373,6 +373,57 @@ describe('TabManager provider execution orchestration', () => {
     expect(target!.state.acknowledgeReview).toHaveBeenCalledTimes(1);
   });
 
+  it('jumps to the recorded result on history navigation before acknowledging review', async () => {
+    const { manager } = createManager();
+    const first = await manager.createTab();
+    const tab = await manager.createTab(null, undefined, { activate: false });
+    tab!.conversationId = 'result-conversation';
+    Object.assign(tab!.state, {
+      attention: { kind: 'review', since: 100, target: { messageId: 'old-reply', nativeMessageId: 'native-reply' } },
+    });
+    tab!.state.messages = [{ id: 'rehydrated-reply', role: 'assistant', content: 'The result', timestamp: 1, assistantMessageId: 'native-reply' }];
+    const messages = tab!.dom.messagesEl;
+    const reply = createMockEl() as HTMLElement;
+    reply.getBoundingClientRect = jest.fn().mockReturnValue({ top: 300 });
+    const scrollTo = jest.fn();
+    Object.assign(messages, { scrollTo, getBoundingClientRect: () => ({ top: 100 }), scrollTop: 25 });
+    const revealMessage = jest.fn(() => {
+      expect(tab!.state.acknowledgeReview).not.toHaveBeenCalled();
+      messages.appendChild(reply);
+      return reply;
+    });
+    Object.assign(tab!, { renderer: { revealMessage } });
+
+    await manager.switchToTab(tab!.id);
+    expect(revealMessage).not.toHaveBeenCalled();
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(tab!.state.acknowledgeReview).not.toHaveBeenCalled();
+    await manager.switchToTab(first!.id);
+
+    await manager.openConversation('result-conversation', { revealPendingResult: true });
+
+    expect(revealMessage).toHaveBeenCalledWith('rehydrated-reply');
+    expect(scrollTo).toHaveBeenCalledWith({ top: 215, behavior: 'instant' });
+    expect(tab!.state.acknowledgeReview).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the review marker when its message cannot be revealed', async () => {
+    const { manager } = createManager();
+    const tab = await manager.createTab();
+    tab!.conversationId = 'result-conversation';
+    Object.assign(tab!.state, {
+      attention: { kind: 'review', since: 100, target: { messageId: 'missing-reply' } },
+    });
+    const revealMessage = jest.fn().mockReturnValue(null);
+    Object.assign(tab!, { renderer: { revealMessage } });
+    jest.mocked(tab!.state.acknowledgeReview).mockClear();
+
+    await manager.openConversation('result-conversation', { revealPendingResult: true });
+
+    expect(revealMessage).toHaveBeenCalledWith('missing-reply');
+    expect(tab!.state.acknowledgeReview).not.toHaveBeenCalled();
+  });
+
   it('waits for prior tab switching to settle', async () => {
     const { manager } = createManager();
     const initial = await manager.createTab();

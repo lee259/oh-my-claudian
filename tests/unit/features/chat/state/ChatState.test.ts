@@ -485,6 +485,21 @@ describe('ChatState', () => {
       expect(onAttentionChanged).toHaveBeenCalledTimes(2);
     });
 
+    it('retains the latest result through an approval without resetting review time', () => {
+      jest.spyOn(Date, 'now').mockReturnValue(100);
+      const chatState = new ChatState();
+      chatState.markReviewRequired('error', { messageId: 'first' });
+      chatState.beginActionRequired('approval');
+
+      chatState.markReviewRequired('completed', { messageId: 'second', nativeMessageId: 'native-second' });
+      chatState.endActionRequired('approval');
+
+      expect(chatState.attention).toEqual({
+        kind: 'review', since: 100, outcome: 'completed',
+        target: { messageId: 'second', nativeMessageId: 'native-second' },
+      });
+    });
+
     it('does not reset review time or emit redundant callbacks', () => {
       jest.spyOn(Date, 'now')
         .mockReturnValueOnce(100)

@@ -101,7 +101,7 @@ export function createTabRuntime(
         session.presentation.hooks.getProviderCatalog = value ?? undefined;
       }
     },
-    get captureReviewableSettlement() { return session.presentation?.captureReviewableSettlement ?? (outcome => session.captureReviewableSettlement(outcome)); },
+    get captureReviewableSettlement() { return session.presentation?.captureReviewableSettlement ?? ((outcome, target) => session.captureReviewableSettlement(outcome, target)); },
     state,
     controllers: {
       get selectionController() { return session.presentation?.controllers.selectionController ?? null; },

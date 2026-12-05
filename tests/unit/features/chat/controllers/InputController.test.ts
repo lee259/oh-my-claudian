@@ -2542,7 +2542,10 @@ describe('InputController coordinator execution', () => {
     await fixture.controller.sendMessage({ content: 'finish this' });
 
     expect(onReviewableSettlement).toHaveBeenCalledTimes(1);
-    expect(captureReviewableSettlement).toHaveBeenCalledWith('error');
+    expect(captureReviewableSettlement).toHaveBeenCalledWith('error', {
+      messageId: fixture.state.messages[1].id,
+      nativeMessageId: undefined,
+    });
   });
 
   it.each(['cancelled', 'invalidated', 'missing-session'] as const)(
