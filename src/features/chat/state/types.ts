@@ -29,6 +29,12 @@ export interface ChatTurnRequest {
   enabledMcpServers?: Set<string>;
 }
 
+export interface QuotedMessage {
+  id: string;
+  text: string;
+  source?: { conversationId: string | null; messageId: string };
+}
+
 /** Queued message waiting to be sent after current streaming completes. */
 export interface QueuedMessage {
   /** Runtime-only identity of the async question this message answers. */

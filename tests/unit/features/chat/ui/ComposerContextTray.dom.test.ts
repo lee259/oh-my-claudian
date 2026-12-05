@@ -21,3 +21,26 @@ it('keeps an existing focused chip when another context slot changes', () => {
   tray.destroy();
   host.remove();
 });
+
+it('opens the quoted source from its preview without removing or activating the quote', () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const tray = new ComposerContextTray(host);
+  const onOpenSource = jest.fn();
+  const onDelete = jest.fn();
+  tray.setItems('message-quotes', [{
+    id: 'quote', kind: 'selection', label: 'Selected reply',
+    preview: {
+      heading: 'Quote', content: 'Selected reply', deleteLabel: 'Delete', onDelete,
+      sourceAction: { label: 'Jump to source', onOpen: onOpenSource },
+    },
+  }]);
+  const source = host.querySelector<HTMLButtonElement>('button[aria-label="Jump to source"]');
+  expect(source).not.toBeNull();
+  source?.click();
+  expect(onOpenSource).toHaveBeenCalledTimes(1);
+  expect(onDelete).not.toHaveBeenCalled();
+  expect(host.textContent).toContain('Selected reply');
+  tray.destroy();
+  host.remove();
+});

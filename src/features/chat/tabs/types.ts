@@ -23,7 +23,7 @@ import type { WelcomeHomeOptions } from '../rendering/WelcomeRenderer';
 import type { SubagentManager } from '../services/SubagentManager';
 import type { ConversationRuntime } from '../sessions/ConversationRuntime';
 import type { ChatState } from '../state/ChatState';
-import type { TabAttention, TabReviewOutcome } from '../state/types';
+import type { QuotedMessage, TabAttention, TabReviewOutcome } from '../state/types';
 import type { BangBashModeManager } from '../ui/BangBashModeManager';
 import type { ComposerContextTray } from '../ui/ComposerContextTray';
 import type { FileContextManager } from '../ui/FileContext';
@@ -147,7 +147,7 @@ export interface TabServices {
  */
 export interface TabUIComponents {
   contextTray: ComposerContextTray | null;
-  quotedMessages: Array<{ id: string; text: string }>;
+  quotedMessages: QuotedMessage[];
   scopePreview: ScopePreview | null;
   fileContextManager: FileContextManager | null;
   imageContextManager: ImageContextManager | null;
