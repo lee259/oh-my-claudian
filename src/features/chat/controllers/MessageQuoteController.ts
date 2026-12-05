@@ -10,7 +10,7 @@ const EDGE_PADDING_PX = 8;
 export interface MessageQuoteControllerOptions {
   messagesEl: HTMLElement;
   label: string;
-  onQuote: (text: string) => void;
+  onQuote: (text: string, sourceMessageId?: string) => void;
   saveSelection?: { label: string; onSave: (text: string) => void };
 }
 
@@ -47,7 +47,7 @@ export function appendQuoteToComposer(inputEl: ComposerInputElement, quote: stri
 export class MessageQuoteController {
   readonly #messagesEl: HTMLElement;
   readonly #label: string;
-  readonly #onQuote: (text: string) => void;
+  readonly #onQuote: MessageQuoteControllerOptions['onQuote'];
   readonly #saveSelection: MessageQuoteControllerOptions['saveSelection'];
   #menuEl: HTMLElement | null = null;
   #disposed = false;
@@ -130,15 +130,21 @@ export class MessageQuoteController {
       cls: 'claudian-message-selection-actions',
       attr: { role: 'group', 'aria-label': [this.#label, this.#saveSelection?.label].filter(Boolean).join(' / ') },
     });
-    this.#addAction(menu, this.#label, 'quote', 'claudian-message-quote-btn', this.#onQuote, 'text');
+    this.#addAction(menu, this.#label, 'quote', 'claudian-message-quote-btn', (text, range) => {
+      const sourceMessageId = this.#closestMessageContent(range.startContainer)
+        ?.closest<HTMLElement>(MESSAGE_SELECTOR)?.dataset.messageId;
+      if (sourceMessageId) this.#onQuote(text, sourceMessageId);
+      else this.#onQuote(text);
+    }, 'text');
     if (this.#saveSelection) {
-      this.#addAction(menu, this.#saveSelection.label, 'file-plus-2', 'claudian-message-save-selection-btn', this.#saveSelection.onSave, 'markdown');
+      const { label, onSave } = this.#saveSelection;
+      this.#addAction(menu, label, 'file-plus-2', 'claudian-message-save-selection-btn', text => onSave(text), 'markdown');
     }
     this.#menuEl = menu;
     return menu;
   }
 
-  #addAction(menu: HTMLElement, label: string, icon: string, cls: string, action: (text: string) => void, format: 'text' | 'markdown'): void {
+  #addAction(menu: HTMLElement, label: string, icon: string, cls: string, action: (text: string, range: Range) => void, format: 'text' | 'markdown'): void {
     const button = menu.createEl('button', {
       cls: `claudian-message-selection-action ${cls}`,
       attr: { type: 'button', 'aria-label': label },
@@ -176,7 +182,7 @@ export class MessageQuoteController {
     return true;
   }
 
-  #act(action: (text: string) => void, format: 'text' | 'markdown'): void {
+  #act(action: (text: string, range: Range) => void, format: 'text' | 'markdown'): void {
     const selection = this.#messagesEl.ownerDocument.getSelection();
     const range = this.#getMessageSelectionRange();
     const text = range
@@ -184,7 +190,7 @@ export class MessageQuoteController {
       : '';
     selection?.removeAllRanges();
     this.#hide();
-    if (text) action(text);
+    if (text && range) action(text, range);
   }
 
   #selectionMarkdown(range: Range): string {

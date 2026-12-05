@@ -421,6 +421,8 @@
       "label": "次の提案：{suggestion}"
     },
     "quote": {
+      "jumpToSource": "引用元に移動",
+      "sourceUnavailable": "引用元のメッセージは利用できなくなりました",
       "buttonLabel": "引用"
     },
     "pi": {

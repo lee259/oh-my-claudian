@@ -421,6 +421,8 @@
       "label": "Sugestão para continuar: {suggestion}"
     },
     "quote": {
+      "jumpToSource": "Ir para a mensagem original",
+      "sourceUnavailable": "A mensagem original não está mais disponível",
       "buttonLabel": "Citar"
     },
     "pi": {

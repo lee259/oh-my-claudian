@@ -421,6 +421,8 @@
       "label": "建議繼續：{suggestion}"
     },
     "quote": {
+      "jumpToSource": "跳回原文",
+      "sourceUnavailable": "原始訊息已無法使用",
       "buttonLabel": "引用"
     },
     "pi": {

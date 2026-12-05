@@ -288,6 +288,14 @@ export class NavigationSidebar {
     if (restoreFocus) this.tocBtn.focus?.({ preventScroll: true });
   }
 
+  jumpToMessage(message: HTMLElement): void {
+    this.onScrollIntent?.('away');
+    const top = message.getBoundingClientRect().top - this.messagesEl.getBoundingClientRect().top;
+    this.scrollToPosition(Math.max(this.messagesEl.scrollTop + top - 10, 0));
+    message.setAttribute('tabindex', '-1');
+    message.focus({ preventScroll: true });
+  }
+
   private scrollToElement(el: HTMLElement): void {
     this.scrollToPosition(Math.max(el.offsetTop - 10, 0));
   }
