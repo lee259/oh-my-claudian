@@ -370,6 +370,7 @@ export class ClaudianView extends ItemView {
       await Promise.all([
         this.flushCurrentTabState(),
         ...((this.tabManager?.getAllTabs?.() ?? []).map(tab => tab.session?.flushComposerDraft?.())),
+        ...((this.tabManager?.getAllTabs?.() ?? []).map(tab => tab.session?.flushFollowUps?.())),
       ]);
     } catch {
       // The storage boundary reports persistence failures. Teardown must still complete.

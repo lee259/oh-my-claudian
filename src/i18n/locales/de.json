@@ -427,6 +427,7 @@
       "retryFinished": "Pi-Wiederholung abgeschlossen."
     },
     "followUp": {
+      "persistenceFailed": "Die Warteschlange für Folgemeldungen konnte nicht gespeichert oder wiederhergestellt werden",
       "title": "Folgenachrichten ({count})",
       "paused": "Warteschlange pausiert",
       "resume": "Warteschlange fortsetzen",

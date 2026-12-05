@@ -427,6 +427,7 @@
       "retryFinished": "Pi の再試行が完了しました。"
     },
     "followUp": {
+      "persistenceFailed": "送信待ちキューを保存または復元できません",
       "title": "追加メッセージ（{count}）",
       "paused": "キューは一時停止中",
       "resume": "キューを再開",

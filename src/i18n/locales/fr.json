@@ -427,6 +427,7 @@
       "retryFinished": "Pi a terminé la relance."
     },
     "followUp": {
+      "persistenceFailed": "Impossible d’enregistrer ou de restaurer la file des messages en attente",
       "title": "Messages suivants ({count})",
       "paused": "File en pause",
       "resume": "Reprendre la file",

@@ -427,6 +427,7 @@
       "retryFinished": "Pi 重试已完成。"
     },
     "followUp": {
+      "persistenceFailed": "无法保存或恢复待发消息队列",
       "title": "后续消息（{count}）",
       "paused": "队列已暂停",
       "resume": "继续队列",

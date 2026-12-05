@@ -427,6 +427,7 @@
       "retryFinished": "Pi retry finished."
     },
     "followUp": {
+      "persistenceFailed": "Unable to save or restore the follow-up queue",
       "title": "Follow-ups ({count})",
       "paused": "Queue paused",
       "resume": "Resume queue",

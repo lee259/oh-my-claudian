@@ -427,6 +427,7 @@
       "retryFinished": "Pi 重試已完成。"
     },
     "followUp": {
+      "persistenceFailed": "無法儲存或還原待傳送訊息佇列",
       "title": "後續訊息（{count}）",
       "paused": "佇列已暫停",
       "resume": "繼續佇列",
