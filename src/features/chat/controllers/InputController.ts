@@ -85,6 +85,7 @@ import {
 } from './QueuedTurn';
 import { ResumeDropdownController } from './ResumeDropdownController';
 import type { SelectionController } from './SelectionController';
+import { buildSessionHandoff } from './SessionHandoff';
 import { parseSideChatCommand } from './sideChatCommand';
 import {
   providerOutputEventToStreamChunk,
@@ -178,6 +179,7 @@ export interface InputControllerDeps {
   handleNewConversationCommand?: () => Promise<boolean>;
   /** Lets the active layout start approved plan content in a separate conversation. */
   handleNewSessionPlan?: (planContent: string) => Promise<boolean>;
+  offerSessionHandoff?: (text: string) => boolean;
   onForkAll?: () => Promise<void>;
   openSideChat?: (question: string) => Promise<boolean>;
   /** Toggles the active provider's fast service tier when available. */
@@ -1082,6 +1084,11 @@ export class InputController {
       this.rollbackFailedTurn(messagesBeforeTurn, hadPendingConversationSave);
     }
     if (result.accepted) this.finishAcceptedMissingSession(streamGeneration);
+    if ((resolution === 'reset' || resolution === 'preserved')
+      && this.deps.state.streamGeneration === streamGeneration && this.deps.offerSessionHandoff) {
+      const handoff = buildSessionHandoff(messagesBeforeTurn, turnRequest, displayContent, result.accepted);
+      if (handoff && this.deps.offerSessionHandoff(handoff)) return;
+    }
     const notices: Record<string, string> = {
       deleted: 'The provider session no longer exists. Its Oh My Claudian record was removed; send again to start a new session.',
       preserved: 'The provider session no longer exists. Oh My Claudian preserved its record because the remaining history could not be verified.',

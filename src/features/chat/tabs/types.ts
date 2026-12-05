@@ -64,6 +64,7 @@ export interface TabManagerViewHost extends Component {
 
   /** Starts approved plan content in a layout-owned new conversation when required. */
   handleNewSessionPlan?(planContent: string): Promise<boolean>;
+  offerSessionHandoff?(text: string, draftModel: string | null): void;
 
   /** Provides the presentation-only home surface actions and recent conversations. */
   getWelcomeHomeOptions?(): WelcomeHomeOptions;

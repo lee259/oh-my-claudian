@@ -267,6 +267,21 @@
       "scopePermissions": "{scope}。書き込みは選択したプロバイダーの権限に従います。",
       "addFileMenu": "Oh My Claudian に追加"
     },
+    "handoff": {
+      "unavailable": "プロバイダーのセッションを復元できませんでした",
+      "preview": "引き継ぎをプレビュー",
+      "description": "新しいチャットに引き継ぐ内容を確認してください。送信前に下書きを編集できます。",
+      "openDraft": "新しいチャットの下書きを開く",
+      "openFailed": "引き継ぎの下書きを開けませんでした",
+      "instruction": "以下の抜粋を参考に前のタスクを続けてください。操作を繰り返す前に、現在の状態を確認してください。",
+      "original": "最初のリクエスト",
+      "recent": "最近の会話",
+      "user": "ユーザー",
+      "assistant": "アシスタント",
+      "lastUnsent": "最後のリクエスト（未送信）",
+      "lastUncertain": "最後のリクエスト（送信結果不明）",
+      "notes": "関連ノート"
+    },
     "history": {
       "newTab": "新しいタブ",
       "new": "新規",

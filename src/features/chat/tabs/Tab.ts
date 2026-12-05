@@ -2193,6 +2193,12 @@ function initializeTabRuntimeControllersImpl(
     getAuxiliaryModel: () => getTabSelectedModel(tab, plugin),
     openConversation: id => tab.session.presentation?.hooks?.openConversation?.(id) ?? Promise.resolve(),
     handleNewConversationCommand: () => currentViewHost()?.handleNewConversationCommand?.() ?? Promise.resolve(false),
+    offerSessionHandoff: text => {
+      const view = currentViewHost();
+      if (!view?.offerSessionHandoff) return false;
+      view.offerSessionHandoff(text, getTabSelectedModel(tab, plugin));
+      return true;
+    },
     handleNewSessionPlan: content => {
       if (!currentViewHost()) {
         tab.state.pendingNewSessionPlan = content;
