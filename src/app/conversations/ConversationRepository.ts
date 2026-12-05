@@ -193,6 +193,7 @@ export class ConversationRepository {
   >();
   private readonly historicalModelRecoverySources = new Map<string, Conversation>();
   private readonly selectedModelMutationVersions = new WeakMap<Conversation, number>();
+  private readonly archiveMutations = new WeakMap<Conversation, symbol>();
   private readonly notePathRenames: NotePathRename[] = [];
   private readonly pendingNotePathCorrectionIds = new Set<string>();
   private readonly persistence: ConversationPersistence;
@@ -565,21 +566,55 @@ export class ConversationRepository {
     await this.save(conversation);
   }
 
-  async setArchived(id: string, isArchived: boolean): Promise<boolean> {
+  async setArchived(id: string, isArchived: boolean): Promise<{ undo?: () => Promise<boolean> } | undefined> {
     const conversation = this.getSync(id);
-    if (!conversation) return false;
+    if (!conversation) return;
     if (
       conversation.isArchived === isArchived
       && (!isArchived || conversation.isPinned === false)
-    ) return false;
+    ) return;
 
     const changed = conversation.isArchived !== isArchived;
+    const previousPin = conversation.isPinned;
+    const mutation = await this.persistArchiveState(conversation, isArchived, isArchived ? false : previousPin);
+    if (!mutation || !changed) return;
+    if (!isArchived) return {};
+
+    return {
+      undo: async () => {
+        if (this.getSync(id) !== conversation || this.archiveMutations.get(conversation) !== mutation) return false;
+        return !!await this.persistArchiveState(conversation, false, previousPin);
+      },
+    };
+  }
+
+  private async persistArchiveState(
+    conversation: Conversation,
+    isArchived: boolean,
+    isPinned: boolean | undefined,
+  ): Promise<symbol | undefined> {
+    const previousArchive = conversation.isArchived;
+    const previousPin = conversation.isPinned;
+    const previousMutation = this.archiveMutations.get(conversation);
+    const mutation = Symbol();
+    this.archiveMutations.set(conversation, mutation);
     conversation.isArchived = isArchived;
-    if (isArchived) {
-      conversation.isPinned = false;
+    conversation.isPinned = isPinned;
+    const isCurrent = () => (
+      this.getSync(conversation.id) === conversation && this.archiveMutations.get(conversation) === mutation
+    );
+    try {
+      await this.save(conversation);
+    } catch (error) {
+      if (isCurrent() && conversation.isPinned === isPinned) {
+        conversation.isArchived = previousArchive;
+        conversation.isPinned = previousPin;
+        if (previousMutation) this.archiveMutations.set(conversation, previousMutation);
+        else this.archiveMutations.delete(conversation);
+      }
+      throw error;
     }
-    await this.save(conversation);
-    return changed;
+    return isCurrent() ? mutation : undefined;
   }
 
   /** Archive the still-eligible members of a candidate batch, rechecking before each write. */
@@ -594,10 +629,7 @@ export class ConversationRepository {
       const metadata = this.getMetadata(id);
       if (!metadata || !isEligible(metadata)) continue;
 
-      conversation.isArchived = true;
-      conversation.isPinned = false;
-      await this.save(conversation);
-      archivedIds.push(id);
+      if (await this.persistArchiveState(conversation, true, false)) archivedIds.push(id);
     }
     return archivedIds;
   }

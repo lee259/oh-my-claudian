@@ -1126,7 +1126,26 @@ export class ClaudianView extends ItemView {
         throw new Error('Failed to close the session before archiving');
       }
     }
-    await this.plugin.setConversationArchived(conversationId, true);
+    const undo = await this.plugin.setConversationArchived(conversationId, true);
+    if (undo) this.showArchiveUndo(undo);
+  }
+
+  private showArchiveUndo(undo: () => Promise<boolean>): void {
+    const fragment = createFragment();
+    const button = createEl('button', { text: t('chat.history.undoArchive') });
+    fragment.append(t('chat.history.archiveSuccess'), ' ', button);
+    const notice = new Notice(fragment, 10000);
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      button.disabled = true;
+      void undo().then(
+        () => notice.hide(),
+        () => {
+          button.disabled = false;
+          new Notice(t('chat.errors.undoArchive'));
+        },
+      );
+    });
   }
 
   private getOpenConversationTabs(conversationId: string): Array<{

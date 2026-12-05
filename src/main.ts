@@ -1187,14 +1187,24 @@ export default class ClaudianPlugin extends Plugin {
     this.notifyConversationViewsChanged();
   }
 
-  async setConversationArchived(id: string, isArchived: boolean): Promise<void> {
+  async setConversationArchived(id: string, isArchived: boolean): Promise<(() => Promise<boolean>) | void> {
     if (isArchived && this.conversationRuntimes.hasWork(id)) {
       throw new Error(t('chat.errors.runningArchive'));
     }
     if (isArchived) await this.conversationRuntimes.get(id)?.executionCoordinator?.cool();
-    const changed = await this.conversationRepository.setArchived(id, isArchived);
+    const change = await this.conversationRepository.setArchived(id, isArchived);
     this.notifyConversationViewsChanged();
-    if (changed) await this.nativeSessionArchives.sync([id]);
+    if (change) await this.nativeSessionArchives.sync([id]);
+    const undo = change?.undo;
+    if (!undo) return;
+    return async () => {
+      const restored = await undo();
+      if (restored) {
+        this.notifyConversationViewsChanged();
+        await this.nativeSessionArchives.sync([id]);
+      }
+      return restored;
+    };
   }
 
   async archiveConversationsIf(
