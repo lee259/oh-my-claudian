@@ -29,6 +29,12 @@ export interface ChatTurnRequest {
   enabledMcpServers?: Set<string>;
 }
 
+export interface QuotedMessage {
+  id: string;
+  text: string;
+  source?: { conversationId: string | null; messageId: string };
+}
+
 /** Queued message waiting to be sent after current streaming completes. */
 export interface QueuedMessage {
   /** Runtime-only identity of the async question this message answers. */
@@ -54,12 +60,17 @@ export interface PendingToolCall {
 
 export type TabAttentionKind = 'review' | 'action-required';
 export type TabReviewOutcome = 'completed' | 'error';
+export interface TabReviewTarget {
+  messageId: string;
+  nativeMessageId?: string;
+}
 export type AutoScrollNavigationIntent = 'away' | 'bottom';
 
 export type TabAttention = {
   kind: TabAttentionKind;
   since: number;
   outcome?: TabReviewOutcome;
+  target?: TabReviewTarget;
 } | null;
 
 /** Stored selection state from editor polling. */

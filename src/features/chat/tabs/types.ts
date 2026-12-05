@@ -23,7 +23,7 @@ import type { WelcomeHomeOptions } from '../rendering/WelcomeRenderer';
 import type { SubagentManager } from '../services/SubagentManager';
 import type { ConversationRuntime } from '../sessions/ConversationRuntime';
 import type { ChatState } from '../state/ChatState';
-import type { TabAttention, TabReviewOutcome } from '../state/types';
+import type { QuotedMessage, TabAttention, TabReviewOutcome } from '../state/types';
 import type { BangBashModeManager } from '../ui/BangBashModeManager';
 import type { ComposerContextTray } from '../ui/ComposerContextTray';
 import type { FileContextManager } from '../ui/FileContext';
@@ -110,7 +110,7 @@ export interface TabCreateOptions {
   onRewindingChanged?: (isRewinding: boolean) => void;
   onTitleChanged?: (title: string) => void;
   onAttentionChanged?: (attention: TabAttention) => void;
-  captureReviewableSettlement?: (outcome?: TabReviewOutcome) => () => void;
+  captureReviewableSettlement?: (outcome?: TabReviewOutcome, target?: NonNullable<TabAttention>['target']) => () => void;
   onConversationIdChanged?: (conversationId: string | null) => void;
 }
 
@@ -147,7 +147,7 @@ export interface TabServices {
  */
 export interface TabUIComponents {
   contextTray: ComposerContextTray | null;
-  quotedMessages: Array<{ id: string; text: string }>;
+  quotedMessages: QuotedMessage[];
   scopePreview: ScopePreview | null;
   fileContextManager: FileContextManager | null;
   imageContextManager: ImageContextManager | null;
@@ -255,7 +255,7 @@ export interface TabData {
   providerCatalogResolver: ProviderCatalogResolver | null;
 
   /** Captures whether completed runtime work will need review after finalization. */
-  captureReviewableSettlement: ((outcome?: TabReviewOutcome) => () => void) | null;
+  captureReviewableSettlement: NonNullable<TabCreateOptions['captureReviewableSettlement']> | null;
 
   /** Per-tab chat state. */
   state: ChatState;

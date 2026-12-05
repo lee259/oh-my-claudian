@@ -943,7 +943,10 @@ async function handleTabSessionEvent(
     }
     if (isCurrent()) {
       const reportReviewableSettlement = hasVisibleOutput
-        ? tab.captureReviewableSettlement?.()
+        ? tab.captureReviewableSettlement?.('completed', {
+          messageId: turn.assistantMsg.id,
+          nativeMessageId: turn.assistantMsg.assistantMessageId,
+        })
         : null;
       try {
         await tab.controllers.conversationController?.save(true);
@@ -1021,8 +1024,11 @@ function enqueueTabSessionEvent(
         providerSessionId,
       );
       if (!isCurrent()) return;
+      const owner = subagent && tab.state.messages.find(message => message.toolCalls
+        ?.some(tool => tool.subagent?.id === subagent.id));
       const reportReviewableSettlement = tab.captureReviewableSettlement?.(
         event.status === 'error' ? 'error' : 'completed',
+        owner ? { messageId: owner.id, nativeMessageId: owner.assistantMessageId } : undefined,
       );
       try {
         await tab.controllers.conversationController?.save(true);
@@ -2229,7 +2235,9 @@ function initializeTabRuntimeControllersImpl(
   });
 
   tab.controllers.inputController.attachInteractionPresentation();
-  let quoteSequence = tab.ui.quotedMessages.length;
+  if (tab.session.retainedQuotes?.length) {
+    tab.ui.quotedMessages = tab.session.retainedQuotes.map(quote => ({ ...quote }));
+  }
   const updateQuotedMessageContext = (): void => {
     const quotes = tab.ui.quotedMessages;
     if (quotes.length === 0) {
@@ -2238,6 +2246,7 @@ function initializeTabRuntimeControllersImpl(
     }
     tab.ui.contextTray?.setItems('message-quotes', quotes.map(quote => {
       const preview = quote.text.trim().replace(/\s+/g, ' ');
+      const source = quote.source;
       return {
         id: quote.id,
         kind: 'selection' as const,
@@ -2249,6 +2258,15 @@ function initializeTabRuntimeControllersImpl(
         preview: {
           heading: `${t('chat.quote.buttonLabel')}:`,
           content: quote.text,
+          sourceAction: source && tab.ui.navigationSidebar ? {
+            label: t('chat.quote.jumpToSource'),
+            onOpen: () => {
+              const message = source.conversationId === tab.state.currentConversationId
+                ? tab.renderer?.revealMessage(source.messageId) : null;
+              if (message) tab.ui.navigationSidebar?.jumpToMessage(message);
+              else new Notice(t('chat.quote.sourceUnavailable'));
+            },
+          } : undefined,
           deleteLabel: t('common.delete'),
           onDelete: () => {
             tab.ui.quotedMessages = tab.ui.quotedMessages.filter(item => item.id !== quote.id);
@@ -2269,15 +2287,20 @@ function initializeTabRuntimeControllersImpl(
     messagesEl: dom.messagesEl,
     label: t('chat.quote.buttonLabel'),
     saveSelection: { label: t('chat.saveNote.selectionLabel'), onSave: text => replyNotes.open(text) },
-    onQuote: (text) => {
+    onQuote: (text, sourceMessageId) => {
       commitProvisionalTab(tab);
-      const quoteId = `message-quote-${++quoteSequence}`;
-      tab.ui.quotedMessages.push({ id: quoteId, text });
+      const quoteId = `message-quote-${generateMessageId()}`;
+      const source = sourceMessageId ? { conversationId: tab.state.currentConversationId, messageId: sourceMessageId } : undefined;
+      tab.ui.quotedMessages.push({ id: quoteId, text, source });
       updateQuotedMessageContext();
       updateSendButton(tab);
     },
   });
   dom.eventCleanups.push(() => messageQuoteController.dispose());
+  if (tab.ui.quotedMessages.length) {
+    updateQuotedMessageContext();
+    updateSendButton(tab);
+  }
 
   initializeTabNavigationController(tab, plugin);
 }

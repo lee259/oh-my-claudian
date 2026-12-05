@@ -1177,9 +1177,7 @@ export class ClaudianView extends ItemView {
     options?: { source: 'keyboard' },
   ): Promise<void> {
     const activeTab = this.tabManager?.getActiveTab();
-    const openOptions = activeTab?.state.isStreaming
-      ? { preferNewTab: true }
-      : undefined;
+    const openOptions = { revealPendingResult: true, ...(activeTab?.state.isStreaming ? { preferNewTab: true } : {}) };
     const restoreFocus = options?.source === 'keyboard' || this.historyDropdown?.closest('.claudian-zen');
     const doc = restoreFocus ? this.historyDropdown?.ownerDocument : undefined;
     const previousFocus = doc?.activeElement;

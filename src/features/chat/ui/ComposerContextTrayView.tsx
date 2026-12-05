@@ -45,6 +45,10 @@ export function ComposerContextTrayView({ entries, layout, onToggleMore, onAlign
               <div className="claudian-context-chip-preview-header">
                 <span className="claudian-context-chip-preview-heading">{item.preview.heading}</span>
                 <div className="claudian-context-chip-preview-actions">
+                  {item.preview.sourceAction && <button className="claudian-context-chip-preview-action" type="button"
+                    aria-label={item.preview.sourceAction.label} data-tooltip-position="top" onClick={item.preview.sourceAction.onOpen}>
+                    <ObsidianIcon icon="locate-fixed" />
+                  </button>}
                   <button className="claudian-context-chip-preview-action claudian-context-chip-preview-action--delete"
                     type="button" aria-label={item.preview.deleteLabel} title={item.preview.deleteLabel} onClick={item.preview.onDelete}>
                     <ObsidianIcon icon="trash-2" />

@@ -18,6 +18,7 @@ import type {
   PendingToolCall,
   TabAttention,
   TabReviewOutcome,
+  TabReviewTarget,
   ThinkingBlockState,
   TodoItem,
   WriteEditState,
@@ -67,7 +68,7 @@ export class ChatState {
 
   private _callbacks: ChatStateCallbacks;
   private readonly pendingActionIds = new Set<string>();
-  private pendingReview: { outcome?: TabReviewOutcome; since: number } | null = null;
+  private pendingReview: Pick<NonNullable<TabAttention>, 'outcome' | 'since' | 'target'> | null = null;
   private diffNotesValue: readonly DiffNote[] = [];
   private thinkingIndicatorTimeoutWindow: Window | null = null;
 
@@ -353,6 +354,7 @@ export class ChatState {
     if (this.state.attention?.kind === 'review' && this.pendingReview === null) {
       this.pendingReview = {
         ...(this.state.attention.outcome ? { outcome: this.state.attention.outcome } : {}),
+        ...(this.state.attention.target ? { target: this.state.attention.target } : {}),
         since: this.state.attention.since,
       };
     }
@@ -372,21 +374,19 @@ export class ChatState {
     }
   }
 
-  markReviewRequired(outcome?: TabReviewOutcome): void {
-    if (this.state.attention?.kind === 'review') {
-      if (outcome !== 'error' || this.state.attention.outcome === 'error') return;
-      this.setAttention({ kind: 'review', since: this.state.attention.since, outcome });
-      return;
-    }
+  markReviewRequired(outcome?: TabReviewOutcome, target?: TabReviewTarget): void {
+    const previous = this.state.attention?.kind === 'review' ? this.state.attention : this.pendingReview;
+    if (!target && previous && (previous.target || outcome !== 'error' || previous.outcome === 'error')) return;
+    const review = {
+      since: previous?.since ?? Date.now(),
+      ...(outcome ? { outcome } : {}),
+      ...(target ? { target } : {}),
+    };
     if (this.requiresAction) {
-      if (this.pendingReview === null) {
-        this.pendingReview = { ...(outcome ? { outcome } : {}), since: Date.now() };
-      } else if (outcome === 'error') {
-        this.pendingReview.outcome = outcome;
-      }
+      this.pendingReview = review;
       return;
     }
-    this.setAttention({ kind: 'review', since: Date.now(), ...(outcome ? { outcome } : {}) });
+    this.setAttention({ kind: 'review', ...review });
   }
 
   acknowledgeReview(): void {
@@ -556,7 +556,10 @@ export class ChatState {
       || (current !== null
         && attention !== null
         && current.kind === attention.kind
-        && current.since === attention.since)
+        && current.since === attention.since
+        && current.outcome === attention.outcome
+        && current.target?.messageId === attention.target?.messageId
+        && current.target?.nativeMessageId === attention.target?.nativeMessageId)
     ) {
       return;
     }

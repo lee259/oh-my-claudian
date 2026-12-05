@@ -27,6 +27,7 @@ export interface ComposerContextPreview {
   content: string;
   deleteLabel: string;
   onDelete: () => void;
+  sourceAction?: { label: string; onOpen: () => void };
 }
 
 export interface ComposerContextItem {
@@ -67,6 +68,7 @@ function samePresentation(left: readonly ComposerContextItem[], right: readonly 
       && Boolean(item.onRemove) === Boolean(next.onRemove)
       && item.preview?.heading === next.preview?.heading && item.preview?.content === next.preview?.content
       && item.preview?.deleteLabel === next.preview?.deleteLabel
+      && item.preview?.sourceAction?.label === next.preview?.sourceAction?.label
       && Boolean(item.preview) === Boolean(next.preview);
   });
 }

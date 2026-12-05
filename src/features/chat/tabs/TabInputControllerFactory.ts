@@ -83,7 +83,7 @@ export function createTabInputController(
     openSideChat: options.openSideChat,
     toggleFastMode: options.toggleFastMode,
     restorePrePlanPermissionModeIfNeeded: options.restorePrePlanPermissionModeIfNeeded,
-    captureReviewableSettlement: outcome => tab.session.captureReviewableSettlement(outcome),
+    captureReviewableSettlement: (outcome, target) => tab.session.captureReviewableSettlement(outcome, target),
     onDiagnosticError: options.onDiagnosticError,
     onFollowUpStateChanged: options.onFollowUpStateChanged,
     flushFollowUps: () => tab.session.flushFollowUps(),

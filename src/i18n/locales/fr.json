@@ -421,6 +421,8 @@
       "label": "Suggestion de suivi : {suggestion}"
     },
     "quote": {
+      "jumpToSource": "Aller au message source",
+      "sourceUnavailable": "Le message source n’est plus disponible",
       "buttonLabel": "Citer"
     },
     "pi": {

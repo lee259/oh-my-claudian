@@ -7,7 +7,7 @@ import type { FeatureHost } from '../../FeatureHost';
 import type { ChatExecutionCoordinator } from '../execution/ChatExecutionCoordinator';
 import { SubagentManager } from '../services/SubagentManager';
 import { ChatState } from '../state/ChatState';
-import type { ChatStateCallbacks } from '../state/types';
+import type { ChatStateCallbacks, QuotedMessage } from '../state/types';
 import type { TabControllers, TabHydrationState, TabLifecycleState, TabServices } from '../tabs/types';
 import { NativeHistoryGuard } from './NativeHistoryGuard';
 import { RuntimeComposer } from './RuntimeComposer';
@@ -36,7 +36,7 @@ export class ConversationRuntime {
   presentation: RuntimePresentation | null = null;
   releaseRegistration: (() => void) | null = null;
   retainedImages: ImageAttachment[] = [];
-  retainedQuotes: Array<{ id: string; text: string }> = [];
+  retainedQuotes: QuotedMessage[] = [];
   retainedFileContext: { files: string[]; manualFiles?: string[]; currentNoteSent: boolean; sessionStarted: boolean } | null = null;
   hydrationWork: Promise<void> | null = null;
   private historyRetryWork: Promise<void> | null = null;
@@ -225,7 +225,7 @@ export class ConversationRuntime {
   }
 
   /** A deferred attention reporter retains only runtime identity and numeric UI revision. */
-  captureReviewableSettlement(outcome?: 'completed' | 'error'): () => void {
+  captureReviewableSettlement(...review: Parameters<ChatState['markReviewRequired']>): () => void {
     const stamp = {
       epoch: this.presentation?.epoch,
       revision: this.presentation?.getActivationRevision?.(),
@@ -235,7 +235,7 @@ export class ConversationRuntime {
       if (!this.presentation || (stamp.wasBackground
         && this.presentation.epoch === stamp.epoch
         && this.presentation.getActivationRevision?.() === stamp.revision)) {
-        this.state.markReviewRequired(outcome);
+        this.state.markReviewRequired(...review);
       }
     };
   }

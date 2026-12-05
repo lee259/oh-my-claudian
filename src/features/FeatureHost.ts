@@ -21,6 +21,7 @@ export interface FeatureTabManagerHost {
   getAllTabs(): TabData[];
   getTab(tabId: TabId): TabData | null;
   switchToTab(tabId: TabId): Promise<void>;
+  revealPendingResult?(conversationId: string): Promise<void>;
   closeTab(tabId: TabId, force?: boolean): Promise<boolean>;
   primeProviderExecution(providerIds?: ProviderId | ProviderId[]): void;
   invalidateProviderResources(providerIds: ProviderId | ProviderId[], generation: number): void;
