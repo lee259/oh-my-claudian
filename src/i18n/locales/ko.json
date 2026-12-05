@@ -412,6 +412,7 @@
       "retryFinished": "Pi 재시도가 완료되었습니다."
     },
     "followUp": {
+      "persistenceFailed": "대기 중인 메시지 대기열을 저장하거나 복원할 수 없습니다",
       "title": "후속 메시지 ({count})",
       "paused": "대기열 일시 중지됨",
       "resume": "대기열 재개",

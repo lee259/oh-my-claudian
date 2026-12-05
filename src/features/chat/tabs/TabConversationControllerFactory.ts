@@ -84,6 +84,7 @@ export function createTabConversationController(
       getExternalContextSelector: () => tab.ui.externalContextSelector,
       getScopePreview: () => tab.ui.scopePreview,
       clearQueuedMessage: () => tab.controllers.inputController?.clearQueuedMessage(),
+      hasFollowUpPersistence: () => tab.session.hasFollowUpPersistence,
       getTitleGenerationService: () => services.titleGenerationService,
       getStatusPanel: () => tab.ui.statusPanel,
       getExecutionCoordinator: () => tab.executionCoordinator,

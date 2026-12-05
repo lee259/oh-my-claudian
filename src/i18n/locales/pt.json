@@ -412,6 +412,7 @@
       "retryFinished": "O Pi concluiu a nova tentativa."
     },
     "followUp": {
+      "persistenceFailed": "Não foi possível salvar ou restaurar a fila de mensagens pendentes",
       "title": "Mensagens seguintes ({count})",
       "paused": "Fila pausada",
       "resume": "Retomar fila",

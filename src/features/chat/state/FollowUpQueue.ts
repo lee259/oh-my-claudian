@@ -31,6 +31,15 @@ export class FollowUpQueue {
 
   pause(): void { this.isPaused = true; this.notify(); }
   resume(): void { this.isPaused = false; this.notify(); }
+
+  restore(items: readonly FollowUpItem[]): void {
+    this.entries = items.map(item => ({ ...item, message: cloneQueuedMessage(item.message) }));
+    this.priorityEntryIds.clear();
+    this.composerMessage = null;
+    this.isPaused = items.length > 0;
+    this.notify();
+  }
+
   clear(): void {
     this.entries = [];
     this.priorityEntryIds.clear();
@@ -41,7 +50,7 @@ export class FollowUpQueue {
 
   enqueue(id: string, message: QueuedMessage): FollowUpItem {
     const item: FollowUpItem = { id, message: cloneQueuedMessage(message), status: 'queued' };
-    this.entries.push(item);
+    this.entries = [...this.entries, item];
     this.notify();
     return item;
   }
@@ -51,8 +60,8 @@ export class FollowUpQueue {
     this.priorityEntryIds.add(id);
     const firstOrdinaryQueuedIndex = this.entries.findIndex(entry =>
       entry.status === 'queued' && !this.priorityEntryIds.has(entry.id));
-    if (firstOrdinaryQueuedIndex < 0) this.entries.push(item);
-    else this.entries.splice(firstOrdinaryQueuedIndex, 0, item);
+    const index = firstOrdinaryQueuedIndex < 0 ? this.entries.length : firstOrdinaryQueuedIndex;
+    this.entries = [...this.entries.slice(0, index), item, ...this.entries.slice(index)];
     this.notify();
     return item;
   }

@@ -582,6 +582,21 @@ describe('InputController coordinator execution', () => {
     } finally { jest.useRealTimers(); }
   });
 
+  it('keeps a queued turn paused when its handoff cannot be recorded', async () => {
+    jest.useFakeTimers();
+    try {
+      const flushFollowUps = jest.fn().mockRejectedValue(new Error('disk unavailable'));
+      const fixture = createFixture({ flushFollowUps });
+      fixture.state.followUps.enqueue('waiting', { content: 'Update the note', editorContext: null, canvasContext: null });
+      fixture.controller.resumeQueuedMessages();
+      await jest.runOnlyPendingTimersAsync();
+      expect(flushFollowUps).toHaveBeenCalled();
+      expect(fixture.coordinator.execute).not.toHaveBeenCalled();
+      expect(fixture.state.followUps.paused).toBe(true);
+      expect(fixture.state.followUps.next?.id).toBe('waiting');
+    } finally { jest.useRealTimers(); }
+  });
+
   it('fences a scheduled queue submission when the runtime stops before its timer runs', async () => {
     jest.useFakeTimers();
     try {

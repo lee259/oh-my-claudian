@@ -1,5 +1,7 @@
+import { ComposerDraftStorage } from '@/core/bootstrap/ComposerDraftStorage';
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import type { Conversation } from '@/core/types';
+import { createQueuedMessage } from '@/features/chat/controllers/QueuedTurn';
 import { ConversationRuntime } from '@/features/chat/sessions/ConversationRuntime';
 import { rewriteVaultPathAfterRename } from '@/utils/path';
 
@@ -14,6 +16,56 @@ function createState() {
 }
 
 describe('ConversationRuntime', () => {
+  it('reopens follow-ups paused with their original order and context, without replaying an interrupted handoff', async () => {
+    const files = new Map<string, string>();
+    const adapter = {
+      verifyManagedPath: async (path: string) => files.has(path),
+      ensureManagedFolder: async () => undefined,
+      readManagedFile: async (path: string) => files.get(path)!,
+      writeManagedFile: async (path: string, data: string) => { files.set(path, data); },
+      removeManagedFile: async (path: string) => { files.delete(path); },
+    };
+    const image = { id: 'img', name: 'diagram.png', mediaType: 'image/png', data: 'YWJj', size: 3, source: 'file' } as const;
+    const binding = { ...createState(), conversationId: 'c1' };
+    const original = new ConversationRuntime({ ...binding });
+    await original.initializeFollowUps(new ComposerDraftStorage(adapter as never), jest.fn());
+    const queue = original.state.followUps;
+    queue.enqueue('in-flight', createQueuedMessage('Check indexing', { text: 'Check indexing' }));
+    expect(queue.takeNext()?.id).toBe('in-flight');
+    queue.enqueue('first', createQueuedMessage('Expand @note.md', {
+      text: 'Expand @Folder/note.md', contextFiles: ['Folder/note.md'], images: [image],
+      enabledMcpServers: new Set(['notes']),
+    }));
+    queue.enqueue('second', createQueuedMessage('Review the result', { text: 'Review the result' }));
+    queue.enqueue('accepted', createQueuedMessage('Already delivered', { text: 'Already delivered' }));
+    queue.setStatus('accepted', 'accepted');
+    await original.flushFollowUps();
+    await original.disposeFollowUps();
+
+    const reopened = new ConversationRuntime({ ...binding });
+    await reopened.initializeFollowUps(new ComposerDraftStorage(adapter as never), jest.fn());
+    const restored = reopened.state.followUps;
+    expect(restored.items.map(item => [item.id, item.status])).toEqual([
+      ['in-flight', 'uncertain'], ['first', 'queued'], ['second', 'queued'],
+    ]);
+    expect(restored.takeNext()).toBeNull();
+    restored.resume();
+    expect(restored.takeNext()).toMatchObject({
+      id: 'first',
+      message: {
+        content: 'Expand @note.md',
+        turnRequest: {
+          text: 'Expand @Folder/note.md', images: [image],
+          contextFiles: ['Folder/note.md'], enabledMcpServers: new Set(['notes']),
+        },
+      },
+    });
+    restored.remove('first');
+    expect(restored.takeNext()?.id).toBe('second');
+    restored.remove('second');
+    expect(restored.takeNext()).toBeNull();
+    await reopened.disposeFollowUps();
+  });
 
   it('continues saving new drafts after an initial read fails', async () => {
     const runtime = new ConversationRuntime(createState());
