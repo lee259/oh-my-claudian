@@ -214,9 +214,11 @@ export class TabManager implements TabManagerInterface {
     }
     if (this.destroyed) return null;
     if (runtime && this.plugin.storage?.composerDrafts) {
-      await runtime.initializeComposerDraft(this.plugin.storage.composerDrafts, () => {
-        new Notice(t('chat.errors.draftPersistence'));
-      });
+      const storage = this.plugin.storage.composerDrafts;
+      await Promise.all([
+        runtime.initializeComposerDraft(storage, () => { new Notice(t('chat.errors.draftPersistence')); }),
+        runtime.initializeFollowUps(storage, () => { new Notice(t('chat.followUp.persistenceFailed')); }),
+      ]);
       if (this.destroyed) return null;
     }
     if (runtime?.conversationId && !conversation) conversation = this.plugin.getCachedConversation(runtime.conversationId) ?? undefined;

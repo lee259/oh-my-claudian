@@ -103,6 +103,7 @@ export interface ConversationControllerDeps {
   getExternalContextSelector: () => ExternalContextSelector | null;
   getScopePreview?: () => ScopePreview | null;
   clearQueuedMessage: () => void;
+  hasFollowUpPersistence?: () => boolean;
   getTitleGenerationService: () => TitleGenerationService | null;
   getStatusPanel: () => StatusPanel | null;
   getExecutionCoordinator: () => ChatExecutionCoordinator | null;
@@ -629,7 +630,7 @@ export class ConversationController {
       const executionBindingChange = this.deps.ensureExecutionForConversation?.(conversation);
 
       if (!options?.preserveComposer) this.deps.getInputEl().value = '';
-      this.deps.clearQueuedMessage();
+      if (!this.deps.hasFollowUpPersistence?.()) this.deps.clearQueuedMessage();
 
       this.restoreConversation(conversation);
       this.deps.getHistoryDropdown()?.removeClass('visible');

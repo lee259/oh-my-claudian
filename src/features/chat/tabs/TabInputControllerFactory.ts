@@ -84,6 +84,7 @@ export function createTabInputController(
     captureReviewableSettlement: outcome => tab.session.captureReviewableSettlement(outcome),
     onDiagnosticError: options.onDiagnosticError,
     onFollowUpStateChanged: options.onFollowUpStateChanged,
+    flushFollowUps: () => tab.session.flushFollowUps(),
     preflightExecution: async () => {
       if (tab.session.ensureNativeHistoryCurrent && !await tab.session.ensureNativeHistoryCurrent(plugin, { preflight: true })) {
         return new Error('Conversation history changed or could not be reloaded. Try again after current work finishes.');

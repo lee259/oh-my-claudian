@@ -50,6 +50,7 @@ import type { RuntimeComposer } from '../sessions/RuntimeComposer';
 import type { MessagePresentation } from '../sessions/RuntimeMessagePresentation';
 import type { AsyncQuestionPrompts } from '../state/AsyncQuestionPrompts';
 import type { ChatState } from '../state/ChatState';
+import type { FollowUpItem } from '../state/FollowUpQueue';
 import type { QueuedMessage } from '../state/types';
 import type { ChatTurnRequest } from '../state/types';
 import { dispatchComposerInputEvent } from '../ui/ComposerInputEvents';
@@ -189,6 +190,7 @@ export interface InputControllerDeps {
   /** Performs a lightweight provider check before starting a new turn. */
   preflightExecution?: () => Promise<Error | null>;
   onFollowUpStateChanged?: () => void;
+  flushFollowUps?: () => Promise<void>;
   turnOwner?: ActiveTurnOwner;
 }
 
@@ -644,6 +646,7 @@ export class InputController {
       const itemId = this.queueStreamingMessage(content, imageOverride, hasImages, shouldUseInput, options, followsStop);
       if (shouldUseInput && quotedMessageTexts.length > 0) this.deps.clearQuotedMessages?.();
       if (shouldUseInput && diffNoteTexts.length > 0) this.deps.clearDiffNotes?.();
+      if (this.deps.flushFollowUps && !await this.flushQueuedInput()) return;
       if (options?.deliveryMode === 'steer') await this.steerQueuedMessage(itemId);
       if (!state.isStreaming && !this.turnCoordinator.current) this.processQueuedMessage();
       return;
@@ -1319,37 +1322,62 @@ export class InputController {
     const stopGeneration = this.stopGeneration;
     this.updateQueueIndicator();
     window.setTimeout(() => {
-      if (this.stopGeneration !== stopGeneration || state.isStreaming || this.turnCoordinator.current
-        || state.currentConversationId !== conversationId
-        || (state.followUps.paused && !state.followUps.isPriority(item.id))
-        || state.followUps.items.find(entry => entry.id === item.id)?.status !== 'sending') {
-        state.followUps.setStatus(item.id, 'queued');
-        this.updateQueueIndicator();
-        return;
-      }
-      void this.sendMessage({
-        answeringQuestionId: item.message.answeringQuestionId,
-        content: item.message.content,
-        queuedInputId: item.id,
-        images: item.message.images,
-        turnRequestOverride: toQueuedChatTurn(item.message).request,
-        onDelivery: accepted => {
-          if (accepted) state.followUps.remove(item.id);
-          else {
-            const uncertain = state.followUps.items.find(entry => entry.id === item.id)?.status === 'uncertain';
-            if (!uncertain) {
-              // The question widget retains a rejected answer for retry.
-              if (item.message.answeringQuestionId) state.followUps.remove(item.id);
-              else state.followUps.setStatus(item.id, 'queued');
-            }
-            state.followUps.pause();
-          }
-          item.message.onDelivery?.(accepted);
-          this.updateQueueIndicator();
-        },
-      }).catch(() => this.reportDeferredReviewableSettlement());
+      void this.deliverQueuedMessage(item, conversationId, stopGeneration)
+        .catch(() => this.reportDeferredReviewableSettlement());
     }, 0);
     return true;
+  }
+
+  private async deliverQueuedMessage(
+    item: FollowUpItem, conversationId: string | null, stopGeneration: number,
+  ): Promise<void> {
+    const { state } = this.deps;
+    const isCurrent = () => state.currentConversationId === conversationId
+      && state.followUps.items.some(entry => entry.id === item.id && entry.status === 'sending');
+    const canDeliver = () => isCurrent() && this.stopGeneration === stopGeneration
+      && !state.isStreaming && !this.turnCoordinator.current
+      && (!state.followUps.paused || state.followUps.isPriority(item.id));
+    if (!canDeliver() || (this.deps.flushFollowUps && !await this.flushQueuedInput()) || !canDeliver()) {
+      if (isCurrent()) state.followUps.setStatus(item.id, 'queued');
+      this.updateQueueIndicator();
+      this.reportDeferredReviewableSettlement();
+      return;
+    }
+    await this.sendMessage({
+      answeringQuestionId: item.message.answeringQuestionId,
+      content: item.message.content,
+      queuedInputId: item.id,
+      images: item.message.images,
+      turnRequestOverride: toQueuedChatTurn(item.message).request,
+      onDelivery: accepted => {
+        if (accepted) state.followUps.remove(item.id);
+        else {
+          const uncertain = state.followUps.items.find(entry => entry.id === item.id)?.status === 'uncertain';
+          if (!uncertain) {
+            // The question widget retains a rejected answer for retry.
+            if (item.message.answeringQuestionId) state.followUps.remove(item.id);
+            else state.followUps.setStatus(item.id, 'queued');
+          }
+          state.followUps.pause();
+        }
+        item.message.onDelivery?.(accepted);
+        this.updateQueueIndicator();
+      },
+    });
+  }
+
+  private async flushQueuedInput(): Promise<boolean> {
+    const conversationId = this.deps.state.currentConversationId;
+    try {
+      await this.deps.flushFollowUps?.();
+      return true;
+    } catch {
+      if (this.deps.state.currentConversationId === conversationId) {
+        this.deps.state.followUps.pause();
+        this.updateQueueIndicator();
+      }
+      return false;
+    }
   }
 
   resumeQueuedMessages(): void {
@@ -1467,7 +1495,19 @@ export class InputController {
     if (!conversationId) return;
 
     const queuedMessage = cloneQueuedMessage(item.message);
+    const stopGeneration = this.stopGeneration;
     state.followUps.setStatus(item.id, 'sending');
+    if (this.deps.flushFollowUps) {
+      const saved = await this.flushQueuedInput();
+      const stillSending = state.currentConversationId === conversationId
+        && state.followUps.items.some(entry => entry.id === item.id && entry.status === 'sending');
+      if (!saved || !stillSending || this.stopGeneration !== stopGeneration
+        || this.getExecutionCoordinator() !== coordinator || !this.canSteerFollowUp()) {
+        if (stillSending) state.followUps.setStatus(item.id, 'queued');
+        this.updateQueueIndicator();
+        return;
+      }
+    }
     const { displayContent, request } = toQueuedChatTurn(queuedMessage);
     const submission = this.turnSubmissionBuilder.buildExecutionSubmission(displayContent, request);
     const pending: PendingSteerState = {

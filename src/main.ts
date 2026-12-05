@@ -611,6 +611,7 @@ export default class ClaudianPlugin extends Plugin {
       onConversationDeleted: async (conversationId) => {
         await this.resetDeletedConversationTabs(conversationId);
         await this.storage.composerDrafts.write('conversation', conversationId, '');
+        await this.storage.composerDrafts.writeFollowUps(conversationId, []);
       },
     });
     this.nativeSessionArchives = new NativeSessionArchiveSync({

@@ -412,6 +412,7 @@
       "retryFinished": "Pi terminó el reintento."
     },
     "followUp": {
+      "persistenceFailed": "No se pudo guardar o restaurar la cola de mensajes pendientes",
       "title": "Mensajes siguientes ({count})",
       "paused": "Cola pausada",
       "resume": "Reanudar cola",
