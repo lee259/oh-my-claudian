@@ -1,4 +1,4 @@
-import type { App, PaneType, TAbstractFile } from 'obsidian';
+import type { App, PaneType, TAbstractFile, TFile } from 'obsidian';
 import { Notice } from 'obsidian';
 
 import { t } from '@/i18n/i18n';
@@ -25,6 +25,21 @@ export async function openVaultLink(
 ): Promise<void> {
   try {
     await app.workspace.openLinkText(target, sourcePath, pane);
+  } catch {
+    new Notice(t('chat.composer.fileOpenFailed'));
+  }
+}
+
+/** Opens the file resolved by a vault URL without any name or heading lookup. */
+export async function openIndexedVaultFile(
+  app: App,
+  file: TFile,
+  pane: PaneType | boolean,
+  line?: number,
+): Promise<void> {
+  try {
+    const leaf = app.workspace.getLeaf(pane);
+    await leaf.openFile(file, line === undefined ? undefined : { eState: { line } });
   } catch {
     new Notice(t('chat.composer.fileOpenFailed'));
   }

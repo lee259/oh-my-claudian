@@ -5,13 +5,17 @@
  * them clickable to open the file in Obsidian.
  */
 
-import type { App, Component } from 'obsidian';
+import { realpathSync } from 'node:fs';
+import { isAbsolute, join, relative, sep } from 'node:path';
+import { fileURLToPath, URL } from 'node:url';
+
+import type { App, Component, TFile } from 'obsidian';
 import { Keymap } from 'obsidian';
 
 import { parseFileReference } from './FileReference';
 import { getVaultFileByPath, isExternalTextFilePath, openVaultFile } from './obsidianCompat';
 import { getVaultPath, normalizePathForVault } from './path';
-import { openVaultLink, revealVaultItem } from './vaultNavigation';
+import { openIndexedVaultFile, openVaultLink, revealVaultItem } from './vaultNavigation';
 export { stripFileLineRange } from './FileReference';
 
 /**
@@ -285,9 +289,20 @@ export function registerFileLinkHandler(
   if (container.dataset) container.dataset.claudianFileLinksBound = 'true';
   const handleClick = (event: MouseEvent): void => {
     if (event.type === 'auxclick' && event.button !== 1) return;
-    const target = event.target as HTMLElement;
+    const node = event.target as Element | null;
+    const target = typeof node?.closest === 'function' ? node : node?.parentElement;
+    const anchor = target?.closest('a[href]');
+    const href = anchor?.getAttribute?.('href');
+    if (href && /^file:/iu.test(href)) {
+      const resolved = resolveVaultFileUrl(app, href);
+      if (resolved) {
+        event.preventDefault();
+        void openIndexedVaultFile(app, resolved.file, Keymap.isModEvent(event) || 'tab', resolved.line);
+      }
+      return;
+    }
     // Handle both our links and Obsidian's internal links
-    const link = target.closest('.claudian-file-link, .internal-link') as HTMLAnchorElement;
+    const link = target?.closest<HTMLAnchorElement>('.claudian-file-link, .internal-link');
 
     if (link) {
       event.preventDefault();
@@ -301,6 +316,40 @@ export function registerFileLinkHandler(
   };
   component.registerDomEvent(container, 'click', handleClick);
   component.registerDomEvent(container, 'auxclick', handleClick);
+}
+
+function resolveVaultFileUrl(app: App, href: string): { file: TFile; line?: number } | null {
+  const vaultPath = getVaultPath(app);
+  if (!vaultPath || !/^file:\/\//iu.test(href) || href.includes('\\')) return null;
+  try {
+    const url = new URL(href);
+    if (url.hostname || url.search || url.pathname.endsWith('/')) return null;
+    const filePath = fileURLToPath(url);
+    if (filePath.startsWith('\\\\') || (sep === '/' && filePath.includes('\\'))) return null;
+    const vaultRoot = realpathSync.native(vaultPath);
+    const realPath = realpathSync.native(filePath);
+    const canonicalRelative = relative(vaultRoot, realPath);
+    if (!isNonRootRelativePath(canonicalRelative)) return null;
+
+    // Prefer the indexed spelling of an in-vault link, including a symlink alias.
+    const suppliedRelative = relative(vaultPath, filePath);
+    const vaultRelative = isNonRootRelativePath(suppliedRelative) ? suppliedRelative : canonicalRelative;
+    const indexedPath = vaultRelative.split(sep).join('/');
+    const normalizedPath = indexedPath.normalize('NFC');
+    const file = getVaultFileByPath(app, indexedPath)
+      ?? (normalizedPath === indexedPath ? null : getVaultFileByPath(app, normalizedPath));
+    if (!file) return null;
+    if (file.path !== indexedPath && realpathSync.native(join(vaultRoot, file.path)) !== realPath) return null;
+
+    const start = Number(url.hash.match(/^#L([1-9][0-9]*)(?:-L?[1-9][0-9]*)?$/iu)?.[1]);
+    return { file, line: Number.isSafeInteger(start) ? start - 1 : undefined };
+  } catch {
+    return null;
+  }
+}
+
+function isNonRootRelativePath(value: string): boolean {
+  return !!value && value !== '..' && !value.startsWith(`..${sep}`) && !isAbsolute(value);
 }
 
 function shouldOpenThroughFileCompatibility(linkTarget: string): boolean {
