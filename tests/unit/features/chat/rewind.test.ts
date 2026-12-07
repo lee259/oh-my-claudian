@@ -52,5 +52,14 @@ describe('findRewindContext', () => {
     expect(ctx.prevAssistantUuid).toBe('prev-a');
     expect(ctx.hasResponse).toBe(false);
   });
+
+  it('keeps a prompt without a response ineligible after an automatic reply is interrupted', () => {
+    const messages: ChatMessage[] = [
+      { id: 'prompt', role: 'user', content: 'user', timestamp: 1, userMessageId: 'native-prompt' },
+      { id: 'wake', role: 'assistant', content: '', timestamp: 2, isInterrupt: true, isAutomaticResponse: true },
+    ];
+
+    expect(findRewindContext(messages, 0).hasResponse).toBe(false);
+  });
 });
 

@@ -2524,6 +2524,25 @@ describe('ConversationController - Rewind', () => {
     expect(mockCoordinator.rewind).not.toHaveBeenCalled();
   });
 
+  it.each([
+    { role: 'assistant', content: '' },
+    { role: 'user', content: '[Request interrupted by user]' },
+  ] as const)('restores an interrupted prompt followed by a $role marker without a reply ID', async marker => {
+    deps.state.currentConversationId = 'conv-1';
+    deps.state.messages = [
+      { id: 'previous', role: 'assistant', content: '', timestamp: 1, assistantMessageId: 'previous-reply' },
+      { id: 'prompt', role: 'user', content: 'Please revise the note.', timestamp: 2, userMessageId: 'native-prompt' },
+      { ...marker, id: 'interruption', timestamp: 3, isInterrupt: true },
+    ];
+
+    await controller.rewind('prompt');
+
+    expect(mockCoordinator.previewRewind).toHaveBeenCalledWith('native-prompt', 'previous-reply', 'code-and-conversation');
+    expect(mockCoordinator.rewind).toHaveBeenCalledWith('native-prompt', 'previous-reply', 'code-and-conversation');
+    expect(deps.getInputEl().value).toBe('Please revise the note.');
+    expect(deps.state.messages.map(message => message.id)).toEqual(['previous']);
+  });
+
   it('should show i18n Notice on coordinator rewind exception', async () => {
     deps.state.currentConversationId = 'conv-1';
     deps.state.messages = [
