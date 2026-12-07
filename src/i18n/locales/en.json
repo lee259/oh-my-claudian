@@ -654,6 +654,7 @@
     "agent": "Agent: {agent}",
     "promptLine": "Prompt: {prompt}",
     "tools": {
+      "showMoreLines": "Show {count} more lines",
       "startAgent": "Start agent",
       "closeAgent": "Close agent",
       "listAgents": "List agents",

@@ -654,6 +654,7 @@
     "agent": "Agent：{agent}",
     "promptLine": "提示词：{prompt}",
     "tools": {
+      "showMoreLines": "显示另外 {count} 行",
       "startAgent": "启动 Agent",
       "closeAgent": "关闭 Agent",
       "listAgents": "列出 Agents",
