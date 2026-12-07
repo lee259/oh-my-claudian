@@ -8,7 +8,17 @@ const BROWSER_SELECTION_POLL_INTERVAL = 250;
 
 type BrowserLikeWebview = HTMLElement & {
   executeJavaScript?: (code: string, userGesture?: boolean) => Promise<unknown>;
+  getURL?: () => string;
 };
+
+type BrowserView = {
+  view: ItemView;
+  viewType: string;
+  containerEl: HTMLElement;
+  readsHostDocument: boolean;
+};
+
+type BrowserSelection = { text: string; url?: string };
 
 export class BrowserSelectionController {
   private app: App;
@@ -100,9 +110,9 @@ export class BrowserSelectionController {
         return;
       }
 
-      const selectedText = await this.extractSelectedText(browserView.containerEl);
-      if (selectedText) {
-        const nextContext = this.buildContext(browserView.view, browserView.viewType, browserView.containerEl, selectedText);
+      const selection = await this.extractSelectedText(browserView);
+      if (selection) {
+        const nextContext = this.buildContext(browserView, selection);
         if (!this.isSameSelection(nextContext, this.storedSelection)) {
           this.storedSelection = nextContext;
           this.updateIndicator();
@@ -118,35 +128,28 @@ export class BrowserSelectionController {
     }
   }
 
-  private getActiveBrowserView(): { view: ItemView; viewType: string; containerEl: HTMLElement } | null {
+  private getActiveBrowserView(): BrowserView | null {
     const activeLeaf = this.app.workspace.getMostRecentLeaf?.();
     const activeView = activeLeaf?.view as ItemView | undefined;
-    const containerEl = (activeView as unknown as { containerEl?: HTMLElement }).containerEl;
+    const containerEl = activeView?.containerEl;
     if (!activeView || !containerEl) return null;
 
     const viewType = activeView.getViewType?.() ?? '';
-    if (!this.isBrowserLikeView(viewType, containerEl)) return null;
-
-    return { view: activeView, viewType, containerEl };
-  }
-
-  private isBrowserLikeView(viewType: string, containerEl: HTMLElement): boolean {
     const normalized = viewType.toLowerCase();
-    if (
-      normalized.includes('surfing')
+    const readsHostDocument = normalized.includes('surfing')
       || normalized.includes('browser')
-      || normalized.includes('webview')
-    ) {
-      return true;
-    }
+      || normalized.includes('webview');
+    if (!readsHostDocument && !containerEl.querySelector('iframe, webview')) return null;
 
-    return Boolean(containerEl.querySelector('iframe, webview'));
+    return { view: activeView, viewType, containerEl, readsHostDocument };
   }
 
-  private async extractSelectedText(containerEl: HTMLElement): Promise<string | null> {
-    const ownerDoc = containerEl.ownerDocument;
-    const docSelection = this.extractSelectionFromDocument(ownerDoc, containerEl);
-    if (docSelection) return docSelection;
+  private async extractSelectedText(browserView: BrowserView): Promise<BrowserSelection | null> {
+    const { containerEl, readsHostDocument, view } = browserView;
+    if (readsHostDocument) {
+      const selection = this.extractSelectionFromDocument(containerEl.ownerDocument, containerEl);
+      if (selection) return { text: selection, url: this.extractViewUrl(view, containerEl) };
+    }
 
     const frameSelection = this.extractSelectionFromIframes(containerEl);
     if (frameSelection) return frameSelection;
@@ -181,7 +184,7 @@ export class BrowserSelectionController {
     return null;
   }
 
-  private extractSelectionFromIframes(containerEl: HTMLElement): string | null {
+  private extractSelectionFromIframes(containerEl: HTMLElement): BrowserSelection | null {
     const iframes = Array.from(containerEl.querySelectorAll('iframe'));
     for (const iframe of iframes) {
       try {
@@ -189,7 +192,7 @@ export class BrowserSelectionController {
         if (!frameDoc || !frameDoc.body) continue;
 
         const frameSelection = this.extractSelectionFromDocument(frameDoc, frameDoc.body);
-        if (frameSelection) return frameSelection;
+        if (frameSelection) return { text: frameSelection, url: frameDoc.URL || iframe.src };
       } catch {
         // Ignore inaccessible iframe contexts (cross-origin restrictions).
       }
@@ -197,7 +200,7 @@ export class BrowserSelectionController {
     return null;
   }
 
-  private async extractSelectionFromWebviews(containerEl: HTMLElement): Promise<string | null> {
+  private async extractSelectionFromWebviews(containerEl: HTMLElement): Promise<BrowserSelection | null> {
     const webviews = Array.from(containerEl.querySelectorAll<BrowserLikeWebview>('webview'));
     for (const webview of webviews) {
       if (typeof webview.executeJavaScript !== 'function') continue;
@@ -207,7 +210,10 @@ export class BrowserSelectionController {
           true
         );
         if (typeof result === 'string' && result.trim()) {
-          return result.trim();
+          return {
+            text: result.trim(),
+            url: webview.getURL?.().trim() || webview.getAttribute('src')?.trim() || undefined,
+          };
         }
       } catch {
         // Ignore inaccessible webview contexts.
@@ -216,14 +222,9 @@ export class BrowserSelectionController {
     return null;
   }
 
-  private buildContext(
-    view: ItemView,
-    viewType: string,
-    containerEl: HTMLElement,
-    selectedText: string
-  ): BrowserSelectionContext {
+  private buildContext({ view, viewType }: BrowserView, selection: BrowserSelection): BrowserSelectionContext {
     const title = this.extractViewTitle(view);
-    const url = this.extractViewUrl(view, containerEl);
+    const { text: selectedText, url } = selection;
     const source = url ? `browser:${url}` : `browser:${viewType || 'unknown'}`;
 
     return {
