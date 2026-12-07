@@ -1052,6 +1052,30 @@ describe('TabManager provider execution orchestration', () => {
     }
   });
 
+  it('does not fork an interrupted full-session reply through /side', async () => {
+    const getCapabilities = jest.mocked(ProviderRegistry.getCapabilities);
+    getCapabilities.mockReturnValue({ providerId: 'antigravity', supportsFork: true, forkMode: 'full-session' } as never);
+    try {
+      const { manager, plugin } = createManager();
+      const source = await manager.createTab();
+      source!.state.messages = [{ id: 'reply', role: 'assistant', content: 'partial', timestamp: 1, isInterrupt: true }];
+      Object.assign(source!.session, { permissionSelections: new Map() });
+      const forkRequest = mockInitializeTabControllers.mock.calls[0]?.[3];
+
+      await expect(forkRequest({
+        messages: source!.state.messages,
+        providerId: 'antigravity',
+        resumeAt: 'reply',
+        sourceSessionId: 'native-session',
+        sideQuestion: '',
+      })).resolves.toBe(false);
+
+      expect(plugin.createConversation).not.toHaveBeenCalled();
+    } finally {
+      getCapabilities.mockReturnValue({ providerId: 'claude', supportsProviderCommands: true } as never);
+    }
+  });
+
   it('forks into a new runtime tab without prompting in dual mode', async () => {
     const { manager } = createManager(createPlugin(), {
       shouldForkToNewTab: () => true,

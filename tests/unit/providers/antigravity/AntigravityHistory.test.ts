@@ -62,6 +62,34 @@ describe('Antigravity history and models', () => {
     expect(messages.some(message => (message.contentBlocks ?? []).some(block => block.type === 'task_notification'))).toBe(true);
   });
 
+  it('replays a stopped model reply as interrupted even when later turns follow it', () => {
+    const steps = [
+      { content: 'First question', status: 'DONE', step_index: 0, type: 'USER_INPUT' },
+      { content: 'Partial reply', status: 'CANCELED', step_index: 1, type: 'PLANNER_RESPONSE' },
+      { content: 'Second question', status: 'DONE', step_index: 2, type: 'USER_INPUT' },
+      { status: 'CANCELED', step_index: 3, type: 'PLANNER_RESPONSE' },
+    ];
+
+    expect(parseAntigravityTranscript(steps, 'session-1').filter(message => message.role === 'assistant'))
+      .toEqual([
+        expect.objectContaining({ content: 'Partial reply', isInterrupt: true }),
+        expect.objectContaining({ content: '', isInterrupt: true }),
+      ]);
+  });
+
+  it('replays cancelled siblings as failed tools without marking a denied turn interrupted', () => {
+    const steps = [
+      { content: 'Run both checks', status: 'DONE', step_index: 0, type: 'USER_INPUT' },
+      { status: 'DONE', step_index: 1, type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'run_command' }, { name: 'run_command' }] },
+      { error: 'permission check failed', status: 'ERROR', step_index: 2, type: 'GENERIC' },
+      { content: 'Step was canceled', status: 'CANCELED', step_index: 3, type: 'GENERIC' },
+    ];
+
+    const reply = parseAntigravityTranscript(steps, 'session-1').at(-1);
+    expect(reply?.toolCalls?.map(call => call.status)).toEqual(['error', 'error']);
+    expect(reply?.isInterrupt).toBeUndefined();
+  });
+
   it('has stable defaults when reading settings', () => {
     expect(getAntigravityProviderSettings({}).visibleModels).toBeNull();
   });

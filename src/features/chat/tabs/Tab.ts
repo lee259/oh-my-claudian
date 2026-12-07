@@ -1861,7 +1861,8 @@ function getSideChatCheckpoint(tab: TabData, plugin: FeatureHost): { index: numb
   if (capabilities.forkMode === 'full-session') {
     const index = state.messages.length - 1;
     const latest = state.messages[index];
-    return !active && latest?.role === 'assistant'
+    return !active && !tab.session.activeTurn && !tab.session.hasBackgroundWork
+      && latest?.role === 'assistant' && !latest.isInterrupt
       ? { index, id: latest.assistantMessageId ?? latest.id } : null;
   }
   let end = state.messages.length;
@@ -1929,8 +1930,12 @@ async function handleForkRequest(
   }
 
   const assistantMessage = msgs[assistantIdx];
-  const checkpointId = assistantMessage.assistantMessageId
-    ?? (getTabCapabilities(tab, plugin).forkMode === 'full-session' && assistantIdx === msgs.length - 1 ? assistantMessage.id : undefined);
+  const fullSession = getTabCapabilities(tab, plugin).forkMode === 'full-session';
+  if (fullSession && (assistantIdx !== msgs.length - 1 || assistantMessage.isInterrupt)) {
+    new Notice(t('chat.fork.unavailableNotLatest'));
+    return;
+  }
+  const checkpointId = assistantMessage.assistantMessageId ?? (fullSession ? assistantMessage.id : undefined);
   if (!checkpointId) {
     new Notice(t('chat.fork.unavailableNoUuid'));
     return;
@@ -1981,12 +1986,15 @@ async function handleForkAll(
     return;
   }
 
-  let lastAssistantUuid: string | undefined;
-  for (let i = msgs.length - 1; i >= 0; i--) {
-    if (msgs[i].role === 'assistant' && (msgs[i].assistantMessageId || (getTabCapabilities(tab, plugin).forkMode === 'full-session' && i === msgs.length - 1))) {
-      lastAssistantUuid = msgs[i].assistantMessageId ?? msgs[i].id;
-      break;
-    }
+  const fullSession = getTabCapabilities(tab, plugin).forkMode === 'full-session';
+  const latest = msgs.at(-1)!;
+  if (fullSession && (latest.role !== 'assistant' || latest.isInterrupt)) {
+    new Notice(t('chat.fork.unavailableNotLatest'));
+    return;
+  }
+  let lastAssistantUuid = fullSession ? latest.assistantMessageId ?? latest.id : undefined;
+  for (let i = msgs.length - 1; i >= 0 && !lastAssistantUuid; i--) {
+    if (msgs[i].role === 'assistant') lastAssistantUuid = msgs[i].assistantMessageId;
   }
 
   if (!lastAssistantUuid) {

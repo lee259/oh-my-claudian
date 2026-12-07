@@ -384,9 +384,9 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
     } finally { renderer.dispose(); component.unload(); }
   });
 
-  it('offers full-session fork for a completed live reply without a native message ID', () => {
+  it.each(['hermes', 'antigravity'] as const)('offers %s full-session fork for a completed live reply without a native message ID', providerId => {
     const onFork = jest.fn().mockResolvedValue(undefined);
-    const { renderer, component, messagesEl, assistant, text } = createTurn('hermes', undefined, onFork);
+    const { renderer, component, messagesEl, assistant, text } = createTurn(providerId, undefined, onFork);
     try {
       text('Done');
       renderer.finalizeCompletedWork(assistant);
