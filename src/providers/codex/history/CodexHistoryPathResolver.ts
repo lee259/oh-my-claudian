@@ -6,7 +6,7 @@ import { isPathWithinRoot } from '../../../core/storage/pathContainment';
 import { inferWslDistroFromWindowsPath } from '../runtime/CodexExecutionTargetResolver';
 import { createCodexPathMapper } from '../runtime/CodexPathMapper';
 import { getCodexProviderSettings } from '../settings';
-import { findCodexSessionFileAsync } from './CodexHistoryStore';
+import { codexRewindGeneration, findCodexSessionFileAsync } from './CodexHistoryStore';
 
 export const CODEX_HISTORY_LOOKUP_TIMEOUT_MS = 10_000;
 
@@ -153,10 +153,11 @@ export async function resolveCodexSessionFileHint(
   context?: ProviderHistoryPathContext,
   deadline = Date.now() + CODEX_HISTORY_LOOKUP_TIMEOUT_MS,
 ): Promise<string | null> {
+  const rolloutId = codexRewindGeneration(persistedPath) ?? logicalSessionId;
   if (!context) {
     return persistedPath ?? (
-      logicalSessionId
-        ? findCodexSessionFileAsync(logicalSessionId, undefined, Math.max(0, deadline - Date.now()))
+      rolloutId
+        ? findCodexSessionFileAsync(rolloutId, undefined, Math.max(0, deadline - Date.now()))
         : null
     );
   }
@@ -166,7 +167,7 @@ export async function resolveCodexSessionFileHint(
     return persistedPath;
   }
 
-  if (!logicalSessionId) {
+  if (!rolloutId) {
     return null;
   }
 
@@ -175,7 +176,7 @@ export async function resolveCodexSessionFileHint(
     if (remainingMs === 0) {
       return null;
     }
-    const resolved = await findCodexSessionFileAsync(logicalSessionId, root, remainingMs);
+    const resolved = await findCodexSessionFileAsync(rolloutId, root, remainingMs);
     if (resolved) {
       return resolved;
     }

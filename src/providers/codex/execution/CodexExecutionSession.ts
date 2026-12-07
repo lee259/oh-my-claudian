@@ -4,6 +4,8 @@ import * as os from 'os';
 import * as path from 'path';
 
 import {
+  type ChatRewindMode,
+  type ChatRewindResult,
   type ProviderBackgroundTask,
   type ProviderExecutionErrorCategory,
   type ProviderExecutionEvent,
@@ -21,6 +23,7 @@ import {
   reportHistoryReplay,
   reportResolvedTurnPrompt,
   resolveProviderSystemInstructions,
+  type RewindableExecutionSession,
   type SteerableExecutionSession,
 } from '../../../core/execution';
 import {
@@ -30,6 +33,7 @@ import {
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import type { ChatMessage, ImageAttachment, StreamChunk, SubagentInfo } from '../../../core/types';
 import { createTurnStats, isTokenCount } from '../../../core/types';
+import { t } from '../../../i18n/i18n';
 import { appendBrowserContext } from '../../../utils/browser';
 import { appendCanvasContext } from '../../../utils/canvas';
 import {
@@ -75,6 +79,7 @@ import type {
   ThreadRollbackResult,
   ThreadStartResult,
   ThreadStatusChangedNotification,
+  ThreadTurnsListResult,
   TurnCompletedNotification,
   TurnStartedNotification,
   TurnStartResult,
@@ -282,7 +287,7 @@ class AsyncEventQueue<T> implements AsyncIterable<T>, AsyncIterator<T> {
 }
 
 export class CodexExecutionSession
-  implements ProviderExecutionSession, SteerableExecutionSession {
+  implements ProviderExecutionSession, SteerableExecutionSession, RewindableExecutionSession {
   readonly providerId = 'codex' as const;
   readonly sessionInstanceId = randomUUID();
 
@@ -303,6 +308,7 @@ export class CodexExecutionSession
   private notificationRouter: CodexNotificationRouter | null = null;
   private recentDenials: GuardianReviewCompleted[] = [];
   private activeRun: CodexExecutionRun | null = null;
+  private rewinding = false;
   private pendingTurnNotifications: Array<{ method: string; params: unknown }> = [];
   private processExitHandler: (() => void) | null = null;
   private processDisposalPromise: Promise<void> | null = null;
@@ -380,10 +386,103 @@ export class CodexExecutionSession
     );
   }
 
+  previewRewind(userMessageId: string, _assistantMessageId?: string, mode: ChatRewindMode = 'conversation'): Promise<ChatRewindResult> {
+    return this.runRewind(userMessageId, mode, false);
+  }
+
+  rewind(userMessageId: string, _assistantMessageId?: string, mode: ChatRewindMode = 'conversation'): Promise<ChatRewindResult> {
+    return this.runRewind(userMessageId, mode, true);
+  }
+
+  private async runRewind(userMessageId: string, mode: ChatRewindMode, confirmed: boolean): Promise<ChatRewindResult> {
+    const threadId = this.threadId;
+    if (mode !== 'conversation') return { canRewind: false, error: t('chat.rewind.conversationOnly') };
+    if (!threadId || this.pendingFork || !this.resolveNativePersistence()) {
+      return { canRewind: false, error: t('chat.rewind.targetMissing') };
+    }
+
+    const generation = this.lifecycleGeneration;
+    const isIdle = () => !this.disposed && generation === this.lifecycleGeneration
+      && this.threadId === threadId && this.snapshot.status === 'idle'
+      && !this.activeRun && !this.hasBackgroundWork();
+    const busy = () => ({ canRewind: false as const, error: t('chat.rewind.busy') });
+    if (this.rewinding || !isIdle()) return busy();
+    this.rewinding = true;
+    try {
+      await this.ensureProcess(generation);
+      const transport = this.transport;
+      if (!transport || !isIdle()) return busy();
+
+      const { thread } = await transport.request<ThreadReadResult>('thread/read', { threadId, includeTurns: false });
+      if (thread.id !== threadId) return { canRewind: false, error: t('chat.rewind.targetMissing') };
+      if (thread.historyMode !== 'paginated') return { canRewind: false, error: t('chat.rewind.legacyCodex') };
+      if (!isIdle() || thread.status.type === 'active') return busy();
+
+      // Confirmed rewind requires an owned, loaded thread. Resume by ID so the server follows its latest rollout.
+      if (confirmed && this.loadedThreadId !== threadId) {
+        const resumed = await transport.request<ThreadResumeResult>('thread/resume', {
+          threadId, excludeTurns: true, experimentalRawEvents: true,
+        });
+        if (resumed.thread.id !== threadId) return { canRewind: false, error: t('chat.rewind.targetMissing') };
+        if (!isIdle() || resumed.thread.status.type === 'active') return busy();
+      }
+
+      const checkpoint = await this.findRewindTurn(transport, threadId, userMessageId, isIdle);
+      if (!isIdle()) return busy();
+      if (!checkpoint) return { canRewind: false, error: t('chat.rewind.targetMissing') };
+      if (!confirmed) return { canRewind: true };
+
+      const result = await transport.request<ThreadRevertResult>('thread/revert', {
+        threadId, beforeTurnId: checkpoint.turnId,
+      });
+      const replacement = this.toHostSessionPath(result.thread.path);
+      if (result.thread.id !== threadId || !replacement) {
+        return { canRewind: false, error: t('chat.rewind.targetMissing') };
+      }
+
+      this.sessionFilePath = replacement;
+      this.nativeConversationContextEstablished = checkpoint.hasEarlierTurn;
+      this.recentDenials = [];
+      this.subagents.clear();
+      this.backgroundTasks.reset();
+      const snapshot = this.snapshot;
+      this.updateSnapshot(snapshot.status, snapshot.status === 'invalidated' ? snapshot.invalidation : undefined);
+      return { canRewind: true, sessionStrategy: 'preserve-provider-session' };
+    } finally {
+      this.rewinding = false;
+    }
+  }
+
+  private async findRewindTurn(
+    transport: CodexRpcTransport, threadId: string, userMessageId: string, isIdle: () => boolean,
+  ): Promise<{ turnId: string; hasEarlierTurn: boolean } | null> {
+    let cursor: string | null = null;
+    const visited = new Set<string>();
+    let hasEarlierTurn = false;
+    do {
+      const page: ThreadTurnsListResult = await transport.request('thread/turns/list', {
+        threadId, cursor, limit: 32, sortDirection: 'asc', itemsView: 'full',
+      });
+      for (const turn of page.data) {
+        const prompts = turn.items.filter(item => item.type === 'userMessage');
+        // A live steer has its own item ID but no independent turn boundary.
+        if (prompts[0]?.id === userMessageId || (turn.id === userMessageId && prompts.length === 1)) {
+          return { turnId: turn.id, hasEarlierTurn };
+        }
+        hasEarlierTurn = true;
+      }
+      cursor = page.nextCursor;
+      if (!cursor || visited.has(cursor)) break;
+      visited.add(cursor);
+    } while (isIdle());
+    return null;
+  }
+
   execute(request: ProviderExecutionRequest): ProviderExecutionRun {
     if (this.disposed) {
       throw new Error('Codex execution session has been disposed.');
     }
+    if (this.rewinding) throw new Error('Codex execution session is rewinding.');
     if (this.activeRun) {
       throw new Error('Codex execution session already has an active requested run.');
     }

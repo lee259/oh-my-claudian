@@ -39,6 +39,50 @@ describe('CodexConversationHistoryService', () => {
     fs.rmSync(tempHome, { recursive: true, force: true });
   });
 
+  it('replays the retained byte prefix of an archived Codex rollout without resurrecting discarded turns', async () => {
+    const root = path.join(tempHome, '.codex', 'sessions');
+    const archive = path.join(tempHome, '.codex', 'archived_sessions');
+    fs.mkdirSync(root, { recursive: true });
+    fs.mkdirSync(archive, { recursive: true });
+    const threadId = '11111111-1111-7111-8111-111111111111';
+    const generation = '22222222-2222-7222-8222-222222222222';
+    const old = path.join(archive, `rollout-old-${threadId}.jsonl`);
+    const replacement = path.join(root, `rollout-new-${threadId}_${generation}.jsonl`);
+    const row = (type: string, payload: Record<string, unknown>) => JSON.stringify({ type, payload }) + '\n';
+    const kept = row('session_meta', { id: threadId })
+      + row('turn_context', { turn_id: 'keep', model: 'kept-model' })
+      + row('response_item', { type: 'message', role: 'user', content: [{ type: 'input_text', text: '保留内容' }] });
+    fs.writeFileSync(old, kept + row('turn_context', { turn_id: 'discard', model: 'discarded-model' })
+      + row('response_item', { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Discard me' }] }));
+    fs.writeFileSync(replacement, row('session_meta', {
+      id: threadId, history_base: { thread_id: threadId, end_byte_offset: Buffer.byteLength(kept) },
+    }));
+    const fresh = (): Conversation => ({
+      id: 'rewound', providerId: 'codex', title: 'Rewound', createdAt: 1, lastActivityAt: 1,
+      sessionId: threadId, providerState: { threadId, sessionFilePath: replacement, transcriptRootPath: root },
+      messages: [],
+    });
+    const context = { config: {}, environment: { HOME: tempHome }, environmentText: '' };
+    const service = new CodexConversationHistoryService();
+    const conversation = fresh();
+    await service.hydrateConversationHistory(conversation, null, context);
+    expect(conversation.messages.map(message => message.content)).toEqual(['保留内容']);
+    await expect(service.recoverConversationModelSelection(conversation, null, context)).resolves.toContain('kept-model');
+
+    fs.writeFileSync(replacement, row('session_meta', { id: threadId }));
+    await expect(service.recoverConversationModelSelection(fresh(), null, context)).resolves.toBeNull();
+    const empty = fresh();
+    await service.hydrateConversationHistory(empty, null, context);
+    expect(empty.messages).toEqual([]);
+
+    fs.renameSync(replacement, path.join(archive, path.basename(replacement)));
+    await expect(service.recoverConversationModelSelection(fresh(), null, context)).resolves.toBeNull();
+    const moved = fresh();
+    await service.hydrateConversationHistory(moved, null, context);
+    expect(moved.providerState?.sessionFilePath).toBe(path.join(archive, path.basename(replacement)));
+    expect(moved.messages).toEqual([]);
+  });
+
   it('reads a stable native history revision that changes on append without modifying the transcript', async () => {
     const root = path.join(tempHome, '.codex', 'sessions');
     fs.mkdirSync(root, { recursive: true });

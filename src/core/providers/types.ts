@@ -40,6 +40,7 @@ export interface ProviderCapabilities {
   supportsEphemeralSessions?: boolean;
   supportsPlanMode: boolean;
   supportsRewind: boolean;
+  rewindConversationOnly?: boolean;
   supportsFork: boolean;
   supportsConversationBranches?: boolean;
   supportsResponseThroughput?: boolean;

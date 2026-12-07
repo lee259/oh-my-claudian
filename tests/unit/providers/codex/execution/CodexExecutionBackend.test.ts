@@ -8,7 +8,7 @@ import type {
   ProviderSessionConfig,
   ProviderSessionEvent,
 } from '@/core/execution';
-import { isSteerableExecutionSession } from '@/core/execution';
+import { isRewindableExecutionSession, isSteerableExecutionSession } from '@/core/execution';
 import type { ProviderHost } from '@/core/providers/ProviderHost';
 import * as codexHistoryStore from '@/providers/codex/history/CodexHistoryStore';
 import type { SandboxPolicy } from '@/providers/codex/runtime/codexAppServerTypes';
@@ -388,6 +388,40 @@ async function createActiveSteerSession() {
 }
 
 describe('CodexExecutionBackend', () => {
+  it('rewinds a paginated Codex thread before the selected prompt and persists its new rollout', async () => {
+    const base = createThreadResult('thread');
+    const thread = { ...base.thread, historyMode: 'paginated' };
+    const replacement = '/tmp/sessions/thread_00000000-0000-0000-0000-000000000001.jsonl';
+    mockTransportRequest.mockImplementation(async (method: string, params: { cursor?: string }) => {
+      if (method === 'initialize') return { userAgent: 'codex/0.174.0', codexHome: '/tmp/.codex', platformFamily: 'unix', platformOs: 'macos' };
+      if (method === 'thread/read' || method === 'thread/resume') return { ...base, thread };
+      if (method === 'thread/turns/list') return params.cursor
+        ? { data: [{ id: 'turn-2', items: [{ type: 'userMessage', id: 'prompt-2' }, { type: 'userMessage', id: 'steer' }] }], nextCursor: null }
+        : { data: [{ id: 'turn-1', items: [{ type: 'userMessage', id: 'prompt-1' }] }], nextCursor: 'page-2' };
+      if (method === 'thread/revert') return { thread: { ...thread, path: replacement } };
+      throw new Error(`Unexpected request ${method}`);
+    });
+    const session = new CodexExecutionBackend(createPlugin()).createSession(createSessionConfig({
+      resumeSeed: { providerSessionId: 'thread', providerState: { threadId: 'thread', sessionFilePath: thread.path } },
+    }));
+    try {
+      expect(isRewindableExecutionSession(session)).toBe(true);
+      if (!isRewindableExecutionSession(session)) return;
+      await expect(session.previewRewind('steer', undefined)).resolves.toMatchObject({ canRewind: false });
+      await expect(session.previewRewind('prompt-2', undefined)).resolves.toMatchObject({ canRewind: true });
+      expect(mockTransportRequest).not.toHaveBeenCalledWith('thread/revert', expect.anything());
+      await expect(session.rewind('prompt-2', undefined)).resolves.toEqual({
+        canRewind: true, sessionStrategy: 'preserve-provider-session',
+      });
+      expect(mockTransportRequest).toHaveBeenCalledWith('thread/revert', { threadId: 'thread', beforeTurnId: 'turn-2' });
+      expect(session.getSnapshot()).toMatchObject({
+        providerSessionId: 'thread', providerState: { sessionFilePath: replacement, nativeConversationContextEstablished: true },
+      });
+    } finally {
+      await session.dispose();
+    }
+  });
+
   it('keeps parent output flowing after a child messages its parent', async () => {
     configureSteerTransport('parent', 'parent-turn', () => ({}));
     const session = new CodexExecutionBackend(createPlugin()).createSession(createSessionConfig());
