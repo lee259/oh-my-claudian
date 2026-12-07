@@ -6,13 +6,19 @@ import { parseClaudeTaskNotification } from '../normalization/claudeTaskNotifica
 
 type NativeBackgroundTask = SDKBackgroundTasksChangedMessage['tasks'][number];
 
+interface ClaudeAgentStart {
+  runId?: string;
+  taskToolId: string;
+  sessionId: string;
+}
+
 /** Delays notification presentation until Claude's native transcript shows consumption. */
 export class ClaudeTaskNotificationQueue {
   private readonly backgroundModes = new Map<string, boolean>();
   private readonly pending = new Map<string, { content: string }>();
   private turnNotifications = new Map<string, { content: string }>();
   private liveBackgroundTasks: readonly NativeBackgroundTask[] = [];
-  private readonly agentStarts = new Map<string, { runId?: string; taskToolId: string }>();
+  private readonly agentStarts = new Map<string, ClaudeAgentStart>();
 
   /** Returns whether a start event may have changed an already visible task's target. */
   observe(message: SDKMessage): boolean {
@@ -26,7 +32,9 @@ export class ClaudeTaskNotificationQueue {
       if (message.task_type === 'local_agent' && !message.ambient && !message.skip_transcript && message.tool_use_id) {
         const previous = this.agentStarts.get(message.task_id);
         if (previous?.runId && (!message.run_id || message.run_id < previous.runId)) return false;
-        this.agentStarts.set(message.task_id, { runId: message.run_id, taskToolId: message.tool_use_id });
+        this.agentStarts.set(message.task_id, {
+          runId: message.run_id, taskToolId: message.tool_use_id, sessionId: message.session_id,
+        });
         return this.liveBackgroundTasks.some(task => task.task_id === message.task_id);
       }
     } else if (message.subtype === 'task_updated' && message.patch.is_backgrounded !== undefined) {
@@ -42,9 +50,22 @@ export class ClaudeTaskNotificationQueue {
   }
 
   getSubagentTranscript(task: NativeBackgroundTask): ProviderBackgroundTask['subagentTranscript'] {
-    const start = this.agentStarts.get(task.task_id);
-    if (!start || task.task_type !== 'local_agent' || start.runId !== task.run_id) return undefined;
+    const start = this.getMatchingAgentStart(task);
+    if (!start) return undefined;
     return { agentId: task.task_id, taskToolId: start.taskToolId };
+  }
+
+  getRunningBackgroundAgents(): Array<{ taskId: string; sessionId: string; toolCallId: string }> {
+    return this.liveBackgroundTasks.flatMap(task => {
+      const start = this.getMatchingAgentStart(task);
+      if (!start?.sessionId) return [];
+      return [{ taskId: task.task_id, sessionId: start.sessionId, toolCallId: start.taskToolId }];
+    });
+  }
+
+  private getMatchingAgentStart(task: NativeBackgroundTask): ClaudeAgentStart | undefined {
+    const start = this.agentStarts.get(task.task_id);
+    return task.task_type === 'local_agent' && start?.runId === task.run_id ? start : undefined;
   }
 
   complete(message: SDKMessage, content: string | undefined): void {

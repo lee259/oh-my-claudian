@@ -1521,6 +1521,7 @@ describe('Tab provider execution ownership', () => {
       },
       status: 'completed',
       subagentId: 'subagent-1',
+      toolCallId: 'spawning-tool',
       type: 'async_subagent_completed',
     }, createEventContext());
 
@@ -1529,6 +1530,7 @@ describe('Tab provider execution ownership', () => {
       result: 'done',
       status: 'completed',
       taskId: 'subagent-1',
+      toolUseId: 'spawning-tool',
       type: 'async_subagent_completion',
     });
     expect(recoverAsyncSubagentCompletion).toHaveBeenCalledWith(
