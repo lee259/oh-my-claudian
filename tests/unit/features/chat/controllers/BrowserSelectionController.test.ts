@@ -119,6 +119,52 @@ describe('BrowserSelectionController', () => {
     expect(contextTray.setItems).toHaveBeenCalled();
   });
 
+  it('does not attach a Markdown selection as browser context when the note embeds a page', async () => {
+    browserView.getViewType = () => 'markdown';
+    delete browserView.currentUrl;
+    const frame = document.createElement('iframe');
+    frame.src = 'https://example.com/embed';
+    containerEl.appendChild(frame);
+
+    controller.start();
+    jest.advanceTimersByTime(250);
+    await flushMicrotasks();
+
+    expect(controller.getContext()).toBeNull();
+    expect(contextTray.setItems).not.toHaveBeenCalled();
+  });
+
+  it('attributes selected frame text to the frame that owns it', async () => {
+    browserView.getViewType = () => 'markdown';
+    delete browserView.currentUrl;
+    selectionText = '';
+    document.body.appendChild(containerEl);
+    try {
+      for (const id of ['first', 'second']) {
+        const frame = document.createElement('iframe');
+        frame.src = `about:blank#${id}`;
+        containerEl.appendChild(frame);
+        if (id === 'first') continue;
+        const doc = frame.contentDocument!;
+        doc.open();
+        doc.write('<body>selected frame text</body>');
+        doc.close();
+        const range = doc.createRange();
+        range.selectNodeContents(doc.body);
+        doc.getSelection()!.addRange(range);
+      }
+      controller.start();
+      jest.advanceTimersByTime(250);
+      await flushMicrotasks();
+      expect(controller.getContext()).toMatchObject({
+        selectedText: 'selected frame text',
+        url: 'about:blank#second',
+      });
+    } finally {
+      containerEl.remove();
+    }
+  });
+
   it('shows line-based indicator text for multi-line browser selection', async () => {
     selectionText = 'line 1\nline 2';
     controller.start();
