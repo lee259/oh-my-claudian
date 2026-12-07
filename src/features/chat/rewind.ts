@@ -6,8 +6,8 @@ export interface RewindContext {
 }
 
 /**
- * Scans around a user message to find the previous assistant UUID (rewind target)
- * and whether a response with a UUID follows it (proving the SDK processed it).
+ * Finds the previous assistant UUID and identifies responses to the selected prompt,
+ * including interrupted turns that ended before a native reply ID arrived.
  */
 export function findRewindContext(messages: ChatMessage[], userIndex: number): RewindContext {
   let prevAssistantUuid: string | undefined;
@@ -20,8 +20,15 @@ export function findRewindContext(messages: ChatMessage[], userIndex: number): R
 
   let hasResponse = false;
   for (let i = userIndex + 1; i < messages.length; i++) {
-    if (messages[i].role === 'user') break;
-    if (messages[i].role === 'assistant' && messages[i].assistantMessageId) {
+    const message = messages[i];
+    if (message.role === 'user') {
+      // Native history can replay the interruption as a user-role marker.
+      hasResponse = message.isInterrupt === true;
+      break;
+    }
+    if (message.role === 'assistant' && (
+      message.assistantMessageId || (message.isInterrupt && !message.isAutomaticResponse)
+    )) {
       hasResponse = true;
       break;
     }
