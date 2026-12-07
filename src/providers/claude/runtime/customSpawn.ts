@@ -2,6 +2,8 @@ import type { SpawnedProcess, SpawnOptions } from '@anthropic-ai/claude-agent-sd
 import type { ChildProcess } from 'child_process';
 import spawn from 'cross-spawn';
 
+import { endWithApp } from '@/core/process/appLifetimeProcesses';
+
 import { cliPathRequiresNode, findNodeExecutable } from '../../../utils/env';
 import {
   resolveWindowsCmdShimSpawnSpec,
@@ -47,6 +49,7 @@ export function createCustomSpawnFunction(
       windowsHide: true,
     });
     installTreeAwareKill(child, resolvedSpawnSpec);
+    endWithApp(child);
 
     if (signal) {
       const killChild = (): void => {
