@@ -356,6 +356,89 @@ describe('ClaudeExecutionBackend', () => {
     await session.dispose();
   });
 
+  it('settles a Claude background agent interrupted during the cancelled turn without publishing late output', async () => {
+    const interrupted = createDeferred<null>();
+    const task = { task_id: 'agent-1', run_id: 'run-1', task_type: 'local_agent', description: 'Review' };
+    const query = createScriptedPersistentQuery([[
+      { type: 'system', subtype: 'init', session_id: 'session-1' },
+      { type: 'system', subtype: 'task_started', session_id: 'session-1', ...task, tool_use_id: 'spawn-1', is_backgrounded: true },
+      { type: 'system', subtype: 'background_tasks_changed', session_id: 'session-1', tasks: [task] },
+      interrupted.promise,
+      { type: 'assistant', message: { content: [{ type: 'text', text: 'Late cancelled output' }] } },
+      { type: 'system', subtype: 'task_notification', session_id: 'session-1', ...task,
+        tool_use_id: 'spawn-1', status: 'stopped', summary: 'Task stopped' },
+      { type: 'system', subtype: 'background_tasks_changed', session_id: 'session-1', tasks: [] },
+      { type: 'result', subtype: 'success' },
+      { type: 'user', uuid: 'notification', message: {
+        content: '<task-notification><task-id>agent-1</task-id><status>killed</status><result>Task stopped</result></task-notification>',
+      } },
+      { type: 'result', subtype: 'success' },
+    ]]);
+    jest.spyOn(await import('@/providers/claude/loadClaudeAgentSdk'), 'loadClaudeAgentQuery')
+      .mockResolvedValueOnce((() => query) as never);
+    const { services } = createServices();
+    const session = new ClaudeExecutionBackend(createHost(), services).createSession(createConfig());
+    const notifications: ProviderSessionEvent[] = [];
+    session.onEvent(event => notifications.push(event));
+    const run = session.execute(createRequest());
+    const output = collectEvents(run.events);
+    try {
+      await waitFor(() => session.blocksIdleRelease());
+      run.cancel();
+      interrupted.resolve(null);
+      await query.finished;
+
+      const completion = notifications.filter(event => event.type === 'async_subagent_completed');
+      expect(completion).toEqual([expect.objectContaining({
+        subagentId: 'agent-1', toolCallId: 'spawn-1', providerSessionId: 'session-1',
+        status: 'error', result: 'Task stopped',
+      })]);
+      expect(notifications.filter(event => event.type === 'task_notification')).toHaveLength(1);
+      expect([...(await output), ...notifications]).not.toContainEqual(expect.objectContaining({
+        type: 'text_delta', text: 'Late cancelled output',
+      }));
+    } finally {
+      interrupted.resolve(null);
+      await session.dispose();
+    }
+  });
+
+  it('settles only outstanding background agents when their Claude query exits', async () => {
+    const exits = createDeferred<null>();
+    const task = { task_id: 'agent-1', run_id: 'run-1', task_type: 'local_agent', description: 'Review' };
+    const finished = { ...task, task_id: 'already-finished' };
+    const query = createScriptedPersistentQuery([[
+      { type: 'system', subtype: 'init', session_id: 'session-1' },
+      { type: 'system', subtype: 'task_started', session_id: 'session-1', ...task, tool_use_id: 'spawn-1', is_backgrounded: true },
+      { type: 'system', subtype: 'task_started', session_id: 'session-1', ...finished, tool_use_id: 'spawn-2', is_backgrounded: true },
+      { type: 'system', subtype: 'background_tasks_changed', session_id: 'session-1',
+        tasks: [task, finished, { ...task, task_id: 'shell', task_type: 'local_bash' }] },
+      { type: 'system', subtype: 'task_notification', session_id: 'session-1', ...finished,
+        tool_use_id: 'spawn-2', status: 'completed', summary: 'Finished before exit' },
+      { type: 'result', subtype: 'success' },
+      exits.promise,
+    ]]);
+    jest.spyOn(await import('@/providers/claude/loadClaudeAgentSdk'), 'loadClaudeAgentQuery')
+      .mockResolvedValueOnce((() => query) as never);
+    const { services } = createServices();
+    const session = new ClaudeExecutionBackend(createHost(), services).createSession(createConfig());
+    const notifications: ProviderSessionEvent[] = [];
+    session.onEvent(event => notifications.push(event));
+    try {
+      await collectEvents(session.execute(createRequest()).events);
+      exits.resolve(null);
+      await waitFor(() => !session.blocksIdleRelease());
+      expect(notifications.filter(event => event.type === 'async_subagent_completed')).toEqual([
+        expect.objectContaining({ subagentId: 'already-finished', status: 'completed' }),
+        expect.objectContaining({ subagentId: 'agent-1', toolCallId: 'spawn-1', providerSessionId: 'session-1', status: 'error' }),
+      ]);
+      expect(notifications.filter(event => event.type === 'task_notification')).toEqual([]);
+    } finally {
+      exits.resolve(null);
+      await session.dispose();
+    }
+  });
+
   it('reports an error in an automatic background turn without changing the completed request', async () => {
     const query = createScriptedPersistentQuery([[
       { type: 'system', subtype: 'init', session_id: 'session-result' },

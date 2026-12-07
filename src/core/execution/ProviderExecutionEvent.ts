@@ -328,6 +328,7 @@ export type ProviderAsyncSubagentCompletedEvent = ProviderEventBase<
   ProviderOpaqueEventPayload & {
     readonly originatingTurnId: string;
     readonly subagentId: string;
+    readonly toolCallId?: string;
     readonly status: 'completed' | 'error';
     readonly result?: string;
     readonly providerSessionId?: string;

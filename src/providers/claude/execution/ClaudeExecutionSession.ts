@@ -35,6 +35,8 @@ import { mapClaudeSdkCommand } from '../commands/ClaudeSdkCommand';
 import { loadClaudeTurnStats } from '../history/ClaudeTurnStats';
 import { executeClaudeRewind } from '../runtime/ClaudeRewindService';
 import { buildClaudeSDKUserMessage } from '../runtime/ClaudeUserMessageFactory';
+import type { ClaudeAsyncSubagentCompletionEvent } from '../sdk/types';
+import { transformTaskNotification } from '../stream/transformClaudeMessage';
 import { getClaudeState } from '../types/providerState';
 import { ClaudeExecutionEventNormalizer } from './ClaudeExecutionEventNormalizer';
 import {
@@ -569,6 +571,9 @@ ClaudeExecutionStrategySink {
       return;
     }
     if (this.suppressedPersistentQueryTokens.has(queryToken)) {
+      // Task completion belongs to the process, even while its cancelled turn is fenced.
+      const completion = transformTaskNotification(message);
+      if (completion) this.completeTask(message, completion);
       if (message.type === 'result') {
         this.suppressedPersistentQueryTokens.delete(queryToken);
       }
@@ -653,21 +658,7 @@ ClaudeExecutionStrategySink {
         continue;
       }
       if (normalized.type === 'async_subagent_completion') {
-        const event = normalized.event;
-        this.taskNotifications.complete(message, event.result);
-        this.emitSession({
-          type: 'async_subagent_completed',
-          originatingTurnId: event.toolUseId
-            ?? active?.turnId
-            ?? this.backgroundTurn?.turnId
-            ?? event.taskId,
-          subagentId: event.taskId,
-          status: event.status,
-          result: event.result,
-          providerSessionId: event.providerSessionId,
-          snapshotRevision: this.revision,
-          providerPayload: event,
-        });
+        this.completeTask(message, normalized.event);
         continue;
       }
       if (normalized.type === 'subagent_progress') {
@@ -944,6 +935,20 @@ ClaudeExecutionStrategySink {
     const wasBlocked = this.blocksIdleRelease();
     // The open turn consumed what its init selected, whichever handler ends it.
     if (this.backgroundTurn) this.publishTurnNotifications();
+    if (!this.disposed) {
+      for (const agent of this.taskNotifications.getRunningBackgroundAgents()) {
+        this.emitTaskCompletion({
+          type: 'async_subagent_completion',
+          providerSessionId: agent.sessionId,
+          taskId: agent.taskId,
+          toolUseId: agent.toolCallId,
+          status: 'error',
+          result: endFollows
+            ? 'Claude Code exited before the background task finished.'
+            : 'Claude Code stopped before the background task finished.',
+        });
+      }
+    }
     this.taskNotifications.reset();
     this.authoritativeContextWindow = null;
     if (!this.disposed) this.publishBackgroundTaskLevel(wasBlocked);
@@ -1207,6 +1212,25 @@ ClaudeExecutionStrategySink {
     for (const content of this.taskNotifications.takeTurnNotifications()) {
       this.emitTaskNotification(content);
     }
+  }
+
+  private completeTask(message: SDKMessage, event: ClaudeAsyncSubagentCompletionEvent): void {
+    this.taskNotifications.complete(message, event.result);
+    this.emitTaskCompletion(event);
+  }
+
+  private emitTaskCompletion(event: ClaudeAsyncSubagentCompletionEvent): void {
+    this.emitSession({
+      type: 'async_subagent_completed',
+      originatingTurnId: event.toolUseId ?? this.activeRun?.turnId ?? this.backgroundTurn?.turnId ?? event.taskId,
+      subagentId: event.taskId,
+      ...(event.toolUseId ? { toolCallId: event.toolUseId } : {}),
+      status: event.status,
+      result: event.result,
+      providerSessionId: event.providerSessionId,
+      snapshotRevision: this.revision,
+      providerPayload: event,
+    });
   }
 
   private emitRequested(

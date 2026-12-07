@@ -65,7 +65,7 @@ function normalizeTaskNotificationResult(status: AsyncSubagentCompletionStatus, 
   return status === 'completed' ? 'Background task completed.' : 'Background task failed.';
 }
 
-function transformTaskNotification(message: SDKMessage): ClaudeAsyncSubagentCompletionEvent | null {
+export function transformTaskNotification(message: SDKMessage): ClaudeAsyncSubagentCompletionEvent | null {
   if (message.type !== 'system' || message.subtype !== 'task_notification') {
     return null;
   }
