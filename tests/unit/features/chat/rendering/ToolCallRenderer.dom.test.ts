@@ -12,6 +12,7 @@ import { refreshToolCallHeader, renderStoredToolCall, renderToolCall, updateTool
 
 HTMLElement.prototype.empty = function empty(): void { this.replaceChildren(); };
 HTMLElement.prototype.setText = function setText(text: string): void { this.textContent = text; };
+HTMLElement.prototype.appendText = function appendText(text: string): void { this.append(text); };
 
 function call(overrides: Partial<ToolCallInfo> = {}): ToolCallInfo {
   return { id: 'tool', name: 'Read', input: { file_path: 'notes/example.md' }, status: 'running', ...overrides };
@@ -224,6 +225,27 @@ describe('Tool row disclosures', () => {
     expect(element.querySelector('.claudian-tool-name')?.textContent).toBe('github');
     expect(element.querySelector('.claudian-tool-summary')?.textContent).toBe('search_code');
     expect(element.querySelector('.claudian-tool-icon svg title')?.textContent).toBe('MCP');
+  });
+
+  it('shares the initial row limit among files in a large patch and reveals later files separately', () => {
+    const files = Array.from({ length: 20 }, (_, file) => {
+      const removed = Array.from({ length: 250 }, (_, line) => `-const file_${file}_line_${line} = 'before';`);
+      const added = Array.from({ length: 250 }, (_, line) => `+const file_${file}_line_${line} = 'after';`);
+      return [`*** Update File: file-${file}.ts`, '@@', ...removed, ...added].join('\n');
+    });
+    const element = renderStoredToolCall(document.createElement('div'), call({
+      name: 'apply_patch', status: 'completed',
+      input: { patch: ['*** Begin Patch', ...files, '*** End Patch'].join('\n') },
+    }), { initiallyExpanded: true });
+    const sections = element.querySelectorAll('.claudian-tool-patch-section');
+    const rows = () => element.querySelectorAll('.claudian-diff-line');
+    expect(sections).toHaveLength(20);
+    expect(rows()).toHaveLength(1000);
+    expect(sections[19].querySelectorAll('.claudian-diff-line')).toHaveLength(0);
+    getByRole(sections[19] as HTMLElement, 'button', { name: 'Show 500 more lines' }).click();
+    expect(rows()).toHaveLength(1500);
+    expect(sections[19].querySelector('.claudian-diff-inline-insert')?.textContent).toBe('after');
+    expect(sections[2].querySelectorAll('.claudian-diff-line')).toHaveLength(0);
   });
 
   it('uses patch outcome labels instead of the generic blocked state', () => {

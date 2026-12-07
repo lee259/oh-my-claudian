@@ -658,6 +658,7 @@
     "agent": "Agent: {agent}",
     "promptLine": "Instrucción: {prompt}",
     "tools": {
+      "showMoreLines": "Mostrar {count} líneas más",
       "startAgent": "Iniciar Agent",
       "closeAgent": "Cerrar Agent",
       "listAgents": "Listar Agents",

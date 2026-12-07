@@ -39,7 +39,7 @@ import { parseApplyPatchDiffs, parseFileUpdateChangeDiffs } from '../../../utils
 import { type FileReference,parseFileReference } from '../../../utils/FileReference';
 import { bindImagePreview } from '../ui/ImagePreviewModal';
 import { setupCollapsible } from './collapsible';
-import { renderDiffContent, renderDiffStats } from './DiffRenderer';
+import { createDiffCardBudget, renderDiffContent, renderDiffStats } from './DiffRenderer';
 import { renderTodoItems } from './todoUtils';
 import { attachToolDuration } from './ToolDuration';
 
@@ -751,6 +751,7 @@ function renderApplyPatchDiffSections(
   container: HTMLElement,
   fileDiffs: ReturnType<typeof parseApplyPatchDiffs>,
 ): void {
+  const budget = createDiffCardBudget();
   for (const fileDiff of fileDiffs) {
     const sectionEl = container.createDiv({ cls: 'claudian-tool-patch-section' });
 
@@ -766,7 +767,7 @@ function renderApplyPatchDiffSections(
 
     const diffRow = sectionEl.createDiv({ cls: 'claudian-write-edit-diff-row' });
     const diffEl = diffRow.createDiv({ cls: 'claudian-write-edit-diff' });
-    renderDiffContent(diffEl, fileDiff.diffLines);
+    renderDiffContent(diffEl, fileDiff.diffLines, 3, undefined, budget.inline, budget);
   }
 }
 

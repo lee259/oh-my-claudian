@@ -28,6 +28,26 @@ function render(lines: DiffLine[]): HTMLElement {
 }
 
 describe('DiffRenderer intra-line highlights', () => {
+  it('renders and reveals a large edit in pages while retaining inline highlights', () => {
+    const oldLines: DiffLine[] = Array.from({ length: 650 }, (_, index) => ({
+      type: 'delete', text: `let value_${index} = 'before';`, oldLineNum: index + 1,
+    }));
+    const newLines: DiffLine[] = Array.from({ length: 650 }, (_, index) => ({
+      type: 'insert', text: `let value_${index} = 'after';`, newLineNum: index + 1,
+    }));
+    const host = render([...oldLines, ...newLines]);
+    const rows = () => host.querySelectorAll('.claudian-diff-line');
+    const more = () => host.querySelector<HTMLButtonElement>('button.claudian-diff-more-btn');
+    expect(rows()).toHaveLength(500);
+    more()?.click();
+    expect(rows()).toHaveLength(1000);
+    more()?.click();
+    expect(rows()).toHaveLength(1300);
+    expect(rows()[1299].textContent).toContain('value_649');
+    expect(more()).toBeNull();
+    expect(host.querySelector('.claudian-diff-inline-insert')).not.toBeNull();
+  });
+
   it('marks one inserted CJK character and leaves the deleted line unmarked', () => {
     const host = render([
       { type: 'delete', text: '把 Coding Agent 提效改为 SpreadFun Harness', oldLineNum: 1 },

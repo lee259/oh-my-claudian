@@ -339,3 +339,24 @@
   color: var(--text-faint);
   cursor: default;
 }
+
+button.claudian-diff-more-btn,
+button.claudian-diff-more-btn:hover,
+button.claudian-diff-more-btn:focus-visible,
+button.claudian-diff-more-btn:active,
+button.claudian-diff-more-btn:disabled {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+button.claudian-diff-more-btn:hover,
+button.claudian-diff-more-btn:focus-visible {
+  color: var(--text-normal);
+}
+
+button.claudian-diff-more-btn:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}

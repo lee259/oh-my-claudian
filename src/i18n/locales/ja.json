@@ -658,6 +658,7 @@
     "agent": "Agent：{agent}",
     "promptLine": "プロンプト：{prompt}",
     "tools": {
+      "showMoreLines": "さらに {count} 行を表示",
       "startAgent": "Agent を開始",
       "closeAgent": "Agent を終了",
       "listAgents": "Agent 一覧",

@@ -321,7 +321,7 @@ describe('DiffRenderer', () => {
       expect(countByClass(container, 'claudian-diff-separator')).toBe(0);
     });
 
-    it('should cap all-inserts diff at 20 lines with remainder message', () => {
+    it('previews 20 inserted lines and offers to reveal the remainder', () => {
       const container = createMockEl();
       const lines = makeInsertLines(100);
 
@@ -330,12 +330,10 @@ describe('DiffRenderer', () => {
       // Only 20 insert lines rendered
       expect(countByClass(container, 'claudian-diff-insert')).toBe(20);
 
-      // Separator shows remaining count
-      const separator = container._children.find(
-        (c: any) => c.hasClass('claudian-diff-separator'),
+      const more = container._children.find(
+        (c: any) => c.hasClass('claudian-diff-more-btn'),
       );
-      expect(separator).toBeDefined();
-      expect(separator.textContent).toBe('... 80 more lines');
+      expect(more?.textContent).toBe('Show 80 more lines');
     });
 
     it('should not cap mixed diff lines (edits with context)', () => {

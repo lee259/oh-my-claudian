@@ -658,6 +658,7 @@
     "agent": "Agent：{agent}",
     "promptLine": "提示詞：{prompt}",
     "tools": {
+      "showMoreLines": "顯示另外 {count} 行",
       "startAgent": "啟動 Agent",
       "closeAgent": "關閉 Agent",
       "listAgents": "列出 Agents",

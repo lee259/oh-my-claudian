@@ -658,6 +658,7 @@
     "agent": "Agent: {agent}",
     "promptLine": "프롬프트: {prompt}",
     "tools": {
+      "showMoreLines": "{count}줄 더 보기",
       "startAgent": "Agent 시작",
       "closeAgent": "Agent 종료",
       "listAgents": "Agent 목록",

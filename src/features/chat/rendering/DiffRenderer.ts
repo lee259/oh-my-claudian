@@ -4,10 +4,11 @@ import type { DiffLine, DiffStats } from '../../../core/types/diff';
 import { t } from '../../../i18n/i18n';
 import { type DiffNote, diffNoteId } from '../../../utils/diffNotes';
 import {
-  computeBlockInlineDiffs,
   createInlineDiffBudget,
+  createLazyBlockInlineDiffs,
   type InlineDiffBudget,
   type InlineDiffSegment,
+  type LazyBlockInlineDiffs,
 } from '../../../utils/inlineLineDiff';
 
 /** Where a rendered diff sends the review note a user writes on one of its lines. */
@@ -71,16 +72,15 @@ export function splitIntoHunks(diffLines: DiffLine[], contextLines = 3): DiffHun
   // Convert ranges to hunks
   const hunks: DiffHunk[] = [];
 
+  let oldStart = 1;
+  let newStart = 1;
+  let cursor = 0;
   for (const range of ranges) {
     const lines = diffLines.slice(range.start, range.end + 1);
 
     // Find the starting line numbers for this hunk
-    let oldStart = 1;
-    let newStart = 1;
-
-    // Count lines before this range
-    for (let i = 0; i < range.start; i++) {
-      const line = diffLines[i];
+    while (cursor < range.start) {
+      const line = diffLines[cursor++];
       if (line.type === 'equal' || line.type === 'delete') oldStart++;
       if (line.type === 'equal' || line.type === 'insert') newStart++;
     }
@@ -93,6 +93,18 @@ export function splitIntoHunks(diffLines: DiffLine[], contextLines = 3): DiffHun
 
 /** Max lines to render for all-inserts diffs (new file creation). */
 const NEW_FILE_DISPLAY_CAP = 20;
+const EDIT_DIFF_PAGE_ROWS = 500;
+
+export function createDiffCardBudget() {
+  return { remainingRows: 1000, inline: createInlineDiffBudget() };
+}
+
+interface DiffRenderRow {
+  line: DiffLine;
+  startsHunk: boolean;
+  block?: LazyBlockInlineDiffs;
+  blockIndex?: number;
+}
 
 /** A line's note affordance opens one inline draft under it; a non-empty draft is kept when another line is clicked. */
 interface DiffNoteDraftHandle {
@@ -277,8 +289,8 @@ export function renderDiffContent(
   diffLines: DiffLine[],
   contextLines = 3,
   noteTarget?: DiffNoteTarget,
-  /** Shared across every diff in one tool card; defaults to a fresh budget. */
   inlineDiffBudget: InlineDiffBudget = createInlineDiffBudget(),
+  cardBudget?: ReturnType<typeof createDiffCardBudget>,
 ): void {
   containerEl.empty();
   const draftRef: DiffNoteDraftRef = { current: null };
@@ -308,68 +320,94 @@ export function renderDiffContent(
     }
   };
 
-  // New file creation: all lines are inserts — cap display to avoid large DOM
-  const allInserts = diffLines.length > 0 && diffLines.every(l => l.type === 'insert');
-  if (allInserts && diffLines.length > NEW_FILE_DISPLAY_CAP) {
-    const hunkEl = containerEl.createDiv({ cls: 'claudian-diff-hunk' });
-    for (const line of diffLines.slice(0, NEW_FILE_DISPLAY_CAP)) {
-      appendLine(hunkEl, line);
-    }
-    const remaining = diffLines.length - NEW_FILE_DISPLAY_CAP;
-    const separator = containerEl.createDiv({ cls: 'claudian-diff-separator' });
-    separator.setText(`... ${remaining} more lines`);
-    return;
-  }
-
+  const allInserts = diffLines.length > 0 && diffLines.every(line => line.type === 'insert');
   const hunks = splitIntoHunks(diffLines, contextLines);
-
   if (hunks.length === 0) {
-    // No changes
-    const noChanges = containerEl.createDiv({ cls: 'claudian-diff-no-changes' });
-    noChanges.setText(t('chat.rendering.noChanges'));
+    containerEl.createDiv({ cls: 'claudian-diff-no-changes', text: t('chat.rendering.noChanges') });
     return;
   }
 
-  hunks.forEach((hunk, hunkIndex) => {
-    // Add separator between hunks
-    if (hunkIndex > 0) {
-      const separator = containerEl.createDiv({ cls: 'claudian-diff-separator' });
-      separator.setText('...');
-    }
-
-    // Render hunk lines, pairing contiguous delete/insert runs for intra-line highlights
-    const hunkEl = containerEl.createDiv({ cls: 'claudian-diff-hunk' });
-
+  const rows: DiffRenderRow[] = [];
+  for (const hunk of hunks) {
     let index = 0;
     while (index < hunk.lines.length) {
-      if (hunk.lines[index].type !== 'delete') {
-        appendLine(hunkEl, hunk.lines[index++]);
+      const deleteStart = index;
+      while (hunk.lines[index]?.type === 'delete') index++;
+      if (deleteStart === index) {
+        rows.push({ line: hunk.lines[index], startsHunk: index === 0 });
+        index++;
         continue;
       }
 
-      const deleteStart = index;
-      do {
-        index++;
-      } while (index < hunk.lines.length && hunk.lines[index].type === 'delete');
       const insertStart = index;
-      while (index < hunk.lines.length && hunk.lines[index].type === 'insert') {
-        index++;
-      }
-
-      const deletedLines = hunk.lines.slice(deleteStart, insertStart);
-      const insertedLines = hunk.lines.slice(insertStart, index);
-      const { deleteSegments, insertSegments } = computeBlockInlineDiffs(
-        deletedLines.map(entry => entry.text),
-        insertedLines.map(entry => entry.text),
+      while (hunk.lines[index]?.type === 'insert') index++;
+      const block = insertStart < index ? createLazyBlockInlineDiffs(
+        hunk.lines.slice(deleteStart, insertStart).map(line => line.text),
+        hunk.lines.slice(insertStart, index).map(line => line.text),
         inlineDiffBudget,
-      );
+      ) : undefined;
+      for (let row = deleteStart; row < index; row++) {
+        rows.push({
+          line: hunk.lines[row],
+          startsHunk: row === 0,
+          block,
+          blockIndex: row < insertStart ? row - deleteStart : row - insertStart,
+        });
+      }
+    }
+  }
 
-      for (let lineIndex = 0; lineIndex < deletedLines.length; lineIndex++) {
-        appendLine(hunkEl, deletedLines[lineIndex], deleteSegments[lineIndex] ?? null);
+  let visibleRows = 0;
+  let hunkEl: HTMLElement;
+  let moreButton: HTMLButtonElement | null = null;
+  const appendBlock = (cls: string, text?: string): HTMLElement => {
+    const block = containerEl.createDiv({ cls, text });
+    if (moreButton) containerEl.insertBefore(block, moreButton);
+    return block;
+  };
+  const reveal = (count: number): void => {
+    const limit = Math.min(rows.length, visibleRows + count);
+    for (; visibleRows < limit; visibleRows++) {
+      const row = rows[visibleRows];
+      if (row.startsHunk) {
+        if (visibleRows > 0) appendBlock('claudian-diff-separator', '...');
+        hunkEl = appendBlock('claudian-diff-hunk');
       }
-      for (let lineIndex = 0; lineIndex < insertedLines.length; lineIndex++) {
-        appendLine(hunkEl, insertedLines[lineIndex], insertSegments[lineIndex] ?? null);
+      const blockIndex = row.blockIndex ?? 0;
+      const segments = row.line.type === 'delete'
+        ? row.block?.deleteSegments(blockIndex)
+        : row.block?.insertSegments(blockIndex);
+      appendLine(hunkEl, row.line, segments);
+      row.block = undefined;
+    }
+  };
+
+  const firstPage = Math.min(
+    rows.length, allInserts ? NEW_FILE_DISPLAY_CAP : EDIT_DIFF_PAGE_ROWS, cardBudget?.remainingRows ?? Infinity,
+  );
+  if (cardBudget) cardBudget.remainingRows -= firstPage;
+  reveal(firstPage);
+  if (visibleRows === rows.length) return;
+
+  const button = containerEl.createEl('button', {
+    cls: 'claudian-diff-more-btn',
+    attr: { type: 'button' },
+  });
+  moreButton = button;
+  const nextCount = () => Math.min(EDIT_DIFF_PAGE_ROWS, rows.length - visibleRows);
+  const setLabel = () => button.setText(t('chat.tools.showMoreLines', { count: nextCount() }));
+  setLabel();
+  button.addEventListener('click', () => {
+    reveal(nextCount());
+    if (visibleRows === rows.length) {
+      const wasFocused = button.ownerDocument.activeElement === button;
+      button.remove();
+      if (wasFocused) {
+        containerEl.tabIndex = -1;
+        containerEl.focus({ preventScroll: true });
       }
+    } else {
+      setLabel();
     }
   });
 }
