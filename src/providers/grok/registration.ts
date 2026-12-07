@@ -1,7 +1,9 @@
 import { NOOP_TASK_RESULT_INTERPRETER } from '../../core/providers/NoopTaskResultInterpreter';
 import { getProviderConfig } from '../../core/providers/providerConfig';
+import { ProviderWorkspaceRegistry } from '../../core/providers/ProviderWorkspaceRegistry';
 import { hasStoredConfigNormalization } from '../../core/providers/settings/storedSettings';
 import type { ProviderModule } from '../../core/providers/types';
+import type { GrokWorkspaceServices } from './app/GrokWorkspaceServices';
 import {
   getGrokWorkspaceServices,
   grokWorkspaceRegistration,
@@ -12,9 +14,12 @@ import { GrokExecutionBackend } from './execution/GrokExecutionBackend';
 import { GrokConversationHistoryService } from './history/GrokConversationHistoryService';
 import { isGrokModelSelectionId } from './models';
 import { grokSubagentLifecycleAdapter } from './normalization/grokSubagentNormalization';
+import { GrokCliBuildDetector } from './runtime/GrokCliBuild';
 import { grokCliLifecycle } from './runtime/GrokCliLifecycle';
 import { getGrokProviderSettings, updateGrokProviderSettings } from './settings';
 import { grokChatUIConfig } from './ui/GrokChatUIConfig';
+
+const cliBuild = new GrokCliBuildDetector();
 
 export const grokProviderRegistration: ProviderModule = {
   cliLifecycle: grokCliLifecycle,
@@ -27,6 +32,8 @@ export const grokProviderRegistration: ProviderModule = {
     return new GrokExecutionBackend(plugin, {
       commandCatalog: workspace.commandCatalog,
       modelCatalogCoordinator: workspace.modelCatalogCoordinator,
+      cliBuild,
+      sessionLeases: workspace.sessionLeases,
     });
   },
   resolveTitleGenerationModel: (plugin) => {
@@ -37,7 +44,9 @@ export const grokProviderRegistration: ProviderModule = {
   },
   displayName: 'Grok Build',
   environmentKeyPatterns: [/^GROK_/i, /^XAI_/i],
-  historyService: new GrokConversationHistoryService(),
+  historyService: new GrokConversationHistoryService(cliBuild, () =>
+    (ProviderWorkspaceRegistry.getServices('grok') as GrokWorkspaceServices | null)?.sessionLeases,
+  ),
   isEnabled: settings => getGrokProviderSettings(settings).enabled,
   setEnabled: (settings, enabled) => updateGrokProviderSettings(settings, { enabled }),
   settingsReconciler: grokSettingsReconciler,

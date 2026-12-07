@@ -22,7 +22,7 @@ describe('resolveCliInstallCommand', () => {
 
   it.each([
     ['Cursor', cursorCliMetadata, 'https://cursor.com/install'],
-    ['Grok', grokCliMetadata, 'https://x.ai/cli/install.sh'],
+    ['Grok', grokCliMetadata, 'https://x.ai/cli/unified/install.sh'],
     ['OMP', ompCliMetadata, 'https://omp.sh/install'],
   ])('uses the official installer for %s when the CLI is missing', (_name, metadata, installerUrl) => {
     expect(resolveCliInstallCommand(metadata)).toEqual({

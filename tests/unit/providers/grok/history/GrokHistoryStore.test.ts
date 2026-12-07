@@ -2,14 +2,47 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
+import type { AcpSessionNotification } from '@/providers/acp';
 import {
   loadGrokHistory,
   loadGrokLiveTranscript,
   parseGrokHistoryContent,
+  parseGrokReplayHistory,
   resolveGrokPromptIndexAfterAssistant,
+  resolveGrokReplayPromptIndex,
 } from '@/providers/grok/history/GrokHistoryStore';
 
+const unifiedReplay = JSON.parse(fs.readFileSync(
+  path.join(process.cwd(), 'tests/fixtures/providers/grok/history/unified-replay.json'), 'utf8',
+)) as Record<string, { replay: Array<{ params: AcpSessionNotification }> }>;
+
 describe('GrokHistoryStore', () => {
+  it('restores Unified prompt IDs and replies, including a prompt stopped before any output', () => {
+    const replay = unifiedReplay.stopped.replay.map(frame => frame.params);
+    const messages = parseGrokReplayHistory('session-stopped', replay).messages;
+    expect(messages.map(message => [message.role, message.content])).toEqual([
+      ['user', 'Reply with: warm'], ['assistant', 'warm'],
+      ['user', 'Write a 300-word essay about volcanoes.'],
+      ['user', 'Reply with: after'], ['assistant', 'after'],
+    ]);
+    const checkpoint = messages[1].assistantMessageId!;
+    expect(checkpoint).toBe(`${messages[0].id}:assistant`);
+    expect(resolveGrokReplayPromptIndex('session-stopped', replay, checkpoint)).toBe(0);
+    expect(parseGrokReplayHistory('session-stopped', replay, checkpoint).messages).toEqual(messages.slice(0, 2));
+  });
+
+  it('restores consecutive Unified task reminders as automatic assistant turns', () => {
+    const replay = unifiedReplay.wakes.replay.map(frame => frame.params);
+    const messages = parseGrokReplayHistory('session-wakes', replay).messages;
+    expect(messages.map(message => message.role)).toEqual(['user', 'assistant', 'assistant', 'assistant']);
+    expect(messages.slice(-2).map(message => [message.content, message.isAutomaticResponse])).toEqual([
+      ['one', true], ['two', true],
+    ]);
+    for (const message of messages.slice(-2)) {
+      expect(message.contentBlocks?.[0]?.type).toBe('task_notification');
+    }
+  });
+
   it('keeps both replies around a blocking Stop hook in native history', () => {
     const updates = [
       {

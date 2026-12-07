@@ -3,6 +3,8 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 import type { Conversation } from '@/core/types';
+import type { AcpSessionNotification } from '@/providers/acp';
+import type { GrokExecutionNativeConnection } from '@/providers/grok/execution/GrokExecutionBackend';
 import { GrokConversationHistoryService } from '@/providers/grok/history/GrokConversationHistoryService';
 import { encodeGrokSessionCwd } from '@/providers/grok/history/GrokHistoryPathResolver';
 
@@ -83,6 +85,42 @@ describe('GrokConversationHistoryService', () => {
       },
     ].map(record => JSON.stringify(record)).join('\n');
   }
+
+  it('hydrates Unified history from a read-only replay and releases the native session', async () => {
+    const conversation = createConversation();
+    const notifications: Array<(value: AcpSessionNotification) => void> = [];
+    const loadSession = jest.fn(async () => {
+      for (const send of notifications) {
+        for (const [sessionUpdate, text] of [
+          ['user_message_chunk', 'A Grok 2.x prompt'], ['agent_message_chunk', 'A Grok 2.x answer'],
+        ]) {
+          send({
+            sessionId: 'session-fixture',
+            update: { sessionUpdate, content: { type: 'text', text }, _meta: { messageId: 'requested-turn' } },
+            _meta: { isReplay: true },
+          } as AcpSessionNotification);
+        }
+      }
+      return { _meta: { 'x.ai/resumeQuality': { replay_disposition: 'full' } } };
+    });
+    const closeSession = jest.fn().mockResolvedValue(undefined);
+    const shutdown = jest.fn().mockResolvedValue(undefined);
+    const native = {
+      closeSession, shutdown, loadSession, initialize: jest.fn(),
+      onNotification: (listener: (value: AcpSessionNotification) => void) => {
+        notifications.push(listener);
+        return () => notifications.splice(0);
+      },
+    } as unknown as GrokExecutionNativeConnection;
+    const service = new GrokConversationHistoryService(
+      { detect: async () => 'unified' }, undefined, { create: () => native },
+    );
+    await service.hydrateConversationHistory(conversation, vaultPath, { environment: { HOME: tempRoot } });
+    expect(loadSession).toHaveBeenCalledWith({ sessionId: 'session-fixture', cwd: vaultPath, mcpServers: [] });
+    expect(conversation.messages.map(message => message.content)).toEqual(['A Grok 2.x prompt', 'A Grok 2.x answer']);
+    expect(closeSession).toHaveBeenCalledWith('session-fixture');
+    expect(shutdown).toHaveBeenCalledTimes(1);
+  });
 
   it('hydrates idempotently and repairs path hints without mutating native history', async () => {
     const service = new GrokConversationHistoryService();

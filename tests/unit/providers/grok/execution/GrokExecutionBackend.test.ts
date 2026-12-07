@@ -192,6 +192,8 @@ class FakeNativeConnection implements GrokExecutionNativeConnection {
   readonly promptRequests: AcpPromptRequest[] = [];
   cancelCalls = 0;
   forkCalls: unknown[] = [];
+  readonly deletedSessions: string[] = [];
+  readonly closedSessions: string[] = [];
   initializeCalls = 0;
   interjectCalls: unknown[] = [];
   rewindCalls: unknown[] = [];
@@ -202,8 +204,7 @@ class FakeNativeConnection implements GrokExecutionNativeConnection {
   ) => ReturnType<GrokExecutionNativeConnection['loadSession']> = async request => (
     this.loadResponse ?? { sessionId: request.sessionId }
   );
-  private notification: ((value: AcpSessionNotification, source: 'extension' | 'standard') => void)
-    | null = null;
+  private readonly notifications = new Set<(value: AcpSessionNotification, source: 'extension' | 'standard') => void>();
   private retainedNotification: ((
     value: AcpSessionNotification,
     source: 'extension' | 'standard',
@@ -267,6 +268,14 @@ class FakeNativeConnection implements GrokExecutionNativeConnection {
     return [];
   }
 
+  async closeSession(sessionId: string): Promise<void> {
+    this.closedSessions.push(sessionId);
+  }
+
+  async deleteSession(sessionId: string): Promise<void> {
+    this.deletedSessions.push(sessionId);
+  }
+
   async fork(request: unknown): Promise<{
     newCwd: string;
     newSessionId: string;
@@ -297,9 +306,9 @@ class FakeNativeConnection implements GrokExecutionNativeConnection {
   onNotification(
     listener: (value: AcpSessionNotification, source: 'extension' | 'standard') => void,
   ): () => void {
-    this.notification = listener;
+    this.notifications.add(listener);
     this.retainedNotification = listener;
-    return () => { this.notification = null; };
+    return () => { this.notifications.delete(listener); };
   }
 
   onModelsChanged(listener: (models: AcpSessionModelState) => void): () => void {
@@ -350,11 +359,9 @@ class FakeNativeConnection implements GrokExecutionNativeConnection {
     metadata?: Record<string, unknown>,
     sessionId = 'session-existing',
   ): void {
-    this.notification?.({
-      sessionId,
-      update,
-      ...(metadata ? { _meta: metadata } : {}),
-    } as unknown as AcpSessionNotification, source);
+    for (const listener of this.notifications) {
+      listener({ sessionId, update, ...(metadata ? { _meta: metadata } : {}) } as unknown as AcpSessionNotification, source);
+    }
   }
 
   emitRetained(
@@ -1998,6 +2005,105 @@ describe('GrokExecutionBackend', () => {
     ]);
   });
 
+  it('forks Unified history from a temporary replay and deletes the copy before sending', async () => {
+    const native = new FakeNativeConnection();
+    native.forkImplementation = async ({ sourceSessionId, newCwd }) => ({
+      newCwd, parentSessionId: sourceSessionId,
+      newSessionId: sourceSessionId === 'session-source' ? 'temporary-copy' : 'forked-child',
+    });
+    const seed = forkSessionConfig();
+    const checkpoint = 'chosen-prompt';
+    native.loadImplementation = async ({ sessionId }) => {
+      if (sessionId === 'temporary-copy') {
+        native.emit({ sessionUpdate: 'user_message_chunk', content: { type: 'text', text: 'Prompt' },
+          _meta: { messageId: checkpoint, promptIndex: 0 } }, 'standard', { isReplay: true }, sessionId);
+        native.emit({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Reply' } },
+          'standard', { isReplay: true }, sessionId);
+      }
+      return { sessionId, _meta: { 'x.ai/resumeQuality': { replay_disposition: 'full' } } };
+    };
+    const session = new GrokExecutionBackend(
+      { settings: {} } as ProviderHost,
+      { nativeFactory: { create: () => native }, cliBuild: { detect: async () => 'unified' } },
+    ).createSession({
+      ...seed,
+      resumeSeed: { providerState: { forkSource: { sessionId: 'session-source', resumeAt: checkpoint + ':assistant' } } },
+    });
+    try {
+      const result = await collect(session.execute(executionRequest()).events);
+      expect(native.forkCalls).toEqual([
+        expect.objectContaining({ sourceSessionId: 'session-source' }),
+        expect.objectContaining({ sourceSessionId: 'temporary-copy', targetPromptIndex: 0 }),
+      ]);
+      expect(native.forkCalls[0]).not.toHaveProperty('targetPromptIndex');
+      expect(native.deletedSessions).toEqual(['temporary-copy']);
+      expect(native.loadRequests.map(load => load.sessionId)).toEqual(['temporary-copy', 'forked-child']);
+      const promptId = native.promptRequests[0]._meta?.promptId;
+      expect(typeof promptId).toBe('string');
+      expect(result).toContainEqual(expect.objectContaining({ type: 'turn_completed', nativeAssistantId: promptId + ':assistant' }));
+    } finally {
+      await session.dispose();
+    }
+  });
+
+  it('rewinds the exact Unified prompt and refuses code rewind before issuing a native request', async () => {
+    const native = new FakeNativeConnection();
+    native.loadImplementation = async ({ sessionId }) => {
+      native.emit({ sessionUpdate: 'user_message_chunk', content: { type: 'text', text: 'Prompt' },
+        _meta: { messageId: 'saved-prompt', promptIndex: 4 } }, 'standard', { isReplay: true }, sessionId);
+      return { sessionId, _meta: { 'x.ai/resumeQuality': { replay_disposition: 'full' } } };
+    };
+    const session = new GrokExecutionBackend({ settings: {} } as ProviderHost, {
+      nativeFactory: { create: () => native }, cliBuild: { detect: async () => 'unified' },
+    }).createSession(sessionConfig);
+    if (!isRewindableExecutionSession(session)) throw new Error('Expected Grok Build rewind capability.');
+    try {
+      await expect(session.previewRewind('saved-prompt', undefined, 'code-and-conversation'))
+        .resolves.toMatchObject({ canRewind: false });
+      expect(native.rewindCalls).toEqual([]);
+      await expect(session.rewind('saved-prompt', undefined)).resolves.toMatchObject({ canRewind: true });
+      expect(native.rewindCalls).toEqual([expect.objectContaining({ mode: 'conversation_only', targetPromptIndex: 4 })]);
+    } finally {
+      await session.dispose();
+    }
+  });
+
+  it('keeps a Unified automatic task reply separate from the completed requested turn', async () => {
+    const native = new FakeNativeConnection();
+    const session = new GrokExecutionBackend({ settings: {} } as ProviderHost, {
+      nativeFactory: { create: () => native }, cliBuild: { detect: async () => 'unified' },
+    }).createSession(sessionConfig);
+    const events = jest.fn();
+    session.onEvent(events);
+    const request = executionRequest();
+    try {
+      await collect(session.execute({
+        ...request,
+        configuration: {
+          ...request.configuration,
+          systemInstructions: { kind: 'explicit', purpose: 'main', instructions: 'Test background tasks.' },
+        },
+      }).events);
+      const metadata = { promptId: 'task-completed-shell#native' };
+      native.emit({
+        sessionUpdate: 'user_message_chunk', _meta: { messageId: 'reminder', hideFromScrollback: true },
+        content: { type: 'text', text: '<system-reminder>Task finished.</system-reminder>' },
+      }, 'standard', metadata);
+      expect(session.blocksIdleRelease?.()).toBe(true);
+      native.emit({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Done' } }, 'standard', metadata);
+      native.emit({ sessionUpdate: 'turn_completed', prompt_id: metadata.promptId }, 'extension');
+      expect(session.blocksIdleRelease?.()).toBe(false);
+      expect(events.mock.calls.map(([event]) => event)).toEqual(expect.arrayContaining([
+        expect.objectContaining({ type: 'background_turn_started' }),
+        expect.objectContaining({ type: 'task_notification', content: 'Task finished.' }),
+        expect.objectContaining({ type: 'text_delta', text: 'Done' }),
+        expect.objectContaining({ type: 'background_turn_completed', nativeAssistantId: 'reminder:assistant' }),
+      ]));
+    } finally {
+      await session.dispose();
+    }
+  });
+
   it('forks from provider-owned checkpoint metadata instead of loading the source', async () => {
     const native = new FakeNativeConnection();
     const session = new GrokExecutionBackend(
@@ -2012,7 +2118,7 @@ describe('GrokExecutionBackend', () => {
     expect(native.forkCalls).toEqual([
       expect.objectContaining({
         sourceSessionId: 'session-source',
-        targetPromptIndex: 3,
+        targetPromptIndex: 2,
       }),
     ]);
     expect(native.loadRequests).toHaveLength(0);

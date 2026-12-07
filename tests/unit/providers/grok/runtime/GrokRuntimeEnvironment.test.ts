@@ -3,6 +3,13 @@ import * as path from 'node:path';
 import { buildGrokRuntimeEnv } from '@/providers/grok/runtime/GrokRuntimeEnvironment';
 
 describe('buildGrokRuntimeEnv', () => {
+  it('keeps Grok permissions independent from imported Claude settings', () => {
+    const env = buildGrokRuntimeEnv({
+      providerConfigs: { grok: { environmentVariables: '_GROK_CLAUDE_MARKER_OVERRIDE=0' } },
+    }, 'grok');
+    expect(env._GROK_CLAUDE_MARKER_OVERRIDE).toBe('1');
+  });
+
   it('merges process, shared, and provider scope with an enhanced provider PATH', () => {
     process.env.GROK_P1_PROCESS_ONLY = 'from-process';
     const env = buildGrokRuntimeEnv({

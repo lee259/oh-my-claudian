@@ -1,5 +1,6 @@
 import { CachedProviderCliResolver } from '../../../core/providers/cli/CachedProviderCliResolver';
 import { getRuntimeEnvironmentText } from '../../../core/providers/providerEnvironment';
+import { findCliBinaryPath } from '../../../utils/cliBinaryLocator';
 import { getGrokProviderSettings } from '../settings';
 
 export class GrokCliResolver {
@@ -14,6 +15,8 @@ export class GrokCliResolver {
       };
     },
     providerId: 'grok',
+    resolve: (context, resolveDefault) => resolveDefault()
+      ?? findCliBinaryPath('agent-host', context.environmentVariables.PATH),
   });
 
   resolveFromSettings(settings: Record<string, unknown>): string | null {

@@ -6,6 +6,7 @@ export const GROK_SESSION_UPDATE_NOTIFICATION_METHODS = [
 ] as const;
 
 export const GROK_WRAPPED_SESSION_NOTIFICATION_METHOD = '_x.ai/session_notification';
+export const GROK_TASK_NOTIFICATION_METHODS = ['_x.ai/task_backgrounded', '_x.ai/task_completed'] as const;
 
 const GROK_WRAPPED_SESSION_NOTIFICATION_NAME = 'x.ai/session_notification';
 
@@ -13,7 +14,7 @@ export function parseGrokSessionNotification(
   method: string,
   params: unknown,
 ): AcpSessionNotification | null {
-  if (GROK_SESSION_UPDATE_NOTIFICATION_METHODS.some(candidate => candidate === method)) {
+  if ([...GROK_SESSION_UPDATE_NOTIFICATION_METHODS, ...GROK_TASK_NOTIFICATION_METHODS].some(candidate => candidate === method)) {
     return parseSessionNotification(params);
   }
   if (method !== GROK_WRAPPED_SESSION_NOTIFICATION_METHOD || !isRecord(params)) {

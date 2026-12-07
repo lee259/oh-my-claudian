@@ -6,13 +6,13 @@ export const grokCliMetadata: CliProviderMetadata = {
   displayName: 'Grok Build',
   install: {
     command: 'bash',
-    args: ['-lc', 'curl -fsSL https://x.ai/cli/install.sh | bash'],
+    args: ['-lc', 'curl -fsSL https://x.ai/cli/unified/install.sh | bash'],
   },
   platform: {
     win32: {
       install: {
         command: 'powershell',
-        args: ['-NoProfile', '-Command', "irm 'https://x.ai/cli/install.ps1' | iex"],
+        args: ['-NoProfile', '-Command', "irm 'https://x.ai/cli/unified/install.ps1' | iex"],
       },
     },
   },

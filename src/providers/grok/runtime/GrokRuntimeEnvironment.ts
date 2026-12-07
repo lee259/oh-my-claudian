@@ -12,5 +12,7 @@ export function buildGrokRuntimeEnv(
     ...process.env,
     ...configuredEnvironment,
     PATH: getEnhancedPath(configuredEnvironment.PATH, cliPath || undefined),
+    // Grok owns its permission mode even when Claude settings are present.
+    _GROK_CLAUDE_MARKER_OVERRIDE: '1',
   };
 }
