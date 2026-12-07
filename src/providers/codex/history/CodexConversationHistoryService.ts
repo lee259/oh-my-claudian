@@ -17,6 +17,7 @@ import {
 } from './CodexHistoryPathResolver';
 import {
   type CodexParsedTurn,
+  codexRewindGeneration,
   deriveCodexSessionsRootFromSessionPath,
   findCodexSessionFileAsync,
   parseCodexSessionFileAsync,
@@ -66,13 +67,14 @@ export class CodexConversationHistoryService implements ProviderConversationHist
     };
     const current = await fingerprint(file);
     if (current) return current;
-    if (!threadId) return null;
+    const rolloutId = codexRewindGeneration(state.sessionFilePath) ?? threadId;
+    if (!rolloutId) return null;
     const root = resolveCodexTranscriptRootHint(state.transcriptRootPath, pathContext);
     const roots = [...(root ? [root] : []), ...getCodexArchivedTranscriptRoots(pathContext, root ? [root] : [])];
     for (const candidateRoot of roots) {
       const remaining = Math.max(0, deadline - Date.now());
       if (!remaining) break;
-      const found = await findCodexSessionFileAsync(threadId, candidateRoot, remaining);
+      const found = await findCodexSessionFileAsync(rolloutId, candidateRoot, remaining);
       const revision = await fingerprint(found);
       if (revision) return revision;
     }
@@ -145,14 +147,15 @@ export class CodexConversationHistoryService implements ProviderConversationHist
       ? state.forkSource!.resumeAt
       : conversation.resumeAtMessageId;
     let model = await readSessionModel(resolvedPath, resumeAt);
+    const rolloutId = codexRewindGeneration(persistedPath) ?? threadId;
 
-    if (!model && threadId && transcriptRootPath) {
+    if (!model && rolloutId && transcriptRootPath) {
       const activePath = await findCodexSessionFileAsync(
-        threadId, transcriptRootPath, Math.max(0, deadline - Date.now()),
+        rolloutId, transcriptRootPath, Math.max(0, deadline - Date.now()),
       );
       if (activePath && activePath !== resolvedPath) model = await readSessionModel(activePath, resumeAt);
     }
-    if (!model && threadId) {
+    if (!model && rolloutId) {
       const archivedRoots = getCodexArchivedTranscriptRoots(
         pathContext,
         transcriptRootPath ? [transcriptRootPath] : [],
@@ -161,7 +164,7 @@ export class CodexConversationHistoryService implements ProviderConversationHist
         const remainingMs = Math.max(0, deadline - Date.now());
         if (remainingMs === 0) break;
         const historicalPath = await findCodexSessionFileAsync(
-          threadId,
+          rolloutId,
           archivedRoot,
           remainingMs,
         );
@@ -254,7 +257,7 @@ export class CodexConversationHistoryService implements ProviderConversationHist
     }
 
     // Established fork: source prefix + fork-only turns
-    if (state.forkSource && state.threadId) {
+    if (state.forkSource && state.threadId && !codexRewindGeneration(state.sessionFilePath)) {
       const sourceSessionFile = await this.resolveSourceSessionFile(
         state,
         pathContext,
@@ -327,14 +330,16 @@ export class CodexConversationHistoryService implements ProviderConversationHist
 
     // Normal hydration
     const threadId = state.threadId ?? conversation.sessionId ?? null;
+    const generation = codexRewindGeneration(state.sessionFilePath);
+    const rolloutId = generation ?? threadId;
     let sessionFilePath = await resolveCodexSessionFileHint(
       state.sessionFilePath,
       threadId,
       pathContext,
       lookupDeadline,
-    ) ?? (threadId && transcriptRootPath
+    ) ?? (rolloutId && transcriptRootPath
       ? await findCodexSessionFileAsync(
-          threadId,
+          rolloutId,
           transcriptRootPath,
           Math.max(0, lookupDeadline - Date.now()),
         )
@@ -346,14 +351,14 @@ export class CodexConversationHistoryService implements ProviderConversationHist
         sessionFilePath = null;
       }
     }
-    if (!sessionFilePath && threadId) {
+    if (!sessionFilePath && rolloutId) {
       const roots = [
         ...(transcriptRootPath ? [transcriptRootPath] : []),
         ...getCodexArchivedTranscriptRoots(pathContext, transcriptRootPath ? [transcriptRootPath] : []),
       ];
       for (const root of roots) {
         sessionFilePath = await findCodexSessionFileAsync(
-          threadId, root, Math.max(0, lookupDeadline - Date.now()),
+          rolloutId, root, Math.max(0, lookupDeadline - Date.now()),
         );
         if (sessionFilePath) break;
       }
@@ -395,7 +400,7 @@ export class CodexConversationHistoryService implements ProviderConversationHist
           await readSessionTurns(sessionFilePath), conversation.resumeAtMessageId,
         ) ?? []).flatMap(turn => turn.messages)
       : await parseCodexSessionFileAsync(sessionFilePath);
-    if (sdkMessages.length === 0) {
+    if (sdkMessages.length === 0 && !generation) {
       this.hydratedConversationPaths.delete(conversation.id);
       return;
     }
@@ -403,7 +408,7 @@ export class CodexConversationHistoryService implements ProviderConversationHist
     await this.hydrateSubagents(sdkMessages, sessionFilePath, resolvedTranscriptRootPath, pathContext);
     conversation.messages = sdkMessages;
     this.hydratedConversationPaths.set(conversation.id, hydrationKey);
-    this.markNativeConversationContextEstablished(conversation);
+    if (sdkMessages.length > 0) this.markNativeConversationContextEstablished(conversation);
   }
 
   private async hydrateSubagents(
@@ -509,7 +514,7 @@ export class CodexConversationHistoryService implements ProviderConversationHist
     const deadline = Date.now() + CODEX_HISTORY_LOOKUP_TIMEOUT_MS;
     let sourcePath = await this.resolveSourceSessionFile(providerState, pathContext, deadline);
     let turns = sourcePath ? await readSessionTurns(sourcePath) : [];
-    if (turns.length === 0) {
+    if (turns.length === 0 && !codexRewindGeneration(sourceState.sessionFilePath)) {
       const trustedRoot = resolveCodexTranscriptRootHint(sourceTranscriptRootPath, pathContext);
       const roots = [
         ...(trustedRoot ? [trustedRoot] : []),
@@ -569,7 +574,9 @@ export class CodexConversationHistoryService implements ProviderConversationHist
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return resolved;
       }
-      const active = await resolveCodexSessionFileHint(undefined, state.forkSource.sessionId, pathContext, lookupDeadline);
+      const active = await resolveCodexSessionFileHint(
+        undefined, codexRewindGeneration(state.forkSourceSessionFilePath) ?? state.forkSource.sessionId, pathContext, lookupDeadline,
+      );
       if (active) return active;
     }
     const roots = [
@@ -579,7 +586,7 @@ export class CodexConversationHistoryService implements ProviderConversationHist
     for (const root of roots) {
       const remainingMs = Math.max(0, lookupDeadline - Date.now());
       if (remainingMs === 0) break;
-      const candidate = await findCodexSessionFileAsync(state.forkSource.sessionId, root, remainingMs);
+      const candidate = await findCodexSessionFileAsync(codexRewindGeneration(state.forkSourceSessionFilePath) ?? state.forkSource.sessionId, root, remainingMs);
       if (candidate) return candidate;
     }
     return resolved;

@@ -17,8 +17,9 @@ describe('CODEX_PROVIDER_CAPABILITIES', () => {
     expect(CODEX_PROVIDER_CAPABILITIES.supportsPlanMode).toBe(true);
   });
 
-  it('should not support rewind', () => {
-    expect(CODEX_PROVIDER_CAPABILITIES.supportsRewind).toBe(false);
+  it('supports native conversation rewind only', () => {
+    expect(CODEX_PROVIDER_CAPABILITIES.supportsRewind).toBe(true);
+    expect(CODEX_PROVIDER_CAPABILITIES.rewindConversationOnly).toBe(true);
   });
 
   it('should support fork', () => {

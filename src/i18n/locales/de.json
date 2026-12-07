@@ -80,6 +80,10 @@
       "placeholder": "Was soll sich in dieser Zeile ändern?"
     },
     "rewind": {
+      "conversationOnly": "In dieser Sitzung lässt sich nur die Unterhaltung zurücksetzen.",
+      "targetMissing": "Für diese Eingabe gibt es in der aktuellen Sitzung keinen Wiederherstellungspunkt.",
+      "legacyCodex": "Dieses Codex-Threadformat unterstützt kein Zurücksetzen im selben Thread.",
+      "busy": "Warte vor dem Zurücksetzen, bis die laufenden Aufgaben abgeschlossen sind.",
       "confirmMessage": "Zu diesem Punkt zurückspulen? Dateiänderungen nach dieser Nachricht können überschrieben oder entfernt werden. Dies kann nicht rückgängig gemacht werden.",
       "confirmMessageConflicts": "Zu diesem Punkt zurückspulen? {count} außerhalb des Agenten geänderte Datei(en) werden überschrieben:\n{files}",
       "confirmMessageConversationOnly": "Konversation zu diesem Punkt zurückspulen? Dateiänderungen bleiben erhalten.",

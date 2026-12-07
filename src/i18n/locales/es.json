@@ -80,6 +80,10 @@
       "placeholder": "¿Qué debería cambiar en esta línea?"
     },
     "rewind": {
+      "conversationOnly": "En esta sesión solo se puede restaurar la conversación.",
+      "targetMissing": "Este mensaje no tiene un punto de restauración en la sesión actual.",
+      "legacyCodex": "Este formato de hilo de Codex no permite retroceder en el mismo hilo.",
+      "busy": "Espera a que terminen las tareas de la sesión antes de retroceder.",
       "confirmMessage": "¿Rebobinar a este punto? Los cambios de archivos posteriores a este mensaje podrían sobrescribirse o eliminarse. Esta acción no se puede deshacer.",
       "confirmMessageConflicts": "¿Rebobinar a este punto? Se sobrescribirán {count} archivo(s) modificados fuera del agente:\n{files}",
       "confirmMessageConversationOnly": "¿Rebobinar la conversación hasta este punto? Se conservarán los cambios de archivos.",

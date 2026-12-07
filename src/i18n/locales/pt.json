@@ -80,6 +80,10 @@
       "placeholder": "O que deve mudar nesta linha?"
     },
     "rewind": {
+      "conversationOnly": "Nesta sessão, só é possível restaurar a conversa.",
+      "targetMissing": "Esta mensagem não tem um ponto de restauração na sessão atual.",
+      "legacyCodex": "Este formato de conversa do Codex não permite retroceder na mesma conversa.",
+      "busy": "Aguarde a conclusão das tarefas da sessão antes de retroceder.",
       "confirmMessage": "Retroceder até este ponto? As alterações de arquivos após esta mensagem podem ser sobrescritas ou removidas. Esta ação não pode ser desfeita.",
       "confirmMessageConflicts": "Retroceder até este ponto? {count} arquivo(s) modificados fora do agente serão sobrescritos:\n{files}",
       "confirmMessageConversationOnly": "Retroceder a conversa até este ponto? As alterações de arquivos serão mantidas.",

@@ -3506,7 +3506,11 @@ export class MessageRenderer {
     btn.setAttribute('aria-label', t('chat.rewind.ariaLabel'));
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
-      this.showRewindMenu(e, messageId, btn);
+      if (this.getCapabilities().rewindConversationOnly) {
+        this.requestRewind(messageId, 'conversation');
+      } else {
+        this.showRewindMenu(e, messageId, btn);
+      }
     });
   }
 
@@ -3537,15 +3541,17 @@ export class MessageRenderer {
             : t('chat.rewind.menuCodeAndConversation')
         )
         .setIcon(mode === 'conversation' ? 'message-square' : 'rotate-ccw')
-        .onClick(() => {
-          runRendererAction(async () => {
-            try {
-              await this.rewindCallback?.(messageId, mode);
-            } catch (err) {
-              new Notice(t('chat.rewind.failed', { error: err instanceof Error ? err.message : 'Unknown error' }));
-            }
-          });
-        });
+        .onClick(() => this.requestRewind(messageId, mode));
+    });
+  }
+
+  private requestRewind(messageId: string, mode: ChatRewindMode): void {
+    runRendererAction(async () => {
+      try {
+        await this.rewindCallback?.(messageId, mode);
+      } catch (err) {
+        new Notice(t('chat.rewind.failed', { error: err instanceof Error ? err.message : 'Unknown error' }));
+      }
     });
   }
 
