@@ -1,3 +1,6 @@
+import type { ChildProcess } from 'node:child_process';
+import { once } from 'node:events';
+
 import { Notice, TFile, TFolder } from 'obsidian';
 
 import { createConversationMetadataShell } from '@/app/conversations/SessionMetadataCoordinator';
@@ -10,6 +13,7 @@ import { TOOL_SUBAGENT } from '@/core/tools/toolNames';
 import { type Conversation, VIEW_TYPE_CLAUDIAN } from '@/core/types';
 import { ConversationRuntime } from '@/features/chat/sessions/ConversationRuntime';
 import * as sdkSession from '@/providers/claude/history/ClaudeHistoryStore';
+import { createCustomSpawnFunction } from '@/providers/claude/runtime/customSpawn';
 import { SessionStorage } from '@/providers/claude/storage/SessionStorage';
 import { DEFAULT_SETTINGS } from '@/providers/claude/types/settings';
 import { CodexModelCatalogCoordinator } from '@/providers/codex/runtime/CodexModelCatalogCoordinator';
@@ -1224,6 +1228,31 @@ describe('ClaudianPlugin', () => {
     expect(plugin.getCachedConversation(conversation.id)?.isArchived).not.toBe(true);
     await plugin.conversationRuntimes.stop(conversation.id);
     await expect(approval).resolves.toMatchObject({ decision: null });
+  });
+
+  it.each(['quit', 'pagehide'])('terminates a live Claude child synchronously on %s', async event => {
+    await plugin.onload();
+    const child = createCustomSpawnFunction(process.env.PATH ?? '')({
+      command: process.execPath,
+      args: ['-e', 'process.stdout.write("ready"); setInterval(() => {}, 1000)'],
+      cwd: process.cwd(),
+      env: process.env as Record<string, string>,
+      signal: new AbortController().signal,
+    }) as unknown as ChildProcess;
+    const exited = once(child, 'exit');
+    try {
+      await once(child.stdout!, 'data');
+      const callback = event === 'quit'
+        ? mockApp.workspace.on.mock.calls.find(([name]: [string]) => name === event)?.[1]
+        : jest.mocked(plugin.registerDomEvent).mock.calls.find(([, name]) => name === event)?.[2];
+      callback?.(new Event(event));
+      expect(child.killed).toBe(true);
+      await expect(exited).resolves.toEqual([null, 'SIGTERM']);
+    } finally {
+      if (!child.killed) child.kill();
+      await exited;
+      plugin.onunload();
+    }
   });
 
   describe('onunload', () => {
