@@ -1118,11 +1118,11 @@ export class TabManager implements TabManagerInterface {
       return context.sideQuestion === undefined || (!sourceTab.state.isRewinding
         && sourceTab.state.messages.some(message => message.assistantMessageId === context.resumeAt));
     }
-    if (context.sideQuestion !== undefined
-      && (sourceTab.state.isStreaming || sourceTab.state.isRewinding
-        || sourceTab.executionCoordinator?.state === 'active')) return false;
+    if (sourceTab.state.isStreaming || sourceTab.state.isRewinding
+      || sourceTab.session.activeTurn || sourceTab.session.hasBackgroundWork
+      || sourceTab.executionCoordinator?.state === 'active') return false;
     const latestMessage = sourceTab.state.messages.at(-1);
-    return latestMessage?.role === 'assistant'
+    return latestMessage?.role === 'assistant' && !latestMessage.isInterrupt
       && (latestMessage.assistantMessageId ?? latestMessage.id) === context.resumeAt;
   }
 

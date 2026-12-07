@@ -213,8 +213,8 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
     private readonly config: ProviderSessionConfig,
     private readonly options: AntigravityExecutionSessionOptions = {},
   ) {
-    this.providerSessionId = config.resumeSeed?.providerSessionId;
     const providerState = parseAntigravityProviderState(config.resumeSeed?.providerState);
+    this.providerSessionId = config.resumeSeed?.providerSessionId ?? providerState.forkSessionId;
     this.state = new SessionSnapshotState({
       providerId: this.providerId,
       providerState: { ...providerState },
@@ -264,7 +264,9 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
       toolCallIds: new Set(),
       turn: new ACPRequestedTurn({
         onAccept: () => {
-          if (this.nativeConversationContextEstablished) return;
+          const wasUnpromptedFork = this.state.providerState.forkSessionId !== undefined;
+          if (wasUnpromptedFork) this.state.deleteProviderStateValue('forkSessionId');
+          if (this.nativeConversationContextEstablished && !wasUnpromptedFork) return;
           this.#setNativeConversationContextEstablished(true);
           this.#updateSnapshot('executing');
           this.#emitCurrentSnapshot();

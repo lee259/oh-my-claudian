@@ -2,6 +2,9 @@ import {
   type ACPClientConnection,
   type ACPCreateElicitationRequest,
   type ACPCreateElicitationResponse,
+  type AcpForkSessionRequest,
+  type AcpForkSessionResponse,
+  type AcpInitializeResponse,
   ACPNativeProcess,
   type ACPNewSessionRequest,
   type ACPNewSessionResponse,
@@ -54,8 +57,12 @@ export class AntigravityNativeConnection {
     return this.native.client;
   }
 
-  async initialize(): Promise<void> {
-    await this.client.initialize();
+  initialize(): Promise<AcpInitializeResponse> {
+    return this.client.initialize();
+  }
+
+  forkSession(request: AcpForkSessionRequest): Promise<AcpForkSessionResponse> {
+    return this.client.forkSession(request);
   }
 
   newSession(request: ACPNewSessionRequest): Promise<ACPNewSessionResponse> {
