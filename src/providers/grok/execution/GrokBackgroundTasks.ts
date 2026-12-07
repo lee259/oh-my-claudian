@@ -40,6 +40,26 @@ export class GrokBackgroundTasks {
       return;
     }
     if (!live) return;
+    if (update.sessionUpdate === 'task_backgrounded') {
+      const nativeId = readText(update.task_id);
+      if (!nativeId) return;
+      const task = toShellTask(nativeId, update);
+      if (JSON.stringify(this.tasks.get(nativeId)) !== JSON.stringify(task)) {
+        this.tasks.set(nativeId, task);
+        this.changed();
+      }
+      return;
+    }
+    if (update.sessionUpdate === 'task_completed') {
+      const nativeId = isRecord(update.task_snapshot) && readText(update.task_snapshot.task_id);
+      const task = nativeId ? this.tasks.get(nativeId) : undefined;
+      if (task) {
+        this.tasks.delete(task.nativeId);
+        this.stopping.delete(task.id);
+        this.changed();
+      }
+      return;
+    }
     const nativeId = readText(update.subagent_id);
     if (!nativeId) return;
     const previous = this.agents.get(nativeId);
@@ -97,12 +117,7 @@ export class GrokBackgroundTasks {
       if (!isRecord(item) || item.status !== 'running') continue;
       const nativeId = readText(item.task_id);
       if (!nativeId) continue;
-      next.set(nativeId, {
-        id: JSON.stringify(['task', nativeId]),
-        description: readText(item.description) ?? readText(item.display_command) ?? readText(item.command) ?? nativeId,
-        kind: 'task',
-        nativeId,
-      });
+      next.set(nativeId, toShellTask(nativeId, item));
     }
     if (JSON.stringify([...this.tasks.values()]) === JSON.stringify([...next.values()])) return;
     for (const [nativeId, task] of this.tasks) {
@@ -117,6 +132,15 @@ export class GrokBackgroundTasks {
     this.changed();
     return true;
   }
+}
+
+function toShellTask(nativeId: string, data: Record<string, unknown>): Task {
+  return {
+    id: JSON.stringify(['task', nativeId]),
+    description: readText(data.description) ?? readText(data.display_command) ?? readText(data.command) ?? nativeId,
+    kind: 'task',
+    nativeId,
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -96,6 +96,8 @@ For DeepSeek Harness, configure `dsh web` or open DeepSeek Harness Desktop once 
 
 For Hermes Agent, set up the local CLI and its model provider before enabling **Providers → Hermes**, then discover and select the models you want in chat. The sidebar integration uses `hermes acp` and supports image attachments, edit approvals, native history with `/resume`, and full-session forks with `/fork`. Manage Hermes skills and MCP servers in Hermes, including MCP configuration in its `config.yaml`.
 
+For Grok Build, both the 1.x CLI and [Unified 2.x](https://docs.grok.com/build/whats-new) use Grok's own sign-in. On 2.x the plugin restores history through the configured CLI and supports conversation-only rewind. Claudian isolates Grok's approval mode from Claude settings. Configure native MCP servers in Grok's `config.toml` when using Unified.
+
 Provider capabilities are intentionally different. The plugin exposes controls only when the selected provider supports them; model discovery, permissions, history, planning, MCP, and runtime behavior remain provider-specific. The Obsidian-native vault actions below are currently available in Claude, Codex, DeepSeek Harness, OpenCode, and Pi.
 
 ## Usage

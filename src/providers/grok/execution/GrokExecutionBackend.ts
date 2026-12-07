@@ -22,20 +22,24 @@ import type {
 } from '../../acp';
 import type { GrokCommandCatalog } from '../commands/GrokCommandCatalog';
 import { loadGrokPromptIndexAfterAssistant } from '../history/GrokHistoryStore';
+import type { GrokCliBuildDetector } from '../runtime/GrokCliBuild';
 import type { GrokModelCatalogCoordinator } from '../runtime/GrokModelCatalogCoordinator';
 import { GrokExecutionNativeConnectionImpl } from './GrokExecutionNativeConnection';
 import { GrokExecutionSession } from './GrokExecutionSession';
+import type { GrokSessionLeases } from './GrokSessionLeases';
 
 export interface GrokExecutionNativeConnection {
   cancel(sessionId: string): void;
   cancelSubagent?(sessionId: string, subagentId: string): Promise<boolean>;
+  closeSession?(sessionId: string): Promise<void>;
+  deleteSession?(sessionId: string): Promise<void>;
   flush?(): Promise<void>;
   fork?(request: {
     newCwd: string;
     newModelId?: string;
     sourceCwd: string;
     sourceSessionId: string;
-    targetPromptIndex: number;
+    targetPromptIndex?: number;
   }): Promise<{
     newCwd: string;
     newSessionId: string;
@@ -106,6 +110,8 @@ export interface GrokExecutionNativeFactory {
 }
 
 export interface GrokExecutionBackendOptions {
+  readonly cliBuild?: Pick<GrokCliBuildDetector, 'detect'>;
+  readonly sessionLeases?: GrokSessionLeases;
   readonly commandCatalog?: Pick<GrokCommandCatalog, 'setCommandSnapshot'>;
   readonly modelCatalogCoordinator?: Pick<GrokModelCatalogCoordinator, 'mergeLiveModels'>;
   readonly nativeFactory?: GrokExecutionNativeFactory;
@@ -131,6 +137,8 @@ export class GrokExecutionBackend implements ProviderExecutionBackend {
 
   createSession(config: ProviderSessionConfig): ProviderExecutionSession {
     return new GrokExecutionSession(this.plugin, config, {
+      cliBuild: this.options.cliBuild,
+      sessionLeases: this.options.sessionLeases,
       commandCatalog: this.options.commandCatalog,
       modelCatalogCoordinator: this.options.modelCatalogCoordinator,
       nativeFactory: this.nativeFactory,

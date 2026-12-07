@@ -23,7 +23,9 @@
 
 - Account authentication is Grok-native. Never call ACP `authenticate` automatically or persist xAI credentials.
 - Preserve `Conversation.sessionId` and provider state across prompt, CLI-path, and environment changes. Recycle the process and load the same native session.
-- Use Grok's native history under `~/.grok/sessions/` read-only.
+- Read 1.x history under `~/.grok/sessions/` and Unified history through a read-only `session/load` replay. Resolve the store from the configured CLI. A partial replay cannot identify a safe rewind or fork checkpoint.
+- Grok Unified rewinds conversations only. Its forks keep the target prompt, and a busy source may require a temporary full copy to resolve that index. Close and delete the copy once it has served that purpose.
+- Set `_GROK_CLAUDE_MARKER_OVERRIDE=1` after merging environment settings to keep inherited Claude defaults from changing Grok's approval mode. Unified then uses the MCP configuration in Grok's `config.toml`.
 - Send image attachments as ACP image content blocks and rehydrate their persisted native blocks. Use Grok's `_x.ai/interject` and `_x.ai/session/fork` extensions behind typed provider-owned boundaries for steering and forks.
 - Keep Grok/xAI tools enabled and preserve unknown tool data losslessly. Adapt Grok task-family lifecycle calls into the shared subagent renderer while retaining their raw names and payloads.
 - Expose xAI's Auto, Ask, Plan, Accept edits, and Always approve semantics. Ask maps to Grok's default permission mode; Auto sets `autoMode`; Accept edits automatically approves only edit permissions; Plan is the native ACP session mode layered over the remembered base; Always approve maps to xAI's `yoloMode` extension. Keep Ask as the default and do not label these as generic Safe/YOLO presets.

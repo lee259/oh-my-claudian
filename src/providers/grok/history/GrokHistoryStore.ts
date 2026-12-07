@@ -12,6 +12,7 @@ import type {
 } from '../../../core/types';
 import type { SDKToolUseResult } from '../../../core/types/diff';
 import { extractDiffData } from '../../../utils/diff';
+import type { AcpSessionNotification } from '../../acp';
 import { extractAcpDiffToolUseResult } from '../../acp/AcpToolResultNormalization';
 import { getGrokStopHookFeedback } from '../normalization/grokStopHook';
 import {
@@ -65,6 +66,7 @@ interface PendingTurn {
   blocks: ContentBlock[];
   images: ImageAttachment[];
   isInterjection: boolean;
+  isWake?: boolean;
   promptIndex: number | null;
   timelinePromptIndex: number | null;
   startedAt: number;
@@ -93,11 +95,68 @@ export function createGrokHistoryParser(
   resumeAt?: string,
   includePending = false,
 ): GrokHistoryLineConsumer<ParsedGrokHistory> {
+  const parser = createGrokHistoryRecordParser(sessionId, resumeAt, includePending, false);
+  return { finish: parser.finish, pushLine: line => parser.pushRecord(parseRecord(line)) };
+}
+
+/** Grok 2.x does not persist updates.jsonl; session/load replays the transcript instead. */
+export function parseGrokReplayHistory(
+  sessionId: string,
+  replay: readonly AcpSessionNotification[],
+  resumeAt?: string,
+): ParsedGrokHistory {
+  return readGrokReplay(sessionId, replay, resumeAt).finish();
+}
+
+export function resolveGrokReplayPromptIndex(
+  sessionId: string,
+  replay: readonly AcpSessionNotification[],
+  messageId: string,
+): number | null {
+  return readGrokReplay(sessionId, replay).locate(messageId);
+}
+
+export function grokReplyId(promptId: string): string {
+  return `${promptId}:assistant`;
+}
+
+/** Unified hides the synthetic user message that opens an automatic turn. */
+export function readGrokWakeReminder(update: unknown): { id?: string; content: string } | null {
+  const record = readRecord(update);
+  const meta = readRecord(record?._meta);
+  if (record?.sessionUpdate !== 'user_message_chunk' || meta?.hideFromScrollback !== true) return null;
+  return {
+    id: readString(meta.messageId),
+    content: extractContentText(record.content).trim()
+      .replace(/^<system-reminder>\s*([\s\S]*?)\s*<\/system-reminder>$/u, '$1'),
+  };
+}
+
+function readGrokReplay(sessionId: string, replay: readonly AcpSessionNotification[], resumeAt?: string) {
+  const parser = createGrokHistoryRecordParser(sessionId, resumeAt, false, true);
+  for (const notification of replay) {
+    const timestamp = readRecord(notification._meta)?.agentTimestampMs;
+    parser.pushRecord({
+      method: 'session/update',
+      params: notification as unknown as Record<string, unknown>,
+      timestamp: typeof timestamp === 'number' ? timestamp : 0,
+    });
+  }
+  return parser;
+}
+
+function createGrokHistoryRecordParser(
+  sessionId: string,
+  resumeAt: string | undefined,
+  includePending: boolean,
+  replay: boolean,
+) {
   let completedTurns: CompletedTurn[] = [];
   let pending: PendingTurn | null = null;
   let activePromptIndex: number | null = null;
   let nextFallbackPromptIndex = 0;
   let turnIndex = 0;
+  let compacted = false;
 
   const commitPending = (
     turn: PendingTurn,
@@ -105,6 +164,7 @@ export function createGrokHistoryParser(
     usage?: GrokHistoryUsage,
     interrupted = false,
   ): boolean => {
+    if (replay && turn.userId) turn.assistantId ??= grokReplyId(turn.userId);
     const messages = finalizeTurn(turn, sessionId, promptId);
     if (messages.length === 0 || turn.timelinePromptIndex === null) return false;
     completedTurns.push({
@@ -127,8 +187,7 @@ export function createGrokHistoryParser(
     return true;
   };
 
-  const pushLine = (line: string): void => {
-    const record = parseRecord(line);
+  const pushRecord = (record: GrokHistoryRecord | null): void => {
     if (!record || !HISTORY_METHODS.has(record.method)) {
       return;
     }
@@ -141,6 +200,10 @@ export function createGrokHistoryParser(
     }
 
     const updateType = readString(update.sessionUpdate) ?? readString(update.type);
+    if (replay && updateType === 'compaction_recorded') {
+      compacted = true;
+      return;
+    }
     if (updateType === 'rewind_marker') {
       const targetPromptIndex = readNonNegativeInteger(update.target_prompt_index)
         ?? readNonNegativeInteger(update.targetPromptIndex);
@@ -154,7 +217,26 @@ export function createGrokHistoryParser(
       return;
     }
     if (updateType === 'user_message_chunk') {
-      const incomingUserId = resolveGrokUpdateMessageId(
+      const meta = readRecord(update._meta);
+      if (replay && meta?.hostTurn === true) {
+        if (pending) commitPending(pending);
+        pending = null;
+        return;
+      }
+      const reminder = replay ? readGrokWakeReminder(update) : null;
+      if (reminder) {
+        const { id, content } = reminder;
+        if (!pending?.isWake || pending.userId !== id) {
+          if (pending) commitPending(pending);
+          pending = createPendingTurn(turnIndex, record.timestamp);
+          pending.isWake = true;
+          pending.timelinePromptIndex = activePromptIndex ?? nextFallbackPromptIndex;
+          pending.userId = id;
+        }
+        if (content) pending.blocks.push({ type: 'task_notification', content });
+        return;
+      }
+      const incomingUserId = (replay ? readString(meta?.messageId) : undefined) ?? resolveGrokUpdateMessageId(
         update,
         'user',
         record.params._meta,
@@ -173,7 +255,8 @@ export function createGrokHistoryParser(
         ),
       );
       const startsNewTurn = pending && (
-        pending.assistantContent
+        pending.isWake
+        || pending.assistantContent
         || pending.blocks.length > 0
         || startsEarlyInterjection
         || (
@@ -185,7 +268,8 @@ export function createGrokHistoryParser(
       );
       if (pending && startsNewTurn) {
         if (
-          startsEarlyInterjection
+          replay
+          || startsEarlyInterjection
           || pending.assistantContent
           || pending.blocks.length > 0
           || pending.tools.size > 0
@@ -199,6 +283,10 @@ export function createGrokHistoryParser(
         );
       } else if (!pending) {
         pending = createPendingTurn(turnIndex, record.timestamp);
+      }
+      if (compacted) {
+        pending.blocks.push({ type: 'context_compacted' });
+        compacted = false;
       }
       if (incomingPromptIndex !== null) {
         pending.promptIndex ??= incomingPromptIndex;
@@ -249,7 +337,7 @@ export function createGrokHistoryParser(
     if (updateType === 'agent_message_chunk') {
       const text = extractContentText(update.content);
       pending.assistantContent += text;
-      pending.assistantId ??= resolveGrokUpdateMessageId(
+      pending.assistantId ??= replay && pending.userId ? grokReplyId(pending.userId) : resolveGrokUpdateMessageId(
         update,
         'assistant',
         record.params._meta,
@@ -272,15 +360,22 @@ export function createGrokHistoryParser(
     }
   };
 
+  const completeReplay = (): void => {
+    if (replay && pending) {
+      commitPending(pending);
+      pending = null;
+    }
+  };
+  const matches = (turn: CompletedTurn, id: string): boolean => (
+    turn.promptId === id || turn.messages.some(message =>
+      message.assistantMessageId === id || (replay && message.userMessageId === id),
+    )
+  );
   const finish = (): ParsedGrokHistory => {
+    completeReplay();
     if (resumeAt !== undefined) {
       // Live checkpoints use prompt IDs, while stored messages retain their native IDs.
-      const checkpointIndex = completedTurns.findIndex(turn => (
-        turn.promptId === resumeAt
-        || turn.messages.some(message => (
-          message.role === 'assistant' && message.assistantMessageId === resumeAt
-        ))
-      ));
+      const checkpointIndex = completedTurns.findIndex(turn => matches(turn, resumeAt));
       completedTurns = completedTurns.slice(0, checkpointIndex + 1);
     }
 
@@ -299,7 +394,14 @@ export function createGrokHistoryParser(
     };
   };
 
-  return { finish, pushLine };
+  return {
+    finish,
+    locate: (id: string) => {
+      completeReplay();
+      return completedTurns.find(turn => matches(turn, id))?.promptIndex ?? null;
+    },
+    pushRecord,
+  };
 }
 
 export function createGrokPromptIndexResolver(
@@ -496,7 +598,7 @@ function finalizeTurn(
   sessionId: string,
   promptId?: string,
 ): ChatMessage[] {
-  if (!turn.userContent && turn.images.length === 0) {
+  if (!turn.isWake && !turn.userContent && turn.images.length === 0) {
     return [];
   }
   const scope = sanitizeId(sessionId);
@@ -553,11 +655,12 @@ function finalizeTurn(
     content: turn.assistantContent,
     ...(turn.blocks.length > 0 ? { contentBlocks: turn.blocks } : {}),
     id: assistantId,
+    ...(turn.isWake ? { isAutomaticResponse: true } : {}),
     role: 'assistant',
     timestamp: turn.startedAt,
     ...(toolCalls.length > 0 ? { toolCalls } : {}),
   };
-  return [user, assistant];
+  return turn.isWake ? [assistant] : [user, assistant];
 }
 
 function appendContentBlock(

@@ -8,6 +8,7 @@ import type {
   ProviderWorkspaceServices,
 } from '../../../core/providers/types';
 import { GrokCommandCatalog } from '../commands/GrokCommandCatalog';
+import { GrokSessionLeases } from '../execution/GrokSessionLeases';
 import { GrokCliResolver } from '../runtime/GrokCliResolver';
 import { GrokModelCatalogCoordinator } from '../runtime/GrokModelCatalogCoordinator';
 import { GrokModelCatalogService } from '../runtime/GrokModelCatalogService';
@@ -19,6 +20,7 @@ export interface GrokWorkspaceServices extends ProviderWorkspaceServices {
   cliResolver: GrokCliResolver;
   commandCatalog: ProviderCommandCatalog;
   modelCatalogCoordinator: GrokModelCatalogCoordinator;
+  sessionLeases: GrokSessionLeases;
   refreshModelCatalog(
     context?: ProviderTransitionOwnerContext,
   ): ReturnType<GrokModelCatalogCoordinator['refreshModelCatalog']>;
@@ -74,6 +76,7 @@ export async function createGrokWorkspaceServices(
     cliResolver: new GrokCliResolver(),
     commandCatalog: new GrokCommandCatalog(),
     modelCatalogCoordinator,
+    sessionLeases: new GrokSessionLeases(),
     commandLoader: new GrokCommandLoader(commandMetadataProbe),
     settingsTabRenderer: grokSettingsTabRenderer,
     tabWarmupPolicy: grokTabWarmupPolicy,

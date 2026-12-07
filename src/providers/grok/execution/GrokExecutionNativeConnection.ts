@@ -13,6 +13,7 @@ import {
 } from '../runtime/GrokExtensionRequests';
 import {
   GROK_SESSION_UPDATE_NOTIFICATION_METHODS,
+  GROK_TASK_NOTIFICATION_METHODS,
   GROK_WRAPPED_SESSION_NOTIFICATION_METHOD,
   parseGrokSessionNotification,
 } from '../runtime/GrokSessionNotifications';
@@ -78,6 +79,7 @@ implements GrokExecutionNativeConnection {
     });
     for (const method of [
       ...GROK_SESSION_UPDATE_NOTIFICATION_METHODS,
+      ...GROK_TASK_NOTIFICATION_METHODS,
       GROK_WRAPPED_SESSION_NOTIFICATION_METHOD,
     ]) {
       this.unsubscribers.push(this.transport.onNotification(method, params => {
@@ -161,6 +163,17 @@ implements GrokExecutionNativeConnection {
   loadSession: GrokExecutionNativeConnection['loadSession'] = request => (
     this.connection.loadSession(request)
   );
+
+  async closeSession(sessionId: string): Promise<void> {
+    await this.connection.closeSession({ sessionId });
+  }
+
+  async deleteSession(sessionId: string): Promise<void> {
+    const response = await this.transport.request<unknown>('_x.ai/session/delete', { sessionId });
+    if (!isRecord(response) || response.success !== true) {
+      throw new Error('Grok Build could not delete the temporary fork.');
+    }
+  }
 
   async listCommands(
     cwd: string,

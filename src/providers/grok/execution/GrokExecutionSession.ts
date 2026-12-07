@@ -51,11 +51,15 @@ import {
 } from '../../acp';
 import type { GrokCommandCatalog } from '../commands/GrokCommandCatalog';
 import { computeGrokEnvironmentHash } from '../env/GrokSettingsReconciler';
+import { readGrokAgentHostMetadata } from '../history/GrokAgentHostStore';
 import {
   resolveGrokSessionCwd,
   resolveGrokSessionDirectory,
 } from '../history/GrokHistoryPathResolver';
-import { loadGrokLiveTranscript, resolveGrokLiveMessageId } from '../history/GrokHistoryStore';
+import {
+  grokReplyId, loadGrokLiveTranscript, readGrokWakeReminder, resolveGrokLiveMessageId, resolveGrokReplayPromptIndex,
+} from '../history/GrokHistoryStore';
+import { getGrokReplayErrorCode, loadGrokReplay } from '../history/GrokReplayReader';
 import {
   decodeGrokModelId,
   findGrokModel,
@@ -73,6 +77,7 @@ import {
 import { parseGrokPromptUsage, parseGrokUsage } from '../normalization/grokUsage';
 import { shouldAutoApproveGrokPermission } from '../permissionModes';
 import { waitForGrokCancelDelivery } from '../runtime/GrokCancelDelivery';
+import type { GrokCliBuild, GrokCliBuildDetector } from '../runtime/GrokCliBuild';
 import type { GrokModelCatalogCoordinator } from '../runtime/GrokModelCatalogCoordinator';
 import { buildGrokRuntimeEnv } from '../runtime/GrokRuntimeEnvironment';
 import { GrokSessionNotificationMirrorDeduplicator } from '../runtime/GrokSessionNotificationMirrorDeduplicator';
@@ -84,13 +89,17 @@ import type {
   GrokExecutionNativeFactory,
 } from './GrokExecutionBackend';
 import { GrokExecutionInteractionRouter } from './GrokExecutionInteractionRouter';
+import type { GrokSessionLeases } from './GrokSessionLeases';
 import {
   normalizeGrokModelUpdateMetadata,
   normalizeGrokSessionModelMetadata,
   normalizeGrokSetModelMetadata,
 } from './GrokSessionModelMetadata';
+import { GrokWakeTurn } from './GrokWakeTurn';
 
 interface GrokExecutionSessionOptions {
+  readonly cliBuild?: Pick<GrokCliBuildDetector, 'detect'>;
+  readonly sessionLeases?: GrokSessionLeases;
   readonly commandCatalog?: Pick<GrokCommandCatalog, 'setCommandSnapshot'>;
   readonly modelCatalogCoordinator?: Pick<GrokModelCatalogCoordinator, 'mergeLiveModels'>;
   readonly nativeFactory: GrokExecutionNativeFactory;
@@ -191,6 +200,8 @@ interface ActiveExecution {
   readonly normalizer: AcpExecutionEventNormalizer;
   readonly request: ProviderExecutionRequest;
   readonly run: GrokExecutionRunState;
+  unifiedPromptId?: string;
+  unifiedLatestSteerId?: string;
   sequence: number;
   contextUsage: AcpUsageUpdate | null;
   promptUsage: AcpUsage | null;
@@ -202,6 +213,7 @@ interface ActiveExecution {
 
 interface GrokNativeOwner {
   readonly backgroundTasks: GrokBackgroundTasks;
+  readonly build: GrokCliBuild | null;
   closed: boolean;
   closeUnsubscribe: () => void;
   readonly generation: number;
@@ -227,9 +239,13 @@ RewindableExecutionSession {
   readonly sessionInstanceId = randomUUID();
 
   private active: ActiveExecution | null = null;
+  private wake: GrokWakeTurn | null = null;
+  private wakeAllowed = false;
   private cancellationFlight: Promise<void> | null = null;
   private cancellationGeneration = 0;
   private disposalFlight: Promise<void> | null = null;
+  private controlOperations = 0;
+  private readonly unregisterLease: () => void;
   private disposed = false;
   private forkCreationFlight: Promise<string> | null = null;
   private nativeGeneration = 0;
@@ -257,6 +273,7 @@ RewindableExecutionSession {
     private readonly config: ProviderSessionConfig,
     private readonly options: GrokExecutionSessionOptions,
   ) {
+    this.unregisterLease = options.sessionLeases?.add(this) ?? (() => undefined);
     this.providerSessionId = config.resumeSeed?.providerSessionId;
     const providerState = parseGrokProviderState(config.resumeSeed?.providerState);
     this.providerState = { ...providerState };
@@ -267,7 +284,7 @@ RewindableExecutionSession {
       );
     this.snapshot = this.createSnapshot('idle');
     this.interactionController = new AcpInteractionController({
-      getTurnId: () => this.active?.run.turnId ?? null,
+      getTurnId: () => this.active?.run.turnId ?? this.wake?.turnId ?? null,
       interactionPort: config.interactionPort,
       onPermissionDenied: toolCallId => this.blockedToolCallIds.add(toolCallId),
       sessionInstanceId: this.sessionInstanceId,
@@ -282,7 +299,8 @@ RewindableExecutionSession {
 
   execute(request: ProviderExecutionRequest): ProviderExecutionRun {
     if (this.disposed) throw new Error('Grok Build execution session is disposed.');
-    if (this.active) throw new Error('Grok Build execution session is already executing.');
+    if (this.active || this.wake) throw new Error('Grok Build execution session is already executing.');
+    if (this.controlOperations > 0) throw new Error('Grok Build is updating the session.');
     this.blockedToolCallIds.clear();
     const run = new GrokExecutionRunState(
       randomUUID(),
@@ -356,7 +374,7 @@ RewindableExecutionSession {
   }
 
   blocksIdleRelease(): boolean {
-    return !this.disposed && (this.nativeOwner?.backgroundTasks.hasTasks ?? false);
+    return !this.disposed && (this.wake !== null || (this.nativeOwner?.backgroundTasks.hasTasks ?? false));
   }
 
   async stopBackgroundTask(id: string): Promise<boolean> {
@@ -387,6 +405,7 @@ RewindableExecutionSession {
   dispose(): Promise<void> {
     if (this.disposalFlight) return this.disposalFlight;
     this.disposed = true;
+    this.unregisterLease();
     this.quarantineGeneration += 1;
     this.disposalFlight = (async () => {
       const active = this.active;
@@ -399,6 +418,16 @@ RewindableExecutionSession {
       this.updateSnapshot('disposed');
     })();
     return this.disposalFlight;
+  }
+
+  async releaseIdleNativeSession(sessionId: string): Promise<boolean> {
+    const owner = this.nativeOwner;
+    if (
+      this.disposed || this.active || this.wake || this.controlOperations > 0 || this.nativeStartupFlight
+      || !owner || owner.loadedSessionId !== sessionId || owner.backgroundTasks.hasTasks
+    ) return false;
+    await this.shutdownNativeOwner(owner);
+    return true;
   }
 
   async steer(request: ProviderExecutionRequest): Promise<boolean> {
@@ -437,7 +466,7 @@ RewindableExecutionSession {
   }
 
   async setMode(mode: string): Promise<boolean> {
-    if (this.disposed) return false;
+    if (this.disposed || this.wake) return false;
     if (
       mode !== 'plan'
       && mode !== 'default'
@@ -446,6 +475,7 @@ RewindableExecutionSession {
       && mode !== 'acceptEdits'
       && mode !== 'yolo'
     ) return false;
+    this.controlOperations += 1;
     try {
       const native = await this.ensureNative();
       const sessionId = await this.ensureSession(native, undefined);
@@ -460,23 +490,25 @@ RewindableExecutionSession {
       return true;
     } catch {
       return false;
+    } finally {
+      this.controlOperations -= 1;
     }
   }
 
   async previewRewind(
-    _userMessageId: string,
+    userMessageId: string,
     assistantMessageId: string | undefined,
     mode: ChatRewindMode = 'conversation',
   ): Promise<ChatRewindPreview> {
-    return this.performRewind(assistantMessageId, mode, false);
+    return this.performRewind(userMessageId, assistantMessageId, mode, false);
   }
 
   async rewind(
-    _userMessageId: string,
+    userMessageId: string,
     assistantMessageId: string | undefined,
     mode: ChatRewindMode = 'conversation',
   ): Promise<ChatRewindResult> {
-    const result = await this.performRewind(assistantMessageId, mode, true);
+    const result = await this.performRewind(userMessageId, assistantMessageId, mode, true);
     return {
       ...result,
       sessionStrategy: 'preserve-provider-session',
@@ -514,6 +546,11 @@ RewindableExecutionSession {
       if (this.isCancellationRequested(active)) return;
       active.normalizer.reset();
       active.acceptingLiveOutput = true;
+      if (this.getNativeOwner(native).build === 'unified') active.unifiedPromptId = randomUUID();
+      const instructions = active.request.configuration.systemInstructions;
+      this.wakeAllowed = Boolean(active.unifiedPromptId) && this.config.lifecycle === 'persistent'
+        && (instructions.kind !== 'explicit' || instructions.purpose === undefined || instructions.purpose === 'main')
+        && active.request.toolPolicy.kind === 'provider-default';
       const prompt = buildPromptBlocks(
         active.request,
         !this.nativeConversationContextEstablished,
@@ -525,6 +562,7 @@ RewindableExecutionSession {
         });
       });
       const response = await Promise.race([closed, native.prompt({
+        ...(active.unifiedPromptId ? { _meta: { promptId: active.unifiedPromptId } } : {}),
         prompt,
         sessionId,
       })]);
@@ -601,6 +639,9 @@ RewindableExecutionSession {
       getResolvedProviderCliPath?: ProviderHost['getResolvedProviderCliPath'];
     };
     const command = await host.getResolvedProviderCliPath?.('grok') ?? 'grok';
+    const build = this.options.cliBuild
+      ? await this.options.cliBuild.detect(command, this.config.vaultWorkingDirectory, this.plugin.settings)
+      : 'legacy';
     if (quarantineGeneration !== this.quarantineGeneration || this.disposed) {
       throw new Error('Grok Build native startup was cancelled.');
     }
@@ -611,11 +652,14 @@ RewindableExecutionSession {
       cwd: this.config.vaultWorkingDirectory,
       env: buildGrokRuntimeEnv(this.plugin.settings, command),
       requestPermission: (request, signal) => {
-        const policy = this.active?.request.toolPolicy.kind;
+        const active = this.active;
+        const policy = active?.request.toolPolicy.kind;
+        if (!active && (!this.wake || !this.wakeAllowed)) {
+          return Promise.resolve({ outcome: { outcome: 'cancelled' } });
+        }
         if (policy === 'passive' || policy === 'read-only') {
           return Promise.resolve({ outcome: { outcome: 'cancelled' } });
         }
-        const active = this.active;
         if (active && shouldAutoApproveGrokPermission(
           active.request.configuration.permissionMode,
           request.toolCall.kind,
@@ -640,6 +684,7 @@ RewindableExecutionSession {
     });
     const owner: GrokNativeOwner = {
       backgroundTasks: new GrokBackgroundTasks(() => this.emitBackgroundTasksChanged()),
+      build,
       closed: false,
       closeUnsubscribe: () => {},
       generation,
@@ -659,6 +704,7 @@ RewindableExecutionSession {
       this.mirrorDeduplicator.reset();
       owner.notificationUnsubscribe = native.onNotification((notification, source) => {
         if (!this.isCurrentNativeOwner(owner) || owner.closed) return;
+        if (notification._meta?.isReplay === true) return;
         if (notification.sessionId === this.providerSessionId) {
           owner.backgroundTasks.observe(notification.update, notification.sessionId, owner.loadedSessionId === notification.sessionId);
         }
@@ -667,6 +713,7 @@ RewindableExecutionSession {
       owner.closeUnsubscribe = native.onClose?.(() => {
         if (!this.isCurrentNativeOwner(owner)) return;
         owner.closed = true;
+        this.finishWake(false);
         owner.backgroundTasks.dispose();
       }) ?? (() => {});
       owner.interjectionUnsubscribe = native.onInterjection?.(notification => {
@@ -751,6 +798,12 @@ RewindableExecutionSession {
     }
     const state = parseGrokProviderState(this.providerState);
     if (state.forkSource && !this.forkApplied) {
+      if (owner.build === null) throw new Error('Could not identify the Grok Build CLI for forking.');
+      if (owner.build === 'unified') {
+        await this.createUnifiedFork(native, state.forkSource, request, active);
+        this.throwIfCancellationRequested(active);
+        return this.ensureSession(native, request, active);
+      }
       if (!native.fork || !state.forkSourceSessionDirectory) {
         throw new Error('Grok Build fork metadata is incomplete.');
       }
@@ -774,7 +827,7 @@ RewindableExecutionSession {
           sourceCwd: resolveGrokSessionCwd(state.forkSourceSessionDirectory)
             ?? this.config.vaultWorkingDirectory,
           sourceSessionId: state.forkSource.sessionId,
-          targetPromptIndex,
+          targetPromptIndex: Math.max(0, targetPromptIndex - 1),
         },
       );
       this.throwIfCancellationRequested(active);
@@ -870,11 +923,11 @@ RewindableExecutionSession {
     const active = this.active;
     if (
       this.disposed
-      || !active
-      || this.isCancellationRequested(active)
       || notification.sessionId !== this.providerSessionId
       || !this.mirrorDeduplicator.shouldProcess(notification, source)
     ) return;
+    if (this.nativeOwner?.build === 'unified' && this.handleWakeNotification(notification)) return;
+    if (!active || this.isCancellationRequested(active)) return;
     const stopHookFeedback = getGrokStopHookFeedback(notification.update);
     if (stopHookFeedback !== null) {
       if (active.acceptingLiveOutput) {
@@ -905,7 +958,10 @@ RewindableExecutionSession {
       || update.sessionUpdate === 'user_message_chunk'
     ) {
       const role = update.sessionUpdate === 'agent_message_chunk' ? 'assistant' : 'user';
-      const messageId = resolveGrokLiveMessageId(update, role, notification._meta);
+      const unifiedId = active.unifiedLatestSteerId ?? active.unifiedPromptId;
+      const messageId = unifiedId && role === 'assistant'
+        ? grokReplyId(unifiedId)
+        : resolveGrokLiveMessageId(update, role, notification._meta);
       if (messageId) update = { ...update, messageId };
     }
     const result = active.normalizer.normalize(update);
@@ -934,6 +990,41 @@ RewindableExecutionSession {
     }
   }
 
+  private handleWakeNotification(notification: AcpSessionNotification): boolean {
+    const update = notification.update;
+    const promptId = notification._meta?.promptId
+      ?? (update as { prompt_id?: unknown }).prompt_id;
+    const reminder = readGrokWakeReminder(update);
+    if (reminder) {
+      if (!this.active && this.wakeAllowed && reminder.id && !this.wake) {
+        this.wake = new GrokWakeTurn(
+          typeof promptId === 'string' ? promptId : reminder.id,
+          reminder.id, reminder.content, notification.sessionId, this.sessionInstanceId,
+          event => this.emitSessionEvent(event), createGrokToolStreamAdapter(),
+        );
+        this.emitBackgroundTasksChanged();
+      }
+      return true;
+    }
+    const wake = this.wake;
+    if (wake && (promptId === undefined || promptId === wake.promptId)) {
+      if (isTurnCompleted(update)) this.finishWake(true);
+      else if (isKnownACPSessionUpdate(update)) wake.update(update);
+      return true;
+    }
+    return typeof promptId === 'string' && promptId.startsWith('task-completed-');
+  }
+
+  private finishWake(completed: boolean): void {
+    const wake = this.wake;
+    if (!wake) return;
+    this.wake = null;
+    this.interactionController.dismissAll('cancelled');
+    this.interactionRouter.dismissAll('cancelled');
+    wake.finish(completed);
+    this.emitBackgroundTasksChanged();
+  }
+
   private accept(active: ActiveExecution, response?: AcpPromptResponse): void {
     if (active.accepted) return;
     active.accepted = true;
@@ -944,7 +1035,7 @@ RewindableExecutionSession {
     }
     active.run.emit({
       accepted: true,
-      ...(response?.userMessageId ? { nativeUserMessageId: response.userMessageId } : {}),
+      nativeUserMessageId: active.unifiedPromptId ?? response?.userMessageId ?? undefined,
       scope: this.nextScope(active),
       type: 'turn_started',
     });
@@ -968,12 +1059,14 @@ RewindableExecutionSession {
     const pending = active.interjections.get(id);
     if (!pending || pending.applied) return;
     pending.applied = true;
+    if (active.unifiedPromptId) active.unifiedLatestSteerId = id;
     active.requiredTurnCompletions = Math.max(
       active.requiredTurnCompletions,
       active.observedTurnCompletions + 1,
     );
     active.run.emit({
       content: pending.text,
+      ...(active.unifiedPromptId ? { nativeUserMessageId: id } : {}),
       scope: this.nextScope(active),
       type: 'user_message_started',
     });
@@ -1013,7 +1106,9 @@ RewindableExecutionSession {
     }
     this.updateSnapshot('idle');
     this.emitCurrentSnapshot();
+    const unifiedId = active.unifiedLatestSteerId ?? active.unifiedPromptId;
     active.run.finish({
+      ...(unifiedId ? { nativeAssistantId: grokReplyId(unifiedId) } : {}),
       providerPayload: response,
       reason: mapStopReason(response.stopReason),
       scope: this.nextScope(active),
@@ -1123,7 +1218,7 @@ RewindableExecutionSession {
     const fork = native.fork?.bind(native);
     if (!fork) return Promise.reject(new Error('Grok Build fork metadata is incomplete.'));
 
-    const flight = (async () => {
+    return this.trackForkCreation((async () => {
       const response = await fork(request);
       if (!response.newSessionId.trim()) {
         throw new Error('Grok Build returned a fork without a child session.');
@@ -1133,7 +1228,63 @@ RewindableExecutionSession {
         throw new Error('Grok Build returned a fork for an unexpected parent session.');
       }
       return response.newSessionId;
-    })();
+    })());
+  }
+
+  private createUnifiedFork(
+    native: GrokExecutionNativeConnection,
+    source: { sessionId: string; resumeAt: string },
+    request?: ProviderExecutionRequest,
+    active?: ActiveExecution,
+  ): Promise<string> {
+    if (this.forkCreationFlight) return this.forkCreationFlight;
+    const fork = native.fork?.bind(native);
+    const deleteSession = native.deleteSession?.bind(native);
+    const close = native.closeSession?.bind(native);
+    if (!fork || !deleteSession || !close) {
+      return Promise.reject(new Error('Grok Build cannot create a unified fork.'));
+    }
+    return this.trackForkCreation((async () => {
+      const newCwd = this.config.vaultWorkingDirectory;
+      const sourceCwd = await this.resolveUnifiedCwd(source.sessionId);
+      this.throwIfCancellationRequested(active);
+      // The source can be held by another process. A whole copy can be replayed locally.
+      const copy = await fork({ newCwd, sourceCwd, sourceSessionId: source.sessionId });
+      if (!copy.newSessionId || copy.newSessionId === source.sessionId || copy.parentSessionId !== source.sessionId) {
+        throw new Error('Grok Build returned a temporary fork for an unexpected session.');
+      }
+      try {
+        this.throwIfCancellationRequested(active);
+        const replay = await loadGrokReplay(native, copy.newSessionId, () => native.loadSession({
+          cwd: copy.newCwd, mcpServers: [], sessionId: copy.newSessionId,
+        }));
+        const checkpoint = replay.complete
+          ? resolveGrokReplayPromptIndex(copy.newSessionId, replay.updates, source.resumeAt)
+          : null;
+        if (checkpoint === null) throw new Error('The Grok Build fork checkpoint could not be located.');
+        this.throwIfCancellationRequested(active);
+        const model = request?.configuration.model;
+        const child = await fork({
+          newCwd,
+          newModelId: model ? decodeGrokModelId(model) ?? undefined : undefined,
+          sourceCwd: copy.newCwd,
+          sourceSessionId: copy.newSessionId,
+          targetPromptIndex: checkpoint,
+        });
+        if (!child.newSessionId || child.newSessionId === source.sessionId
+          || child.newSessionId === copy.newSessionId || child.parentSessionId !== copy.newSessionId) {
+          throw new Error('Grok Build returned a fork for an unexpected session.');
+        }
+        this.adoptForkSession(child.newSessionId);
+        return child.newSessionId;
+      } finally {
+        await close(copy.newSessionId).catch(() => undefined);
+        await deleteSession(copy.newSessionId);
+      }
+    })());
+  }
+
+  private trackForkCreation(flight: Promise<string>): Promise<string> {
     this.forkCreationFlight = flight;
     flight.then(
       () => {
@@ -1171,6 +1322,8 @@ RewindableExecutionSession {
 
   private shutdownNativeOwner(owner: GrokNativeOwner): Promise<void> {
     if (this.nativeOwner === owner) {
+      this.finishWake(false);
+      this.wakeAllowed = false;
       this.nativeOwner = null;
       owner.backgroundTasks.dispose();
       try {
@@ -1218,32 +1371,62 @@ RewindableExecutionSession {
   }
 
   private async performRewind(
+    userMessageId: string,
     assistantMessageId: string | undefined,
     mode: ChatRewindMode,
     force: boolean,
   ): Promise<ChatRewindPreview> {
+    if (this.active || this.blocksIdleRelease() || this.controlOperations > 0) {
+      return { canRewind: false, error: 'Grok Build cannot rewind while work is active.' };
+    }
+    const sessionId = this.providerSessionId;
+    if (!sessionId) return { canRewind: false, error: 'Grok Build rewind metadata is unavailable.' };
+    this.controlOperations += 1;
+    try {
+      return await this.rewindIdleSession(sessionId, userMessageId, assistantMessageId, mode, force);
+    } finally {
+      this.controlOperations -= 1;
+    }
+  }
+
+  private async rewindIdleSession(
+    sessionId: string, userMessageId: string, assistantMessageId: string | undefined, mode: ChatRewindMode, force: boolean,
+  ): Promise<ChatRewindPreview> {
+    const native = await this.ensureNative();
+    const owner = this.getNativeOwner(native);
+    if (owner.build === null) return { canRewind: false, error: 'Could not identify the Grok Build CLI for rewind.' };
+    if (!native.rewind) return { canRewind: false, error: 'Grok Build rewind is unavailable.' };
     const state = parseGrokProviderState(this.providerState);
-    if (!this.providerSessionId || !assistantMessageId || !state.sessionDirectory) {
-      return { canRewind: false, error: 'Grok Build rewind metadata is unavailable.' };
+    let promptIndex: number | null;
+    if (owner.build === 'unified') {
+      if (mode !== 'conversation') return { canRewind: false, error: 'Grok Build 2.x only rewinds the conversation.' };
+      if (owner.loadedSessionId === sessionId) {
+        if (!native.closeSession) return { canRewind: false, error: 'Grok Build cannot reload this session for rewind.' };
+        await native.closeSession(sessionId);
+        owner.loadedSessionId = null;
+        owner.loadedSessionConfigurationKey = null;
+      }
+      const cwd = await this.resolveUnifiedCwd(sessionId);
+      const replay = await loadGrokReplay(native, sessionId, () => native.loadSession({ cwd, mcpServers: [], sessionId }));
+      owner.loadedSessionId = sessionId;
+      promptIndex = replay.complete
+        ? resolveGrokReplayPromptIndex(sessionId, replay.updates, userMessageId)
+          ?? (assistantMessageId ? resolveGrokReplayPromptIndex(sessionId, replay.updates, assistantMessageId) : null)
+        : null;
+    } else {
+      if (!assistantMessageId || !state.sessionDirectory || !this.options.resolvePromptIndex) {
+        return { canRewind: false, error: 'Grok Build rewind metadata is unavailable.' };
+      }
+      promptIndex = await this.options.resolvePromptIndex(state.sessionDirectory, sessionId, assistantMessageId);
+      if (promptIndex !== null) await this.ensureSession(native, undefined);
     }
-    if (!this.options.resolvePromptIndex) {
-      return { canRewind: false, error: 'Grok Build prompt index resolution is unavailable.' };
-    }
-    const promptIndex = await this.options.resolvePromptIndex(
-      state.sessionDirectory,
-      this.providerSessionId,
-      assistantMessageId,
-    );
     if (promptIndex === null) {
       return { canRewind: false, error: 'The Grok Build prompt could not be located.' };
     }
-    const native = await this.ensureNative();
-    await this.ensureSession(native, undefined);
-    if (!native.rewind) return { canRewind: false, error: 'Grok Build rewind is unavailable.' };
     const response = await native.rewind({
       force,
       mode: mode === 'code-and-conversation' ? 'all' : 'conversation_only',
-      sessionId: this.providerSessionId,
+      sessionId,
       targetPromptIndex: promptIndex,
     });
     return {
@@ -1252,6 +1435,14 @@ RewindableExecutionSession {
       conflicts: response.conflicts,
       filesChanged: [...response.cleanFiles, ...response.revertedFiles],
     };
+  }
+
+  private async resolveUnifiedCwd(sessionId: string): Promise<string> {
+    const metadata = await readGrokAgentHostMetadata(sessionId, {
+      environment: buildGrokRuntimeEnv(this.plugin.settings, ''),
+      hostPlatform: process.platform,
+    });
+    return metadata?.cwd ?? this.config.vaultWorkingDirectory;
   }
 
   private captureProviderSession(
@@ -1644,8 +1835,10 @@ function classifyError(
   error: unknown,
 ): 'authentication' | 'configuration' | 'provider-session-missing' | 'transport' | 'unknown' {
   const message = error instanceof Error ? error.message.toLowerCase() : '';
+  const nativeCode = getGrokReplayErrorCode(error);
+  if (nativeCode === 'FS_NOT_FOUND') return 'provider-session-missing';
   if (message.includes('auth')) return 'authentication';
-  if (message.includes('session') && (message.includes('missing') || message.includes('not found'))) {
+  if (nativeCode === undefined && message.includes('session') && (message.includes('missing') || message.includes('not found'))) {
     return 'provider-session-missing';
   }
   if (message.includes('config') || message.includes('model')) return 'configuration';

@@ -15,7 +15,7 @@ export interface GrokForkSessionRequest {
   newModelId?: string;
   sourceCwd: string;
   sourceSessionId: string;
-  targetPromptIndex: number;
+  targetPromptIndex?: number;
 }
 
 export interface GrokForkSessionResponse {
