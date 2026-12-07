@@ -92,7 +92,8 @@ describe('ProviderRegistry', () => {
     expect(caps.supportsFork).toBe(true);
     expect(caps.supportsInstructionMode).toBe(true);
     expect(caps.supportsEphemeralSessions).toBe(true);
-    expect(caps.supportsRewind).toBe(false);
+    expect(caps.supportsRewind).toBe(true);
+    expect(caps.rewindConversationOnly).toBe(true);
     expect(caps.reasoningControl).toBe('effort');
   });
 

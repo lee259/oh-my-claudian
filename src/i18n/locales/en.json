@@ -80,6 +80,10 @@
       "placeholder": "What should change on this line?"
     },
     "rewind": {
+      "conversationOnly": "This session supports conversation rewind only.",
+      "targetMissing": "This prompt has no rewind checkpoint in the current session.",
+      "legacyCodex": "This Codex thread format does not support in-place rewind.",
+      "busy": "Wait for the session’s active work to finish before rewinding.",
       "confirmMessage": "Rewind to this point? File changes after this message may be overwritten or removed. This cannot be undone.",
       "confirmMessageConflicts": "Rewind to this point? {count} file(s) were modified outside the agent and will be overwritten:\n{files}",
       "confirmMessageConversationOnly": "Rewind conversation to this point? File changes will be kept.",

@@ -55,6 +55,7 @@ export interface InitializeResult {
 export interface Thread {
   id: string;
   preview: string;
+  historyMode?: 'legacy' | 'paginated';
   ephemeral: boolean;
   path: string;
   cwd: string;
@@ -72,7 +73,7 @@ export interface Thread {
 }
 
 export interface ThreadStatus {
-  type: 'idle' | 'active' | 'systemError';
+  type: 'idle' | 'active' | 'systemError' | 'notLoaded';
   activeFlags?: string[];
 }
 
@@ -515,6 +516,11 @@ export interface ThreadResumeParams {
 }
 
 export type ThreadResumeResult = ThreadStartResult;
+
+export interface ThreadTurnsListResult {
+  data: Turn[];
+  nextCursor: string | null;
+}
 
 // ---------------------------------------------------------------------------
 // thread/fork

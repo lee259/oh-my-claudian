@@ -2191,7 +2191,7 @@ export async function findCodexSessionFileAsync(
       const fullPath = path.join(current, entry.name);
       if (entry.isDirectory()) {
         stack.push(fullPath);
-      } else if (entry.isFile() && (entry.name.endsWith(`-${threadId}.jsonl`) || entry.name.endsWith(`-${threadId}.jsonl.zst`) || entry.name === `${threadId}.jsonl.zst`)) {
+      } else if (entry.isFile() && (entry.name.endsWith(`-${threadId}.jsonl`) || entry.name.endsWith(`-${threadId}.jsonl.zst`) || entry.name === `${threadId}.jsonl.zst` || codexRewindGeneration(entry.name) === threadId)) {
         return fullPath;
       }
     }
@@ -2239,6 +2239,79 @@ async function defaultPathExists(value: string): Promise<boolean> {
   }
 }
 
+/** Reverting retains the logical thread ID and creates a uniquely named physical rollout. */
+export function codexRewindGeneration(filePath: string | null | undefined): string | undefined {
+  return /_([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\.jsonl(?:\.zst)?$/i.exec(filePath ?? '')?.[1];
+}
+
+type RolloutSegment = { file: string; end?: number };
+
+/** Replay physical generations oldest first, bounded by the native exclusive byte offsets. */
+async function readRevertedRollout(
+  file: string,
+  accept: (line: string) => boolean | void,
+  timeoutMs: number,
+): Promise<void> {
+  const segments: RolloutSegment[] = [{ file }];
+  const visited = new Set([file]);
+  const pathModule = getPathModuleForSessionPath(file);
+  const directory = pathModule.dirname(file);
+  const activeRoot = deriveCodexSessionsRootFromSessionPath(file);
+  const home = pathModule.dirname(activeRoot ?? directory);
+  const roots = new Set([directory, pathModule.join(home, 'sessions'), pathModule.join(home, 'archived_sessions')]);
+  const deadline = Date.now() + timeoutMs;
+  let current = file;
+  while (codexRewindGeneration(current)) {
+    let base: { thread_id: string; end_byte_offset: number } | undefined;
+    await forEachJSONLLine(current, line => {
+      const header = JSON.parse(line) as { type?: string; payload?: { history_base?: typeof base } };
+      if (header.type !== 'session_meta') throw new Error('Invalid Codex replacement rollout header.');
+      base = header.payload?.history_base;
+      return false;
+    }, { deadline, chunkBytes: 64 * 1024 });
+    if (!base) break;
+    const { end_byte_offset: end, thread_id: sourceId } = base;
+    if (!Number.isSafeInteger(end) || end < 0 || typeof sourceId !== 'string') {
+      throw new Error('Invalid Codex history boundary.');
+    }
+    if (end === 0) break;
+    let parent: string | null = null;
+    for (const root of roots) {
+      parent = await findCodexSessionFileAsync(sourceId, root, deadline - Date.now());
+      if (parent) break;
+    }
+    if (!parent || visited.has(parent)) throw new Error('Cannot resolve Codex rollout ancestry.');
+    segments.push({ file: parent, end });
+    visited.add(parent);
+    current = parent;
+  }
+
+  for (const segment of segments.reverse()) {
+    let bytes = 0;
+    let stopped = false;
+    await forEachJSONLLine(segment.file, line => {
+      if (segment.end !== undefined) {
+        bytes += Buffer.byteLength(line) + 1;
+        if (bytes > segment.end) throw new Error('Invalid Codex history boundary.');
+      }
+      stopped = accept(line) === false;
+      return !stopped && bytes !== segment.end;
+    }, { deadline });
+    if (stopped) return;
+    if (segment.end !== undefined && bytes !== segment.end) throw new Error('Incomplete Codex rollout ancestry.');
+  }
+}
+
+async function readRolloutLines(
+  file: string,
+  accept: (line: string) => boolean | void,
+  timeoutMs: number,
+  chunkBytes?: number,
+): Promise<void> {
+  if (codexRewindGeneration(file)) return readRevertedRollout(file, accept, timeoutMs);
+  return forEachJSONLLine(file, accept, { timeoutMs, chunkBytes });
+}
+
 export function parseCodexSessionFile(filePath: string): ChatMessage[] {
   let content: string;
   try {
@@ -2253,10 +2326,10 @@ export function parseCodexSessionFile(filePath: string): ChatMessage[] {
 export async function readCodexSessionRecords(filePath: string, timeoutMs = 10_000): Promise<CodexSessionRecord[] | null> {
   const records: CodexSessionRecord[] = [];
   try {
-    await forEachJSONLLine(filePath, (line) => {
+    await readRolloutLines(filePath, (line) => {
       const record = parseSessionRecord(line);
       if (record) records.push(record);
-    }, { timeoutMs });
+    }, timeoutMs);
   } catch (error) {
     if ((error as NodeJS.ErrnoException | null)?.code === 'ENOENT') return null;
     throw error;
@@ -2330,10 +2403,10 @@ export async function readCodexSessionModel(
   timeoutMs = 10_000,
 ): Promise<string | null> {
   const reader = new SessionModelReader(resumeAtTurnId);
-  await forEachJSONLLine(filePath, line => {
+  await readRolloutLines(filePath, line => {
     reader.accept(line);
     return !reader.reached;
-  }, { timeoutMs, chunkBytes: 64 * 1024 });
+  }, timeoutMs, 64 * 1024);
   return reader.result();
 }
 

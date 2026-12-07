@@ -80,6 +80,10 @@
       "placeholder": "这一行需要怎么改？"
     },
     "rewind": {
+      "conversationOnly": "此会话仅支持回退对话。",
+      "targetMissing": "当前会话中没有此提示的回退点。",
+      "legacyCodex": "此 Codex 线程格式不支持原地回退。",
+      "busy": "请等待会话中的任务结束后再回退。",
       "confirmMessage": "回退到此处？此消息之后的文件更改可能被覆盖或删除。此操作无法撤销。",
       "confirmMessageConflicts": "回退到此处？检测到 {count} 个文件在代理之外被修改，继续操作将覆盖这些更改：\n{files}",
       "confirmMessageConversationOnly": "将对话回退到此处？文件更改将保留。",

@@ -2933,6 +2933,30 @@ describe('MessageRenderer', () => {
     expect(messagesEl.querySelector('.claudian-message-rewind-btn')).toBeNull();
   });
 
+  it('opens conversation rewind directly when it is the only supported mode', async () => {
+    const messagesEl = createMockEl();
+    const rewindCallback = jest.fn().mockResolvedValue(undefined);
+    const renderer = new MessageRenderer(
+      { app: {}, settings: { mediaFolder: '' } } as any,
+      createMockComponent() as any,
+      messagesEl,
+      rewindCallback,
+      undefined,
+      () => ({ ...mockCapabilities('codex')(), supportsRewind: true, rewindConversationOnly: true }),
+    );
+    const messages: ChatMessage[] = [
+      { id: 'u1', role: 'user', content: 'hello', timestamp: 1, userMessageId: 'user-u' },
+      { id: 'a1', role: 'assistant', content: '', timestamp: 2, assistantMessageId: 'reply-a' },
+    ];
+    renderer.renderStoredMessage(messages[0], messages, 0);
+    messagesEl.querySelector('.claudian-message-rewind-btn')!.dispatchEvent({
+      detail: 0, stopPropagation: jest.fn(), type: 'click',
+    });
+    await Promise.resolve();
+    expect(rewindCallback).toHaveBeenCalledWith('u1', 'conversation');
+    expect((Menu as typeof Menu & { instances: unknown[] }).instances).toHaveLength(0);
+  });
+
   it('shows rewind mode menu for eligible streamed user messages', async () => {
     const messagesEl = createMockEl();
     const rewindCallback = jest.fn().mockResolvedValue(undefined);
