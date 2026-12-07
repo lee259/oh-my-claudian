@@ -43,6 +43,7 @@ import {
   ProviderExecutionLifecycleRegistry,
   type ProviderExecutionTransitionScope,
 } from './core/execution';
+import { terminateAppProcesses } from './core/process/appLifetimeProcesses';
 import { loadLoginShellPath } from './core/process/LoginShellPath';
 import { ManagedCommandRunner } from './core/process/ManagedCommandRunner';
 import { fetchLatestNpmVersion } from './core/providers/cli/CliVersionUtils';
@@ -183,6 +184,9 @@ export default class ClaudianPlugin extends Plugin {
   async onload() {
     StartupProfiler.startOnload();
     try {
+      // Obsidian can quit or reload without calling plugin onunload.
+      this.registerDomEvent(window, 'pagehide', terminateAppProcesses);
+      this.registerEvent(this.app.workspace.on('quit', terminateAppProcesses));
       this.registerEditorExtension(EditorView.updateListener.of(update => editorSelectionEvents.notify(update)));
       await StartupProfiler.runAsync(
         'settings-load',
