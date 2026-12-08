@@ -116,21 +116,31 @@ it.each(['direct', 'subagent', 'subagent_fork'])('hydrates %s child tools throug
     records[1] = wire(1, 'tool/ptc-dispatch-start', { rootCallId: 'outer', parentCallId: 'outer', subCallId: 'spawn', name: mode, arguments: { description: 'Review' } });
     records[3] = wire(3, 'tool/ptc-dispatch', { rootCallId: 'outer', parentCallId: 'outer', subCallId: 'spawn', name: mode, arguments: { description: 'Review' }, content: [{ type: 'text', text: 'started subagent child' }] });
   }
+  const childRecords = [
+    wire(0, 'turn/start', { turn: 0 }), wire(1, 'tool/call', { callId: 'read', name: 'read', arguments: '{"path":"note.md"}' }),
+    wire(2, 'tool/result', { message: { toolCallId: 'read', content: [{ type: 'text', text: 'note' }, { type: 'image', attachment: { attachmentId: 'child-image' } }] } }),
+    wire(3, 'tool/call', { callId: 'edit', name: 'edit', arguments: '{"file_path":"note.md","old_string":"b","new_string":"B"}' }),
+    wire(4, 'tool/result', { message: { toolCallId: 'edit', content: [{ type: 'text', text: 'updated' }] }, meta: { diffs: [{ path: 'note.md', oldText: 'a\nb', newText: 'a\nB' }] } }),
+    wire(5, 'tool/call', { callId: 'failed', name: 'edit', arguments: '{"file_path":"note.md","old_string":"x","new_string":"X"}' }),
+    wire(6, 'tool/result', { message: { toolCallId: 'failed', content: [{ type: 'text', text: 'old_string not found' }], isError: true } }),
+    wire(7, 'turn/end', { turn: 0, reason: { kind: 'completed' } }),
+  ];
   const ordinary = peer.onCall;
   peer.onCall = (method, args) => {
     if (method === 'session/projections' && args.request.sessionId === 'child') return { asOfSeq: 7, values: {} };
-    if (method === 'session/page' && args.request.address.childSessionId === 'child') return { hasMore: false, records: [
-      wire(0, 'turn/start', { turn: 0 }), wire(1, 'tool/call', { callId: 'read', name: 'read', arguments: '{"path":"note.md"}' }),
-      wire(2, 'tool/result', { message: { toolCallId: 'read', content: [{ type: 'text', text: 'note' }, { type: 'image', attachment: { attachmentId: 'child-image' } }] } }),
-      wire(3, 'tool/call', { callId: 'edit', name: 'edit', arguments: '{"file_path":"note.md","old_string":"b","new_string":"B"}' }),
-      wire(4, 'tool/result', { message: { toolCallId: 'edit', content: [{ type: 'text', text: 'updated' }] }, meta: { diffs: [{ path: 'note.md', oldText: 'a\nb', newText: 'a\nB' }] } }),
-      wire(5, 'tool/call', { callId: 'failed', name: 'edit', arguments: '{"file_path":"note.md","old_string":"x","new_string":"X"}' }),
-      wire(6, 'tool/result', { message: { toolCallId: 'failed', content: [{ type: 'text', text: 'old_string not found' }], isError: true } }),
-      wire(7, 'turn/end', { turn: 0, reason: { kind: 'completed' } }),
-    ] };
+    if (method === 'session/page' && args.request.address.childSessionId === 'child') {
+      const { beforeSeq } = args.request;
+      return beforeSeq === undefined
+        ? { hasMore: true, records: childRecords.slice(4) }
+        : { hasMore: false, records: childRecords.filter(row => row.event.seq < beforeSeq) };
+    }
     return ordinary(method, args);
   };
   const result = await hydrate(input, '/vault');
+  const childPages = peer.calls.filter(call => call.method === 'session/page' && call.args.request.address.childSessionId === 'child');
+  expect(childPages.map(({ args }) => [args.request.throughSeq, args.request.beforeSeq])).toEqual([
+    [7, undefined], [7, 4],
+  ]);
   expect(result.messages?.[0].toolCalls?.[0].subagent).toMatchObject({ id: 'spawn', agentId: 'child', status: 'completed', toolCalls: [{ id: 'read', result: 'note', resultImages: [{ kind: 'data', data: 'aW1hZ2U=', mediaType: 'image/png' }] },
     { id: 'edit', diffData: { filePath: 'note.md', stats: { added: 1, removed: 1 }, diffLines: [{ type: 'equal', text: 'a' }, { type: 'delete', text: 'b' }, { type: 'insert', text: 'B' }] } },
     { id: 'failed', status: 'error', result: 'old_string not found' }] });
