@@ -349,7 +349,8 @@ describe('OpencodeExecutionBackend', () => {
     const tasks: ProviderBackgroundTask[] = [{ id: 'native-shell', description: 'sleep 45' }];
     const stop = jest.fn().mockResolvedValue(true);
     const { session, kernels } = createHarness(createConfig(), kernel => {
-      kernel.sessionInfo = { ...kernel.sessionInfo, nativeVersion: 2 };
+      // Background task events do not need a native transcript database.
+      kernel.sessionInfo = { ...kernel.sessionInfo, nativeVersion: 2, databasePath: ':memory:' };
       Object.assign(kernel, {
         getBackgroundTasks: () => tasks,
         stopBackgroundTask: stop,
