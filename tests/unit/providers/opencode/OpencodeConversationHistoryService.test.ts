@@ -151,7 +151,8 @@ describe('OpencodeConversationHistoryService', () => {
     expect(conversation.messages.map(message => message.content)).toEqual(['New question']);
   });
 
-  it.each([1, 2] as const)('inherits retired history without replacing the native v%i fork identity', async (nativeVersion) => {
+  it('inherits retired history without replacing the native v1 fork identity', async () => {
+    const nativeVersion = 1;
     const dbPath = path.join(tmpRoot, 'fork.db');
     seedDatabase(dbPath, 'source', 'Current prompt');
     const forkSession = jest.fn().mockResolvedValue('child');
@@ -174,41 +175,66 @@ describe('OpencodeConversationHistoryService', () => {
     expect(forkSession).not.toHaveBeenCalled();
   });
 
-  it('stores the native child session and version for a checkpoint fork', async () => {
+  it('persists a v2 branch locally and reopens its source only through the selected reply', async () => {
     const dbPath = path.join(tmpRoot, 'fork.db');
-    seedDatabase(dbPath, 'source-session', 'Source prompt');
+    const sourceId = 'source-session';
+    const db = new DatabaseSync(dbPath);
+    db.exec('CREATE TABLE session_v2 (id text, fork_session_id text); CREATE TABLE session_message (id text, session_id text, type text, time_created integer, data text, seq integer);');
+    db.prepare('INSERT INTO session_v2 (id) VALUES (?)').run(sourceId);
+    const insert = db.prepare('INSERT INTO session_message VALUES (?, ?, ?, ?, ?, ?)');
+    insert.run('prompt', sourceId, 'user', 1000, JSON.stringify({ text: 'Keep the question' }), 1);
+    insert.run('selected', sourceId, 'assistant', 2000, JSON.stringify({ content: [{ type: 'text', text: 'Keep the reply' }] }), 2);
+    insert.run('later', sourceId, 'user', 3000, JSON.stringify({ text: 'Exclude this later prompt' }), 3);
+    db.close();
+
     const forkSession = jest.fn().mockResolvedValue('child-session');
     const service = new OpencodeConversationHistoryService(forkSession);
-
+    const context = { environment: { HOME: tmpRoot, OPENCODE_DB: dbPath }, settings: {}, vaultPath: tmpRoot };
     const providerState = await service.buildForkProviderState(
-      'source-session',
-      'assistant-message',
-      { databasePath: dbPath, nativeVersion: 2 },
-      tmpRoot,
-      { environment: { HOME: tmpRoot, OPENCODE_DB: dbPath }, settings: {}, vaultPath: tmpRoot },
+      sourceId, 'selected', { sessionId: sourceId, databasePath: dbPath, nativeVersion: 2 }, tmpRoot, context,
     );
+    expect(forkSession).not.toHaveBeenCalled();
+    expect(providerState).not.toHaveProperty('sessionId');
+    expect(providerState).toMatchObject({ databasePath: dbPath, nativeVersion: 2, forkSource: { sessionId: sourceId, resumeAt: 'selected' } });
 
-    expect(forkSession).toHaveBeenCalledWith(expect.objectContaining({
-      cwd: tmpRoot,
-      nativeVersion: 2,
-      sourceSessionId: 'source-session',
-      resumeAt: 'assistant-message',
-    }));
-    expect(providerState).toMatchObject({
-      databasePath: dbPath,
-      nativeVersion: 2,
-      sessionId: 'child-session',
-      nativeConversationContextEstablished: true,
-    });
+    const pending = createConversation(sourceId, dbPath);
+    pending.sessionId = null;
+    pending.providerState = providerState;
+    pending.providerState = JSON.parse(JSON.stringify(service.buildPersistedProviderState(pending)));
+    expect(service.isPendingForkConversation(pending)).toBe(true);
+    expect(service.resolveSessionIdForConversation(pending)).toBeNull();
+    expect(service.resolveForkSourceSessionId(pending)).toBe(sourceId);
+    await service.hydrateConversationHistory(pending, tmpRoot, context);
+    expect(pending.messages.map(message => message.content)).toEqual(['Keep the question', 'Keep the reply']);
+    expect(pending.sessionId).toBeNull();
+    expect(forkSession).not.toHaveBeenCalled();
+  });
 
-    const forkedConversation = createConversation('unused-session-field', dbPath);
-    forkedConversation.sessionId = null;
-    forkedConversation.providerState = providerState;
-    expect(service.resolveSessionIdForConversation(forkedConversation)).toBe('child-session');
-    expect(service.buildPersistedProviderState?.(forkedConversation)).toMatchObject({
-      sessionId: 'child-session',
-      nativeVersion: 2,
-    });
+  it('resolves an inherited reply to its native copy and rejects a later replacement', async () => {
+    const dbPath = path.join(tmpRoot, 'lineage.db');
+    const db = new DatabaseSync(dbPath);
+    try {
+      db.exec(`
+        CREATE TABLE session_v2 (id text, fork_session_id text);
+        CREATE TABLE session_message (id text, session_id text, type text, time_created integer, data text, seq integer);
+        INSERT INTO session_v2 VALUES ('source', NULL), ('child', 'source'), ('grandchild', 'child');
+        INSERT INTO session_message VALUES
+          ('ancestor-reply', 'source', 'assistant', 2000, '{}', 1),
+          ('copied-reply', 'child', 'assistant', 2000, '{}', 1),
+          ('copied-again', 'grandchild', 'assistant', 2000, '{}', 1);
+      `);
+      const service = new OpencodeConversationHistoryService();
+      const build = () => service.buildForkProviderState('grandchild', 'ancestor-reply', {
+        databasePath: dbPath, nativeVersion: 2,
+      }, tmpRoot);
+      await expect(build()).resolves.toMatchObject({
+        forkSource: { sessionId: 'grandchild', resumeAt: 'copied-again' },
+      });
+      db.exec("UPDATE session_message SET time_created = 3000 WHERE id = 'copied-again'");
+      await expect(build()).rejects.toThrow('OpenCode fork checkpoint not found');
+    } finally {
+      db.close();
+    }
   });
 
   it('retries after a session-level hydration diagnostic', async () => {

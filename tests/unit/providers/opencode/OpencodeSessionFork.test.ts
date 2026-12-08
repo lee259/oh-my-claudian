@@ -31,18 +31,38 @@ describe('forkOpencodeHttpSession', () => {
     );
   });
 
-  it('uses the native latest-session fork when the checkpoint is the last message', async () => {
+  it('checks the copied row count when the selected reply is the native tip', async () => {
     const client = {
       request: jest.fn()
-        .mockResolvedValueOnce({ data: [{ id: 'assistant-last', type: 'assistant' }], cursor: {} })
-        .mockResolvedValueOnce({ data: { id: 'child-session' } }),
+        .mockResolvedValueOnce({ data: [{ id: 'assistant-last', type: 'assistant' }] })
+        .mockResolvedValueOnce({ data: { id: 'child-session' } })
+        .mockResolvedValueOnce({ data: [{ id: 'renumbered', type: 'assistant' }] }),
     };
 
-    await forkOpencodeHttpSession(client, 'source-session', 'assistant-last');
+    await expect(forkOpencodeHttpSession(client, 'source-session', 'assistant-last')).resolves.toBe('child-session');
+    expect(client.request).toHaveBeenNthCalledWith(
+      2, '/api/session/source-session/fork', { method: 'POST', body: {} },
+    );
+    expect(client.request).toHaveBeenLastCalledWith('/api/session/child-session/message?limit=200&order=asc');
+  });
 
+  it('discards an unpublished tip fork that picked up a racing turn and retries at the exact boundary', async () => {
+    const assistant = { id: 'checkpoint', type: 'assistant' };
+    const later = { id: 'new-prompt', type: 'user' };
+    const client = {
+      request: jest.fn()
+        .mockResolvedValueOnce({ data: [assistant] })
+        .mockResolvedValueOnce({ data: { id: 'unreturned-child' } })
+        .mockResolvedValueOnce({ data: [assistant, later] })
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce({ data: [assistant, later] })
+        .mockResolvedValueOnce({ data: { id: 'bounded-child' } }),
+    };
+
+    await expect(forkOpencodeHttpSession(client, 'source-session', assistant.id)).resolves.toBe('bounded-child');
+    expect(client.request).toHaveBeenNthCalledWith(4, '/api/session/unreturned-child', { method: 'DELETE' });
     expect(client.request).toHaveBeenLastCalledWith(
-      '/api/session/source-session/fork',
-      { method: 'POST', body: {} },
+      '/api/session/source-session/fork', { method: 'POST', body: { before: later.id } },
     );
   });
 

@@ -59,6 +59,7 @@ function invalidateOpencodeConversationSessions(conversations: Conversation[]): 
     }
 
     const state = getOpencodeState(conversation.providerState);
+    if (!conversation.sessionId && !state.sessionId && conversation.providerState?.forkSource !== undefined) continue;
     if (!conversation.sessionId && !state.sessionId && !state.databasePath) {
       continue;
     }

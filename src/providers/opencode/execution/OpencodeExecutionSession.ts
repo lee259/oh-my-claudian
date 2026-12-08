@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 
 import {
   type ProviderBackgroundTask,
@@ -37,6 +38,7 @@ import {
 } from '../../../utils/session';
 import type { OpencodeCommandCatalog } from '../commands/OpencodeCommandCatalog';
 import { OpencodeConversationHistoryService } from '../history/OpencodeConversationHistoryService';
+import { resolveOpencodeDatabasePathHint } from '../history/OpencodeHistoryPathResolver';
 import { isOpencodeHydrationDiagnosticMessage } from '../history/OpencodeHistoryStore';
 import { loadOpencodeTurnStats } from '../history/OpencodeTurnStats';
 import { projectOpencodeMetadata } from '../metadata/OpencodeMetadataProjection';
@@ -51,7 +53,7 @@ import { getSystemPromptSettings } from '../runtime/OpencodeExecutionAgents';
 import { ensureOpencodeModelAvailable } from '../runtime/OpencodeModelAvailability';
 import { buildOpencodeRuntimeEnv } from '../runtime/OpencodeRuntimeEnvironment';
 import { getOpencodeProviderSettings } from '../settings';
-import { getOpencodeState, hasMalformedOpencodeHistorySources } from '../types';
+import { getOpencodeState, hasMalformedOpencodeForkSource, hasMalformedOpencodeHistorySources, type OpencodeForkSource } from '../types';
 import type {
   OpencodeExecutionProfile,
   OpencodeNativeOutput,
@@ -197,6 +199,8 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
   private nativeInfo: OpencodeNativeSessionInfo | null = null;
   private nativeVersion: 1 | 2 | undefined;
   private nativeSessionId: string | null;
+  private pendingFork: OpencodeForkSource | undefined;
+  private forkOpening: Promise<OpencodeNativeSessionInfo> | undefined;
   private nativeConversationContextEstablished: boolean;
   private databasePath: string | null;
   private readonly seedProviderState: Readonly<Record<string, unknown>>;
@@ -218,8 +222,11 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
       ?? ((kernelOptions) => new DefaultOpencodeSessionKernel(kernelOptions));
     const providerState = getOpencodeState(config.resumeSeed?.providerState);
     this.nativeSessionId = config.resumeSeed?.providerSessionId ?? providerState.sessionId ?? null;
+    this.pendingFork = this.nativeSessionId ? undefined : providerState.forkSource;
     this.seedProviderState = Object.freeze({
       ...providerState,
+      ...(hasMalformedOpencodeForkSource(config.resumeSeed?.providerState)
+        ? { forkSource: config.resumeSeed?.providerState?.forkSource } : {}),
       ...(hasMalformedOpencodeHistorySources(config.resumeSeed?.providerState)
         ? { historySources: config.resumeSeed?.providerState?.historySources } : {}),
     });
@@ -233,7 +240,7 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
   }
 
   execute(request: ProviderExecutionRequest): ProviderExecutionRun {
-    if (this.disposed) throw new Error('OpenCode execution session is disposed');
+    if (this.disposed || this.disposePromise) throw new Error('OpenCode execution session is disposed');
     if (this.activeRun || this.backgroundTurn) {
       throw new Error('OpenCode execution session already has an active run');
     }
@@ -318,6 +325,14 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
 
   dispose(): Promise<void> {
     if (this.disposePromise) return this.disposePromise;
+    const opening = this.forkOpening;
+    this.disposePromise = opening
+      ? opening.then(() => this.disposeSession(), () => this.disposeSession())
+      : this.disposeSession();
+    return this.disposePromise;
+  }
+
+  private async disposeSession(): Promise<void> {
     this.disposed = true;
     this.lifecycleGeneration += 1;
     const run = this.activeRun;
@@ -339,11 +354,8 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
     this.activeRun = null;
     this.listeners.clear();
     this.snapshot = this.createSnapshot('disposed');
-    this.disposePromise = (async () => {
-      await this.disposeKernel();
-      this.obsidianWorkspaceToolSession.dispose();
-    })();
-    return this.disposePromise;
+    await this.disposeKernel();
+    this.obsidianWorkspaceToolSession.dispose();
   }
 
   private async startRun(
@@ -356,8 +368,17 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
     try {
       const history = request.conversationHistory ?? [];
       if (hasMalformedOpencodeHistorySources(this.seedProviderState)
+        || hasMalformedOpencodeForkSource(this.seedProviderState)
         || history.some(isOpencodeHydrationDiagnosticMessage)) {
         throw new Error(t('chat.historyRecoveryUnavailable'));
+      }
+      if (this.pendingFork) {
+        const databasePath = this.resolveDatabasePath();
+        const environment = buildOpencodeRuntimeEnv(this.plugin.settings, '');
+        if (!databasePath || databasePath === ':memory:'
+          || !resolveOpencodeDatabasePathHint(databasePath, { environment }) || !existsSync(databasePath)) {
+          throw new Error('The recorded OpenCode database is unavailable for this fork.');
+        }
       }
       if (!this.nativeConversationContextEstablished
         && getOpencodeState(this.seedProviderState).historySources?.length && history.length === 0) {
@@ -508,8 +529,12 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
         if (!this.isRunCurrent(run, generation)) return;
         phase = 'open';
         resumeAttempt = this.nativeSessionId;
-        native = await kernel.openSession(resumeAttempt ?? undefined);
-        this.captureNativeSessionOwnership(native, run);
+        if (this.pendingFork) {
+          native = await this.openPendingFork(kernel, this.pendingFork, run);
+        } else {
+          native = await kernel.openSession(resumeAttempt ?? undefined);
+          this.captureNativeSessionOwnership(native, run);
+        }
         if (!this.isRunCurrent(run, generation)) return;
         phase = 'run';
         this.nativeInfo = native;
@@ -858,6 +883,26 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
     void this.disposeKernel();
   }
 
+  private async openPendingFork(
+    kernel: OpencodeSessionKernel,
+    source: OpencodeForkSource,
+    run: OpencodeExecutionRun,
+  ): Promise<OpencodeNativeSessionInfo> {
+    if (!kernel.openFork) throw new Error('Deferred forks require OpenCode v2.');
+    const opening = kernel.openFork(source).then(native => {
+      this.pendingFork = undefined;
+      this.nativeConversationContextEstablished = true;
+      this.captureNativeSessionOwnership(native, run);
+      return native;
+    });
+    this.forkOpening = opening;
+    try {
+      return await opening;
+    } finally {
+      this.forkOpening = undefined;
+    }
+  }
+
   private captureNativeSessionOwnership(
     native: OpencodeNativeSessionInfo,
     run: OpencodeExecutionRun,
@@ -884,6 +929,7 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
       && !run.terminal
       && !run.cancellationRequested
       && !this.disposed
+      && !this.disposePromise
       && currentSnapshot.status !== 'invalidated'
       && currentSnapshot.status !== 'disposed'
     );
@@ -917,6 +963,7 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
   ): boolean {
     return (
       !this.disposed
+      && !this.disposePromise
       && this.activeRun === run
       && !run.terminal
       && generation === this.lifecycleGeneration
@@ -942,8 +989,11 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
     if (hadTasks) this.emitBackgroundTasksChanged();
     if (!kernel) return;
 
+    const opening = this.forkOpening;
     const pending = (async () => {
       try {
+        // Let the native reply publish any child ID before closing its transport.
+        if (opening) await opening.catch(() => undefined);
         await kernel.dispose();
       } catch {
         // Kernel disposal already owns best-effort cleanup for every resource.
@@ -1094,7 +1144,7 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
     invalidation?: ProviderSessionSnapshot['invalidation'],
   ): ProviderSessionSnapshot {
     const previousRevision = this.snapshot?.revision ?? -1;
-    const providerState = {
+    const providerState: Record<string, unknown> = {
       ...this.seedProviderState,
       ...(this.nativeVersion ? { nativeVersion: this.nativeVersion } : {}),
       ...(this.databasePath ? { databasePath: this.databasePath } : {}),
@@ -1110,8 +1160,11 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
           : {}
       ),
     };
+    const spentFork = !!this.nativeSessionId && this.seedProviderState.forkSource !== undefined && !this.pendingFork;
+    if (spentFork) delete providerState.forkSource;
     const base = {
       ...(this.nativeSessionId ? { providerSessionId: this.nativeSessionId } : {}),
+      ...(spentFork ? { providerStateDeletes: Object.freeze(['forkSource']) } : {}),
       ...(Object.keys(providerState).length > 0
         ? { providerState: Object.freeze(providerState) }
         : {}),

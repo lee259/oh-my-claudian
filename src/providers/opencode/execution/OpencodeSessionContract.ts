@@ -5,6 +5,7 @@ import type { SubagentProgress } from '@/core/types';
 import type { AcpPromptRequest, AcpPromptResponse, AcpSessionConfigOption, AcpSessionModelState, AcpSessionModeState, AcpSessionNotification } from '@/providers/acp';
 
 import type { OpencodeTextRange } from '../runtime/buildOpencodePrompt';
+import type { OpencodeForkSource } from '../types';
 
 type WithoutScope<T> = T extends unknown ? Omit<T, 'scope'> : never;
 export type OpencodeNativeOutput = WithoutScope<ProviderBackgroundOutputEvent>;
@@ -49,6 +50,7 @@ export interface OpencodeSessionKernelOptions {
 export interface OpencodeSessionKernel {
   connect(options: OpencodeKernelConnectOptions): Promise<void>;
   openSession(resumeSessionId?: string): Promise<OpencodeNativeSessionInfo>;
+  openFork?(source: OpencodeForkSource): Promise<OpencodeNativeSessionInfo>;
   setAutoApprove?(enabled: boolean): void;
   setConfigOption(request: Record<string, unknown>): Promise<{
     configOptions?: AcpSessionConfigOption[] | null;

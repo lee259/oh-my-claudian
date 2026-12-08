@@ -93,6 +93,41 @@ export async function opencodeSessionExists(
   return session.messageRows.length > 0;
 }
 
+/** Resolve a native reply ID, including inherited IDs held by a fork that has not reloaded yet. */
+export async function resolveOpencodeV2ForkReply(
+  databasePath: string,
+  sessionId: string,
+  replyId: string,
+  environment?: NodeJS.ProcessEnv,
+): Promise<string | null> {
+  const dependencies = { nativeVersion: 2 as const, environment };
+  const { messageRows: current } = await loadOpencodeSessionRows(databasePath, sessionId, dependencies);
+  const direct = current.find(row => row.id === replyId);
+  if (direct) return direct.type === 'assistant' ? replyId : null;
+
+  const visited = new Set([sessionId]);
+  let childId = sessionId;
+  for (;;) {
+    const lineage = await querySessionRows(databasePath, childId, dependencies,
+      id => `SELECT fork_session_id FROM session_v2 WHERE id = ${id}`,
+      id => `SELECT 1 WHERE ${id} IS NULL`);
+    const parentId = lineage.messageRows[0]?.fork_session_id;
+    if (typeof parentId !== 'string' || visited.has(parentId)) return null;
+    visited.add(parentId);
+    const { messageRows: parent } = await loadOpencodeSessionRows(databasePath, parentId, dependencies);
+    const index = parent.findIndex(row => row.id === replyId);
+    if (index !== -1) {
+      const original = parent[index];
+      const copy = current[index];
+      // Native fork changes the IDs while preserving row order and creation times.
+      return original.type === 'assistant' && copy?.type === 'assistant'
+        && typeof original.time_created === 'number' && original.time_created === copy.time_created
+        && typeof copy.id === 'string' ? copy.id : null;
+    }
+    childId = parentId;
+  }
+}
+
 async function querySessionRows(
   databasePath: string,
   sessionId: string,

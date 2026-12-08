@@ -637,6 +637,8 @@ export interface ProviderConversationHistoryService {
     pathContext?: ProviderHistoryPathContext,
   ): Promise<void>;
   resolveSessionIdForConversation(conversation: Conversation | null): string | null;
+  /** Allows an unsent branch to fork from its inherited history without claiming the source session. */
+  resolveForkSourceSessionId?(conversation: Conversation | null): string | null;
   isPendingForkConversation(conversation: Conversation): boolean;
   /** Builds opaque provider state for a forked conversation. */
   buildForkProviderState(

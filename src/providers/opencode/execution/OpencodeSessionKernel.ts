@@ -29,6 +29,11 @@ export class DefaultOpencodeSessionKernel implements OpencodeSessionKernel {
   }
 
   openSession(...args: Parameters<OpencodeSessionKernel['openSession']>) { return this.requireKernel().openSession(...args); }
+  openFork(...args: Parameters<NonNullable<OpencodeSessionKernel['openFork']>>) {
+    const kernel = this.requireKernel();
+    if (!kernel.openFork) throw new Error('Deferred forks require OpenCode v2.');
+    return kernel.openFork(...args);
+  }
   setAutoApprove(enabled: boolean): void { this.requireKernel().setAutoApprove?.(enabled); }
   setConfigOption(...args: Parameters<OpencodeSessionKernel['setConfigOption']>) { return this.requireKernel().setConfigOption(...args); }
   prompt(...args: Parameters<OpencodeSessionKernel['prompt']>) { return this.requireKernel().prompt(...args); }
