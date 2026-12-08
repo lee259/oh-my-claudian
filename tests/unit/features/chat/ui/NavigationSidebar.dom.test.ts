@@ -43,7 +43,7 @@ function mount(scrollable: boolean, withPrompts = true) {
 
   const sidebar = new NavigationSidebar(parentEl, messagesEl);
   sidebars.push(sidebar);
-  return { parentEl, messagesEl, view: within(parentEl) };
+  return { parentEl, messagesEl, sidebar, view: within(parentEl) };
 }
 
 it('exposes named native navigation buttons and an accessible directory disclosure', async () => {
@@ -72,6 +72,58 @@ it('exposes named native navigation buttons and an accessible directory disclosu
   expect(messagesEl.scrollTo).toHaveBeenCalled();
   expect(view.queryByRole('button', { name: '2. Second question' })).toBeNull();
   expect(directory.getAttribute('aria-expanded')).toBe('false');
+});
+
+it('checks visibility on message resize without reacting to nested reply mutations', async () => {
+  const originalResizeObserver = Object.getOwnPropertyDescriptor(window, 'ResizeObserver');
+  const observe = jest.fn();
+  const unobserve = jest.fn();
+  const disconnect = jest.fn();
+  let notifyResize = () => {};
+  Object.defineProperty(window, 'ResizeObserver', {
+    configurable: true,
+    value: class {
+      constructor(callback: () => void) { notifyResize = callback; }
+      observe = observe;
+      unobserve = unobserve;
+      disconnect = disconnect;
+    },
+  });
+
+  try {
+    const { parentEl, messagesEl, sidebar, view } = mount(false);
+    const requestVisibilityUpdate = jest.spyOn(sidebar, 'updateVisibility');
+    const firstPrompt = messagesEl.firstElementChild!;
+    const reply = messagesEl.createDiv({ cls: 'claudian-message-assistant' });
+    await Promise.resolve();
+
+    requestVisibilityUpdate.mockClear();
+    reply.createDiv({ text: 'Streaming reply' });
+    await Promise.resolve();
+    expect(requestVisibilityUpdate).not.toHaveBeenCalled();
+    expect(observe).toHaveBeenCalledWith(firstPrompt);
+    expect(observe).toHaveBeenCalledWith(reply);
+
+    Object.defineProperty(messagesEl, 'scrollHeight', { configurable: true, value: 500 });
+    notifyResize();
+    await new Promise<void>(resolve => { window.requestAnimationFrame(() => resolve()); });
+    expect(parentEl.querySelector('.claudian-nav-sidebar')?.classList.contains('visible')).toBe(true);
+
+    fireEvent.click(view.getByRole('button', { name: 'Conversation directory' }));
+    firstPrompt.setAttribute('data-toc-title', 'Updated question');
+    await Promise.resolve();
+    expect(view.getByRole('button', { name: '1. Updated question' })).toBeTruthy();
+
+    reply.remove();
+    await Promise.resolve();
+    expect(unobserve).toHaveBeenCalledWith(reply);
+
+    sidebars.pop()?.destroy();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+  } finally {
+    if (originalResizeObserver) Object.defineProperty(window, 'ResizeObserver', originalResizeObserver);
+    else Reflect.deleteProperty(window, 'ResizeObserver');
+  }
 });
 
 it('removes hidden navigation from the accessibility tree and tab order', () => {

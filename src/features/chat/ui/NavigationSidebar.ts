@@ -26,6 +26,8 @@ export class NavigationSidebar {
   private scrollHandler: () => void = () => {};
   private outsideClickHandler: ((event: MouseEvent) => void) | null = null;
   private mutationObserver: MutationObserver | null = null;
+  private titleObserver: MutationObserver | null = null;
+  private contentResizeObserver: ResizeObserver | null = null;
   private pendingVisibilityFrame: ScheduledAnimationFrame | null = null;
   private isVisible: boolean | null = null;
   private directoryScope: Scope | null = null;
@@ -128,19 +130,58 @@ export class NavigationSidebar {
     };
     this.parentEl.ownerDocument?.addEventListener?.('click', this.outsideClickHandler);
 
-    if (typeof MutationObserver !== 'undefined') {
-      this.mutationObserver = new MutationObserver((mutations) => {
-        this.updateVisibility();
-        if (this.shouldRefreshDirectory(mutations)) {
-          this.refreshOpenDirectory();
-        }
+    const ownerWindow = this.messagesEl.ownerDocument.defaultView;
+    const ObserveMutations = ownerWindow?.MutationObserver ?? window.MutationObserver;
+    if (!ObserveMutations) return;
+
+    const ObserveResize = ownerWindow?.ResizeObserver;
+    if (ObserveResize) {
+      this.contentResizeObserver = new ObserveResize(() => this.updateVisibility());
+      this.contentResizeObserver.observe(this.messagesEl);
+      for (const child of Array.from(this.messagesEl.children)) this.contentResizeObserver.observe(child);
+    }
+
+    const refreshDirectory = (mutations: MutationRecord[]): void => {
+      if (this.shouldRefreshDirectory(mutations)) this.refreshOpenDirectory();
+    };
+    this.mutationObserver = new ObserveMutations((mutations) => {
+      this.updateObservedMessageSizes(mutations);
+      this.updateVisibility();
+      refreshDirectory(mutations);
+    });
+    if (this.contentResizeObserver) {
+      this.mutationObserver.observe(this.messagesEl, { childList: true });
+      // Follow prompt titles without subscribing to the streaming reply subtree.
+      this.titleObserver = new ObserveMutations(refreshDirectory);
+      this.titleObserver.observe(this.messagesEl, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['data-toc-title'],
       });
+    } else {
       this.mutationObserver.observe(this.messagesEl, {
         childList: true,
         subtree: true,
         attributes: true,
         attributeFilter: ['data-toc-title'],
       });
+    }
+  }
+
+  private updateObservedMessageSizes(mutations: MutationRecord[]): void {
+    const observer = this.contentResizeObserver;
+    if (!observer) return;
+    for (const mutation of mutations) {
+      for (const node of Array.from(mutation.removedNodes)) {
+        if (node.nodeType === Node.ELEMENT_NODE && node.parentNode !== this.messagesEl) {
+          observer.unobserve(node as Element);
+        }
+      }
+      for (const node of Array.from(mutation.addedNodes)) {
+        if (node.nodeType === Node.ELEMENT_NODE && node.parentNode === this.messagesEl) {
+          observer.observe(node as Element);
+        }
+      }
     }
   }
 
@@ -361,6 +402,10 @@ export class NavigationSidebar {
     }
     this.mutationObserver?.disconnect();
     this.mutationObserver = null;
+    this.titleObserver?.disconnect();
+    this.titleObserver = null;
+    this.contentResizeObserver?.disconnect();
+    this.contentResizeObserver = null;
     this.messagesEl.removeEventListener('scroll', this.scrollHandler);
     this.container.remove();
   }
