@@ -25,6 +25,7 @@ import { getGrokReplayErrorCode, loadGrokReplay } from './GrokReplayReader';
 const GROK_PROVIDER_STATE_KEYS = [
   'forkSource',
   'forkSourceSessionDirectory',
+  'nativeBuild',
   'nativeConversationContextEstablished',
   'sessionDirectory',
 ] as const;

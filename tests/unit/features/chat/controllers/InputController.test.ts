@@ -18,6 +18,7 @@ import { ChatState } from '@/features/chat/state/ChatState';
 import type { AsyncQuestionInteractionRequest, ChatInteractionPresentation } from '@/features/chat/state/PendingChatInteractions';
 import { ComposerEditor } from '@/features/chat/ui/ComposerEditor';
 import { CODEX_PROVIDER_CAPABILITIES } from '@/providers/codex/capabilities';
+import { getGrokConversationCapabilities } from '@/providers/grok/capabilities';
 import { getOpencodeConversationCapabilities } from '@/providers/opencode/capabilities';
 
 jest.mock('@/core/providers/ProviderRegistry', () => ({
@@ -1384,8 +1385,11 @@ describe('InputController coordinator execution', () => {
     expect(fixture.state.cancelRequested).toBe(true);
   });
 
-  it.each(['claude', 'codex', 'opencode'] as const)('%s restores an unanswered stopped prompt ahead of the draft and keeps queued input paused', async providerId => {
+  it.each(['claude', 'codex', 'grok', 'opencode'] as const)('%s restores an unanswered stopped prompt ahead of the draft and keeps queued input paused', async providerId => {
     if (providerId === 'codex') jest.mocked(ProviderRegistry.getCapabilities).mockReturnValue(CODEX_PROVIDER_CAPABILITIES);
+    if (providerId === 'grok') {
+      jest.mocked(ProviderRegistry.getCapabilities).mockReturnValue(getGrokConversationCapabilities({ nativeBuild: 'unified' }));
+    }
     if (providerId === 'opencode') {
       jest.mocked(ProviderRegistry.getCapabilities).mockReturnValue(getOpencodeConversationCapabilities({ nativeVersion: 2 }));
     }
