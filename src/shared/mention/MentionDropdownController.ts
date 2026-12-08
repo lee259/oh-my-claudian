@@ -582,22 +582,31 @@ export class MentionDropdownController {
       .sort(compare)
       .slice(0, 50);
 
-    const scoredFiles: ScoredItem[] = allFiles
-      .filter(f =>
-        f.path.toLowerCase().includes(searchLower) || f.name.toLowerCase().includes(searchLower)
-      )
-      .map(f => ({
-        type: 'file' as const,
-        name: f.name,
-        path: f.path,
-        file: f,
-        startsWithQuery: f.name.toLowerCase().startsWith(searchLower),
-        mtime: f.stat.mtime,
-      }))
-      .sort(compare)
-      .slice(0, 100);
+    const fileLimit = 100;
+    const scoredFiles: ScoredItem[] = [];
+    for (const file of allFiles) {
+      const { name, path } = file;
+      const nameLower = name.toLowerCase();
+      if (!nameLower.includes(searchLower) && !path.toLowerCase().includes(searchLower)) continue;
 
-    const merged = [...scoredFolders, ...scoredFiles].sort(compare);
+      scoredFiles.push({
+        type: 'file',
+        name,
+        path,
+        file,
+        startsWithQuery: nameLower.startsWith(searchLower),
+        mtime: file.stat.mtime,
+      });
+      // Once a candidate falls below the top results, later matches cannot bring it back.
+      if (scoredFiles.length === fileLimit * 2) {
+        scoredFiles.sort(compare);
+        scoredFiles.length = fileLimit;
+      }
+    }
+    scoredFiles.sort(compare);
+    const topFiles = scoredFiles.slice(0, fileLimit);
+
+    const merged = [...scoredFolders, ...topFiles].sort(compare);
 
     for (const item of merged) {
       if (item.type === 'folder') {
