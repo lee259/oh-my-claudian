@@ -225,23 +225,38 @@ export async function readPiSessionEntries(sessionFile: string, options?: JSONLF
   return parsed;
 }
 
-function addPiSessionLine(parsed: ParsedPiSessionEntries, line: string): void {
-  if (!line.trim()) {
-    return;
-  }
+/** Checks a candidate fork source without materializing the session entries. */
+export async function hasPiSessionEntry(sessionFile: string, entryId: string): Promise<boolean> {
+  let found = false;
+  await forEachJSONLLine(sessionFile, (line) => {
+    const record = parsePiSessionRecord(line);
+    if (record && getPiRecordType(record) !== 'session' && getString(record.id) === entryId) {
+      found = true;
+      return false;
+    }
+  });
+  return found;
+}
 
-  let record: Record<string, unknown>;
+function parsePiSessionRecord(line: string): Record<string, unknown> | null {
+  if (!line.trim()) return null;
   try {
     const value = JSON.parse(line) as unknown;
-    if (!isPlainObject(value)) {
-      return;
-    }
-    record = value;
+    return isPlainObject(value) ? value : null;
   } catch {
-    return;
+    return null;
   }
+}
 
-  const type = getString(record.type) ?? getString(record.kind) ?? '';
+function getPiRecordType(record: Record<string, unknown>): string {
+  return getString(record.type) ?? getString(record.kind) ?? '';
+}
+
+function addPiSessionLine(parsed: ParsedPiSessionEntries, line: string): void {
+  const record = parsePiSessionRecord(line);
+  if (!record) return;
+
+  const type = getPiRecordType(record);
   if (type === 'session') {
     parsed.header = record;
     return;

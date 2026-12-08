@@ -21,6 +21,7 @@ import {
   resolvePiSessionFileHint,
 } from './PiHistoryPathResolver';
 import {
+  hasPiSessionEntry,
   type ParsedPiSessionEntries,
   parsePiSessionContent,
   parsePiSessionModel,
@@ -517,8 +518,7 @@ async function findForkSourceContainingCheckpoint(
 ): Promise<PiForkSourceCandidate | null> {
   for (const candidate of candidates) {
     try {
-      const content = await readPiSessionEntries(candidate.sessionFile!);
-      if (content.entries.some(entry => entry.id === resumeAt)) {
+      if (await hasPiSessionEntry(candidate.sessionFile!, resumeAt)) {
         return candidate;
       }
     } catch {
