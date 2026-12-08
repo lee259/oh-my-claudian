@@ -36,8 +36,7 @@ test('production locales preserve every translation while sharing their keys', a
 test('production locales decompress translations only when requested', async () => {
   const result = await esbuild.build({
     stdin: {
-      contents: `import en from './src/i18n/locales/en.json';
-        module.exports = { en, loadChinese: () => require('./src/i18n/locales/zh-CN.json').default };`,
+      contents: "export { setLocale, t } from './src/i18n/i18n';",
       resolveDir: root,
       loader: 'js',
     },
@@ -61,7 +60,15 @@ test('production locales decompress translations only when requested', async () 
     } };
   };
   compiled._compile(result.outputFiles[0].text, compiled.filename);
+  const { setLocale, t } = compiled.exports;
+  assert.equal(decompressions, 0);
+  assert.equal(setLocale('zh-CN'), true);
+  assert.equal(t('common.save'), JSON.parse(readFileSync(path.join(localeDirectory, 'zh-CN.json'), 'utf8')).common.save);
   assert.equal(decompressions, 2);
-  assert.deepEqual(compiled.exports.loadChinese(), JSON.parse(readFileSync(path.join(localeDirectory, 'zh-CN.json'), 'utf8')));
+
+  assert.equal(setLocale('en'), true);
+  assert.equal(t('common.save'), 'Save');
+  assert.equal(decompressions, 3);
+  assert.equal(setLocale('zh-CN'), true);
   assert.equal(decompressions, 3);
 });
