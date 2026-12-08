@@ -3183,8 +3183,9 @@ export class MessageRenderer {
     const isCurrent = () => !this.isDisposed
       && !scope.isReleased
       && this.contentRenders.get(el) === scope;
-    const rendered = el.firstChild || el.textContent ? el.createDiv() : el;
-    if (rendered !== el) rendered.remove();
+    // Obsidian can still write to its target after this render's scope is released.
+    const rendered = el.createDiv();
+    rendered.remove();
 
     try {
       const normalizedMarkdown = normalizeLatexMathDelimiters(markdown);
@@ -3212,7 +3213,7 @@ export class MessageRenderer {
         scope
       );
       if (!isCurrent()) return;
-      if (rendered !== el) el.replaceChildren(...Array.from(rendered.childNodes));
+      el.replaceChildren(...Array.from(rendered.childNodes));
       await restoreDisplayOnlyCodeFences(el, displayOnlyCodeFences.fences);
       if (!isCurrent()) return;
 

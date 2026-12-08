@@ -4074,7 +4074,7 @@ describe('MessageRenderer', () => {
 
     expect(MarkdownRenderer.renderMarkdown).toHaveBeenCalledWith(
       'Live \\$x + y\\$ and `echo $PATH`',
-      el,
+      expect.anything(),
       '',
       expect.anything()
     );
@@ -4089,7 +4089,7 @@ describe('MessageRenderer', () => {
 
     expect(MarkdownRenderer.renderMarkdown).toHaveBeenCalledWith(
       'Inline $x<y$.\n$$y^2$$',
-      el,
+      expect.anything(),
       '',
       expect.anything()
     );
@@ -4114,7 +4114,7 @@ describe('MessageRenderer', () => {
     );
     expect(MarkdownRenderer.renderMarkdown).toHaveBeenCalledWith(
       escapedMarkdown,
-      el,
+      expect.anything(),
       '',
       expect.anything()
     );
@@ -4708,7 +4708,7 @@ describe('MessageRenderer', () => {
       );
       expect(MarkdownRenderer.renderMarkdown).toHaveBeenCalledWith(
         '<span title="[[note.md]]">raw html</span>\n    [[note.md]]',
-        el,
+        expect.anything(),
         '',
         expect.anything()
       );
