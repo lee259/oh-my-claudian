@@ -310,6 +310,26 @@ describe('PiHistoryStore', () => {
     }]);
   });
 
+  it('settles the first matching tool in the latest reply and keeps late results with their original reply', () => {
+    const call = (id: string, target: string) => ({ id, name: 'read', type: 'toolCall', arguments: { path: target } });
+    const records = [
+      { id: 'u1', message: { role: 'user', content: 'First' } },
+      { id: 'a1', message: { role: 'assistant', content: [call('shared', 'first.md'), call('late', 'late.md')] } },
+      { id: 'u2', message: { role: 'user', content: 'Second' } },
+      { id: 'a2', message: { role: 'assistant', content: [call('shared', 'second.md'), call('shared', 'duplicate.md')] } },
+      { id: 'a3', message: { role: 'assistant', content: [call('shared', 'repeat.md'), call('new', 'new.md')] } },
+      { id: 'r1', message: { role: 'toolResult', toolCallId: 'shared', content: 'Second result' } },
+      { id: 'r2', message: { role: 'toolResult', toolCallId: 'late', content: 'Late result' } },
+    ].map(record => JSON.stringify({ type: 'message', ...record })).join('\n');
+
+    const replies = parsePiSessionContent(records).filter(message => message.role === 'assistant');
+    expect(replies.map(reply => reply.assistantMessageId)).toEqual(['a1', 'r1']);
+    expect(replies.map(reply => reply.toolCalls?.map(tool => [tool.input.path, tool.result]))).toEqual([
+      [['first.md', undefined], ['late.md', 'Late result']],
+      [['second.md', 'Second result'], ['duplicate.md', undefined], ['new.md', undefined]],
+    ]);
+  });
+
   it('attaches real Pi message-role tool results to shared renderer tool calls', () => {
     const content = [
       JSON.stringify({
