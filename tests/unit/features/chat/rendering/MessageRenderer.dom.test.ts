@@ -56,6 +56,70 @@ function createTurn(
   return { messagesEl, component, renderer, user, assistant, content, text, tool, sync };
 }
 
+describe('MessageRenderer streaming Markdown', () => {
+  it('keeps settled paragraph nodes while re-rendering only the growing tail', async () => {
+    const { renderer, component, messagesEl, content } = createTurn();
+    const textEl = content.createDiv({ cls: 'claudian-text-block' });
+    const prefix = 'A settled paragraph.\n\n';
+    const render = jest.mocked(MarkdownRenderer.render);
+    const renderParagraph = async (_app: unknown, source: string, target: unknown) => {
+      (target as HTMLElement).createEl('p', { text: source.trim() });
+    };
+    render.mockImplementationOnce(renderParagraph).mockImplementationOnce(renderParagraph);
+    try {
+      const options = { settledParagraphEnd: prefix.length };
+      await renderer.renderContent(textEl, prefix + 'Draft', options);
+      const settled = textEl.querySelector('p');
+      expect(settled?.textContent).toBe(prefix.trim());
+
+      render.mockClear().mockImplementationOnce(renderParagraph);
+      await renderer.renderContent(textEl, prefix + 'Draft continues', options);
+
+      expect(render.mock.calls.map(([, source]) => source)).toEqual(['Draft continues']);
+      expect(textEl.querySelector('p')).toBe(settled);
+      expect(textEl.textContent).toBe('A settled paragraph.Draft continues');
+
+      render.mockImplementationOnce(renderParagraph);
+      await renderer.renderContent(textEl, prefix + 'Draft continues');
+      expect(render).toHaveBeenLastCalledWith(
+        expect.anything(), prefix + 'Draft continues', expect.anything(), '', expect.anything(),
+      );
+      expect(textEl.contains(settled)).toBe(false);
+    } finally {
+      renderer.dispose();
+      component.unload();
+      messagesEl.remove();
+    }
+  });
+
+  it('discards pending streaming content when the whole reply is rendered', async () => {
+    const { renderer, component, messagesEl, content } = createTurn();
+    const textEl = content.createDiv({ cls: 'claudian-text-block' });
+    const prefix = 'A settled paragraph.\n\n';
+    const render = jest.mocked(MarkdownRenderer.render);
+    let finishPrefix = () => {};
+    render.mockImplementationOnce(async (_app, _source, target) => {
+      await new Promise<void>((resolve) => { finishPrefix = resolve; });
+      (target as HTMLElement).textContent = 'Stale prefix';
+    }).mockImplementationOnce(async (_app, source, target) => {
+      (target as HTMLElement).textContent = source;
+    });
+    try {
+      const live = renderer.renderContent(textEl, prefix + 'Draft', { settledParagraphEnd: prefix.length });
+      await renderer.renderContent(textEl, prefix + 'Final');
+      finishPrefix();
+      await live;
+
+      expect(textEl.textContent).toBe(prefix + 'Final');
+      expect(textEl.querySelector('.claudian-streaming-markdown-part')).toBeNull();
+    } finally {
+      renderer.dispose();
+      component.unload();
+      messagesEl.remove();
+    }
+  });
+});
+
 describe('MessageRenderer live turn disclosure in a real DOM', () => {
   afterEach(() => { setLocale('en'); document.body.replaceChildren(); });
 

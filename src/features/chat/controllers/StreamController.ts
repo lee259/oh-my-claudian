@@ -131,8 +131,22 @@ interface StreamingContentSnapshot {
   content: string;
   shouldFollowScroll: boolean;
   preferPlainText?: boolean;
-  getOptions?: () => RenderContentOptions | undefined;
+  getOptions?: (markdown: string) => RenderContentOptions | undefined;
   options?: RenderContentOptions;
+}
+
+/**
+ * Only split off complete, standalone prose paragraphs. Constructs that can
+ * change the meaning of later blocks (references, comments, lists, fences and
+ * Obsidian extensions) keep the remainder on the whole Markdown path.
+ */
+function findSettledParagraphEnd(markdown: string): number {
+  let end = 0;
+  const paragraph = /\p{L}[^\r\n[\]$%<`\\|@~^!{}]*\r?\n[ \t]*\r?\n(?:[ \t]*\r?\n)*/uy;
+  while (paragraph.test(markdown)) {
+    end = paragraph.lastIndex;
+  }
+  return end;
 }
 
 /**
@@ -184,7 +198,7 @@ export class StreamController {
   constructor(deps: StreamControllerDeps) {
     this.deps = deps;
     this.textRenderCoordinator = this.createRenderCoordinator(
-      () => this.getStreamingRenderWindow()
+      () => this.getStreamingRenderWindow(), true,
     );
     this.thinkingRenderCoordinator = this.createRenderCoordinator(
       () => this.getThinkingRenderWindow()
@@ -200,7 +214,8 @@ export class StreamController {
   }
 
   private createRenderCoordinator(
-    getOwnerWindow: () => Window | null
+    getOwnerWindow: () => Window | null,
+    reuseSettledParagraphs = false,
   ): StreamingRenderCoordinator<StreamingContentSnapshot> {
     return new StreamingRenderCoordinator({
       getOwnerWindow,
@@ -219,13 +234,18 @@ export class StreamController {
           && thinkingState.isExpanded
           && (this.deps.plugin.settings.enableAutoScroll ?? true)
           && viewport?.following;
-        if (snapshot.preferPlainText) {
+        const paragraphEnd = reuseSettledParagraphs && getOptions
+          ? findSettledParagraphEnd(content) : 0;
+        const settledParagraphEnd = content.length - paragraphEnd < STREAMING_RENDER_PLAIN_TEXT_THRESHOLD
+          ? paragraphEnd : 0;
+        if (snapshot.preferPlainText && !settledParagraphEnd) {
           this.renderPlainTextStreaming(el, content);
         } else {
           this.plainTextStreamingElements.delete(el);
           this.plainTextLengths.delete(el);
           el.removeClass('claudian-streaming-plain-text');
-          const options = getOptions ? getOptions() : explicitOptions;
+          const renderOptions = getOptions ? getOptions(content.slice(settledParagraphEnd)) : explicitOptions;
+          const options = settledParagraphEnd ? { ...renderOptions, settledParagraphEnd } : renderOptions;
           if (options) {
             await this.deps.renderer.renderContent(el, content, options);
           } else {
@@ -255,7 +275,7 @@ export class StreamController {
       content,
       shouldFollowScroll: this.shouldFollowScroll(),
       preferPlainText: content.length >= STREAMING_RENDER_PLAIN_TEXT_THRESHOLD,
-      getOptions: () => this.getStreamingRenderOptions(content),
+      getOptions: (markdown) => this.getStreamingRenderOptions(markdown),
     };
   }
 
@@ -1507,6 +1527,7 @@ export class StreamController {
       if (textEl && (
         this.plainTextStreamingElements.has(textEl)
         || finalOptions
+        || findSettledParagraphEnd(content)
       )) {
         this.textRenderCoordinator.request({
           el: textEl,
