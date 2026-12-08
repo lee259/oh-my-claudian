@@ -2576,6 +2576,27 @@ describe('ConversationController - Rewind', () => {
     expect(msg).toContain('No checkpoints');
   });
 
+  it.each(['native-stop-marker', null])('persists the provider rewind checkpoint %s', async checkpoint => {
+    deps.state.currentConversationId = 'conv-1';
+    deps.state.messages = [
+      { id: 'previous', role: 'assistant', content: 'Older reply', timestamp: 1, assistantMessageId: 'prev-a' },
+      { id: 'target', role: 'user', content: 'Try this again', timestamp: 2, userMessageId: 'user-uuid' },
+      { id: 'reply', role: 'assistant', content: 'Reply', timestamp: 3, assistantMessageId: 'reply-a' },
+    ];
+    mockCoordinator.rewind.mockResolvedValue({
+      canRewind: true,
+      sessionStrategy: 'checkpoint-resume',
+      resumeAtMessageId: checkpoint,
+    });
+
+    await controller.rewind('target');
+
+    expect(deps.plugin.updateConversation).toHaveBeenCalledWith('conv-1', expect.objectContaining({
+      resumeAtMessageId: checkpoint ?? undefined,
+      ...(checkpoint === null ? { sessionId: null } : {}),
+    }));
+  });
+
   it('should truncateAt, save with resumeAtMessageId, and renderMessages on success', async () => {
     deps.state.currentConversationId = 'conv-1';
     deps.state.usage = { inputTokens: 100, outputTokens: 50 } as any;

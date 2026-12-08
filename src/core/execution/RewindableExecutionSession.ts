@@ -8,6 +8,8 @@ export interface ChatRewindResult {
   readonly insertions?: number;
   readonly deletions?: number;
   readonly sessionStrategy?: ChatRewindSessionStrategy;
+  /** A provider-selected checkpoint for checkpoint-resume. Null starts a fresh native session. */
+  readonly resumeAtMessageId?: string | null;
 }
 
 export interface ChatRewindConflict {
