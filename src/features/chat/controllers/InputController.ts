@@ -236,6 +236,9 @@ export class InputController {
   private openingSideChat = false;
   private readonly turnCoordinator: TurnCoordinator<SendMessageOptions>;
   private stoppedTurn: Promise<void> | null = null;
+  private withdrawOnStopGeneration: number | null = null;
+  private activeTurnHadProviderOutput = false;
+  private withdrawingStoppedPrompt = false;
   private readonly turnSubmissionBuilder: TurnSubmissionBuilder;
   private readonly instructionSubmissionController: InstructionSubmissionController;
   private readonly builtInCommandController: BuiltInCommandController;
@@ -487,7 +490,7 @@ export class InputController {
   }
 
   private async submitSideChat(question: string): Promise<boolean> {
-    if (this.openingSideChat || this.preparingTurn) return false;
+    if (this.openingSideChat || this.preparingTurn || this.withdrawingStoppedPrompt) return false;
     this.openingSideChat = true;
     try {
       if (!this.deps.state.followUps.editingMessage && await this.deps.openSideChat?.(question)) return true;
@@ -529,6 +532,7 @@ export class InputController {
       return;
     }
     if (event.type === 'user_message_started') {
+      if (this.sawInitialProviderUserMessage) this.activeTurnHadProviderOutput = true;
       await this.handleProviderMessageBoundaryChunk({
         content: event.content ?? '',
         itemId: event.nativeUserMessageId,
@@ -545,6 +549,7 @@ export class InputController {
     }
     const chunk = providerOutputEventToStreamChunk(event);
     if (chunk) {
+      this.activeTurnHadProviderOutput = true;
       await this.deps.streamController.handleStreamChunk(
         chunk,
         this.activeStreamingAssistantMessage ?? assistant,
@@ -608,7 +613,8 @@ export class InputController {
       return;
     }
 
-    if (state.isRewinding) {
+    const builtInCmd = options?.literalContent ? null : detectBuiltInCommand(rawContent, this.getActiveProviderId());
+    if (state.isRewinding && (!this.withdrawingStoppedPrompt || builtInCmd)) {
       new Notice(t('chat.rewind.inProgress'));
       this.reportDeferredReviewableSettlement();
       return;
@@ -625,8 +631,6 @@ export class InputController {
       };
     }
 
-    // Check for built-in commands first (e.g., /clear, /new, /add-dir)
-    const builtInCmd = options?.literalContent ? null : detectBuiltInCommand(rawContent, this.getActiveProviderId());
     if (builtInCmd) {
       if (builtInCmd.command.action === 'clear') {
         this.clearDeferredReviewableSettlement();
@@ -764,6 +768,7 @@ export class InputController {
     };
     state.addMessage(assistantMsg);
     this.activeStreamingAssistantMessage = assistantMsg;
+    this.activeTurnHadProviderOutput = false;
     this.activateStreamingAssistantMessage(assistantMsg);
     this.pendingProviderUserMessages = [{
       displayContent,
@@ -994,17 +999,43 @@ export class InputController {
           }
 
           if (didCancelThisTurn || hadExecutionError) state.followUps.pause();
-          const completion = await this.turnCompletionCoordinator.complete({
-            streamGeneration,
-            didEnqueueToSdk,
-            planCompleted,
-            didCancelThisTurn,
-            userMessage: userMsg,
-            reviewableSettlementReporter: currentReviewableSettlementReporter,
-          });
-          planApprovalInvalidated = completion.planApprovalInvalidated;
-          scheduledContinuation = completion.scheduledContinuation;
-          continuationStaysInCurrentController = completion.continuationStaysInCurrentController;
+          const pendingSteer = this.pendingSteersByConversation.get(turnConversationId);
+          const shouldWithdraw = wasInterrupted && didEnqueueToSdk && !hadExecutionError
+            && shouldUseInput && !options?.answeringQuestionId && !isCompact && !state.pendingNewSessionPlan
+            && this.withdrawOnStopGeneration === streamGeneration
+            && state.streamGeneration === streamGeneration && state.currentConversationId === turnConversationId
+            && Boolean(userMsg.userMessageId) && !this.activeTurnHadProviderOutput
+            && (!pendingSteer || pendingSteer.providerDisposition === 'definitely-unsent')
+            && this.getActiveCapabilities().supportsUnansweredPromptWithdrawal;
+          let withdrewPrompt = false;
+          if (shouldWithdraw) {
+            this.withdrawingStoppedPrompt = true;
+            try {
+              withdrewPrompt = await this.deps.conversationController.withdrawStoppedPrompt(userMsg, () => {
+                const draft = createQueuedMessage(displayContent, turnRequest);
+                if (pickedSkills.length) draft.pickedSkills = pickedSkills;
+                this.restoreMessageToInput(draft, { mergeWithComposer: true });
+                const contextFiles = turnRequest.contextFiles?.filter(file => file !== turnRequest.currentNotePath);
+                if (contextFiles?.length) fileContextManager?.restoreAttachedVaultFiles(contextFiles);
+              });
+            } finally {
+              this.withdrawingStoppedPrompt = false;
+            }
+          }
+          if (!withdrewPrompt && state.streamGeneration === streamGeneration
+            && state.currentConversationId === turnConversationId) {
+            const completion = await this.turnCompletionCoordinator.complete({
+              streamGeneration,
+              didEnqueueToSdk,
+              planCompleted,
+              didCancelThisTurn,
+              userMessage: userMsg,
+              reviewableSettlementReporter: currentReviewableSettlementReporter,
+            });
+            planApprovalInvalidated = completion.planApprovalInvalidated;
+            scheduledContinuation = completion.scheduledContinuation;
+            continuationStaysInCurrentController = completion.continuationStaysInCurrentController;
+          }
         }
 
         if (wasInvalidated) {
@@ -1904,7 +1935,7 @@ export class InputController {
   // Streaming Control
   // ============================================
 
-  cancelStreaming(): void {
+  cancelStreaming(options?: { withdrawUnansweredPrompt?: boolean }): void {
     const { state, streamController } = this.deps;
     this.stopGeneration++;
     const activeTurn = this.turnCoordinator.current;
@@ -1916,7 +1947,12 @@ export class InputController {
       );
     }
     state.followUps.pause();
-    if (state.isStreaming) state.cancelRequested = true;
+    if (state.isStreaming) {
+      this.withdrawOnStopGeneration = options?.withdrawUnansweredPrompt && !state.requiresAction
+        ? state.streamGeneration
+        : null;
+      state.cancelRequested = true;
+    }
     this.updateQueueIndicator();
     if (!state.isStreaming) return;
     this.pendingSteersByConversation.clearCurrentUi(this.deps.state.currentConversationId);

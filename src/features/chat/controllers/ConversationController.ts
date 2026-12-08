@@ -3,6 +3,7 @@ import { Menu, Notice, setIcon } from 'obsidian';
 import type {
   ChatRewindConflict,
   ChatRewindMode,
+  ChatRewindResult,
 } from '../../../core/execution';
 import { resolveProviderCustomContextLimit } from '../../../core/providers/modelSelection';
 import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
@@ -652,7 +653,7 @@ export class ConversationController {
     userMessageId: string,
     mode: ChatRewindMode = 'code-and-conversation',
   ): Promise<void> {
-    const { plugin, state, renderer } = this.deps;
+    const { plugin, state } = this.deps;
 
     if (state.isRewinding) {
       new Notice(t('chat.rewind.inProgress'));
@@ -794,49 +795,25 @@ export class ConversationController {
         return;
       }
 
-      state.truncateAt(userMessageId);
-      state.usage = null;
-
-      const restoredContent = userMsg.displayContent
-        ?? extractUserDisplayContent(userMsg.content)
-        ?? userMsg.content;
-      if (this.deps.restoreMessageToComposer) {
-        const context = userMsg.executionInput?.context;
-        const contextFiles = context?.contextFiles?.filter(file => file !== (context.currentNote?.path ?? userMsg.currentNote));
-        this.deps.restoreMessageToComposer({
-          content: restoredContent,
-          images: userMsg.images,
-          ...(contextFiles?.length ? { contextFiles } : {}),
-        });
-      } else {
-        const inputEl = this.deps.getInputEl();
-        inputEl.value = restoredContent;
-        inputEl.focus();
-      }
-
-      state.writeEditStates.clear();
-      const welcomeEl = renderer.renderMessages(state.messages, () => this.getGreeting());
-      this.deps.setWelcomeEl(welcomeEl);
-      this.updateWelcomeVisibility();
-
       const filesChanged = result.filesChanged?.length ?? 0;
-      const resumeAt = result.sessionStrategy === 'checkpoint-resume' && result.resumeAtMessageId !== undefined
-        ? result.resumeAtMessageId
-        : prevAssistantUuid;
-      let saveError: string | null = null;
-      try {
-        await this.save(
-          true,
-          result.sessionStrategy === 'preserve-provider-session'
-            ? { resumeAtMessageId: undefined }
-            : {
-              resumeAtMessageId: resumeAt ?? undefined,
-              resetProviderSession: resumeAt == null,
-            },
-        );
-      } catch (e) {
-        saveError = e instanceof Error ? e.message : 'Failed to save';
-      }
+      const saveError = await this.applyRewind(userMsg.id, result, prevAssistantUuid, () => {
+        const restoredContent = userMsg.displayContent
+          ?? extractUserDisplayContent(userMsg.content)
+          ?? userMsg.content;
+        if (this.deps.restoreMessageToComposer) {
+          const context = userMsg.executionInput?.context;
+          const contextFiles = context?.contextFiles?.filter(file => file !== (context.currentNote?.path ?? userMsg.currentNote));
+          this.deps.restoreMessageToComposer({
+            content: restoredContent,
+            images: userMsg.images,
+            ...(contextFiles?.length ? { contextFiles } : {}),
+          });
+        } else {
+          const inputEl = this.deps.getInputEl();
+          inputEl.value = restoredContent;
+          inputEl.focus();
+        }
+      });
 
       if (saveError) {
         new Notice(
@@ -854,6 +831,78 @@ export class ConversationController {
       );
     } finally {
       state.isRewinding = false;
+    }
+  }
+
+  /** Withdraw an unanswered turn while the input controller still owns its settlement. */
+  async withdrawStoppedPrompt(userMessage: ChatMessage, restoreDraft: () => void): Promise<boolean> {
+    const { state } = this.deps;
+    const conversationId = state.currentConversationId;
+    const generation = state.streamGeneration;
+    const nativeUserId = userMessage.userMessageId;
+    const coordinator = this.getExecutionCoordinator();
+    if (state.isStreaming || state.isRewinding || !conversationId || !nativeUserId
+      || !coordinator || coordinator.hasSessionWork || coordinator.getBackgroundTasks().length) return false;
+
+    const isCurrent = (): boolean => {
+      if (this.deps.isDisposed?.() || state.isSwitchingConversation || state.isCreatingConversation
+        || state.currentConversationId !== conversationId || state.streamGeneration !== generation
+        || userMessage.userMessageId !== nativeUserId || this.getExecutionCoordinator() !== coordinator) return false;
+      const index = state.messages.indexOf(userMessage);
+      const replies = state.messages.slice(index + 1);
+      return index >= 0 && replies.length > 0 && replies.every(reply => (
+        reply.role === 'assistant' && !reply.isAutomaticResponse && !reply.content
+        && !reply.contentBlocks?.length && !reply.toolCalls?.length && !reply.images?.length
+      ));
+    };
+    if (!isCurrent()) return false;
+
+    state.isRewinding = true;
+    let nativeRewindSucceeded = false;
+    try {
+      const result = await coordinator.rewind(nativeUserId, undefined, 'conversation');
+      if (!result.canRewind) return false;
+      nativeRewindSucceeded = true;
+      if (!isCurrent()) throw new Error('Conversation changed while withdrawing the prompt.');
+      const saveError = await this.applyRewind(userMessage.id, result, undefined, restoreDraft);
+      if (saveError) new Notice(t('chat.rewind.noticeConversationOnlySaveFailed', { error: saveError }));
+      return true;
+    } catch (error) {
+      new Notice(t('chat.rewind.failed', { error: error instanceof Error ? error.message : 'Unknown error' }));
+      return nativeRewindSucceeded;
+    } finally {
+      state.isRewinding = false;
+    }
+  }
+
+  private async applyRewind(
+    userMessageId: string,
+    result: ChatRewindResult,
+    previousAssistantId: string | undefined,
+    restoreDraft: () => void,
+  ): Promise<string | null> {
+    const { state, renderer } = this.deps;
+    state.truncateAt(userMessageId);
+    state.usage = null;
+    restoreDraft();
+    state.writeEditStates.clear();
+    const welcomeEl = renderer.renderMessages(state.messages, () => this.getGreeting());
+    this.deps.setWelcomeEl(welcomeEl);
+    this.updateWelcomeVisibility();
+
+    const resumeAt = result.sessionStrategy === 'checkpoint-resume' && result.resumeAtMessageId !== undefined
+      ? result.resumeAtMessageId
+      : previousAssistantId;
+    try {
+      await this.save(
+        true,
+        result.sessionStrategy === 'preserve-provider-session'
+          ? { resumeAtMessageId: undefined }
+          : { resumeAtMessageId: resumeAt ?? undefined, resetProviderSession: resumeAt == null },
+      );
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Failed to save';
     }
   }
 

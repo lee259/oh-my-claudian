@@ -7,6 +7,7 @@ export const CLAUDE_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> = Obje
   supportsEphemeralSessions: true,
   supportsPlanMode: true,
   supportsRewind: true,
+  supportsUnansweredPromptWithdrawal: true,
   supportsFork: true,
   supportsProviderCommands: true,
   supportsImageAttachments: true,

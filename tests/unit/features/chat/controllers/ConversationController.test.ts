@@ -2597,6 +2597,28 @@ describe('ConversationController - Rewind', () => {
     }));
   });
 
+  it.each(['accepted', 'declined', 'background work'])('settles an unanswered prompt with %s', async scenario => {
+    const canRewind = scenario === 'accepted';
+    deps.state.currentConversationId = 'conv-1';
+    const previous = { id: 'previous', role: 'assistant' as const, content: 'Older reply', timestamp: 1 };
+    const prompt = { id: 'target', role: 'user' as const, content: 'Please retry', timestamp: 2, userMessageId: 'user-uuid' };
+    const interrupted = { id: 'reply', role: 'assistant' as const, content: '', timestamp: 3, isInterrupt: true };
+    deps.state.messages = [previous, prompt, interrupted];
+    mockCoordinator.getBackgroundTasks = () => scenario === 'background work' ? [{ id: 'running-task' }] : [];
+    mockCoordinator.rewind.mockResolvedValue({ canRewind, sessionStrategy: 'checkpoint-resume', resumeAtMessageId: 'native-parent' });
+    const restore = jest.fn();
+
+    await expect(controller.withdrawStoppedPrompt(prompt, restore)).resolves.toBe(canRewind);
+
+    const expectedRewindCalls = scenario === 'background work' ? [] : [['user-uuid', undefined, 'conversation']];
+    const checkpoint = expect.objectContaining({ resumeAtMessageId: 'native-parent' });
+    expect(mockCoordinator.rewind.mock.calls).toEqual(expectedRewindCalls);
+    expect(restore).toHaveBeenCalledTimes(canRewind ? 1 : 0);
+    expect(deps.state.messages).toEqual(canRewind ? [previous] : [previous, prompt, interrupted]);
+    expect(jest.mocked(deps.plugin.updateConversation).mock.calls).toEqual(canRewind ? [['conv-1', checkpoint]] : []);
+    expect(deps.state.isRewinding).toBe(false);
+  });
+
   it('should truncateAt, save with resumeAtMessageId, and renderMessages on success', async () => {
     deps.state.currentConversationId = 'conv-1';
     deps.state.usage = { inputTokens: 100, outputTokens: 50 } as any;

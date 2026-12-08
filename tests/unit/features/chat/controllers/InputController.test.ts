@@ -24,6 +24,7 @@ jest.mock('@/core/providers/ProviderRegistry', () => ({
       providerId: 'claude',
       supportsFork: true,
       supportsNativeHistory: true,
+      supportsUnansweredPromptWithdrawal: true,
       supportsPlanMode: true,
       supportsTurnSteer: true,
     }),
@@ -171,6 +172,7 @@ function createFixture(overrides: Record<string, unknown> = {}) {
       generateFallbackTitle: jest.fn().mockReturnValue('Fallback title'),
       save: jest.fn().mockResolvedValue(undefined),
       updateHistoryDropdown: jest.fn(),
+      withdrawStoppedPrompt: jest.fn().mockResolvedValue(false),
     },
     getInputEl: () => input,
     getInputContainerEl: () => createMockEl() as any,
@@ -772,6 +774,7 @@ describe('InputController coordinator execution', () => {
       providerId: 'claude',
       supportsFork: true,
       supportsNativeHistory: true,
+      supportsUnansweredPromptWithdrawal: true,
       supportsPlanMode: true,
       supportsTurnSteer: true,
     } as any);
@@ -1378,6 +1381,84 @@ describe('InputController coordinator execution', () => {
     expect(fixture.coordinator.cancel).toHaveBeenCalledTimes(1);
     expect(fixture.state.cancelRequested).toBe(true);
   });
+
+  it('restores an unanswered stopped prompt ahead of the draft and keeps queued input paused', async () => {
+    const fixture = createFixture();
+    const execution = deferred<{ accepted: boolean; planCompleted: boolean; status: 'cancelled' }>();
+    const withdrawal = deferred<void>();
+    fixture.coordinator.execute.mockReturnValueOnce(execution.promise);
+    jest.mocked(fixture.deps.conversationController.withdrawStoppedPrompt).mockImplementation(async (message, restore) => {
+      fixture.state.isRewinding = true;
+      await withdrawal.promise;
+      fixture.state.truncateAt(message.id);
+      restore();
+      fixture.state.isRewinding = false;
+      return true;
+    });
+
+    fixture.input.value = 'withdraw me';
+    const sending = fixture.controller.sendMessage();
+    await waitForCall(fixture.coordinator.execute);
+    fixture.state.messages[0].userMessageId = 'native-prompt';
+    await fixture.controller.sendMessage({ content: 'existing follow-up' });
+    fixture.controller.cancelStreaming({ withdrawUnansweredPrompt: true });
+    execution.resolve({ accepted: true, planCompleted: false, status: 'cancelled' });
+    try {
+      await waitForCall(fixture.deps.conversationController.withdrawStoppedPrompt as jest.Mock);
+      await fixture.controller.sendMessage({ content: 'sent while stopping' });
+      fixture.input.value = 'new draft';
+    } finally {
+      withdrawal.resolve();
+      await sending;
+    }
+
+    expect(fixture.input.value).toBe('withdraw me\n\nnew draft');
+    expect(fixture.state.messages).toEqual([]);
+    expect(fixture.state.followUps.items.map(item => item.message.content)).toEqual([
+      'sent while stopping', 'existing follow-up',
+    ]);
+    expect(fixture.state.followUps.paused).toBe(true);
+    expect(fixture.coordinator.execute).toHaveBeenCalledTimes(1);
+    expect(fixture.deps.conversationController.save).not.toHaveBeenCalled();
+  });
+
+  it.each(['output', 'native-decline', 'internal-stop', 'missing-id', 'compaction', 'unsupported-provider'] as const)(
+    'keeps the stopped turn for %s',
+    async reason => {
+      const fixture = createFixture();
+      const execution = deferred<{ accepted: boolean; planCompleted: boolean; status: 'cancelled' }>();
+      fixture.coordinator.execute.mockReturnValueOnce(execution.promise);
+      if (reason === 'unsupported-provider') {
+        jest.mocked(ProviderRegistry.getCapabilities).mockReturnValue({
+          ...ProviderRegistry.getCapabilities('claude'),
+          providerId: 'codex',
+          supportsUnansweredPromptWithdrawal: false,
+        });
+      }
+      fixture.input.value = reason === 'compaction' ? '/compact' : 'keep me';
+      const sending = fixture.controller.sendMessage();
+      await waitForCall(fixture.coordinator.execute);
+      if (reason !== 'missing-id') fixture.state.messages[0].userMessageId = 'native-prompt';
+      if (reason === 'output') {
+        await fixture.controller.handleExecutionEvent({
+          type: 'thinking_delta',
+          text: 'Already thinking',
+          scope: {
+            kind: 'requested', executionId: 'run', sessionInstanceId: 'session', turnId: 'turn', sequence: 1,
+          },
+        });
+      }
+      fixture.controller.cancelStreaming({ withdrawUnansweredPrompt: reason !== 'internal-stop' });
+      execution.resolve({ accepted: true, planCompleted: false, status: 'cancelled' });
+      await sending;
+
+      expect(fixture.input.value).toBe('');
+      expect(fixture.state.messages).toHaveLength(2);
+      expect(fixture.state.messages[1].isInterrupt).toBe(true);
+      expect(fixture.deps.conversationController.save).toHaveBeenCalledTimes(1);
+      expect(fixture.deps.conversationController.withdrawStoppedPrompt).toHaveBeenCalledTimes(reason === 'native-decline' ? 1 : 0);
+    },
+  );
 
   it('prevents provider execution when Stop arrives during initialization', async () => {
     const initialization = deferred<boolean>();

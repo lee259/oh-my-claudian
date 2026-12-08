@@ -2395,7 +2395,7 @@ export function wireTabInputEvents(tab: TabData, plugin: FeatureHost): void {
     // Check !e.isComposing for IME support (Chinese, Japanese, Korean, etc.)
     if (e.key === 'Escape' && !e.isComposing && state.isStreaming) {
       e.preventDefault();
-      controllers.inputController?.cancelStreaming();
+      controllers.inputController?.cancelStreaming({ withdrawUnansweredPrompt: true });
       return;
     }
 
@@ -2408,7 +2408,7 @@ export function wireTabInputEvents(tab: TabData, plugin: FeatureHost): void {
     void controllers.inputController?.sendMessage(state.isStreaming ? { deliveryMode: state.followUpMode } : undefined);
   };
   const stopButtonHandler = (): void => {
-    controllers.inputController?.cancelStreaming();
+    controllers.inputController?.cancelStreaming({ withdrawUnansweredPrompt: true });
     updateSendButton(tab);
   };
   const modeHandler = (event: Event): void => {
