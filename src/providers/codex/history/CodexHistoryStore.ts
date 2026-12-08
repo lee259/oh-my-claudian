@@ -2396,12 +2396,64 @@ class SessionModelReader {
   }
 }
 
-/** Reads only the model metadata needed for recovery, stopping at a checkpoint. */
+const CODEX_MODEL_TAIL_BYTES = 256 * 1024;
+
+/** Returns undefined when the tail does not cover enough of the rollout to decide. */
+async function readCodexModelTail(filePath: string, deadline: number): Promise<string | null | undefined> {
+  try {
+    return await runBeforeDeadline(async () => {
+      const file = await fsp.open(filePath, 'r');
+      try {
+        if (Date.now() >= deadline) return undefined;
+        const stats = await file.stat();
+        if (!stats.isFile() || Date.now() >= deadline) return undefined;
+
+        const start = Math.max(0, stats.size - CODEX_MODEL_TAIL_BYTES);
+        const tail = Buffer.alloc(stats.size - start);
+        let filled = 0;
+        while (filled < tail.length && Date.now() < deadline) {
+          const { bytesRead } = await file.read(tail, filled, tail.length - filled, start + filled);
+          if (bytesRead === 0) return undefined;
+          filled += bytesRead;
+        }
+        if (filled < tail.length || Date.now() >= deadline) return undefined;
+
+        // Stay in bytes until a complete line is available. The range can start in a UTF-8 character.
+        const firstLine = start === 0 ? 0 : tail.indexOf(0x0a) + 1;
+        if (start > 0 && firstLine === 0) return undefined;
+        const reader = new SessionModelReader();
+        let end = tail.length;
+        while (end > firstLine) {
+          const lineStart = tail.lastIndexOf(0x0a, end - 1) + 1;
+          reader.accept(tail.toString('utf8', lineStart, end));
+          if (reader.model) return reader.model;
+          end = lineStart - 1;
+        }
+        return start === 0 ? null : undefined;
+      } finally {
+        // If an operation completed after the deadline, the handle still needs closing.
+        void file.close().catch(() => undefined);
+      }
+    }, deadline);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Recovers the latest model from the tail when possible, or reads forward through a checkpoint. */
 export async function readCodexSessionModel(
   filePath: string,
   resumeAtTurnId?: string,
   timeoutMs = 10_000,
 ): Promise<string | null> {
+  if (!resumeAtTurnId && !filePath.endsWith('.zst') && !codexRewindGeneration(filePath)
+    && Number.isFinite(timeoutMs) && timeoutMs > 0) {
+    const deadline = Date.now() + timeoutMs;
+    const model = await readCodexModelTail(filePath, deadline);
+    if (model !== undefined) return model;
+    timeoutMs = deadline - Date.now();
+  }
+
   const reader = new SessionModelReader(resumeAtTurnId);
   await readRolloutLines(filePath, line => {
     reader.accept(line);
