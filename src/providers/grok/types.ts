@@ -1,8 +1,11 @@
 import * as path from 'path';
 
+import type { GrokCliBuild } from './runtime/GrokCliBuild';
+
 export interface GrokProviderState {
   forkSource?: GrokForkSource;
   forkSourceSessionDirectory?: string;
+  nativeBuild?: GrokCliBuild;
   nativeConversationContextEstablished?: boolean;
   sessionDirectory?: string;
 }
@@ -20,6 +23,9 @@ export function parseGrokProviderState(value: unknown): GrokProviderState {
   const record = value as Record<string, unknown>;
   const forkSource = parseForkSource(record.forkSource);
   const forkSourceSessionDirectory = parseAbsolutePath(record.forkSourceSessionDirectory);
+  const nativeBuild = record.nativeBuild === 'unified' || record.nativeBuild === 'legacy'
+    ? record.nativeBuild
+    : undefined;
   const nativeConversationContextEstablished = typeof record.nativeConversationContextEstablished
     === 'boolean'
     ? record.nativeConversationContextEstablished
@@ -28,6 +34,7 @@ export function parseGrokProviderState(value: unknown): GrokProviderState {
   return {
     ...(forkSource ? { forkSource } : {}),
     ...(forkSourceSessionDirectory ? { forkSourceSessionDirectory } : {}),
+    ...(nativeBuild ? { nativeBuild } : {}),
     ...(nativeConversationContextEstablished !== undefined
       ? { nativeConversationContextEstablished }
       : {}),

@@ -1,4 +1,5 @@
 export const GROK_CANCEL_DELIVERY_GRACE_MS = 250;
+const GROK_CANCEL_PROMPT_GRACE_MS = 2_000;
 
 export interface GrokFlushableTransport {
   flush(): Promise<void>;
@@ -6,6 +7,7 @@ export interface GrokFlushableTransport {
 
 export function waitForGrokCancelDelivery(
   transport: GrokFlushableTransport | null | undefined,
+  promptSettlement?: Promise<void>,
 ): Promise<void> {
   let delivery: Promise<void>;
   try {
@@ -15,8 +17,10 @@ export function waitForGrokCancelDelivery(
   }
 
   return new Promise(resolve => {
-    const timeout = window.setTimeout(resolve, GROK_CANCEL_DELIVERY_GRACE_MS);
-    void delivery.then(
+    const grace = promptSettlement ? GROK_CANCEL_PROMPT_GRACE_MS : GROK_CANCEL_DELIVERY_GRACE_MS;
+    const timeout = window.setTimeout(resolve, grace);
+    const flushed = promptSettlement ? Promise.allSettled([delivery, promptSettlement]) : delivery;
+    void flushed.then(
       () => {
         window.clearTimeout(timeout);
         resolve();

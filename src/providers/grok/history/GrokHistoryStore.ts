@@ -116,6 +116,57 @@ export function resolveGrokReplayPromptIndex(
   return readGrokReplay(sessionId, replay).locate(messageId);
 }
 
+export function resolveGrokUnansweredReplayPromptIndex(
+  replay: readonly AcpSessionNotification[],
+  promptId: string,
+): number | null {
+  const matchesPrompt = (update: AcpSessionNotification['update']): boolean => (
+    update.sessionUpdate === 'user_message_chunk'
+    && update._meta?.messageId === promptId
+    && update._meta.hostTurn !== true
+    && update._meta.hideFromScrollback !== true
+  );
+  const start = replay.findIndex(({ update }) => matchesPrompt(update));
+  if (start < 0) return null;
+  const promptIndex = readNonNegativeInteger(replay[start].update._meta?.promptIndex);
+  if (promptIndex === null) return null;
+
+  // The rendered history omits some native updates, including hidden host turns.
+  // Require the exact native prompt to be the final turn in the replay.
+  for (let index = start + 1; index < replay.length; index += 1) {
+    const { update } = replay[index];
+    const record = readRecord(update);
+    if (matchesPrompt(update)) {
+      const chunkPromptIndex = update._meta?.promptIndex;
+      if (chunkPromptIndex !== undefined && chunkPromptIndex !== promptIndex) return null;
+      continue;
+    }
+    switch (record?.sessionUpdate) {
+      case 'turn_completed': {
+        const completedId = record.prompt_id ?? record.promptId;
+        if ((record.stop_reason ?? record.stopReason) !== 'cancelled'
+          || (completedId !== undefined && completedId !== promptId)) return null;
+        break;
+      }
+      case 'background_tasks':
+        if (!Array.isArray(record.tasks) || !record.tasks.every(task => readRecord(task)?.status === 'completed')) {
+          return null;
+        }
+        break;
+      case 'available_commands_update':
+      case 'config_option_update':
+      case 'current_mode_update':
+      case 'session_info_update':
+      case 'usage_update':
+        break;
+      default:
+        return null;
+    }
+  }
+
+  return promptIndex;
+}
+
 export function grokReplyId(promptId: string): string {
   return `${promptId}:assistant`;
 }

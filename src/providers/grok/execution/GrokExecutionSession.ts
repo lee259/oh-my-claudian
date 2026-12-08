@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type {
   ChatRewindMode,
+  ChatRewindOptions,
   ChatRewindPreview,
   ChatRewindResult,
   ModeConfigurableExecutionSession,
@@ -57,7 +58,8 @@ import {
   resolveGrokSessionDirectory,
 } from '../history/GrokHistoryPathResolver';
 import {
-  grokReplyId, loadGrokLiveTranscript, readGrokWakeReminder, resolveGrokLiveMessageId, resolveGrokReplayPromptIndex,
+  grokReplyId, loadGrokLiveTranscript, readGrokWakeReminder, resolveGrokLiveMessageId,
+  resolveGrokReplayPromptIndex, resolveGrokUnansweredReplayPromptIndex,
 } from '../history/GrokHistoryStore';
 import { getGrokReplayErrorCode, loadGrokReplay } from '../history/GrokReplayReader';
 import {
@@ -201,6 +203,8 @@ interface ActiveExecution {
   readonly request: ProviderExecutionRequest;
   readonly run: GrokExecutionRunState;
   unifiedPromptId?: string;
+  unifiedPromptCancelled?: boolean;
+  unifiedPromptSettlement?: Promise<void>;
   unifiedLatestSteerId?: string;
   sequence: number;
   contextUsage: AcpUsageUpdate | null;
@@ -239,6 +243,7 @@ RewindableExecutionSession {
   readonly sessionInstanceId = randomUUID();
 
   private active: ActiveExecution | null = null;
+  private withdrawablePromptId?: string;
   private wake: GrokWakeTurn | null = null;
   private wakeAllowed = false;
   private cancellationFlight: Promise<void> | null = null;
@@ -302,6 +307,7 @@ RewindableExecutionSession {
     if (this.active || this.wake) throw new Error('Grok Build execution session is already executing.');
     if (this.controlOperations > 0) throw new Error('Grok Build is updating the session.');
     this.blockedToolCallIds.clear();
+    this.withdrawablePromptId = undefined;
     const run = new GrokExecutionRunState(
       randomUUID(),
       randomUUID(),
@@ -507,8 +513,9 @@ RewindableExecutionSession {
     userMessageId: string,
     assistantMessageId: string | undefined,
     mode: ChatRewindMode = 'conversation',
+    options?: ChatRewindOptions,
   ): Promise<ChatRewindResult> {
-    const result = await this.performRewind(userMessageId, assistantMessageId, mode, true);
+    const result = await this.performRewind(userMessageId, assistantMessageId, mode, true, options);
     return {
       ...result,
       sessionStrategy: 'preserve-provider-session',
@@ -561,11 +568,17 @@ RewindableExecutionSession {
           reject(new Error('Grok Build transport closed', { cause: error }));
         });
       });
-      const response = await Promise.race([closed, native.prompt({
+      const promptResponse = native.prompt({
         ...(active.unifiedPromptId ? { _meta: { promptId: active.unifiedPromptId } } : {}),
         prompt,
         sessionId,
-      })]);
+      });
+      if (active.unifiedPromptId) {
+        active.unifiedPromptSettlement = promptResponse.then(response => {
+          active.unifiedPromptCancelled = response.stopReason === 'cancelled';
+        }, () => {});
+      }
+      const response = await Promise.race([closed, promptResponse]);
       if (this.isCancellationRequested(active)) return;
       this.accept(active, response);
       active.promptResponse = response;
@@ -741,6 +754,15 @@ RewindableExecutionSession {
         throw new Error('Grok Build native startup was cancelled.');
       }
       owner.initialized = true;
+      const nextState = { ...this.providerState };
+      if (build) {
+        nextState.nativeBuild = build;
+        this.providerStateDeletes.delete('nativeBuild');
+      } else if (nextState.nativeBuild !== undefined) {
+        delete nextState.nativeBuild;
+        this.providerStateDeletes.add('nativeBuild');
+      }
+      this.providerState = nextState;
       return native;
     } catch (error) {
       try {
@@ -1030,7 +1052,7 @@ RewindableExecutionSession {
     active.accepted = true;
     if (!this.nativeConversationContextEstablished) {
       this.setNativeConversationContextEstablished(true);
-      this.updateSnapshot('executing');
+      this.updateSnapshot(this.isCancellationRequested(active) ? 'cancelling' : 'executing');
       this.emitCurrentSnapshot();
     }
     active.run.emit({
@@ -1130,6 +1152,8 @@ RewindableExecutionSession {
     this.interactionController.dismissAll('cancelled');
     this.interactionRouter.dismissAll('cancelled');
     const native = this.nativeOwner?.native ?? null;
+    const mayWithdraw = !this.disposed && active.unifiedPromptId && !active.unifiedLatestSteerId
+      && active.interjections.size === 0 && !this.blocksIdleRelease();
     this.cancellationFlight = (async () => {
       await this.joinForkCreation();
       const sessionId = this.providerSessionId;
@@ -1137,7 +1161,12 @@ RewindableExecutionSession {
       try {
         await waitForGrokCancelDelivery(
           native?.flush ? { flush: () => native.flush!() } : undefined,
+          mayWithdraw ? active.unifiedPromptSettlement : undefined,
         );
+        if (!this.disposed && mayWithdraw && active.unifiedPromptCancelled && !this.blocksIdleRelease()) {
+          this.withdrawablePromptId = active.unifiedPromptId;
+          this.accept(active);
+        }
         await this.shutdownNative();
       } catch {
         // Teardown failure cannot replace the already-requested cancellation terminal.
@@ -1375,22 +1404,32 @@ RewindableExecutionSession {
     assistantMessageId: string | undefined,
     mode: ChatRewindMode,
     force: boolean,
+    options?: ChatRewindOptions,
   ): Promise<ChatRewindPreview> {
     if (this.active || this.blocksIdleRelease() || this.controlOperations > 0) {
       return { canRewind: false, error: 'Grok Build cannot rewind while work is active.' };
+    }
+    const automaticWithdrawal = options?.automaticWithdrawal === true;
+    if (automaticWithdrawal && (mode !== 'conversation' || this.withdrawablePromptId !== userMessageId)) {
+      return { canRewind: false, error: 'Grok Build did not confirm this prompt stopped before a reply.' };
     }
     const sessionId = this.providerSessionId;
     if (!sessionId) return { canRewind: false, error: 'Grok Build rewind metadata is unavailable.' };
     this.controlOperations += 1;
     try {
-      return await this.rewindIdleSession(sessionId, userMessageId, assistantMessageId, mode, force);
+      return await this.rewindIdleSession(sessionId, userMessageId, assistantMessageId, mode, force, automaticWithdrawal);
     } finally {
       this.controlOperations -= 1;
     }
   }
 
   private async rewindIdleSession(
-    sessionId: string, userMessageId: string, assistantMessageId: string | undefined, mode: ChatRewindMode, force: boolean,
+    sessionId: string,
+    userMessageId: string,
+    assistantMessageId: string | undefined,
+    mode: ChatRewindMode,
+    force: boolean,
+    automaticWithdrawal: boolean,
   ): Promise<ChatRewindPreview> {
     const native = await this.ensureNative();
     const owner = this.getNativeOwner(native);
@@ -1409,12 +1448,19 @@ RewindableExecutionSession {
       const cwd = await this.resolveUnifiedCwd(sessionId);
       const replay = await loadGrokReplay(native, sessionId, () => native.loadSession({ cwd, mcpServers: [], sessionId }));
       owner.loadedSessionId = sessionId;
-      promptIndex = replay.complete
-        ? resolveGrokReplayPromptIndex(sessionId, replay.updates, userMessageId)
-          ?? (assistantMessageId ? resolveGrokReplayPromptIndex(sessionId, replay.updates, assistantMessageId) : null)
-        : null;
+      if (automaticWithdrawal) {
+        const loadedSessionMatches = !replay.response.sessionId || replay.response.sessionId === sessionId;
+        promptIndex = replay.complete && loadedSessionMatches && !this.blocksIdleRelease()
+          ? resolveGrokUnansweredReplayPromptIndex(replay.updates, userMessageId)
+          : null;
+      } else {
+        promptIndex = replay.complete
+          ? resolveGrokReplayPromptIndex(sessionId, replay.updates, userMessageId)
+            ?? (assistantMessageId ? resolveGrokReplayPromptIndex(sessionId, replay.updates, assistantMessageId) : null)
+          : null;
+      }
     } else {
-      if (!assistantMessageId || !state.sessionDirectory || !this.options.resolvePromptIndex) {
+      if (automaticWithdrawal || !assistantMessageId || !state.sessionDirectory || !this.options.resolvePromptIndex) {
         return { canRewind: false, error: 'Grok Build rewind metadata is unavailable.' };
       }
       promptIndex = await this.options.resolvePromptIndex(state.sessionDirectory, sessionId, assistantMessageId);
@@ -1429,6 +1475,11 @@ RewindableExecutionSession {
       sessionId,
       targetPromptIndex: promptIndex,
     });
+    if (force && response.success) {
+      this.withdrawablePromptId = undefined;
+      if (automaticWithdrawal && promptIndex === 0) this.setNativeConversationContextEstablished(false);
+      if (automaticWithdrawal) this.updateSnapshot('idle');
+    }
     return {
       canRewind: response.success,
       ...(response.error ? { error: response.error } : {}),

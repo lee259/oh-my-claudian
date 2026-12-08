@@ -8,7 +8,7 @@ import {
   getGrokWorkspaceServices,
   grokWorkspaceRegistration,
 } from './app/GrokWorkspaceServices';
-import { GROK_PROVIDER_CAPABILITIES } from './capabilities';
+import { getGrokConversationCapabilities, GROK_PROVIDER_CAPABILITIES } from './capabilities';
 import { grokSettingsReconciler } from './env/GrokSettingsReconciler';
 import { GrokExecutionBackend } from './execution/GrokExecutionBackend';
 import { GrokConversationHistoryService } from './history/GrokConversationHistoryService';
@@ -26,6 +26,7 @@ export const grokProviderRegistration: ProviderModule = {
   id: 'grok',
   blankTabOrder: 12,
   capabilities: GROK_PROVIDER_CAPABILITIES,
+  getConversationCapabilities: getGrokConversationCapabilities,
   chatUIConfig: grokChatUIConfig,
   createExecutionBackend: (plugin) => {
     const workspace = getGrokWorkspaceServices();

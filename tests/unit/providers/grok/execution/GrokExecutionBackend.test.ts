@@ -1984,6 +1984,7 @@ describe('GrokExecutionBackend', () => {
       .resolves.toMatchObject({ canRewind: true });
 
     expect(session.getSnapshot().providerState).toEqual({
+      nativeBuild: 'legacy',
       nativeConversationContextEstablished: true,
       sessionDirectory: '/trusted/grok/sessions/session-new',
     });
@@ -2063,6 +2064,97 @@ describe('GrokExecutionBackend', () => {
       expect(native.rewindCalls).toEqual([]);
       await expect(session.rewind('saved-prompt', undefined)).resolves.toMatchObject({ canRewind: true });
       expect(native.rewindCalls).toEqual([expect.objectContaining({ mode: 'conversation_only', targetPromptIndex: 4 })]);
+    } finally {
+      await session.dispose();
+    }
+  });
+
+  it.each([
+    'empty',
+    'empty-after-reply',
+    'late-output',
+    'late-tool',
+    'later-steer',
+    'later-wake',
+    'running-task',
+    'missing-index',
+    'partial',
+    'unconfirmed',
+  ] as const)('only withdraws a confirmed Unified prompt with an empty native tail (%s)', async scenario => {
+    const runningNative = new FakeNativeConnection();
+    const rewindNative = new FakeNativeConnection();
+    const prompt = createDeferred<{ stopReason: string }>();
+    runningNative.promptImplementation = () => prompt.promise;
+    const create = jest.fn().mockReturnValueOnce(runningNative).mockReturnValueOnce(rewindNative);
+    const session = new GrokExecutionBackend({ settings: {} } as ProviderHost, {
+      nativeFactory: { create }, cliBuild: { detect: async () => 'unified' },
+    }).createSession(scenario === 'empty' ? { ...sessionConfig, resumeSeed: undefined } : {
+      ...sessionConfig,
+      resumeSeed: {
+        ...sessionConfig.resumeSeed,
+        providerState: { nativeConversationContextEstablished: true },
+      },
+    });
+    if (!isRewindableExecutionSession(session)) throw new Error('Expected Grok Build rewind capability.');
+    try {
+      const run = session.execute(executionRequest());
+      while (runningNative.promptRequests.length === 0) await Promise.resolve();
+      const promptId = runningNative.promptRequests[0]._meta?.promptId;
+      if (typeof promptId !== 'string') throw new Error('Expected a native prompt ID.');
+      const promptIndex = scenario === 'empty-after-reply' ? 1 : 0;
+      rewindNative.loadImplementation = async ({ sessionId }) => {
+        const emit = (update: Parameters<FakeNativeConnection['emit']>[0]) => {
+          rewindNative.emit(update, 'standard', { isReplay: true }, sessionId);
+        };
+        const content = { type: 'text', text: 'Prompt' };
+        if (promptIndex > 0) {
+          emit({ sessionUpdate: 'user_message_chunk', _meta: { messageId: 'previous', promptIndex: 0 }, content });
+          emit({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Previous reply' } });
+        }
+        const meta = scenario === 'missing-index' ? { messageId: promptId } : { messageId: promptId, promptIndex };
+        emit({ sessionUpdate: 'user_message_chunk', _meta: meta, content });
+        if (scenario === 'late-output') emit({ sessionUpdate: 'agent_message_chunk', content });
+        if (scenario === 'late-tool') emit({ sessionUpdate: 'tool_call', toolCallId: 'tool', title: 'Read' });
+        if (scenario === 'later-steer' || scenario === 'later-wake') {
+          emit({
+            sessionUpdate: 'user_message_chunk',
+            _meta: { messageId: 'other-prompt', hideFromScrollback: scenario === 'later-wake' },
+            content,
+          });
+        }
+        emit({
+          sessionUpdate: 'background_tasks',
+          tasks: scenario === 'running-task' ? [{ task_id: 'pending', status: 'running' }] : [],
+        });
+        return { sessionId, _meta: { 'x.ai/resumeQuality': {
+          replay_disposition: scenario === 'partial' ? 'partial' : 'full',
+        } } };
+      };
+
+      run.cancel();
+      if (scenario !== 'unconfirmed') {
+        setTimeout(() => prompt.resolve({ stopReason: 'cancelled' }), 10);
+      }
+      const events = await collect(run.events);
+      expect(runningNative.shutdownCalls).toBe(1);
+      expect(events.at(-1)?.type).toBe('cancelled');
+      const started = events.find(event => event.type === 'turn_started');
+      expect(started?.nativeUserMessageId).toBe(scenario === 'unconfirmed' ? undefined : promptId);
+      expect(started?.accepted).toBe(scenario === 'unconfirmed' ? undefined : true);
+      expect(session.getSnapshot().providerState?.nativeBuild).toBe('unified');
+
+      const canWithdraw = scenario === 'empty' || scenario === 'empty-after-reply';
+      await expect(session.rewind(promptId, undefined, 'conversation', { automaticWithdrawal: true }))
+        .resolves.toMatchObject({ canRewind: canWithdraw });
+      expect(rewindNative.rewindCalls).toEqual(canWithdraw
+        ? [{
+          force: true,
+          mode: 'conversation_only',
+          sessionId: scenario === 'empty' ? 'session-new' : 'session-existing',
+          targetPromptIndex: promptIndex,
+        }]
+        : []);
+      expect(session.getSnapshot().providerState?.nativeConversationContextEstablished).toBe(scenario !== 'empty');
     } finally {
       await session.dispose();
     }
@@ -2152,6 +2244,7 @@ describe('GrokExecutionBackend', () => {
     expect(session.getSnapshot().providerStateDeletes).not.toContain('futureState');
     expect(session.getSnapshot().providerSessionId).toBe('session-forked');
     expect(session.getSnapshot().providerState).toEqual({
+      nativeBuild: 'legacy',
       sessionDirectory: '/trusted/grok/sessions/session-forked',
     });
 
