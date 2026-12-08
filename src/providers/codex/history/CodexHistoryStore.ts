@@ -1096,24 +1096,15 @@ function processPersistedToolOutput(
     return;
   }
 
-  // Cross-turn resolution: look up where the tool call was originally pushed
-  const origin = ctx.toolCallToTurn.get(callId);
-  if (origin) {
-    const originTurn = ctx.turns.get(origin.turnId);
-    if (originTurn && origin.bubbleIndex < originTurn.assistantBubbles.length) {
-      const originBubble = originTurn.assistantBubbles[origin.bubbleIndex];
-      const existing = originBubble.toolCalls.find(tool => tool.id === callId);
-      if (existing) {
-        if (ctx.nativeWebSearchResultCallIds.has(callId)) {
-          existing.status = isCodexToolOutputError(rawOutput)
-            ? 'error'
-            : 'completed';
-          return;
-        }
-        applyPersistedToolOutput(existing, payload.output, rawOutput, ctx);
-        return;
-      }
+  // Attach late results to the original tool invocation, including across turns.
+  const existing = findPersistedToolCallById(ctx, callId);
+  if (existing) {
+    if (ctx.nativeWebSearchResultCallIds.has(callId)) {
+      existing.status = isCodexToolOutputError(rawOutput) ? 'error' : 'completed';
+    } else {
+      applyPersistedToolOutput(existing, payload.output, rawOutput, ctx);
     }
+    return;
   }
 
   if (payload.type === 'custom_tool_call_output') {
@@ -1145,7 +1136,9 @@ function findPersistedToolCallById(ctx: PersistedParseContext, callId: string): 
     return null;
   }
 
-  return turn.assistantBubbles[origin.bubbleIndex].toolCalls.find(tool => tool.id === callId) ?? null;
+  const bubble = turn.assistantBubbles[origin.bubbleIndex];
+  const index = bubble.toolIndexesById.get(callId);
+  return index === undefined ? null : bubble.toolCalls[index];
 }
 
 function applyPersistedQuestionReplies(text: string, ctx: PersistedParseContext): boolean {
@@ -2742,23 +2735,6 @@ function flushBubbleTurnsGrouped(
   return result;
 }
 
-function findToolCallOrigin(
-  ctx: PersistedParseContext,
-  callId: string,
-): ToolCallInfo | null {
-  const origin = ctx.toolCallToTurn.get(callId);
-  if (!origin) {
-    return null;
-  }
-
-  const turn = ctx.turns.get(origin.turnId);
-  if (!turn || origin.bubbleIndex >= turn.assistantBubbles.length) {
-    return null;
-  }
-
-  return turn.assistantBubbles[origin.bubbleIndex].toolCalls.find(tool => tool.id === callId) ?? null;
-}
-
 function trackToolCallOrigin(
   ctx: PersistedParseContext,
   callId: string,
@@ -2776,7 +2752,7 @@ function ensureModernLegacyToolCall(
   item: CodexItem,
   build: () => ToolCallInfo,
 ): ToolCallInfo {
-  const existing = findToolCallOrigin(ctx, item.id);
+  const existing = findPersistedToolCallById(ctx, item.id);
   if (existing) {
     return existing;
   }
