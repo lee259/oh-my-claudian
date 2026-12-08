@@ -80,6 +80,8 @@
       "placeholder": "這一行需要怎麼改？"
     },
     "rewind": {
+      "existingStage": "請先在 OpenCode 中提交或清除待處理的還原。",
+      "stageChanged": "OpenCode 傳回的還原位置與預期不符。請在 OpenCode 中檢查工作階段。",
       "conversationOnly": "此工作階段僅支援還原對話。",
       "targetMissing": "目前工作階段中沒有此提示的還原點。",
       "legacyCodex": "此 Codex 對話串格式不支援就地還原。",

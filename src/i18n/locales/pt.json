@@ -80,6 +80,8 @@
       "placeholder": "O que deve mudar nesta linha?"
     },
     "rewind": {
+      "existingStage": "Primeiro confirme ou descarte a reversão pendente no OpenCode.",
+      "stageChanged": "O OpenCode retornou outro ponto de restauração. Verifique a sessão no OpenCode.",
       "conversationOnly": "Nesta sessão, só é possível restaurar a conversa.",
       "targetMissing": "Esta mensagem não tem um ponto de restauração na sessão atual.",
       "legacyCodex": "Este formato de conversa do Codex não permite retroceder na mesma conversa.",

@@ -80,6 +80,8 @@
       "placeholder": "Que faut-il changer sur cette ligne ?"
     },
     "rewind": {
+      "existingStage": "Validez ou annulez d’abord la restauration en attente dans OpenCode.",
+      "stageChanged": "OpenCode a renvoyé un autre point de restauration. Vérifiez la session dans OpenCode.",
       "conversationOnly": "Seule la conversation peut être restaurée dans cette session.",
       "targetMissing": "Cette invite n’a aucun point de restauration dans la session actuelle.",
       "legacyCodex": "Ce format de fil Codex ne permet pas de restaurer le fil sur place.",

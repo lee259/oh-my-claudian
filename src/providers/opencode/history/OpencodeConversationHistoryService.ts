@@ -19,7 +19,7 @@ import {
   loadOpencodeSessionModel,
 } from './OpencodeHistoryStore';
 import { forkOpencodeSession } from './OpencodeSessionFork';
-import { opencodeSessionExists, resolveOpencodeV2ForkReply } from './OpencodeSqliteReader';
+import { opencodeSessionExists, resolveOpencodeV2MessageId } from './OpencodeSqliteReader';
 import { hydrateOpenCodeV2Children } from './OpencodeSubagentHistory';
 
 const OPENCODE_PROVIDER_STATE_KEYS = [
@@ -201,7 +201,7 @@ export class OpencodeConversationHistoryService implements ProviderConversationH
       }) === true
     );
     if (v2) {
-      const checkpoint = await resolveOpencodeV2ForkReply(databasePath, sourceSessionId, resumeAt, pathContext?.environment);
+      const checkpoint = await resolveOpencodeV2MessageId(databasePath, sourceSessionId, resumeAt, 'assistant', pathContext?.environment);
       if (!checkpoint) throw new Error('OpenCode fork checkpoint not found. Reload the conversation and try again.');
       delete source.sessionId;
       return {

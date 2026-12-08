@@ -45,3 +45,9 @@ describe('OPENCODE_PROVIDER_CAPABILITIES', () => {
 it.each([undefined, 1, 2])('gates steering by confirmed native version %s', nativeVersion => {
   expect(getOpencodeConversationCapabilities({ nativeVersion }).supportsTurnSteer).toBe(nativeVersion === 2);
 });
+
+it.each([undefined, 1, 2])('exposes conversation-only rewind on native v2 (%s)', nativeVersion => {
+  const capabilities = getOpencodeConversationCapabilities({ nativeVersion });
+  expect(capabilities.supportsRewind).toBe(nativeVersion === 2);
+  expect(Boolean(capabilities.rewindConversationOnly)).toBe(nativeVersion === 2);
+});

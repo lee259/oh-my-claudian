@@ -80,6 +80,8 @@
       "placeholder": "Was soll sich in dieser Zeile ändern?"
     },
     "rewind": {
+      "existingStage": "Bestätige oder verwerfe zuerst die ausstehende Rücknahme in OpenCode.",
+      "stageChanged": "OpenCode hat einen anderen Rücksetzpunkt gemeldet. Prüfe die Sitzung in OpenCode.",
       "conversationOnly": "In dieser Sitzung lässt sich nur die Unterhaltung zurücksetzen.",
       "targetMissing": "Für diese Eingabe gibt es in der aktuellen Sitzung keinen Wiederherstellungspunkt.",
       "legacyCodex": "Dieses Codex-Threadformat unterstützt kein Zurücksetzen im selben Thread.",
