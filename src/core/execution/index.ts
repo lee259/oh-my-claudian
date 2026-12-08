@@ -132,6 +132,7 @@ export * from './RequestedRunChannel';
 export {
   type ChatRewindConflict,
   type ChatRewindMode,
+  type ChatRewindOptions,
   type ChatRewindPreview,
   type ChatRewindResult,
   type ChatRewindSessionStrategy,

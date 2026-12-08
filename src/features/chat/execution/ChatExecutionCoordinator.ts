@@ -7,6 +7,7 @@ import type {
   BackgroundTurnCompletionDropCause,
   BackgroundTurnCompletionDropReport,
   ChatRewindMode,
+  ChatRewindOptions,
   ChatRewindPreview,
   ChatRewindResult,
   ConversationBranchRecoveryRequest,
@@ -836,11 +837,13 @@ export class ChatExecutionCoordinator {
     userMessageId: string,
     assistantMessageId: string | undefined,
     mode?: ChatRewindMode,
+    options?: ChatRewindOptions,
   ): Promise<ChatRewindResult> {
     return this.runProtectedOperation(() => this.rewindProtected(
       userMessageId,
       assistantMessageId,
       mode,
+      options,
     ));
   }
 
@@ -848,6 +851,7 @@ export class ChatExecutionCoordinator {
     userMessageId: string,
     assistantMessageId: string | undefined,
     mode?: ChatRewindMode,
+    options?: ChatRewindOptions,
   ): Promise<ChatRewindResult> {
     await this.prepare();
     const activeExecutionError = this.getActiveExecutionMutationError('rewind');
@@ -858,11 +862,7 @@ export class ChatExecutionCoordinator {
     if (!isRewindableExecutionSession(binding.session)) {
       return { canRewind: false, error: 'Rewind is not supported by this provider.' };
     }
-    const result = await binding.session.rewind(
-      userMessageId,
-      assistantMessageId,
-      mode,
-    );
+    const result = await binding.session.rewind(userMessageId, assistantMessageId, mode, options);
     if (!result.canRewind) return result;
     await this.deps.persistence.truncateConversationInputsFrom(
       binding.conversation.conversationId,
