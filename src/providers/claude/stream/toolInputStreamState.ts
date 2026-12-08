@@ -10,6 +10,7 @@ type ToolUseSnapshot = {
   name: string;
   input: Record<string, unknown>;
   partialJson: string;
+  lastParsedLength: number;
 };
 
 type ToolUseFields = {
@@ -21,12 +22,13 @@ type ToolUseFields = {
 export interface TransformStreamState {
   registerToolUse(parentToolUseId: string | null, index: number, toolUse: ToolUseFields): void;
   applyInputJsonDelta(parentToolUseId: string | null, index: number, partialJson: string): ToolUseFields | null;
-  clearContentBlock(parentToolUseId: string | null, index: number): void;
+  finishContentBlock(parentToolUseId: string | null, index: number): ToolUseFields | null;
   clearParent(parentToolUseId: string | null): void;
   clearAll(): void;
 }
 
 const MAIN_AGENT_STREAM = '__main__';
+const EAGER_TOOL_INPUT_PREVIEW_CHARS = 4096;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -266,6 +268,15 @@ function parsePartialToolInput(input: string): Record<string, unknown> | null {
   }
 }
 
+function updateToolInputPreview(snapshot: ToolUseSnapshot): ToolUseFields | null {
+  snapshot.lastParsedLength = snapshot.partialJson.length;
+  const parsedInput = parsePartialToolInput(snapshot.partialJson);
+  if (parsedInput === null) return null;
+
+  snapshot.input = { ...snapshot.input, ...parsedInput };
+  return { id: snapshot.id, name: snapshot.name, input: { ...snapshot.input } };
+}
+
 export function createTransformStreamState(): TransformStreamState {
   const activeToolUses = new Map<string, ToolUseSnapshot>();
 
@@ -275,6 +286,7 @@ export function createTransformStreamState(): TransformStreamState {
         ...toolUse,
         input: { ...toolUse.input },
         partialJson: '',
+        lastParsedLength: 0,
       });
     },
     applyInputJsonDelta(parentToolUseId, index, partialJson) {
@@ -284,24 +296,21 @@ export function createTransformStreamState(): TransformStreamState {
       }
 
       snapshot.partialJson += partialJson;
-      const parsedInput = parsePartialToolInput(snapshot.partialJson);
-      if (parsedInput === null) {
+      // Each preview parses from the beginning. For larger inputs, wait for
+      // proportional growth to limit how often the accumulated input is parsed.
+      if (snapshot.lastParsedLength >= EAGER_TOOL_INPUT_PREVIEW_CHARS
+        && snapshot.partialJson.length < snapshot.lastParsedLength + Math.ceil(snapshot.lastParsedLength / 8)) {
         return null;
       }
-
-      snapshot.input = {
-        ...snapshot.input,
-        ...parsedInput,
-      };
-
-      return {
-        id: snapshot.id,
-        name: snapshot.name,
-        input: { ...snapshot.input },
-      };
+      return updateToolInputPreview(snapshot);
     },
-    clearContentBlock(parentToolUseId, index) {
-      activeToolUses.delete(getContentBlockKey(parentToolUseId, index));
+    finishContentBlock(parentToolUseId, index) {
+      const key = getContentBlockKey(parentToolUseId, index);
+      const snapshot = activeToolUses.get(key);
+      activeToolUses.delete(key);
+      return snapshot && snapshot.lastParsedLength < snapshot.partialJson.length
+        ? updateToolInputPreview(snapshot)
+        : null;
     },
     clearParent(parentToolUseId) {
       const parentPrefix = getParentPrefix(parentToolUseId);
