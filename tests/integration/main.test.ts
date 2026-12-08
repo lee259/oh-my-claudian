@@ -529,6 +529,52 @@ describe('ClaudianPlugin', () => {
       deleteLegacySpy.mockRestore();
     });
 
+    it('uses current metadata that arrives during the deferred scan of a legacy conversation', async () => {
+      const legacyDir = '.claude/sessions';
+      const currentDir = '.claudian/sessions';
+      const id = 'synced-during-scan';
+      const legacyPath = `${legacyDir}/${id}.meta.json`;
+      const currentPath = `${currentDir}/${id}.meta.json`;
+      const existingPath = `${currentDir}/existing.meta.json`;
+      const legacy = { id, title: 'Legacy title', createdAt: 1, lastActivityAt: 2, sessionId: null };
+      const synced = { ...legacy, title: 'Synced title', isPinned: true };
+      const files = installVaultFiles({
+        [legacyPath]: JSON.stringify(legacy),
+        [existingPath]: JSON.stringify({ ...legacy, id: 'existing', title: 'Already current' }),
+      });
+      await mockApp.vault.adapter.mkdir(currentDir);
+      await mockApp.vault.adapter.mkdir(legacyDir);
+      mockApp.vault.adapter.list.mockImplementation(async (directory: string) => ({
+        files: [...files.keys()].filter(file => file.startsWith(`${directory}/`)),
+        folders: [],
+      }));
+      await plugin.loadSettings({ deferNonRestoredSessionMetadata: true });
+      const sessions = plugin.storage.sessions;
+      const load = sessions.load.bind(sessions);
+      let existingTitleDuringResolution: string | undefined;
+      const loadSpy = jest.spyOn(sessions, 'load').mockImplementation(async candidateId => {
+        if (candidateId === id) {
+          existingTitleDuringResolution = plugin.getCachedConversation('existing')?.title;
+          files.set(currentPath, JSON.stringify(synced));
+        }
+        return load(candidateId);
+      });
+
+      try {
+        await plugin.refreshSessionMetadata();
+
+        expect(loadSpy).toHaveBeenCalledWith(id);
+        expect(existingTitleDuringResolution).toBe('Already current');
+        expect(plugin.getCachedConversation(id)).toMatchObject({ title: 'Synced title', isPinned: true });
+        await plugin.renameConversation(id, 'Renamed after sync');
+        expect(JSON.parse(files.get(currentPath)!)).toMatchObject({ title: 'Renamed after sync', isPinned: true });
+        expect(JSON.parse(files.get(legacyPath)!)).toEqual(legacy);
+      } finally {
+        loadSpy.mockRestore();
+        plugin.onunload();
+      }
+    });
+
     it('recovers missing model metadata after the background session scan', async () => {
       await plugin.onload();
       const scanSpy = jest.spyOn(SessionStorage.prototype, 'scanMetadata')
