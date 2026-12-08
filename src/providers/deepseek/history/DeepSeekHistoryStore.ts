@@ -77,12 +77,18 @@ function prefetchHistoryImages(client: DeepSeekReader, sessionId: string, record
   };
 }
 
+/** Native pages arrive newest first, with records already ordered within each page. */
+async function collectJournalRecords(pages: AsyncIterable<DeepSeekRecord[]>): Promise<DeepSeekRecord[]> {
+  const newestFirst: DeepSeekRecord[][] = [];
+  for await (const page of pages) newestFirst.push(page);
+  return newestFirst.reverse().flat();
+}
+
 export async function loadDeepSeekHistory(
   client: DeepSeekReader, sessionId: string, throughSeq: number,
   address?: Extract<DeepSeekAddress, { kind: 'subagent' }>,
 ): Promise<ChatMessage[]> {
-  const records: DeepSeekRecord[] = [];
-  for await (const page of readDeepSeekJournal(client, sessionId, throughSeq, address)) records.unshift(...page);
+  const records = await collectJournalRecords(readDeepSeekJournal(client, sessionId, throughSeq, address));
   const readImages = prefetchHistoryImages(client, sessionId, records);
   const messages: ChatMessage[] = [];
   let assistant: ChatMessage | undefined;
@@ -220,8 +226,9 @@ async function hydrateChildren(client: DeepSeekReader, root: string, records: De
       seen.add(childId);
       try {
         const projection = await readDeepSeekProjection(client, childId);
-        const childRecords: DeepSeekRecord[] = [];
-        for await (const page of readDeepSeekJournal(client, childId, projection.asOfSeq, { kind: 'subagent', childSessionId: childId, parentSessionId: parent.id, mode })) childRecords.unshift(...page);
+        const childRecords = await collectJournalRecords(readDeepSeekJournal(client, childId, projection.asOfSeq, {
+          kind: 'subagent', childSessionId: childId, parentSessionId: parent.id, mode,
+        }));
         const materialized = [];
         for (const event of childRecords) materialized.push({ event: await materializeDeepSeekToolImages(client, childId, event) });
         tracker.child(childId, { type: 'snapshot', records: materialized, cursor: projection.asOfSeq });
