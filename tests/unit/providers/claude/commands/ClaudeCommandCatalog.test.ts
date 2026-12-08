@@ -251,6 +251,31 @@ Deploy the app`,
       expect(b).toHaveLength(1);
     });
 
+    it('shares a probe across cancellable callers and keeps it alive for remaining callers', async () => {
+      const adapter = createMockAdapter({});
+      const commands = new SlashCommandStorage(adapter);
+      const skills = new SkillStorage(adapter);
+      let finish!: (commands: SlashCommand[]) => void;
+      const probeResult = new Promise<SlashCommand[]>(resolve => { finish = resolve; });
+      const probe = jest.fn((_signal?: AbortSignal) => probeResult);
+      const catalog = new ClaudeCommandCatalog(commands, skills, probe);
+      const first = new AbortController();
+      const second = new AbortController();
+
+      const abandoned = catalog.listDropdownEntries({ includeBuiltIns: false, signal: first.signal });
+      const remaining = catalog.listDropdownEntries({ includeBuiltIns: false, signal: second.signal });
+      const observed = abandoned.catch((reason: unknown) => reason);
+      first.abort();
+
+      const stillRunning = probe.mock.calls[0]?.[0]?.aborted;
+      finish([{ id: 'sdk:commit', name: 'commit', content: '', source: 'sdk' }]);
+
+      await expect(observed).resolves.toMatchObject({ name: 'AbortError' });
+      await expect(remaining).resolves.toEqual([expect.objectContaining({ name: 'commit' })]);
+      expect(probe).toHaveBeenCalledTimes(1);
+      expect(stillRunning).toBe(false);
+    });
+
     it('aborts and awaits an owned probe while fencing its old-environment result', async () => {
       const adapter = createMockAdapter({});
       const commands = new SlashCommandStorage(adapter);
