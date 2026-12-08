@@ -5,7 +5,7 @@
  * Supports 10 locales with English as the default fallback.
  */
 
-import * as en from './locales/en.json';
+import type * as en from './locales/en.json';
 import type { Locale, TranslationKey } from './types';
 
 type TranslationDictionary = typeof en;
@@ -23,12 +23,13 @@ const AVAILABLE_LOCALES: readonly Locale[] = [
   'pt',
 ];
 
-const translations: Partial<Record<Locale, TranslationDictionary>> = { en };
+const translations: Partial<Record<Locale, TranslationDictionary>> = {};
 
 function loadTranslation(locale: Locale): TranslationDictionary | undefined {
   switch (locale) {
     case 'en':
-      return en;
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- Keep bundled locale initialization lazy.
+      return require('./locales/en.json') as TranslationDictionary;
     case 'zh-CN':
       // eslint-disable-next-line @typescript-eslint/no-require-imports -- Keep bundled locale initialization lazy.
       return require('./locales/zh-CN.json') as TranslationDictionary;
@@ -59,6 +60,10 @@ function loadTranslation(locale: Locale): TranslationDictionary | undefined {
     default:
       return undefined;
   }
+}
+
+function getTranslation(locale: Locale): TranslationDictionary | undefined {
+  return translations[locale] ??= loadTranslation(locale);
 }
 
 const DEFAULT_LOCALE: Locale = 'en';
@@ -107,7 +112,7 @@ export function resolveLocale(pluginLocale: string, obsidianLocale: string): Loc
  * Get a translation by key with optional parameters
  */
 export function t(key: TranslationKey, params?: Record<string, string | number>): string {
-  const dict = translations[currentLocale] ?? en;
+  const dict = getTranslation(currentLocale) ?? getTranslation(DEFAULT_LOCALE);
 
   const keys = key.split('.');
   let value: unknown = dict;
@@ -138,7 +143,7 @@ export function t(key: TranslationKey, params?: Record<string, string | number>)
 }
 
 function tFallback(key: TranslationKey, params?: Record<string, string | number>): string {
-  const dict = en;
+  const dict = getTranslation(DEFAULT_LOCALE);
   const keys = key.split('.');
   let value: unknown = dict;
 
@@ -170,11 +175,9 @@ function tFallback(key: TranslationKey, params?: Record<string, string | number>
  */
 export function setLocale(locale: Locale): boolean {
   if (!AVAILABLE_LOCALES.includes(locale)) return false;
-  const translation = translations[locale] ?? loadTranslation(locale);
-  if (!translation) {
+  if (!getTranslation(locale)) {
     return false;
   }
-  translations[locale] = translation;
   currentLocale = locale;
   return true;
 }

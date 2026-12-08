@@ -32,15 +32,18 @@ describe('i18n', () => {
       expect(result).toBe('nonexistent.key.here');
     });
 
-    it('falls back to English for missing translation in other locale', () => {
-      setLocale('de');
-
-      // Use a key that exists in English but might not in German
-      const result = t('common.save' as TranslationKey);
-
-      // Should return the English translation or the German one
-      expect(typeof result).toBe('string');
-      expect(result.length).toBeGreaterThan(0);
+    it('loads and interpolates the English fallback for a missing key in another locale', () => {
+      jest.isolateModules(() => {
+        jest.doMock('@/i18n/locales/de.json', () => ({ common: { save: 'Speichern' } }));
+        try {
+          const i18n = jest.requireActual<{ setLocale: typeof setLocale; t: typeof t }>('@/i18n/i18n');
+          expect(i18n.setLocale('de')).toBe(true);
+          expect(i18n.t('common.save')).toBe('Speichern');
+          expect(i18n.t('chat.rewind.notice', { count: 2 })).toBe('Rewound: 2 file(s) reverted');
+        } finally {
+          jest.dontMock('@/i18n/locales/de.json');
+        }
+      });
     });
 
     it('handles nested keys correctly', () => {
