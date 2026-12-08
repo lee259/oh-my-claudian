@@ -194,6 +194,11 @@ const mainContext = await esbuild.context({
   // Obsidian is a Node-enabled renderer. ws's browser export cannot authenticate native loopback sockets.
   alias: { ws: createRequire(import.meta.url).resolve('ws') },
   bundle: true,
+  // The plugin does not ship ws's optional native peers. Use its Node/JavaScript fallbacks.
+  define: {
+    'process.env.WS_NO_BUFFER_UTIL': 'true',
+    'process.env.WS_NO_UTF_8_VALIDATE': 'true',
+  },
   plugins: [
     patchSdkImportMeta,
     ...(prod ? [createCompressedStaticAssetsPlugin()] : []),
