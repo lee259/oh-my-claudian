@@ -1326,7 +1326,7 @@ export class ClaudianView extends ItemView {
       if (this.backgroundTasksControl?.close(true)) return false;
       if (!e.defaultPrevented) {
         if (activeTab?.state.isStreaming) {
-          activeTab.controllers.inputController?.cancelStreaming();
+          activeTab.controllers.inputController?.cancelStreaming({ withdrawUnansweredPrompt: true });
         }
       }
       return false;
