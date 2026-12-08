@@ -545,20 +545,22 @@ function parseTimestamp(value: unknown): number {
 }
 
 function parseSessionRecord(line: string): CodexSessionRecord | null {
-  let parsed: {
+  let value: unknown;
+  try {
+    value = JSON.parse(line);
+  } catch {
+    return null;
+  }
+  return value && typeof value === 'object' ? toCodexSessionRecord(value) : null;
+}
+
+export function toCodexSessionRecord(value: object): CodexSessionRecord {
+  const parsed = value as {
     timestamp?: string;
     type?: string;
     event?: CodexEvent;
     payload?: PersistedPayload;
   };
-
-  try {
-    parsed = JSON.parse(line) as typeof parsed;
-  } catch {
-    return null;
-  }
-  if (!parsed || typeof parsed !== 'object') return null;
-
   return {
     timestamp: parseTimestamp(parsed.timestamp),
     type: parsed.type,
