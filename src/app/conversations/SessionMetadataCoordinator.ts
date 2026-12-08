@@ -99,6 +99,9 @@ export class SessionMetadataCoordinator {
       didChangeConversationList = true;
     };
     const scan = await this.sessions.scanMetadata({
+      // A current file can arrive through sync before source resolution finishes.
+      // Wait to publish legacy records so they cannot take the current record's place.
+      batchSource: 'current',
       onBatch: publishBatch,
     });
     if (this.isUnloading()) {

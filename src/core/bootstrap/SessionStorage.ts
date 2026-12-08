@@ -51,11 +51,16 @@ export interface SessionMetadataReadOptions {
   batchSize?: number;
 }
 
+export interface SessionMetadataScanOptions extends SessionMetadataListOptions {
+  /** Restricts incremental publication. The completed scan still includes all sources. */
+  batchSource?: SessionMetadataSource;
+}
+
 export interface SessionMetadataReader {
   load(id: string): Promise<SessionMetadataReadResult | null>;
   scan(options?: SessionMetadataReadOptions): Promise<SessionMetadataReadScanResult>;
   loadMetadata(id: string): Promise<SessionMetadata | null>;
-  scanMetadata(options?: SessionMetadataListOptions): Promise<SessionMetadataScanResult>;
+  scanMetadata(options?: SessionMetadataScanOptions): Promise<SessionMetadataScanResult>;
   listMetadata(options?: SessionMetadataListOptions): Promise<SessionMetadata[]>;
 }
 
@@ -209,13 +214,17 @@ export class SessionStorage implements SessionMetadataReader {
   }
 
   async scanMetadata(
-    options: SessionMetadataListOptions = {},
+    options: SessionMetadataScanOptions = {},
   ): Promise<SessionMetadataScanResult> {
+    const { onBatch, batchSource, batchSize } = options;
     const result = await this.scan({
-      batchSize: options.batchSize,
-      onBatch: options.onBatch
-        ? (records) => options.onBatch?.(records.map(({ metadata }) => metadata))
-        : undefined,
+      batchSize,
+      onBatch: onBatch && ((records) => {
+        const metadata = records
+          .filter(({ source }) => !batchSource || source === batchSource)
+          .map(({ metadata }) => metadata);
+        if (metadata.length > 0) onBatch(metadata);
+      }),
     });
     return {
       metadata: result.records.map(({ metadata }) => metadata),
