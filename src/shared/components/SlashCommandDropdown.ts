@@ -98,8 +98,7 @@ export class SlashCommandDropdown {
   private providerConfig: ProviderCommandDropdownConfig | null;
   private providerDiscovery: ProviderCommandDiscoverySource<ProviderCommandEntry> | null = null;
   private providerDiscoveryUnsubscribe: (() => void) | null = null;
-  private cachedProviderEntries: ProviderCommandEntry[] = [];
-  private providerDiscoveryState: ProviderDiscoveryViewState | null = null;
+  private providerSnapshot: ProviderCommandDiscoverySnapshot<ProviderCommandEntry> | null = null;
 
   constructor(
     containerEl: HTMLElement,
@@ -141,7 +140,6 @@ export class SlashCommandDropdown {
     this.clearProviderView();
     this.providerId = config.providerId;
     this.providerConfig = config;
-    this.resetProviderViewState();
     this.bindProviderDiscovery(providerDiscovery);
   }
 
@@ -152,7 +150,6 @@ export class SlashCommandDropdown {
   clearProviderCatalog(): void {
     this.clearProviderView();
     this.providerConfig = null;
-    this.resetProviderViewState();
     this.bindProviderDiscovery(null);
   }
 
@@ -272,6 +269,7 @@ export class SlashCommandDropdown {
     this.providerDiscoveryUnsubscribe?.();
     this.providerDiscoveryUnsubscribe = null;
     this.providerDiscovery = null;
+    this.providerSnapshot = null;
     this.inputEl.removeEventListener('input', this.onInput);
     this.commandList?.destroy();
     this.commandList = null;
@@ -281,9 +279,8 @@ export class SlashCommandDropdown {
     this.scrollEl = null;
   }
 
-  private resetProviderViewState(): void {
-    this.cachedProviderEntries = [];
-    this.providerDiscoveryState = null;
+  private get providerDiscoveryState(): ProviderDiscoveryViewState | null {
+    return this.providerSnapshot?.status === 'idle' ? { status: 'loading' } : this.providerSnapshot;
   }
 
   private bindProviderDiscovery(
@@ -291,7 +288,9 @@ export class SlashCommandDropdown {
   ): void {
     this.providerDiscoveryUnsubscribe?.();
     this.providerDiscovery = providerDiscovery;
+    this.providerSnapshot = providerDiscovery?.getSnapshot() ?? null;
     this.providerDiscoveryUnsubscribe = providerDiscovery?.subscribe(() => {
+      this.providerSnapshot = providerDiscovery.getSnapshot();
       if (this.isVisible() || this.providerRefreshEnabled) {
         this.handleInputChange();
       }
@@ -336,15 +335,11 @@ export class SlashCommandDropdown {
       && isAtPosition0
       && this.activeTriggerChar === '/';
 
-    const snapshot = this.providerDiscovery?.getSnapshot();
-    if (snapshot) {
-      this.providerDiscoveryState = snapshot.status === 'idle' ? { status: 'loading' } : snapshot;
-      this.cachedProviderEntries = snapshot.status === 'ready' ? [...snapshot.items] : [];
-    }
-
     const defaultIndex = this.updateFilteredItems(searchLower, includeBuiltIns);
     this.finishRender(searchText, selectedKey, defaultIndex);
-    if (snapshot?.status === 'idle') void this.providerDiscovery?.load().catch(() => {});
+    if (this.providerSnapshot?.status === 'idle') {
+      void this.providerDiscovery?.load().catch(() => {});
+    }
   }
 
   private updateFilteredItems(searchLower: string, includeBuiltIns: boolean): number {
@@ -401,9 +396,9 @@ export class SlashCommandDropdown {
   }
 
   private getProviderEntries(includeBuiltIns: boolean): readonly ProviderCommandEntry[] {
-    return includeBuiltIns
-      ? [...(this.providerConfig?.builtInCommands ?? []), ...this.cachedProviderEntries]
-      : this.cachedProviderEntries;
+    const discovered = this.providerSnapshot?.status === 'ready' ? this.providerSnapshot.items : [];
+    const builtIns = includeBuiltIns ? this.providerConfig?.builtInCommands : undefined;
+    return builtIns?.length ? [...builtIns, ...discovered] : discovered;
   }
 
   private buildItemList(includeBuiltIns: boolean): DropdownItem[] {

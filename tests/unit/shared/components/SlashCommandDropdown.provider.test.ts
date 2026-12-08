@@ -737,6 +737,39 @@ describe('SlashCommandDropdown - provider catalog', () => {
     });
   });
 
+  it('reuses a discovery snapshot while typing and refreshes it when the catalog changes', async () => {
+    const discovery = createEntryDiscovery(async () => [CLAUDE_ENTRIES[0]]);
+    await discovery.load();
+    const getSnapshot = jest.spyOn(discovery, 'getSnapshot');
+    const dropdown = new SlashCommandDropdown(containerEl, inputEl, callbacks, {
+      includeBuiltIns: false,
+      providerConfig: CLAUDE_CONFIG,
+      providerDiscovery: discovery,
+    });
+    try {
+      for (const value of ['/r', '/re', '/rev']) {
+        inputEl.value = value;
+        inputEl.selectionStart = value.length;
+        dropdown.handleInputChange();
+      }
+      expect(getRenderedCommandNames(containerEl)).toEqual(['/review']);
+      expect(dropdown.resolveCommandKind('/review', true)).toBe('command');
+      expect(getSnapshot).toHaveBeenCalledTimes(1);
+
+      inputEl.value = '';
+      inputEl.selectionStart = 0;
+      dropdown.handleInputChange();
+      discovery.publish({ status: 'ready', items: [CLAUDE_ENTRIES[1]] });
+
+      expect(dropdown.resolveCommandKind('/review', true)).toBeNull();
+      expect(dropdown.resolveCommandKind('/deploy', true)).toBe('skill');
+      expect(getSnapshot).toHaveBeenCalledTimes(2);
+    } finally {
+      dropdown.destroy();
+      getSnapshot.mockRestore();
+    }
+  });
+
   describe('provider switch', () => {
     it('resets cached entries on provider switch', async () => {
       const claudeEntries = jest.fn().mockResolvedValue(CLAUDE_ENTRIES);
