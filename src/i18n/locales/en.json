@@ -80,6 +80,8 @@
       "placeholder": "What should change on this line?"
     },
     "rewind": {
+      "existingStage": "Finish or clear the pending revert in OpenCode first.",
+      "stageChanged": "OpenCode returned a different rewind boundary. Check the session in OpenCode.",
       "conversationOnly": "This session supports conversation rewind only.",
       "targetMissing": "This prompt has no rewind checkpoint in the current session.",
       "legacyCodex": "This Codex thread format does not support in-place rewind.",

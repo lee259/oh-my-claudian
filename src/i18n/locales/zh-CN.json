@@ -80,6 +80,8 @@
       "placeholder": "这一行需要怎么改？"
     },
     "rewind": {
+      "existingStage": "请先在 OpenCode 中提交或清除待处理的回退。",
+      "stageChanged": "OpenCode 返回的回退位置与预期不符。请在 OpenCode 中检查会话。",
       "conversationOnly": "此会话仅支持回退对话。",
       "targetMissing": "当前会话中没有此提示的回退点。",
       "legacyCodex": "此 Codex 线程格式不支持原地回退。",

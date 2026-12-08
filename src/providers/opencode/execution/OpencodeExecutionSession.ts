@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 
 import {
+  type ChatRewindMode,
+  type ChatRewindResult,
   type ProviderBackgroundTask,
   type ProviderBackgroundTurnCompletedEvent,
   type ProviderBackgroundTurnStartedEvent,
@@ -16,6 +18,7 @@ import {
   type ProviderSessionStatus,
   reportHistoryReplay,
   reportResolvedTurnPrompt,
+  type RewindableExecutionSession,
   type SteerableExecutionSession,
 } from '@/core/execution';
 import { ObsidianWorkspaceToolSession } from '@/core/obsidian/ObsidianWorkspaceToolSession';
@@ -54,6 +57,7 @@ import { ensureOpencodeModelAvailable } from '../runtime/OpencodeModelAvailabili
 import { buildOpencodeRuntimeEnv } from '../runtime/OpencodeRuntimeEnvironment';
 import { getOpencodeProviderSettings } from '../settings';
 import { getOpencodeState, hasMalformedOpencodeForkSource, hasMalformedOpencodeHistorySources, type OpencodeForkSource } from '../types';
+import { rewindOpencodeConversation } from './OpencodeConversationRewind';
 import type {
   OpencodeExecutionProfile,
   OpencodeNativeOutput,
@@ -181,7 +185,7 @@ class OpencodeExecutionRun implements ProviderExecutionRun {
   }
 }
 
-export class OpencodeExecutionSession implements ProviderExecutionSession, SteerableExecutionSession {
+export class OpencodeExecutionSession implements ProviderExecutionSession, SteerableExecutionSession, RewindableExecutionSession {
   readonly providerId = 'opencode' as const;
   readonly sessionInstanceId = randomUUID();
 
@@ -201,6 +205,7 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
   private nativeSessionId: string | null;
   private pendingFork: OpencodeForkSource | undefined;
   private forkOpening: Promise<OpencodeNativeSessionInfo> | undefined;
+  private rewindOperation: Promise<ChatRewindResult> | undefined;
   private nativeConversationContextEstablished: boolean;
   private databasePath: string | null;
   private readonly seedProviderState: Readonly<Record<string, unknown>>;
@@ -239,9 +244,58 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
     this.snapshot = this.createSnapshot('idle');
   }
 
+  previewRewind(userMessageId: string, _assistantMessageId?: string, mode: ChatRewindMode = 'conversation'): Promise<ChatRewindResult> {
+    return this.runRewind(userMessageId, mode, false);
+  }
+
+  rewind(userMessageId: string, _assistantMessageId?: string, mode: ChatRewindMode = 'conversation'): Promise<ChatRewindResult> {
+    return this.runRewind(userMessageId, mode, true);
+  }
+
+  private async runRewind(userMessageId: string, mode: ChatRewindMode, confirmed: boolean): Promise<ChatRewindResult> {
+    if (mode !== 'conversation') return { canRewind: false, error: t('chat.rewind.conversationOnly') };
+    const sessionId = this.nativeSessionId;
+    const databasePath = this.resolveTrustedDatabasePath();
+    if (this.nativeVersion !== 2 || !sessionId || this.pendingFork || !databasePath) {
+      return { canRewind: false, error: t('chat.rewind.targetMissing') };
+    }
+    const generation = this.lifecycleGeneration;
+    const isIdle = (): boolean => !this.disposed && !this.disposePromise
+      && generation === this.lifecycleGeneration && sessionId === this.nativeSessionId
+      && !this.activeRun && !this.backgroundTurn && !this.backgroundScopes.size
+      && !(this.kernel?.blocksIdleRelease?.() ?? false);
+    if (this.rewindOperation || !isIdle()) return { canRewind: false, error: t('chat.rewind.busy') };
+
+    const operation = (async () => {
+      const cliPath = await this.plugin.getResolvedProviderCliPath('opencode') ?? 'opencode';
+      const environment = buildOpencodeRuntimeEnv(this.plugin.settings, cliPath, databasePath);
+      const result = await rewindOpencodeConversation({
+        cliPath, cwd: this.config.vaultWorkingDirectory, environment, databasePath,
+        sessionId, userMessageId, confirmed, isIdle,
+      });
+      if (confirmed && result.canRewind) {
+        this.nativeConversationContextEstablished = !result.emptied;
+        if (this.snapshot.status === 'invalidated') {
+          this.snapshot = this.refreshSnapshot('invalidated', this.snapshot.invalidation);
+        } else {
+          this.snapshot = this.createSnapshot('idle');
+        }
+        // The next prompt must resume from SQLite after the native commit.
+        await this.disposeKernel();
+      }
+      return result;
+    })();
+    this.rewindOperation = operation;
+    try {
+      return await operation;
+    } finally {
+      this.rewindOperation = undefined;
+    }
+  }
+
   execute(request: ProviderExecutionRequest): ProviderExecutionRun {
     if (this.disposed || this.disposePromise) throw new Error('OpenCode execution session is disposed');
-    if (this.activeRun || this.backgroundTurn) {
+    if (this.rewindOperation || this.activeRun || this.backgroundTurn) {
       throw new Error('OpenCode execution session already has an active run');
     }
     const run = new OpencodeExecutionRun(
@@ -289,7 +343,7 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
   }
 
   blocksIdleRelease(): boolean {
-    return this.kernel?.blocksIdleRelease?.() ?? false;
+    return !!this.rewindOperation || (this.kernel?.blocksIdleRelease?.() ?? false);
   }
 
   getSnapshot(): ProviderSessionSnapshot {
@@ -325,9 +379,9 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
 
   dispose(): Promise<void> {
     if (this.disposePromise) return this.disposePromise;
-    const opening = this.forkOpening;
-    this.disposePromise = opening
-      ? opening.then(() => this.disposeSession(), () => this.disposeSession())
+    const nativeOperation = this.forkOpening ?? this.rewindOperation;
+    this.disposePromise = nativeOperation
+      ? nativeOperation.then(() => this.disposeSession(), () => this.disposeSession())
       : this.disposeSession();
     return this.disposePromise;
   }
@@ -372,13 +426,8 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
         || history.some(isOpencodeHydrationDiagnosticMessage)) {
         throw new Error(t('chat.historyRecoveryUnavailable'));
       }
-      if (this.pendingFork) {
-        const databasePath = this.resolveDatabasePath();
-        const environment = buildOpencodeRuntimeEnv(this.plugin.settings, '');
-        if (!databasePath || databasePath === ':memory:'
-          || !resolveOpencodeDatabasePathHint(databasePath, { environment }) || !existsSync(databasePath)) {
-          throw new Error('The recorded OpenCode database is unavailable for this fork.');
-        }
+      if (this.pendingFork && !this.resolveTrustedDatabasePath()) {
+        throw new Error('The recorded OpenCode database is unavailable for this fork.');
       }
       if (!this.nativeConversationContextEstablished
         && getOpencodeState(this.seedProviderState).historySources?.length && history.length === 0) {
@@ -955,6 +1004,13 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
       return ':memory:';
     }
     return this.databasePath ?? undefined;
+  }
+
+  private resolveTrustedDatabasePath(): string | null {
+    const databasePath = this.resolveDatabasePath();
+    if (!databasePath || databasePath === ':memory:' || !existsSync(databasePath)) return null;
+    const environment = buildOpencodeRuntimeEnv(this.plugin.settings, '');
+    return resolveOpencodeDatabasePathHint(databasePath, { environment });
   }
 
   private isRunCurrent(

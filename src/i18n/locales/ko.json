@@ -80,6 +80,8 @@
       "placeholder": "이 줄을 어떻게 바꿀까요?"
     },
     "rewind": {
+      "existingStage": "먼저 OpenCode에서 보류 중인 되돌리기를 확정하거나 취소하세요.",
+      "stageChanged": "OpenCode가 다른 되감기 지점을 반환했습니다. OpenCode에서 세션을 확인하세요.",
       "conversationOnly": "이 세션은 대화만 되감을 수 있습니다.",
       "targetMissing": "현재 세션에 이 프롬프트의 되감기 지점이 없습니다.",
       "legacyCodex": "이 Codex 스레드 형식에서는 현재 스레드를 되감을 수 없습니다.",

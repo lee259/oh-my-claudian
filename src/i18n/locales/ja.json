@@ -80,6 +80,8 @@
       "placeholder": "この行をどう変更しますか？"
     },
     "rewind": {
+      "existingStage": "先に OpenCode で保留中の巻き戻しを確定または取り消してください。",
+      "stageChanged": "OpenCode が別の巻き戻し地点を返しました。OpenCode でセッションを確認してください。",
       "conversationOnly": "このセッションで巻き戻せるのは会話のみです。",
       "targetMissing": "現在のセッションには、このプロンプトの巻き戻し地点がありません。",
       "legacyCodex": "この Codex スレッド形式では同じスレッド内で巻き戻せません。",
