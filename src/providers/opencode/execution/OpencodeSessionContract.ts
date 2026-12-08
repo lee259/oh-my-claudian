@@ -48,6 +48,8 @@ export interface OpencodeSessionKernelOptions {
 }
 
 export interface OpencodeSessionKernel {
+  /** An admitted prompt whose user boundary has not been emitted yet. */
+  readonly unannouncedPromptId?: string;
   connect(options: OpencodeKernelConnectOptions): Promise<void>;
   openSession(resumeSessionId?: string): Promise<OpencodeNativeSessionInfo>;
   openFork?(source: OpencodeForkSource): Promise<OpencodeNativeSessionInfo>;

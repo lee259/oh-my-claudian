@@ -41,6 +41,9 @@ export class DefaultOpencodeSessionKernel implements OpencodeSessionKernel {
     const kernel = this.disposed ? null : this.kernel;
     return kernel?.steer ? kernel.steer(...args) : Promise.resolve(false);
   }
+  get unannouncedPromptId(): string | undefined {
+    return this.disposed ? undefined : this.kernel?.unannouncedPromptId;
+  }
   getBackgroundTasks() { return this.disposed ? [] : this.kernel?.getBackgroundTasks?.() ?? []; }
   stopBackgroundTask(id: string): Promise<boolean> {
     if (this.disposed) return Promise.resolve(false);

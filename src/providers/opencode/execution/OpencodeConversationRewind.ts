@@ -2,7 +2,7 @@ import type { ChatRewindResult } from '@/core/execution';
 import { t } from '@/i18n/i18n';
 
 import { resolveOpencodeV2MessageId } from '../history/OpencodeSqliteReader';
-import { OpencodeHttpClient } from '../http/OpencodeHttpClient';
+import { isRecord, OpencodeHttpClient } from '../http/OpencodeHttpClient';
 import { readOpencodeHttpMessages } from '../http/OpencodeHttpHistory';
 import { assertOpencodeSessionCompatibility, detectOpencodeNativeVersion } from '../runtime/OpencodeVersion';
 
@@ -10,6 +10,7 @@ interface RewindTarget {
   sessionId: string;
   userMessageId: string;
   confirmed: boolean;
+  automaticWithdrawal?: boolean;
   isIdle: () => boolean;
 }
 
@@ -56,9 +57,13 @@ export async function rewindNativeOpencodeConversation(
   const rows = await readOpencodeHttpMessages(client, target.sessionId);
   const findPrompt = (id: string | null) => rows.findIndex(row => row.type === 'user' && row.id === id);
   let index = findPrompt(target.userMessageId);
-  if (index === -1) index = findPrompt(await resolveInheritedPrompt());
+  if (index === -1 && !target.automaticWithdrawal) index = findPrompt(await resolveInheritedPrompt());
   const messageID = rows[index]?.id;
   if (typeof messageID !== 'string' || !messageID) return { canRewind: false, error: t('chat.rewind.targetMissing') };
+  // Output can reach native history after the plugin has stopped listening.
+  if (target.automaticWithdrawal && !rows.slice(index + 1).every(isEmptyInterruptionRecord)) {
+    return { canRewind: false };
+  }
   if (!target.isIdle()) return { canRewind: false, error: t('chat.rewind.busy') };
   if (!target.confirmed) return { canRewind: true };
 
@@ -100,4 +105,11 @@ export async function rewindNativeOpencodeConversation(
 function isNativeSessionBusy(session: NativeSession): boolean {
   const busy = session.time?.busy;
   return typeof busy === 'number' && busy > (session.time?.idle ?? 0);
+}
+
+function isEmptyInterruptionRecord(row: Record<string, unknown>): boolean {
+  if (row.type === 'idle') return row.outcome === 'interrupted';
+  return row.type === 'assistant' && row.finish === 'error'
+    && isRecord(row.error) && row.error.type === 'aborted'
+    && Array.isArray(row.content) && row.content.length === 0;
 }
