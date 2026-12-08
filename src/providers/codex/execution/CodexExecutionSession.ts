@@ -5,6 +5,7 @@ import * as path from 'path';
 
 import {
   type ChatRewindMode,
+  type ChatRewindOptions,
   type ChatRewindResult,
   type ProviderBackgroundTask,
   type ProviderExecutionErrorCategory,
@@ -390,11 +391,21 @@ export class CodexExecutionSession
     return this.runRewind(userMessageId, mode, false);
   }
 
-  rewind(userMessageId: string, _assistantMessageId?: string, mode: ChatRewindMode = 'conversation'): Promise<ChatRewindResult> {
-    return this.runRewind(userMessageId, mode, true);
+  rewind(
+    userMessageId: string,
+    _assistantMessageId?: string,
+    mode: ChatRewindMode = 'conversation',
+    options?: ChatRewindOptions,
+  ): Promise<ChatRewindResult> {
+    return this.runRewind(userMessageId, mode, true, options);
   }
 
-  private async runRewind(userMessageId: string, mode: ChatRewindMode, confirmed: boolean): Promise<ChatRewindResult> {
+  private async runRewind(
+    userMessageId: string,
+    mode: ChatRewindMode,
+    confirmed: boolean,
+    options?: ChatRewindOptions,
+  ): Promise<ChatRewindResult> {
     const threadId = this.threadId;
     if (mode !== 'conversation') return { canRewind: false, error: t('chat.rewind.conversationOnly') };
     if (!threadId || this.pendingFork || !this.resolveNativePersistence()) {
@@ -427,7 +438,9 @@ export class CodexExecutionSession
         if (!isIdle() || resumed.thread.status.type === 'active') return busy();
       }
 
-      const checkpoint = await this.findRewindTurn(transport, threadId, userMessageId, isIdle);
+      const checkpoint = options?.automaticWithdrawal
+        ? await this.findUnansweredRewindTurn(transport, threadId, userMessageId)
+        : await this.findRewindTurn(transport, threadId, userMessageId, isIdle);
       if (!isIdle()) return busy();
       if (!checkpoint) return { canRewind: false, error: t('chat.rewind.targetMissing') };
       if (!confirmed) return { canRewind: true };
@@ -451,6 +464,21 @@ export class CodexExecutionSession
     } finally {
       this.rewinding = false;
     }
+  }
+
+  private async findUnansweredRewindTurn(
+    transport: CodexRpcTransport, threadId: string, userMessageId: string,
+  ): Promise<{ turnId: string; hasEarlierTurn: boolean } | null> {
+    // A late reply may have reached native history after the plugin stopped listening.
+    // A revert removes everything after the target, so only a prompt-only latest turn is safe.
+    const page: ThreadTurnsListResult = await transport.request('thread/turns/list', {
+      threadId, cursor: null, limit: 2, sortDirection: 'desc', itemsView: 'full',
+    });
+    const latest = page.data[0];
+    if (latest?.status !== 'interrupted' || latest.items.length !== 1) return null;
+    const [prompt] = latest.items;
+    if (prompt.type !== 'userMessage' || prompt.id !== userMessageId) return null;
+    return { turnId: latest.id, hasEarlierTurn: page.data.length > 1 || Boolean(page.nextCursor) };
   }
 
   private async findRewindTurn(

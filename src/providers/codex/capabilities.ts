@@ -7,6 +7,7 @@ export const CODEX_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> = Objec
   supportsEphemeralSessions: true,
   supportsPlanMode: true,
   supportsRewind: true,
+  supportsUnansweredPromptWithdrawal: true,
   rewindConversationOnly: true,
   supportsFork: true,
   supportsProviderCommands: true,

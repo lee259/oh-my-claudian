@@ -17,6 +17,7 @@ import { RuntimeComposer } from '@/features/chat/sessions/RuntimeComposer';
 import { ChatState } from '@/features/chat/state/ChatState';
 import type { AsyncQuestionInteractionRequest, ChatInteractionPresentation } from '@/features/chat/state/PendingChatInteractions';
 import { ComposerEditor } from '@/features/chat/ui/ComposerEditor';
+import { CODEX_PROVIDER_CAPABILITIES } from '@/providers/codex/capabilities';
 
 jest.mock('@/core/providers/ProviderRegistry', () => ({
   ProviderRegistry: {
@@ -1382,8 +1383,9 @@ describe('InputController coordinator execution', () => {
     expect(fixture.state.cancelRequested).toBe(true);
   });
 
-  it('restores an unanswered stopped prompt ahead of the draft and keeps queued input paused', async () => {
-    const fixture = createFixture();
+  it.each(['claude', 'codex'] as const)('%s restores an unanswered stopped prompt ahead of the draft and keeps queued input paused', async providerId => {
+    if (providerId === 'codex') jest.mocked(ProviderRegistry.getCapabilities).mockReturnValue(CODEX_PROVIDER_CAPABILITIES);
+    const fixture = createFixture({ getTabProviderId: () => providerId });
     const execution = deferred<{ accepted: boolean; planCompleted: boolean; status: 'cancelled' }>();
     const withdrawal = deferred<void>();
     fixture.coordinator.execute.mockReturnValueOnce(execution.promise);

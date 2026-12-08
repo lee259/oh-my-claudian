@@ -26,6 +26,11 @@ export interface ChatRewindPreview {
 
 export type ChatRewindMode = 'conversation' | 'code-and-conversation';
 
+export interface ChatRewindOptions {
+  /** This request comes from Stop before reply output, without manual rewind confirmation. */
+  readonly automaticWithdrawal?: boolean;
+}
+
 export type ChatRewindSessionStrategy =
   | 'checkpoint-resume'
   | 'preserve-provider-session';
@@ -65,6 +70,7 @@ export interface RewindableExecutionSession {
     userMessageId: string,
     assistantMessageId: string | undefined,
     mode?: ChatRewindMode,
+    options?: ChatRewindOptions,
   ): Promise<ChatRewindResult>;
 }
 

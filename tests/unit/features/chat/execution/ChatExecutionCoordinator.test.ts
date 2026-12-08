@@ -2780,11 +2780,15 @@ describe('ChatExecutionCoordinator', () => {
       'assistant-1',
       'conversation',
     )).resolves.toEqual({ canRewind: true });
+    const rewind = jest.spyOn(session, 'rewind');
+    const options = { automaticWithdrawal: true };
     await expect(harness.coordinator.rewind(
       'user-1',
       'assistant-1',
       'conversation',
+      options,
     )).resolves.toMatchObject({ canRewind: true });
+    expect(rewind).toHaveBeenCalledWith('user-1', 'assistant-1', 'conversation', options);
     expect(harness.repository.truncateConversationInputsFrom).toHaveBeenCalledWith(
       'conversation-1',
       'user-1',

@@ -2610,7 +2610,7 @@ describe('ConversationController - Rewind', () => {
 
     await expect(controller.withdrawStoppedPrompt(prompt, restore)).resolves.toBe(canRewind);
 
-    const expectedRewindCalls = scenario === 'background work' ? [] : [['user-uuid', undefined, 'conversation']];
+    const expectedRewindCalls = scenario === 'background work' ? [] : [['user-uuid', undefined, 'conversation', { automaticWithdrawal: true }]];
     const checkpoint = expect.objectContaining({ resumeAtMessageId: 'native-parent' });
     expect(mockCoordinator.rewind.mock.calls).toEqual(expectedRewindCalls);
     expect(restore).toHaveBeenCalledTimes(canRewind ? 1 : 0);

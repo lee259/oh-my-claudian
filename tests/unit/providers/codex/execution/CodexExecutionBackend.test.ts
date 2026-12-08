@@ -422,6 +422,51 @@ describe('CodexExecutionBackend', () => {
     }
   });
 
+  it.each([
+    { scenario: 'the first unanswered turn', status: 'interrupted', extraItems: [], latest: true, canRewind: true },
+    { scenario: 'an unanswered interrupted turn', status: 'interrupted', extraItems: [], latest: true, canRewind: true },
+    { scenario: 'a reply that reached native history', status: 'interrupted', extraItems: [{ type: 'agentMessage', id: 'late-output', text: 'Partial reply' }], latest: true, canRewind: false },
+    { scenario: 'a steer in the interrupted turn', status: 'interrupted', extraItems: [{ type: 'userMessage', id: 'steered' }], latest: true, canRewind: false },
+    { scenario: 'an older interrupted turn', status: 'interrupted', extraItems: [], latest: false, canRewind: false },
+    { scenario: 'a legacy thread', status: 'interrupted', extraItems: [], latest: true, canRewind: false },
+    { scenario: 'a completed turn', status: 'completed', extraItems: [], latest: true, canRewind: false },
+  ])('only withdraws the latest native turn when safe: $scenario', async ({ scenario, status, extraItems, latest, canRewind }) => {
+    const first = scenario === 'the first unanswered turn';
+    const started = createThreadResult('thread');
+    const thread = { ...started.thread, historyMode: scenario === 'a legacy thread' ? 'legacy' : 'paginated' };
+    const target = { id: 'turn-2', status, items: [{ type: 'userMessage', id: 'prompt-2' }, ...extraItems] };
+    const earlier = { id: 'turn-1', status: 'completed', items: [{ type: 'userMessage', id: 'prompt-1' }] };
+    const newest = { id: 'turn-3', status: 'completed', items: [{ type: 'userMessage', id: 'prompt-3' }] };
+    const replacement = '/tmp/sessions/reverted.jsonl';
+    mockTransportRequest.mockImplementation(async (method: string, params: { sortDirection?: string }) => {
+      if (method === 'initialize') return { userAgent: 'codex/0.174.0', codexHome: '/tmp/.codex', platformFamily: 'unix', platformOs: 'macos' };
+      if (method === 'thread/read' || method === 'thread/resume') return { ...started, thread };
+      if (method === 'thread/turns/list') {
+        const turns = first ? [target] : [earlier, target];
+        if (!latest) turns.push(newest);
+        return { data: params.sortDirection === 'desc' ? turns.reverse().slice(0, 2) : turns, nextCursor: null };
+      }
+      if (method === 'thread/revert') return { thread: { ...thread, path: replacement } };
+      throw new Error(`Unexpected request ${method}`);
+    });
+    const session = new CodexExecutionBackend(createPlugin()).createSession(createSessionConfig({
+      resumeSeed: { providerSessionId: 'thread', providerState: { threadId: 'thread', sessionFilePath: thread.path } },
+    }));
+    try {
+      if (!isRewindableExecutionSession(session)) throw new Error('Codex should support rewind');
+      await expect(session.rewind('prompt-2', undefined, 'conversation', { automaticWithdrawal: true }))
+        .resolves.toMatchObject({ canRewind });
+      const mutations = mockTransportRequest.mock.calls.filter(([method]) => method === 'thread/revert');
+      expect(mutations).toEqual(canRewind ? [['thread/revert', { threadId: 'thread', beforeTurnId: 'turn-2' }]] : []);
+      expect(session.getSnapshot().providerState).toMatchObject({
+        sessionFilePath: canRewind ? replacement : thread.path,
+        nativeConversationContextEstablished: !(canRewind && first),
+      });
+    } finally {
+      await session.dispose();
+    }
+  });
+
   it('keeps parent output flowing after a child messages its parent', async () => {
     configureSteerTransport('parent', 'parent-turn', () => ({}));
     const session = new CodexExecutionBackend(createPlugin()).createSession(createSessionConfig());
@@ -2608,6 +2653,11 @@ describe('CodexExecutionBackend', () => {
     const run = session.execute(createRequest());
 
     await new Promise(resolve => setImmediate(resolve));
+    emitNotification('item/completed', {
+      threadId: 'thread-cancel',
+      turnId: 'turn-cancel',
+      item: { type: 'userMessage', id: 'prompt-before-output', content: [{ type: 'text', text: 'Hello', text_elements: [] }] },
+    });
     run.cancel();
     const events = await collectEvents(run.events);
 
@@ -2615,6 +2665,10 @@ describe('CodexExecutionBackend', () => {
       'turn/interrupt',
       { threadId: 'thread-cancel', turnId: 'turn-cancel' },
     );
+    expect(events).toContainEqual(expect.objectContaining({
+      type: 'user_message_started',
+      nativeUserMessageId: 'prompt-before-output',
+    }));
     expect(events.at(-1)?.type).toBe('cancelled');
 
     await session.dispose();

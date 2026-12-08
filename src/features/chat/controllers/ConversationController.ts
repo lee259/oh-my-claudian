@@ -860,7 +860,7 @@ export class ConversationController {
     state.isRewinding = true;
     let nativeRewindSucceeded = false;
     try {
-      const result = await coordinator.rewind(nativeUserId, undefined, 'conversation');
+      const result = await coordinator.rewind(nativeUserId, undefined, 'conversation', { automaticWithdrawal: true });
       if (!result.canRewind) return false;
       nativeRewindSucceeded = true;
       if (!isCurrent()) throw new Error('Conversation changed while withdrawing the prompt.');
