@@ -108,23 +108,20 @@ describe('VaultFolderCache', () => {
     expect(getAllLoadedFiles).toHaveBeenCalledTimes(2);
   });
 
-  it('returns stale folders if reload fails', () => {
-    const getAllLoadedFiles = jest
-      .fn()
+  it('keeps the folder snapshot on failure and retries on the next read', () => {
+    const getAllLoadedFiles = jest.fn()
       .mockReturnValueOnce([createFolder('src')])
-      .mockImplementation(() => {
-        throw new Error('Vault error');
-      });
-    const app = {
-      vault: { getAllLoadedFiles },
-    } as any;
-    const cache = new VaultFolderCache(app);
+      .mockImplementationOnce(() => { throw new Error('Vault error'); })
+      .mockReturnValue([createFolder('docs')]);
+    const cache = new VaultFolderCache({ vault: { getAllLoadedFiles } } as any);
 
-    expect(cache.getFolders().map(folder => folder.path)).toEqual(['src']);
-
+    const initial = cache.getFolders();
     cache.markDirty();
-    expect(cache.getFolders().map(folder => folder.path)).toEqual(['src']);
-    expect(getAllLoadedFiles).toHaveBeenCalledTimes(2);
+    expect(cache.getFolders()).toBe(initial);
+    const refreshed = cache.getFolders();
+    expect(refreshed.map(folder => folder.path)).toEqual(['docs']);
+    expect(cache.getFolders()).toBe(refreshed);
+    expect(getAllLoadedFiles).toHaveBeenCalledTimes(3);
   });
 
   it('does not reload repeatedly when vault has no visible folders', () => {
