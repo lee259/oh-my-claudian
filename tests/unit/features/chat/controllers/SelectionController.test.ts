@@ -1,3 +1,4 @@
+import { EditorState } from '@codemirror/state';
 import { createMockEl } from '@test/helpers/MockElement';
 
 import { editorSelectionEvents } from '@/features/chat/controllers/EditorSelectionEvents';
@@ -173,6 +174,31 @@ describe('SelectionController', () => {
     doc.dispatchEvent(new Event('selectionchange'));
     expect(controller.hasSelection()).toBe(false);
     interval.mockRestore();
+  });
+
+  it('reuses an unchanged editor selection and rereads it after the document changes', () => {
+    const state = EditorState.create({ doc: 'selected text', selection: { anchor: 0, head: 13 } });
+    editorView.state = { doc: state.doc, selection: state.selection };
+    controller.start();
+    expect(controller.getContext()?.selectedText).toBe('selected text');
+    expect(editor.getSelection).toHaveBeenCalledTimes(1);
+
+    editorSelectionEvents.notify({ view: editorView, selectionSet: true, docChanged: false } as any);
+    jest.runAllTicks();
+    selectionChanged();
+    expect(editor.getSelection).toHaveBeenCalledTimes(1);
+
+    editorView.state = {
+      doc: state.update({ changes: { from: 0, to: 8, insert: 'modified' } }).state.doc,
+      selection: state.selection,
+    };
+    editor.getSelection.mockReturnValue('modified text');
+    editorSelectionEvents.notify({ view: editorView, selectionSet: false, docChanged: true } as any);
+    jest.runAllTicks();
+    expect(controller.getContext()?.selectedText).toBe('modified text');
+    expect(editor.getSelection).toHaveBeenCalledTimes(2);
+    selectionChanged();
+    expect(editor.getSelection).toHaveBeenCalledTimes(2);
   });
 
   it('updates only for the active editor and unsubscribes on stop', () => {
