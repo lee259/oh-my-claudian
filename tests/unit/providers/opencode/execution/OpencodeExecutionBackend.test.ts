@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -77,6 +77,7 @@ import {
   type OpencodeSessionKernelOptions,
   OpencodeSessionMissingError,
 } from '@/providers/opencode/execution/OpencodeSessionContract';
+import type { OpencodeForkSource } from '@/providers/opencode/types';
 
 interface Deferred<T> {
   readonly promise: Promise<T>;
@@ -150,6 +151,8 @@ class FakeKernel implements OpencodeSessionKernel {
   async connect(options: unknown): Promise<void> {
     this.connectCalls.push(options);
   }
+
+  readonly openFork = jest.fn<Promise<OpencodeNativeSessionInfo>, [OpencodeForkSource]>();
 
   async openSession(resumeSessionId?: string): Promise<OpencodeNativeSessionInfo> {
     this.openedResumeIds.push(resumeSessionId);
@@ -704,6 +707,81 @@ describe('OpencodeExecutionBackend', () => {
       historySources: [{ sessionId: 'old', databasePath: '/missing/old.db' }],
       nativeConversationContextEstablished: false,
     });
+  });
+
+  it('binds the deferred child once and preserves that binding if the first prompt fails', async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'opencode-deferred-fork-'));
+    const databasePath = path.join(directory, 'opencode.db');
+    writeFileSync(databasePath, '');
+    const forkSource = { sessionId: 'source', resumeAt: 'reply' };
+    plugin.settings.providerConfigs = { ...plugin.settings.providerConfigs, opencode: {
+      ...plugin.settings.providerConfigs?.opencode, environmentVariables: 'OPENCODE_DB=' + databasePath,
+    } };
+    const harness = createHarness(createConfig({ resumeSeed: { providerState: {
+      databasePath, nativeVersion: 2, forkSource, nativeConversationContextEstablished: true,
+    } } }), kernel => {
+      kernel.sessionInfo = { ...kernel.sessionInfo, sessionId: 'child', databasePath, nativeVersion: 2 };
+      kernel.openFork.mockResolvedValue(kernel.sessionInfo);
+      if (kernel.options.nativeVersion === 2 && !kernel.openedResumeIds.length) {
+        kernel.configError = new Error('Prompt setup failed');
+      }
+    });
+    try {
+      expect(harness.session.getSnapshot().providerSessionId).toBeUndefined();
+      expect(harness.kernels).toHaveLength(0);
+      const first = await collect(harness.session.execute(createRequest()).events);
+      expect(first).toContainEqual(expect.objectContaining({ type: 'execution_error' }));
+      expect(harness.kernels[0].openFork).toHaveBeenCalledTimes(1);
+      expect(harness.kernels[0].openFork).toHaveBeenCalledWith(forkSource);
+      expect(harness.kernels[0].openedResumeIds).toEqual([]);
+      expect(harness.session.getSnapshot()).toMatchObject({
+        providerSessionId: 'child', providerStateDeletes: ['forkSource'],
+      });
+      expect(harness.session.getSnapshot().providerState).not.toHaveProperty('forkSource');
+
+      const retry = collect(harness.session.execute(createRequest()).events);
+      await waitForCondition(() => harness.kernels.length === 2);
+      harness.kernels[1].configError = null;
+      await waitForPrompt(harness.kernels[1]);
+      expect(harness.kernels[1].openFork).not.toHaveBeenCalled();
+      expect(harness.kernels[1].openedResumeIds).toEqual(['child']);
+      harness.kernels[1].completePrompt();
+      expect(await retry).toContainEqual(expect.objectContaining({ type: 'turn_completed' }));
+    } finally {
+      await harness.session.dispose();
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('captures a child acknowledged after cancellation before releasing the native server', async () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'opencode-fork-cancel-'));
+    const databasePath = path.join(directory, 'opencode.db');
+    writeFileSync(databasePath, '');
+    plugin.settings.providerConfigs = { ...plugin.settings.providerConfigs, opencode: {
+      ...plugin.settings.providerConfigs?.opencode, environmentVariables: 'OPENCODE_DB=' + databasePath,
+    } };
+    const opening = createDeferred<OpencodeNativeSessionInfo>();
+    const harness = createHarness(createConfig({ resumeSeed: { providerState: {
+      databasePath, nativeVersion: 2, forkSource: { sessionId: 'source', resumeAt: 'reply' },
+      nativeConversationContextEstablished: true,
+    } } }), kernel => kernel.openFork.mockReturnValue(opening.promise));
+    try {
+      const run = harness.session.execute(createRequest());
+      const events = collect(run.events);
+      await waitForCondition(() => harness.kernels[0]?.openFork.mock.calls.length === 1);
+      run.cancel();
+      expect(harness.kernels[0].disposeCalls).toBe(0);
+      opening.resolve({ ...harness.kernels[0].sessionInfo, sessionId: 'child', databasePath, nativeVersion: 2 });
+      expect(await events).toContainEqual(expect.objectContaining({ type: 'cancelled' }));
+      expect(harness.kernels[0].prompts).toEqual([]);
+      expect(harness.kernels[0].disposeCalls).toBe(1);
+      expect(harness.session.getSnapshot()).toMatchObject({
+        providerSessionId: 'child', providerStateDeletes: ['forkSource'],
+      });
+    } finally {
+      await harness.session.dispose();
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it('bootstraps canonical history when no native session exists', async () => {

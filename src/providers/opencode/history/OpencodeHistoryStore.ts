@@ -45,6 +45,7 @@ export async function loadOpencodeSessionMessages(
   sessionId: string,
   providerState?: OpencodeProviderState,
   environment: NodeJS.ProcessEnv = process.env,
+  throughReply?: string,
 ): Promise<ChatMessage[]> {
   const databasePath = providerState?.databasePath?.trim() || resolveExistingOpencodeDatabasePath(undefined, environment);
   if (!databasePath || databasePath === ':memory:' || !fs.existsSync(databasePath)) {
@@ -77,8 +78,14 @@ export async function loadOpencodeSessionMessages(
     })];
   }
 
+  const messageRows = sliceThroughReply(rows.messageRows, throughReply);
+  if (!messageRows) {
+    return [createOpencodeHydrationDiagnosticMessage({
+      databasePath, sessionId, reason: 'OpenCode fork checkpoint not found. Reload the source and try again.',
+    })];
+  }
   return mapOpencodeMessages(
-    hydrateStoredMessages(rows.messageRows, rows.partRows),
+    hydrateStoredMessages(messageRows, rows.partRows),
     { databasePath, sessionId },
   );
 }
@@ -87,6 +94,7 @@ export async function loadOpencodeSessionModel(
   sessionId: string,
   providerState?: OpencodeProviderState,
   environment: NodeJS.ProcessEnv = process.env,
+  throughReply?: string,
 ): Promise<string | null> {
   const databasePath = providerState?.databasePath?.trim() || resolveExistingOpencodeDatabasePath(undefined, environment);
   if (!databasePath || databasePath === ':memory:' || !fs.existsSync(databasePath)) {
@@ -99,7 +107,7 @@ export async function loadOpencodeSessionModel(
     nativeVersion: providerState?.nativeVersion ?? 'auto',
   }).catch(() => null);
   let rawModelId: string | null = null;
-  for (const row of rows?.messageRows ?? []) {
+  for (const row of sliceThroughReply(rows?.messageRows ?? [], throughReply) ?? []) {
     const data = parseJsonObject(row.data);
     const providerId = getString(row.provider_id) ?? getString(data?.providerID);
     const modelId = getString(row.model_id) ?? getString(data?.modelID);
@@ -108,6 +116,12 @@ export async function loadOpencodeSessionModel(
     }
   }
   return rawModelId ? encodeOpencodeModelId(rawModelId) : null;
+}
+
+function sliceThroughReply(rows: StoredRow[], replyId?: string): StoredRow[] | null {
+  if (replyId === undefined) return rows;
+  const index = rows.findIndex(row => row.type === 'assistant' && row.id === replyId);
+  return index === -1 ? null : rows.slice(0, index + 1);
 }
 
 export function mapOpencodeMessages(

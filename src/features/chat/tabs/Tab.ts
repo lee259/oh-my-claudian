@@ -1823,9 +1823,10 @@ async function resolveForkSource(
     ? plugin.getConversationSync(tab.conversationId)
     : null;
 
-  const fallback = async (): Promise<string | null> => ProviderRegistry
-    .getConversationHistoryService(conversation?.providerId ?? tab.providerId)
-    .resolveSessionIdForConversation(conversation);
+  const fallback = async (): Promise<string | null> => {
+    const history = ProviderRegistry.getConversationHistoryService(conversation?.providerId ?? tab.providerId);
+    return history.resolveForkSourceSessionId?.(conversation) ?? history.resolveSessionIdForConversation(conversation);
+  };
   const coordinatedSource = tab.executionCoordinator
     ? await tab.executionCoordinator.resolveForkSource(assistantCheckpointId, fallback)
     : null;

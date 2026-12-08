@@ -82,22 +82,45 @@ export async function forkOpencodeHttpSession(
   sourceSessionId: string,
   resumeAt?: string,
 ): Promise<string> {
-  let before: string | undefined;
-  if (resumeAt) {
+  if (!resumeAt) return requestOpencodeFork(client, sourceSessionId);
+  for (let attempt = 0; attempt < 2; attempt++) {
     const messages = await readOpencodeHttpMessages(client, sourceSessionId);
     const index = messages.findIndex(message => message.id === resumeAt && message.type === 'assistant');
     if (index === -1) {
       throw new Error('OpenCode fork checkpoint not found. Reload the conversation and try again.');
     }
-    const nextMessage = messages[index + 1];
-    if (nextMessage) {
-      if (typeof nextMessage.id !== 'string' || !nextMessage.id.trim()) {
+    const next = messages[index + 1];
+    if (next) {
+      if (typeof next.id !== 'string' || !next.id.trim()) {
         throw new Error('OpenCode fork boundary has an invalid message ID.');
       }
-      before = nextMessage.id;
+      return requestOpencodeFork(client, sourceSessionId, next.id);
     }
-  }
 
+    const childId = await requestOpencodeFork(client, sourceSessionId);
+    try {
+      // Another turn can arrive between reading the tip and creating an unbounded fork.
+      const inherited = await readOpencodeHttpMessages(client, childId);
+      if (inherited.length === index + 1) return childId;
+    } catch (error) {
+      await removeUnreturnedFork(client, childId);
+      throw error;
+    }
+    await removeUnreturnedFork(client, childId);
+  }
+  throw new Error('OpenCode fork checkpoint changed while forking. Try again.');
+}
+
+async function removeUnreturnedFork(client: Pick<OpencodeHttpClient, 'request'>, childId: string): Promise<void> {
+  // This child has not been published to Claudian or received a prompt.
+  await client.request(`/api/session/${encodeURIComponent(childId)}`, { method: 'DELETE' });
+}
+
+async function requestOpencodeFork(
+  client: Pick<OpencodeHttpClient, 'request'>,
+  sourceSessionId: string,
+  before?: string,
+): Promise<string> {
   const response = await client.request<{ data?: { id?: unknown } }>(
     `/api/session/${encodeURIComponent(sourceSessionId)}/fork`,
     { method: 'POST', body: before ? { before } : {} },

@@ -6,8 +6,14 @@ export interface OpencodeHistorySource {
   nativeVersion?: 1 | 2;
 }
 
+export interface OpencodeForkSource {
+  sessionId: string;
+  resumeAt: string;
+}
+
 export interface OpencodeProviderState extends Record<string, unknown> {
   databasePath?: string;
+  forkSource?: OpencodeForkSource;
   historySources?: OpencodeHistorySource[];
   nativeConversationContextEstablished?: boolean;
   nativeVersion?: 1 | 2;
@@ -31,6 +37,7 @@ export function getOpencodeState(
       ([key, value]) => (
         key !== 'historySources'
         && key !== 'databasePath'
+        && key !== 'forkSource'
         && key !== 'nativeConversationContextEstablished'
         && key !== 'nativeVersion'
         && key !== 'sessionId'
@@ -42,6 +49,8 @@ export function getOpencodeState(
     ? record.databasePath.trim()
     : '';
   if (databasePath) parsed.databasePath = databasePath;
+  const forkSource = readForkSource(record.forkSource);
+  if (forkSource) parsed.forkSource = forkSource;
   if (typeof record.nativeConversationContextEstablished === 'boolean') {
     parsed.nativeConversationContextEstablished =
       record.nativeConversationContextEstablished;
@@ -58,6 +67,21 @@ export function getOpencodeState(
   return parsed;
 }
 
+
+function readForkSource(value: unknown): OpencodeForkSource | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  const { sessionId, resumeAt } = value as Record<string, unknown>;
+  if (typeof sessionId !== 'string' || !sessionId.trim() || typeof resumeAt !== 'string' || !resumeAt.trim()) {
+    return undefined;
+  }
+  return { sessionId: sessionId.trim(), resumeAt: resumeAt.trim() };
+}
+
+export function hasMalformedOpencodeForkSource(providerState: Record<string, unknown> | undefined): boolean {
+  if (providerState?.forkSource === undefined) return false;
+  const state = getOpencodeState(providerState);
+  return !state.forkSource || !state.databasePath || state.databasePath === ':memory:' || state.nativeVersion !== 2;
+}
 
 /** Invalid source metadata must not turn into apparently complete, shorter history. */
 export function hasMalformedOpencodeHistorySources(providerState: unknown): boolean {
@@ -102,6 +126,9 @@ export function retireOpencodeSession(
 ): Record<string, unknown> {
   const state = getOpencodeState(providerState);
   const nativeId = sessionId ?? state.sessionId;
+  // An unsent fork still refers to the original store even if runtime settings changed.
+  if (!nativeId && state.forkSource) return { ...state };
+  delete state.forkSource;
   const liveSource = nativeId ? {
     sessionId: nativeId,
     ...(state.databasePath ? { databasePath: state.databasePath } : {}),

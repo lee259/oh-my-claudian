@@ -5,6 +5,7 @@ import type { SubagentProgress } from '@/core/types';
 import type { AcpPromptRequest, AcpSessionConfigOption } from '@/providers/acp';
 import { filterMarkdownTextTokens } from '@/utils/markdownTextTokens';
 
+import { forkOpencodeHttpSession } from '../history/OpencodeSessionFork';
 import { isRecord, OpencodeHttpClient, OpencodeHttpError, type OpencodeHttpEvent } from '../http/OpencodeHttpClient';
 import { projectOpencodeFormQuestions } from '../http/OpencodeHttpForms';
 import { OpencodeShellOutput } from '../http/OpencodeShellOutput';
@@ -13,6 +14,7 @@ import { normalizeOpencodeToolInput, normalizeOpencodeToolName, normalizeOpencod
 import type { OpencodeTextRange } from '../runtime/buildOpencodePrompt';
 import { AUX_AGENT_IDS, buildAgentConfig, getSystemPromptSettings } from '../runtime/OpencodeExecutionAgents';
 import { prepareOpencodeLaunchArtifacts } from '../runtime/OpencodeLaunchArtifacts';
+import type { OpencodeForkSource } from '../types';
 import { OpencodeBackgroundTasks } from './OpencodeBackgroundTasks';
 import {
   type OpencodeKernelConnectOptions,
@@ -120,16 +122,25 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
       throw error;
     }
     if (typeof data.id !== 'string' || (resumeSessionId && data.id !== resumeSessionId)) throw new Error('Invalid OpenCode session response.');
-    this.sessionId = data.id;
+    return this.bindSession(data.id);
+  }
+
+  async openFork(source: OpencodeForkSource): Promise<OpencodeNativeSessionInfo> {
+    const childId = await forkOpencodeHttpSession(this.requireClient(), source.sessionId, source.resumeAt);
+    return this.bindSession(childId);
+  }
+
+  private bindSession(sessionId: string): OpencodeNativeSessionInfo {
+    this.sessionId = sessionId;
     this.backgroundTasks?.dispose();
     if (this.options.onBackgroundTasksChanged) {
       this.backgroundTasks = new OpencodeBackgroundTasks(
-        this.requireClient(), data.id, this.serverStartedAt, this.options.onBackgroundTasksChanged,
+        this.requireClient(), sessionId, this.serverStartedAt, this.options.onBackgroundTasksChanged,
       );
       this.backgroundTasks.refresh();
     }
     return {
-      sessionId: data.id,
+      sessionId,
       nativeVersion: 2,
       databasePath: this.databasePath,
       models: { currentModelId: '', availableModels: this.models.map(model => ({ modelId: `${model.providerID}/${model.id}`, name: `${model.providerID}/${model.name}` })) },
