@@ -6,6 +6,7 @@ import type {
 import type { ProviderCommandEntry } from '../../../core/providers/commands/ProviderCommandEntry';
 import type { ProviderVaultEntryRepository } from '../../../core/providers/commands/ProviderVaultEntryRepository';
 import type { SlashCommand } from '../../../core/types';
+import { toAbortError } from '../../../utils/abort';
 import { isSkill } from '../../../utils/slashCommand';
 import type { SkillStorage } from '../storage/SkillStorage';
 import type { SlashCommandStorage } from '../storage/SlashCommandStorage';
@@ -76,6 +77,12 @@ interface ActiveCommandProbe {
   resolveCompletion(): void;
 }
 
+interface SharedCommandProbe {
+  readonly controller: AbortController;
+  readonly result: Promise<SlashCommand[]>;
+  consumers: number;
+}
+
 export class ClaudeCommandCatalog implements ProviderCommandCatalog, ProviderVaultEntryRepository {
   private readonly activeProbes = new Set<ActiveCommandProbe>();
   private cacheGeneration = 0;
@@ -84,7 +91,7 @@ export class ClaudeCommandCatalog implements ProviderCommandCatalog, ProviderVau
   private disposePromise: Promise<void> | null = null;
   private quiescenceDepth = 0;
   private probedCommands: SlashCommand[] | null = null;
-  private probePromise: Promise<SlashCommand[]> | null = null;
+  private sharedProbe: SharedCommandProbe | null = null;
   private transitionActive = false;
 
   constructor(
@@ -141,52 +148,78 @@ export class ClaudeCommandCatalog implements ProviderCommandCatalog, ProviderVau
     });
   }
 
-  /** Probe the SDK for commands. Deduplicates concurrent calls. */
   private async ensureProbed(signal?: AbortSignal): Promise<SlashCommand[]> {
     signal?.throwIfAborted();
     if (this.probesBlocked) return [];
     if (this.probedCommands) return this.probedCommands;
     if (!this.probe) return [];
-    if (signal) {
-      return await this.runProbe(signal);
-    }
-    if (!this.probePromise) {
-      const probePromise = this.runProbe().finally(() => {
-        if (this.probePromise === probePromise) {
-          this.probePromise = null;
-        }
-      });
-      this.probePromise = probePromise;
-    }
-    return await this.probePromise;
+    return await this.joinProbe(this.sharedProbe ?? this.startProbe(), signal);
   }
 
-  private async runProbe(signal?: AbortSignal): Promise<SlashCommand[]> {
+  private startProbe(): SharedCommandProbe {
+    const controller = new AbortController();
+    const result = this.runProbe(controller).finally(() => {
+      if (this.sharedProbe === flight) this.sharedProbe = null;
+    });
+    const flight = { controller, result, consumers: 0 };
+    this.sharedProbe = flight;
+    return flight;
+  }
+
+  private async joinProbe(flight: SharedCommandProbe, signal?: AbortSignal): Promise<SlashCommand[]> {
+    flight.consumers += 1;
+    let released = false;
+    const release = (): void => {
+      if (released) return;
+      released = true;
+      flight.consumers -= 1;
+      if (flight.consumers === 0 && this.sharedProbe === flight) {
+        this.sharedProbe = null;
+        flight.controller.abort();
+      }
+    };
+
+    let onAbort: (() => void) | undefined;
+    try {
+      if (!signal) return await flight.result;
+      const aborted = new Promise<never>((_resolve, reject) => {
+        onAbort = () => {
+          release();
+          reject(toAbortError(signal, 'Claude Code command discovery aborted'));
+        };
+        signal.addEventListener('abort', onAbort, { once: true });
+        if (signal.aborted) onAbort();
+      });
+      const commands = await Promise.race([flight.result, aborted]);
+      signal.throwIfAborted();
+      return commands;
+    } finally {
+      if (onAbort) signal?.removeEventListener('abort', onAbort);
+      release();
+    }
+  }
+
+  private async runProbe(controller: AbortController): Promise<SlashCommand[]> {
     const generation = this.cacheGeneration;
     let resolveCompletion!: () => void;
     const entry: ActiveCommandProbe = {
       completion: new Promise(resolve => { resolveCompletion = resolve; }),
-      controller: new AbortController(),
+      controller,
       resolveCompletion: () => resolveCompletion(),
     };
-    const onAbort = (): void => entry.controller.abort(signal?.reason);
-    signal?.addEventListener('abort', onAbort, { once: true });
-    if (signal?.aborted) onAbort();
     this.activeProbes.add(entry);
     try {
-      entry.controller.signal.throwIfAborted();
-      const commands = await this.probe?.(entry.controller.signal) ?? [];
-      entry.controller.signal.throwIfAborted();
+      controller.signal.throwIfAborted();
+      const commands = await this.probe?.(controller.signal) ?? [];
+      controller.signal.throwIfAborted();
       if (this.disposed || generation !== this.cacheGeneration) return [];
       this.probedCommands = commands.map(command => ({ ...command }));
       return this.probedCommands;
     } catch (error) {
-      signal?.throwIfAborted();
       if (this.disposed || generation !== this.cacheGeneration) return [];
       // Leave failures uncached so an explicit retry performs a fresh probe.
       throw error;
     } finally {
-      signal?.removeEventListener('abort', onAbort);
       this.activeProbes.delete(entry);
       entry.resolveCompletion();
     }
@@ -252,14 +285,9 @@ export class ClaudeCommandCatalog implements ProviderCommandCatalog, ProviderVau
   }
 
   private async drainProbes(): Promise<void> {
-    const sharedProbe = this.probePromise;
     this.invalidateProbeCache();
     this.commandSnapshot = [];
-    const active = [...this.activeProbes];
-    await Promise.all([
-      ...active.map(entry => entry.completion),
-      ...(sharedProbe ? [sharedProbe.then(() => undefined)] : []),
-    ]);
+    await Promise.all([...this.activeProbes].map(entry => entry.completion));
   }
 
   dispose(): Promise<void> {
@@ -272,6 +300,7 @@ export class ClaudeCommandCatalog implements ProviderCommandCatalog, ProviderVau
   private invalidateProbeCache(): void {
     this.cacheGeneration += 1;
     this.probedCommands = null;
+    this.sharedProbe = null;
     for (const entry of this.activeProbes) {
       entry.controller.abort();
     }
