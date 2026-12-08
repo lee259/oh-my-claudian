@@ -789,26 +789,46 @@ describe('MentionDropdownController', () => {
   });
 
   describe('result limiting', () => {
-    it('limits vault file results to 100 items', () => {
-      const largeFileSet = Array.from({ length: 200 }, (_, i) => ({
-        path: `note${i}.md`,
-        name: `note${i}.md`,
-        stat: { mtime: Date.now() - i },
-      })) as any[];
-
-      const limitedCallbacks = createMockCallbacks({
-        getCachedVaultFiles: jest.fn().mockReturnValue(largeFileSet),
+    it('ranks the best 100 vault files while bounding sort size', () => {
+      const files = Array.from({ length: 5000 }, (_, index) => {
+        const serial = String(index).padStart(4, '0');
+        const name = index % 151 === 0 ? `Note-${serial}.md` : `entry-${serial}.md`;
+        const folder = index % 3 === 0 ? 'archive' : 'notes';
+        return { path: `${folder}/${name}`, name, stat: { mtime: index % 23 } };
       });
+      const expected = files
+        .filter(file => file.path.toLowerCase().includes('note'))
+        .sort((a, b) =>
+          Number(b.name.startsWith('Note')) - Number(a.name.startsWith('Note'))
+          || b.stat.mtime - a.stat.mtime
+          || a.path.localeCompare(b.path))
+        .slice(0, 100)
+        .map(file => file.path);
 
-      const testController = new MentionDropdownController(
-        createMockEl(),
-        createMockInput(),
-        limitedCallbacks
-      );
+      const localInput = createMockInput();
+      const localController = new MentionDropdownController(createMockEl(), localInput, createMockCallbacks({
+        getCachedVaultFiles: jest.fn().mockReturnValue(files),
+        getFolderRecencies: () => new Map(),
+      }));
+      const sort = Array.prototype.sort;
+      let largestSort = 0;
+      const sortSpy = jest.spyOn(Array.prototype, 'sort').mockImplementation(function (this: unknown[], compare) {
+        largestSort = Math.max(largestSort, this.length);
+        return sort.call(this, compare);
+      });
+      try {
+        localInput.value = '@note';
+        localInput.selectionStart = localInput.value.length;
+        localController.handleInputChange();
+        jest.advanceTimersByTime(0);
+      } finally {
+        sortSpy.mockRestore();
+        localController.destroy();
+      }
 
-      expect(testController).toBeDefined();
-
-      testController.destroy();
+      const items = getLatestDropdownRenderOptions().items as Array<{ path: string }>;
+      expect(items.map(item => item.path)).toEqual(expected);
+      expect(largestSort).toBeLessThanOrEqual(200);
     });
   });
 
