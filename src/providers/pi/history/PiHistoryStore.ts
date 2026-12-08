@@ -455,7 +455,7 @@ function followPiReplyCheckpoint(assistant: PiSessionEntry, assistantId: string,
   const callIds = new Set(extractAssistantToolCalls(message.content ?? message.parts ?? message.blocks).map(call => call.id));
   let checkpoint = assistantId;
   for (const entry of following) {
-    const step = stepPiReplyCheckpoint(entry, callIds);
+    const step = stepPiReplyCheckpoint(entry, id => callIds.has(id));
     if (step === 'end' || !entry.id) break;
     if (step === 'result') checkpoint = entry.id;
   }
@@ -463,10 +463,10 @@ function followPiReplyCheckpoint(assistant: PiSessionEntry, assistantId: string,
 }
 
 /** A result of the batch moves a checkpoint; state that extensions and settings changes record between results passes. */
-function stepPiReplyCheckpoint(entry: PiSessionEntry, callIds: ReadonlySet<string>): 'result' | 'pass' | 'end' {
+function stepPiReplyCheckpoint(entry: PiSessionEntry, hasCall: (id: string) => boolean): 'result' | 'pass' | 'end' {
   if (isToolResultEntry(entry)) {
     const callId = getToolResultCallId(entry);
-    return callId && callIds.has(callId) ? 'result' : 'end';
+    return callId && hasCall(callId) ? 'result' : 'end';
   }
   return PI_UNDISPLAYED_STATE_ENTRY_TYPES.has(entry.type) ? 'pass' : 'end';
 }
@@ -619,6 +619,7 @@ function mapPiSessionEntries(
   let turnStartedAt: number | undefined;
   let responseStart = 0;
   const stats = new PiTurnStats();
+  const toolCalls: PiReplayToolIndex = new Map();
   let pendingError: { message: ChatMessage; text: string } | undefined;
   const flushPendingError = (): void => {
     if (!pendingError) return;
@@ -636,20 +637,21 @@ function mapPiSessionEntries(
       turnStartedAt = parsePiTimestamp(entry.raw.timestamp);
     }
     const turnStats = stats.add(entry);
-    const mapped = mapPiSessionEntry(entry, messages, syntheticIdNamespace);
+    const mapped = mapPiSessionEntry(entry, messages, toolCalls, syntheticIdNamespace);
     // A reply that ends on a terminating tool batch is checkpointed at its last result, as live turns are.
     const reply = messages.at(-1);
     if (!mapped && entry.id && reply?.role === 'assistant' && reply.toolCalls?.length
-      && stepPiReplyCheckpoint(entry, new Set(reply.toolCalls.map(call => call.id))) === 'result') {
+      && stepPiReplyCheckpoint(entry, id => toolCalls.get(id)?.message === reply) === 'result') {
       reply.assistantMessageId = entry.id;
     }
     if (mapped) {
       const previous = messages[messages.length - 1];
       if (isAssistantMessageEntry(entry) && messages.length > responseStart
         && canMergeAssistantContinuation(previous, mapped)) {
-        mergeAssistantContinuation(previous, mapped);
+        mergeAssistantContinuation(previous, mapped, toolCalls);
       } else {
         messages.push(mapped);
+        if (mapped.toolCalls) indexPiToolCalls(toolCalls, mapped, mapped.toolCalls);
       }
 
       const nativeMessage = entry.message ?? entry.raw;
@@ -774,25 +776,31 @@ function canMergeAssistantContinuation(
     && !isBoundaryMessage(next);
 }
 
-function mergeAssistantContinuation(target: ChatMessage, source: ChatMessage): void {
+type PiReplayToolIndex = Map<string, { message: ChatMessage; call: ToolCallInfo }>;
+
+function indexPiToolCalls(index: PiReplayToolIndex, message: ChatMessage, calls: readonly ToolCallInfo[]): void {
+  // A result belongs to the latest reply with this ID and the first matching call in that reply.
+  for (let position = calls.length - 1; position >= 0; position--) {
+    const call = calls[position];
+    index.set(call.id, { message, call });
+  }
+}
+
+function mergeAssistantContinuation(target: ChatMessage, source: ChatMessage, index: PiReplayToolIndex): void {
   target.content += source.content;
   target.assistantMessageId = source.assistantMessageId ?? target.assistantMessageId;
 
-  if (source.contentBlocks && source.contentBlocks.length > 0) {
-    target.contentBlocks = [
-      ...(target.contentBlocks ?? []),
-      ...source.contentBlocks,
-    ];
+  if (source.contentBlocks?.length) {
+    const blocks = target.contentBlocks ??= [];
+    for (const block of source.contentBlocks) blocks.push(block);
   }
 
-  if (source.toolCalls && source.toolCalls.length > 0) {
-    const existingToolIds = new Set(target.toolCalls?.map(toolCall => toolCall.id) ?? []);
-    const newToolCalls = source.toolCalls.filter(toolCall => !existingToolIds.has(toolCall.id));
-    if (newToolCalls.length > 0) {
-      target.toolCalls = [
-        ...(target.toolCalls ?? []),
-        ...newToolCalls,
-      ];
+  if (source.toolCalls?.length) {
+    const newCalls = source.toolCalls.filter(call => index.get(call.id)?.message !== target);
+    if (newCalls.length > 0) {
+      const calls = target.toolCalls ??= [];
+      for (const call of newCalls) calls.push(call);
+      indexPiToolCalls(index, target, newCalls);
     }
   }
 }
@@ -800,6 +808,7 @@ function mergeAssistantContinuation(target: ChatMessage, source: ChatMessage): v
 function mapPiSessionEntry(
   entry: PiSessionEntry,
   messages: ChatMessage[],
+  toolCalls: PiReplayToolIndex,
   syntheticIdNamespace?: string,
 ): ChatMessage | null {
   const message = entry.message ?? entry.raw;
@@ -858,7 +867,7 @@ function mapPiSessionEntry(
   }
 
   if (isToolResultEntry(entry)) {
-    applyToolResult(messages, entry);
+    applyToolResult(toolCalls, entry);
     return null;
   }
 
@@ -1046,37 +1055,27 @@ function getToolResultCallId(entry: PiSessionEntry): string | null {
     ?? getString(entry.raw.id);
 }
 
-function applyToolResult(messages: ChatMessage[], entry: PiSessionEntry): void {
+function applyToolResult(index: PiReplayToolIndex, entry: PiSessionEntry): void {
   const toolCallId = getToolResultCallId(entry);
-  if (!toolCallId) {
-    return;
+  const toolCall = toolCallId ? index.get(toolCallId)?.call : undefined;
+  if (!toolCall) return;
+
+  const resultMessage = entry.message ?? entry.raw;
+  toolCall.status = resultMessage.error === true || resultMessage.isError === true ? 'error' : 'completed';
+  toolCall.result = extractPiToolTextContent(resultMessage.result ?? resultMessage.content ?? resultMessage.output);
+  const resultDetails = normalizePiToolUseResult(
+    toolCall.name,
+    resultMessage.result ?? resultMessage.content ?? resultMessage.output,
+  );
+  if (resultDetails?.resultFormat === 'plain') toolCall.resultFormat = 'plain';
+  if (Array.isArray(resultDetails?.resultImages)) {
+    toolCall.resultImages = resultDetails.resultImages as ToolCallInfo['resultImages'];
   }
-
-  for (let index = messages.length - 1; index >= 0; index--) {
-    const chatMessage = messages[index];
-    const toolCall = chatMessage.toolCalls?.find(call => call.id === toolCallId);
-    if (!toolCall) {
-      continue;
+  if (toolCall.status === 'completed' && isWriteEditTool(toolCall.name)) {
+    const diffData = extractDiffData(resultMessage, toolCall);
+    if (diffData) {
+      toolCall.diffData = diffData;
     }
-
-    const resultMessage = entry.message ?? entry.raw;
-    toolCall.status = resultMessage.error === true || resultMessage.isError === true ? 'error' : 'completed';
-    toolCall.result = extractPiToolTextContent(resultMessage.result ?? resultMessage.content ?? resultMessage.output);
-    const resultDetails = normalizePiToolUseResult(
-      toolCall.name,
-      resultMessage.result ?? resultMessage.content ?? resultMessage.output,
-    );
-    if (resultDetails?.resultFormat === 'plain') toolCall.resultFormat = 'plain';
-    if (Array.isArray(resultDetails?.resultImages)) {
-      toolCall.resultImages = resultDetails.resultImages as ToolCallInfo['resultImages'];
-    }
-    if (toolCall.status === 'completed' && isWriteEditTool(toolCall.name)) {
-      const diffData = extractDiffData(resultMessage, toolCall);
-      if (diffData) {
-        toolCall.diffData = diffData;
-      }
-    }
-    return;
   }
 }
 
