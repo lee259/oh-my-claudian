@@ -206,8 +206,10 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
       const admitted = await this.requireClient().request<{ data?: { id?: string } }>(`/api/session/${encodeURIComponent(request.sessionId)}/${command ? 'command' : 'prompt'}`, {
         method: 'POST', ...(command ? { timeoutMs: 0 } : {}), body: { ...(command ? { name: command[1] } : { id: pending.inputId }), text: command ? command[2] ?? '' : text, ...(files.length ? { files } : {}), ...(skillAttachments ? { skills: skillAttachments } : {}) },
       });
-      this.captureAdmission(admitted?.data?.id);
-      if (!command && this.pending === pending) pending.steerable = true;
+      if (this.pending === pending) {
+        pending.userMessageId = admitted?.data?.id;
+        if (!command) pending.steerable = true;
+      }
       // A command can complete without starting an agent loop (for example a status command).
       if (command) {
         void this.requireClient().request(`/api/experimental/session/${encodeURIComponent(request.sessionId)}/wait`, { method: 'POST', timeoutMs: 0 })
@@ -286,6 +288,11 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
       const start = userText!.start + token.index;
       return [{ id, mention: { start, end: start + id.length + 1, text: `/${id}` } }];
     });
+  }
+
+  get unannouncedPromptId(): string | undefined {
+    const pending = this.pending;
+    return pending?.inputId && !pending.announced ? pending.userMessageId : undefined;
   }
 
   getBackgroundTasks() { return this.backgroundTasks?.list() ?? []; }
@@ -586,9 +593,6 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
     } });
   }
 
-  private captureAdmission(id?: string): void {
-    if (this.pending) this.pending.userMessageId = id;
-  }
   private emitSubagentProgress(child: NativeChild): void {
     const progress: SubagentProgress = {
       toolCallId: child.toolCallId,

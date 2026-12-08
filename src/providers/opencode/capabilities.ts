@@ -23,6 +23,7 @@ const OPENCODE_V2_CAPABILITIES: Readonly<ProviderCapabilities> = Object.freeze({
   ...OPENCODE_PROVIDER_CAPABILITIES,
   supportsTurnSteer: true,
   supportsRewind: true,
+  supportsUnansweredPromptWithdrawal: true,
   rewindConversationOnly: true,
   forkMode: 'checkpoint',
 });

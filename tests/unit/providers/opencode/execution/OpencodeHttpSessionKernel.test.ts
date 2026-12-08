@@ -583,6 +583,43 @@ describe('OpencodeHttpSessionKernel', () => {
     await kernel.dispose();
   });
 
+  it('exposes the admitted prompt ID only until the native user boundary is announced', async () => {
+    const request = mockRequest.getMockImplementation()!;
+    let admit!: (value: { data: { id: string } }) => void;
+    const admission = new Promise<{ data: { id: string } }>(resolve => { admit = resolve; });
+    mockRequest.mockImplementation((route: string, ...args: unknown[]) =>
+      route.endsWith('/prompt') ? admission : request(route, ...args));
+    const output = jest.fn();
+    const kernel = new OpencodeHttpSessionKernel({
+      config: { vaultWorkingDirectory: '/vault', interactionPort: { dismissInteraction: jest.fn() } } as any,
+      getActiveTurnId: () => 'turn_test', onClosed: jest.fn(), onNotification: jest.fn(),
+      onNativeOutput: output,
+      plugin: { settings: {}, getResolvedProviderCliPath: jest.fn(), mutateSettings: jest.fn() } as any,
+      sessionInstanceId: 'instance_test',
+    }, '/opencode', {});
+
+    await kernel.connect({ profile: 'managed', systemInstructions: { kind: 'none' } });
+    const session = await kernel.openSession();
+    const response = kernel.prompt({ sessionId: session.sessionId, prompt: [{ type: 'text', text: 'Review this' }] });
+    try {
+      for (let index = 0; index < 8; index++) await Promise.resolve();
+      const submitted = mockRequest.mock.calls.find(([route]) => route.endsWith('/prompt'));
+      expect(kernel.unannouncedPromptId).toBeUndefined();
+      admit({ data: { id: submitted![1].body.id } });
+      for (let index = 0; index < 8; index++) await Promise.resolve();
+      expect(kernel.unannouncedPromptId).toBe(submitted![1].body.id);
+      expect(output).not.toHaveBeenCalled();
+
+      emitEvent?.({ type: 'session.execution.started', data: { sessionID: session.sessionId } });
+      expect(output).toHaveBeenCalledWith({ type: 'user_message_started', nativeUserMessageId: submitted![1].body.id }, undefined);
+      expect(kernel.unannouncedPromptId).toBeUndefined();
+      emitEvent?.({ type: 'session.execution.interrupted', data: { sessionID: session.sessionId } });
+      await expect(response).resolves.toMatchObject({ stopReason: 'cancelled' });
+    } finally {
+      await kernel.dispose();
+    }
+  });
+
   it('accepts a steer only after the native inbox delivers it and keeps prompt boundaries ordered', async () => {
     const outputs: Array<Record<string, unknown>> = [];
     const kernel = new OpencodeHttpSessionKernel({

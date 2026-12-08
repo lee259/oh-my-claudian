@@ -1339,6 +1339,28 @@ describe('OpencodeExecutionBackend', () => {
     ]));
   });
 
+  it.each(['admitted-prompt', undefined])('settles cancellation before the v2 prompt boundary (%s)', async admittedPromptId => {
+    const harness = createHarness(createConfig(), kernel => {
+      kernel.sessionInfo = { ...kernel.sessionInfo, nativeVersion: 2 };
+      Object.assign(kernel, { unannouncedPromptId: admittedPromptId });
+    });
+    const run = harness.session.execute(createRequest());
+    await waitForPrompt(harness.kernels[0]);
+    run.cancel();
+    const events = await collect(run.events);
+    const boundary = events.filter(event => event.type === 'turn_started' || event.type === 'user_message_started');
+    const expected = [
+      expect.objectContaining({ type: 'turn_started', accepted: true, nativeUserMessageId: admittedPromptId }),
+      expect.objectContaining({ type: 'user_message_started', nativeUserMessageId: admittedPromptId }),
+    ];
+    expect(boundary).toEqual(admittedPromptId ? expected : []);
+    expect(events.at(-1)?.type).toBe('cancelled');
+    expect(harness.session.getSnapshot().providerState).toMatchObject({
+      nativeConversationContextEstablished: Boolean(admittedPromptId),
+    });
+    await harness.session.dispose();
+  });
+
   it('publishes a late native-session ownership ack after cancellation', async () => {
     const harness = createHarness();
     const sessionEvents: ProviderSessionEvent[] = [];

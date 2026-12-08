@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 
 import {
   type ChatRewindMode,
+  type ChatRewindOptions,
   type ChatRewindResult,
   type ProviderBackgroundTask,
   type ProviderBackgroundTurnCompletedEvent,
@@ -248,11 +249,21 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
     return this.runRewind(userMessageId, mode, false);
   }
 
-  rewind(userMessageId: string, _assistantMessageId?: string, mode: ChatRewindMode = 'conversation'): Promise<ChatRewindResult> {
-    return this.runRewind(userMessageId, mode, true);
+  rewind(
+    userMessageId: string,
+    _assistantMessageId?: string,
+    mode: ChatRewindMode = 'conversation',
+    options?: ChatRewindOptions,
+  ): Promise<ChatRewindResult> {
+    return this.runRewind(userMessageId, mode, true, options);
   }
 
-  private async runRewind(userMessageId: string, mode: ChatRewindMode, confirmed: boolean): Promise<ChatRewindResult> {
+  private async runRewind(
+    userMessageId: string,
+    mode: ChatRewindMode,
+    confirmed: boolean,
+    options?: ChatRewindOptions,
+  ): Promise<ChatRewindResult> {
     if (mode !== 'conversation') return { canRewind: false, error: t('chat.rewind.conversationOnly') };
     const sessionId = this.nativeSessionId;
     const databasePath = this.resolveTrustedDatabasePath();
@@ -271,7 +282,7 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
       const environment = buildOpencodeRuntimeEnv(this.plugin.settings, cliPath, databasePath);
       const result = await rewindOpencodeConversation({
         cliPath, cwd: this.config.vaultWorkingDirectory, environment, databasePath,
-        sessionId, userMessageId, confirmed, isIdle,
+        sessionId, userMessageId, confirmed, isIdle, automaticWithdrawal: options?.automaticWithdrawal,
       });
       if (confirmed && result.canRewind) {
         this.nativeConversationContextEstablished = !result.emptied;
@@ -864,6 +875,8 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
     if (!this.isRunCurrent(run, this.lifecycleGeneration) || run.nativeCompleted) return;
     run.cancellationRequested = true;
     run.acceptingLiveOutput = false;
+    const admittedPromptId = this.nativeVersion === 2 ? this.kernel?.unannouncedPromptId : undefined;
+    if (admittedPromptId) this.nativeConversationContextEstablished = true;
     const generation = ++this.lifecycleGeneration;
     this.interruptKernel();
     this.snapshot = this.createInvalidatedSnapshot(
@@ -874,6 +887,10 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
     this.emitRunSnapshot(run);
     void this.disposeKernel().finally(() => {
       if (this.disposed || generation !== this.lifecycleGeneration) return;
+      if (admittedPromptId) {
+        run.accept(admittedPromptId);
+        run.emit({ type: 'user_message_started', nativeUserMessageId: admittedPromptId, scope: run.scope() });
+      }
       run.finish({
         reason: 'cancelled',
         scope: run.scope(),

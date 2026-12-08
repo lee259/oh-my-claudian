@@ -50,4 +50,5 @@ it.each([undefined, 1, 2])('exposes conversation-only rewind on native v2 (%s)',
   const capabilities = getOpencodeConversationCapabilities({ nativeVersion });
   expect(capabilities.supportsRewind).toBe(nativeVersion === 2);
   expect(Boolean(capabilities.rewindConversationOnly)).toBe(nativeVersion === 2);
+  expect(Boolean(capabilities.supportsUnansweredPromptWithdrawal)).toBe(nativeVersion === 2);
 });
