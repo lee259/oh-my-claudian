@@ -770,6 +770,35 @@ describe('SlashCommandDropdown - provider catalog', () => {
     }
   });
 
+  it('indexes exact command tokens once per catalog and keeps visibility rules live', async () => {
+    const review = { ...CLAUDE_ENTRIES[0] };
+    const reviewSkill = { ...CLAUDE_ENTRIES[1], name: 'review' };
+    const getName = jest.fn(() => 'review');
+    Object.defineProperty(review, 'name', { get: getName });
+    const discovery = createEntryDiscovery(async () => [review, reviewSkill]);
+    await discovery.load();
+    const dropdown = new SlashCommandDropdown(containerEl, inputEl, callbacks, {
+      providerConfig: CLAUDE_CONFIG,
+      providerDiscovery: discovery,
+    });
+    try {
+      expect(dropdown.resolveCommandKind('/review', false)).toBe('command');
+      getName.mockClear();
+
+      expect(dropdown.resolveCommandKind('/Review', false)).toBe('command');
+      expect(dropdown.resolveCommandKind('/unknown', false)).toBeNull();
+      expect(getName).not.toHaveBeenCalled();
+
+      dropdown.setHiddenCommands(new Set(['review']));
+      expect(dropdown.resolveCommandKind('/review', false)).toBeNull();
+      dropdown.setHiddenCommands(new Set());
+      discovery.publish({ status: 'ready', items: [reviewSkill] });
+      expect(dropdown.resolveCommandKind('/review', false)).toBe('skill');
+    } finally {
+      dropdown.destroy();
+    }
+  });
+
   describe('provider switch', () => {
     it('resets cached entries on provider switch', async () => {
       const claudeEntries = jest.fn().mockResolvedValue(CLAUDE_ENTRIES);
