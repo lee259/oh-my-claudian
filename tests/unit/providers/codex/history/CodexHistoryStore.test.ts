@@ -1,3 +1,4 @@
+import type * as nativeFsType from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 
@@ -740,6 +741,78 @@ describe('CodexHistoryStore', () => {
       await expect(readCodexSessionModel(filePath, 'selected')).resolves.toBe('model-selected');
       await expect(readCodexSessionModel(filePath, 'missing')).resolves.toBeNull();
     } finally {
+      await fs.rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('recovers the latest model with a bounded read from a large rollout', async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-history-tail-'));
+    const filePath = path.join(directory, 'session.jsonl');
+    const noise = JSON.stringify({ type: 'event_msg', payload: { output: '中'.repeat(1024) } });
+    const latest = JSON.stringify({ type: 'turn_context', payload: { model: ' 模型-latest ' } });
+    await fs.writeFile(filePath, (noise + '\r\n').repeat(1024) + latest + '\r\n{"type":"turn_context"');
+    const nativeFs = jest.requireActual<typeof fs>('node:fs/promises');
+    const handle = await nativeFs.open(filePath, 'r');
+    const read = jest.spyOn(handle, 'read');
+    const open = jest.spyOn(nativeFs, 'open').mockResolvedValueOnce(handle);
+    const forwardRead = jest.spyOn(jest.requireActual<typeof nativeFsType>('node:fs'), 'createReadStream');
+
+    try {
+      await expect(readCodexSessionModel(filePath)).resolves.toBe('模型-latest');
+      expect(open).toHaveBeenCalledWith(filePath, 'r');
+      expect(read).toHaveBeenCalled();
+      expect(forwardRead).not.toHaveBeenCalled();
+      const reads = await Promise.all(read.mock.results.map(({ value }) => value));
+      expect(reads.reduce((total, { bytesRead }) => total + bytesRead, 0))
+        .toBeLessThanOrEqual(256 * 1024);
+    } finally {
+      forwardRead.mockRestore();
+      open.mockRestore();
+      await handle.close();
+      await fs.rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('falls back to the forward read when the latest valid model precedes the tail', async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-history-tail-miss-'));
+    const filePath = path.join(directory, 'session.jsonl');
+    const earlier = JSON.stringify({ type: 'turn_context', payload: { model: 'earlier' } });
+    const noise = JSON.stringify({ type: 'event_msg', payload: { output: '中'.repeat(128 * 1024) } });
+    const noModel = JSON.stringify({ type: 'turn_context', payload: { model: ' ' } });
+    await fs.writeFile(filePath, [earlier, noise, noModel].join('\n'));
+
+    try {
+      await expect(readCodexSessionModel(filePath)).resolves.toBe('earlier');
+    } finally {
+      await fs.rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps the read deadline and closes a tail handle opened after timeout', async () => {
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-history-tail-timeout-'));
+    const filePath = path.join(directory, 'session.jsonl');
+    await fs.writeFile(filePath, '');
+    const nativeFs = jest.requireActual<typeof fs>('node:fs/promises');
+    const handle = await nativeFs.open(filePath, 'r');
+    const close = jest.spyOn(handle, 'close');
+    let finishOpen!: (file: typeof handle) => void;
+    const opening = new Promise<typeof handle>((resolve) => { finishOpen = resolve; });
+    const open = jest.spyOn(nativeFs, 'open').mockReturnValueOnce(opening);
+
+    jest.useFakeTimers();
+    try {
+      await Promise.all([
+        expect(readCodexSessionModel(filePath, undefined, 10)).rejects.toThrow(/deadline|timed out/i),
+        jest.advanceTimersByTimeAsync(10),
+      ]);
+      finishOpen(handle);
+      await Promise.resolve();
+
+      expect(close).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+      open.mockRestore();
+      await handle.close();
       await fs.rm(directory, { recursive: true, force: true });
     }
   });
