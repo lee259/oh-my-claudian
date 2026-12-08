@@ -92,6 +92,33 @@ describe('MessageRenderer streaming Markdown', () => {
     }
   });
 
+  it('keeps the latest Markdown when the first render finishes last', async () => {
+    const { renderer, component, messagesEl, content } = createTurn();
+    const textEl = content.createDiv({ cls: 'claudian-text-block' });
+    let finishFirst = () => {};
+    jest.mocked(MarkdownRenderer.render)
+      .mockImplementationOnce(async (_app, source, target) => {
+        await new Promise<void>((resolve) => { finishFirst = resolve; });
+        target.createEl('p', { text: source });
+      })
+      .mockImplementationOnce(async (_app, source, target) => {
+        target.createEl('p', { text: source });
+      });
+    try {
+      const initial = renderer.renderContent(textEl, 'Early draft', { deferDiagrams: true });
+      await renderer.renderContent(textEl, 'Final reply');
+      finishFirst();
+      await initial;
+
+      expect(Array.from(textEl.querySelectorAll('p'), paragraph => paragraph.textContent))
+        .toEqual(['Final reply']);
+    } finally {
+      renderer.dispose();
+      component.unload();
+      messagesEl.remove();
+    }
+  });
+
   it('discards pending streaming content when the whole reply is rendered', async () => {
     const { renderer, component, messagesEl, content } = createTurn();
     const textEl = content.createDiv({ cls: 'claudian-text-block' });
@@ -197,7 +224,7 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
           '',
           'See [[A|a]] outside the table.',
         ].join('\n'),
-        content,
+        expect.anything(),
         '',
         expect.any(Component),
       );
