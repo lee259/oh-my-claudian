@@ -31,11 +31,20 @@ describe('VaultFileCache', () => {
       file.path = 'two/a.md';
       file.stat.mtime = 20;
       cache.markDirty();
-      jest.mocked(mockApp.vault.getFiles).mockImplementationOnce(() => { throw new Error('unavailable'); });
+      const fail = () => { throw new Error('unavailable'); };
+      const currentFile = { path: 'three/a.md', stat: { mtime: 30 } } as TFile;
+      jest.mocked(mockApp.vault.getFiles)
+        .mockImplementationOnce(fail)
+        .mockImplementationOnce(fail)
+        .mockReturnValue([currentFile]);
+      const stale = cache.getFolderRecencies();
+      expect(stale.get('one')).toBeUndefined();
+      expect(stale.get('two')).toBe(20);
+      expect(cache.getFolderRecencies()).toBe(stale);
       const refreshed = cache.getFolderRecencies();
-      expect(refreshed.get('one')).toBeUndefined();
-      expect(refreshed.get('two')).toBe(20);
-      expect(refreshed).not.toBe(first);
+      expect(refreshed.get('two')).toBeUndefined();
+      expect(refreshed.get('three')).toBe(30);
+      expect(refreshed).not.toBe(stale);
     });
     it('should return cached files on first call', () => {
       const cache = new VaultFileCache(mockApp);
@@ -70,21 +79,20 @@ describe('VaultFileCache', () => {
       expect(files1).toBe(files2);
     });
 
-    it('should return stale files if reload fails', () => {
-      const getFiles = jest
-        .fn()
+    it('keeps the file snapshot on failure and retries on the next read', () => {
+      const refreshedFiles = [{ path: 'renamed.md', name: 'renamed.md' } as TFile];
+      const getFiles = jest.mocked(mockApp.vault.getFiles)
         .mockReturnValueOnce(mockFiles)
-        .mockImplementation(() => {
-          throw new Error('Vault error');
-        });
-      mockApp.vault.getFiles = getFiles as any;
+        .mockImplementationOnce(() => { throw new Error('Vault error'); })
+        .mockReturnValue(refreshedFiles);
       const cache = new VaultFileCache(mockApp);
 
-      expect(cache.getFiles()).toEqual(mockFiles);
-
+      const initial = cache.getFiles();
       cache.markDirty();
-      expect(cache.getFiles()).toEqual(mockFiles);
-      expect(getFiles).toHaveBeenCalledTimes(2);
+      expect(cache.getFiles()).toBe(initial);
+      expect(cache.getFiles()).toBe(refreshedFiles);
+      expect(cache.getFiles()).toBe(refreshedFiles);
+      expect(getFiles).toHaveBeenCalledTimes(3);
     });
 
     it('should invoke onLoadError callback when getFiles fails', () => {

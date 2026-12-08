@@ -41,7 +41,7 @@ export class VaultFileCache {
         if (file.stat.mtime > (recencies.get(path) ?? 0)) recencies.set(path, file.stat.mtime);
       }
     }
-    if (!this.dirty) this.folderRecencies = recencies;
+    this.folderRecencies = recencies;
     return recencies;
   }
 
@@ -55,13 +55,11 @@ export class VaultFileCache {
   private tryRefreshFiles(): void {
     try {
       this.cachedFiles = this.app.vault.getFiles();
+      this.folderRecencies = null;
       this.dirty = false;
     } catch (error) {
       this.options.onLoadError?.(error);
-      // Keep stale cache on failure. If data exists, avoid retrying each call.
-      if (this.cachedFiles.length > 0) {
-        this.dirty = false;
-      }
+      // Keep the previous files and retry on the next read.
     } finally {
       this.isInitialized = true;
     }
@@ -108,10 +106,7 @@ export class VaultFolderCache {
       this.cachedFolders = this.loadFolders();
       this.dirty = false;
     } catch {
-      // Keep stale cache on failure. If data exists, avoid retrying each call.
-      if (this.cachedFolders.length > 0) {
-        this.dirty = false;
-      }
+      // Keep the previous folders and retry on the next read.
     } finally {
       this.isInitialized = true;
     }
