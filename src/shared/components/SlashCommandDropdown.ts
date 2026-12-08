@@ -48,6 +48,12 @@ interface DropdownItem {
   providerEntry?: ProviderCommandEntry;
 }
 
+interface ProviderCommandMatch {
+  nameKey: string;
+  kind: ProviderCommandKind;
+  atInputStartOnly: boolean;
+}
+
 export interface SlashCommandDropdownCallbacks {
   onSelect: (command: SlashCommand) => void;
   onHide: () => void;
@@ -99,6 +105,7 @@ export class SlashCommandDropdown {
   private providerDiscovery: ProviderCommandDiscoverySource<ProviderCommandEntry> | null = null;
   private providerDiscoveryUnsubscribe: (() => void) | null = null;
   private providerSnapshot: ProviderCommandDiscoverySnapshot<ProviderCommandEntry> | null = null;
+  private providerCommandsByToken: Map<string, ProviderCommandMatch[]> | null = null;
 
   constructor(
     containerEl: HTMLElement,
@@ -164,10 +171,25 @@ export class SlashCommandDropdown {
       }
     }
 
-    const entry = this.getProviderEntries(this.includeBuiltIns && atInputStart).find(candidate =>
-      !this.hiddenCommands.has(candidate.name.toLocaleLowerCase())
-      && `${candidate.insertPrefix}${candidate.name}`.toLocaleLowerCase() === key);
-    return entry?.kind ?? null;
+    this.providerCommandsByToken ??= this.indexProviderCommands();
+    const match = this.providerCommandsByToken.get(key)?.find(candidate =>
+      (!candidate.atInputStartOnly || (this.includeBuiltIns && atInputStart))
+      && !this.hiddenCommands.has(candidate.nameKey));
+    return match?.kind ?? null;
+  }
+
+  private indexProviderCommands(): Map<string, ProviderCommandMatch[]> {
+    const byToken = new Map<string, ProviderCommandMatch[]>();
+    const builtInCount = this.providerConfig?.builtInCommands?.length ?? 0;
+    for (const [index, { name, insertPrefix, kind }] of this.getProviderEntries(true).entries()) {
+      const key = `${insertPrefix}${name}`.toLocaleLowerCase();
+      const match = { nameKey: name.toLocaleLowerCase(), kind, atInputStartOnly: index < builtInCount };
+      const matches = byToken.get(key);
+      // Keep discovery order so duplicates retain the existing first-visible-match behavior.
+      if (matches) matches.push(match);
+      else byToken.set(key, [match]);
+    }
+    return byToken;
   }
 
   handleInputChange(): void {
@@ -270,6 +292,7 @@ export class SlashCommandDropdown {
     this.providerDiscoveryUnsubscribe = null;
     this.providerDiscovery = null;
     this.providerSnapshot = null;
+    this.providerCommandsByToken = null;
     this.inputEl.removeEventListener('input', this.onInput);
     this.commandList?.destroy();
     this.commandList = null;
@@ -289,8 +312,10 @@ export class SlashCommandDropdown {
     this.providerDiscoveryUnsubscribe?.();
     this.providerDiscovery = providerDiscovery;
     this.providerSnapshot = providerDiscovery?.getSnapshot() ?? null;
+    this.providerCommandsByToken = null;
     this.providerDiscoveryUnsubscribe = providerDiscovery?.subscribe(() => {
       this.providerSnapshot = providerDiscovery.getSnapshot();
+      this.providerCommandsByToken = null;
       if (this.isVisible() || this.providerRefreshEnabled) {
         this.handleInputChange();
       }
