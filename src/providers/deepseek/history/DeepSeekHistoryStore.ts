@@ -1,5 +1,6 @@
 import { isWriteEditTool } from '@/core/tools/toolNames';
 import type { ChatMessage, ImageAttachment, SubagentInfo, ToolCallInfo } from '@/core/types';
+import { mapWithConcurrency } from '@/utils/concurrency';
 import { extractDiffData } from '@/utils/diff';
 import { toError } from '@/utils/error';
 
@@ -10,7 +11,7 @@ import { encodeDeepSeekCheckpoint } from '../types';
 import { materializeDeepSeekToolImages, readDeepSeekImages } from './DeepSeekImages';
 import { type DeepSeekAddress, type DeepSeekRecord, readDeepSeekJournal, readDeepSeekProjection } from './DeepSeekJournal';
 
-const HISTORY_IMAGE_READ_CONCURRENCY = 4;
+const HISTORY_READ_CONCURRENCY = 4;
 
 function isReplayed(record: DeepSeekRecord): boolean {
   // Replacement copies change model context and failed attempts are native diagnostics.
@@ -47,7 +48,7 @@ function prefetchHistoryImages(client: DeepSeekReader, sessionId: string, record
   let failed = false;
 
   const startReads = (): void => {
-    while (!failed && pending.size < HISTORY_IMAGE_READ_CONCURRENCY) {
+    while (!failed && pending.size < HISTORY_READ_CONCURRENCY) {
       const next = imageRecords.next();
       if (next.done) return;
       const record = next.value;
@@ -220,10 +221,15 @@ async function hydrateChildren(client: DeepSeekReader, root: string, records: De
     const parent = queue.shift()!;
     for (const event of parent.records) tracker.parent(event as unknown as Record<string, unknown>);
     if (parent.depth >= 3) continue;
+    const children: Array<{ id: string; mode: 'continuable' | 'one-shot' }> = [];
     for (const event of parent.records) {
       const { childId, mode } = event.data;
       if (event.type !== 'subagent/catalog' || typeof childId !== 'string' || seen.has(childId) || (mode !== 'continuable' && mode !== 'one-shot')) continue;
       seen.add(childId);
+      children.push({ id: childId, mode });
+    }
+
+    const loaded = await mapWithConcurrency(children, async ({ id: childId, mode }) => {
       try {
         const projection = await readDeepSeekProjection(client, childId);
         const childRecords = await collectJournalRecords(readDeepSeekJournal(client, childId, projection.asOfSeq, {
@@ -231,10 +237,21 @@ async function hydrateChildren(client: DeepSeekReader, root: string, records: De
         }));
         const materialized = [];
         for (const event of childRecords) materialized.push({ event: await materializeDeepSeekToolImages(client, childId, event) });
-        tracker.child(childId, { type: 'snapshot', records: materialized, cursor: projection.asOfSeq });
-        queue.push({ id: childId, records: childRecords, depth: parent.depth + 1 });
+        return { childId, childRecords, materialized, cursor: projection.asOfSeq };
       } catch {
-        // Missing or unreadable child history does not make the parent's transcript unreadable.
+        // An unavailable child keeps its parent tool card.
+        return null;
+      }
+    }, HISTORY_READ_CONCURRENCY);
+
+    // The tracker and breadth-first queue consume snapshots in catalog order.
+    for (const child of loaded) {
+      if (!child) continue;
+      try {
+        tracker.child(child.childId, { type: 'snapshot', records: child.materialized, cursor: child.cursor });
+        queue.push({ id: child.childId, records: child.childRecords, depth: parent.depth + 1 });
+      } catch {
+        // An unreadable child snapshot must not prevent replay of its siblings.
       }
     }
   }
