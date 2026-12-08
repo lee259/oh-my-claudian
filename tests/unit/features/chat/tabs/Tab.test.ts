@@ -461,6 +461,7 @@ describe('Tab provider execution ownership', () => {
     globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({
       disconnect: jest.fn(),
       observe: jest.fn(),
+      unobserve: jest.fn(),
     })) as unknown as typeof ResizeObserver;
     const plugin = createPlugin();
     const tab = createTab({ plugin, containerEl: document.createElement('div') as any });
@@ -488,6 +489,7 @@ describe('Tab provider execution ownership', () => {
     globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({
       disconnect: jest.fn(),
       observe: jest.fn(),
+      unobserve: jest.fn(),
     })) as unknown as typeof ResizeObserver;
     const getChatUIConfig = ProviderRegistry.getChatUIConfig as jest.Mock;
     const getEnabledProviderIds = ProviderRegistry.getEnabledProviderIds as jest.Mock;
@@ -561,6 +563,7 @@ describe('Tab provider execution ownership', () => {
       globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({
         disconnect: jest.fn(),
         observe: jest.fn(),
+        unobserve: jest.fn(),
       })) as unknown as typeof ResizeObserver;
     });
     afterEach(() => { globalThis.ResizeObserver = originalResizeObserver; });
@@ -606,6 +609,7 @@ describe('Tab provider execution ownership', () => {
     globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({
       disconnect: jest.fn(),
       observe: jest.fn(),
+      unobserve: jest.fn(),
     })) as unknown as typeof ResizeObserver;
     const conversation = createConversation();
     const plugin = createPlugin({
@@ -643,6 +647,7 @@ describe('Tab provider execution ownership', () => {
     globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({
       disconnect: jest.fn(),
       observe: jest.fn(),
+      unobserve: jest.fn(),
     })) as unknown as typeof ResizeObserver;
     const conversation = createConversation();
     const updateConversation = jest.fn().mockResolvedValue(undefined);
@@ -793,6 +798,7 @@ describe('Tab provider execution ownership', () => {
     globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({
       disconnect: jest.fn(),
       observe: jest.fn(),
+      unobserve: jest.fn(),
     })) as unknown as typeof ResizeObserver;
     const plugin = createPlugin();
     const tab = createTab({
@@ -819,6 +825,7 @@ describe('Tab provider execution ownership', () => {
     globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({
       disconnect: jest.fn(),
       observe: jest.fn(),
+      unobserve: jest.fn(),
     })) as unknown as typeof ResizeObserver;
     const plugin = createPlugin();
     const tab = createTab({
@@ -854,6 +861,7 @@ describe('Tab provider execution ownership', () => {
     globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({
       disconnect: jest.fn(),
       observe: jest.fn(),
+      unobserve: jest.fn(),
     })) as unknown as typeof ResizeObserver;
     const conversation = createConversation();
     const plugin = createPlugin({
@@ -885,6 +893,7 @@ describe('Tab provider execution ownership', () => {
     globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({
       disconnect: jest.fn(),
       observe: jest.fn(),
+      unobserve: jest.fn(),
     })) as unknown as typeof ResizeObserver;
     const oldConversation = createConversation();
     const nextConversation = {
@@ -1813,6 +1822,7 @@ describe('Tab provider execution ownership', () => {
     globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({
       disconnect: jest.fn(),
       observe: jest.fn(),
+      unobserve: jest.fn(),
     })) as unknown as typeof ResizeObserver;
     const conversation = createConversation();
     const plugin = createPlugin({
@@ -1901,7 +1911,7 @@ describe('Tab provider execution ownership', () => {
 
   it('forks a full session after a live reply without a native assistant ID', async () => {
     const originalResizeObserver = globalThis.ResizeObserver;
-    globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({ disconnect: jest.fn(), observe: jest.fn() })) as unknown as typeof ResizeObserver;
+    globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({ disconnect: jest.fn(), observe: jest.fn(), unobserve: jest.fn() })) as unknown as typeof ResizeObserver;
     const originalCapabilities = ProviderRegistry.getCapabilities('claude');
     jest.mocked(ProviderRegistry.getCapabilities).mockReturnValue({ ...originalCapabilities, supportsFork: true, forkMode: 'full-session' });
     try {
@@ -1938,7 +1948,7 @@ describe('Tab provider execution ownership', () => {
   it('gates slash session actions and invokes the existing plan and history paths', async () => {
     const originalResizeObserver = globalThis.ResizeObserver;
     const originalScrollIntoView = HTMLElement.prototype.scrollIntoView;
-    globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({ disconnect: jest.fn(), observe: jest.fn() })) as unknown as typeof ResizeObserver;
+    globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({ disconnect: jest.fn(), observe: jest.fn(), unobserve: jest.fn() })) as unknown as typeof ResizeObserver;
     HTMLElement.prototype.scrollIntoView = jest.fn();
     const originalCapabilities = ProviderRegistry.getCapabilities('claude');
     const getUIConfig = jest.mocked(ProviderRegistry.getChatUIConfig);

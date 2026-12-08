@@ -223,6 +223,7 @@ describe('NavigationSidebar', () => {
     mutationCallback = null;
     Object.defineProperty(globalThis, 'window', {
       value: {
+        get MutationObserver() { return globalThis.MutationObserver; },
         requestAnimationFrame: (callback: FrameRequestCallback): number =>
           globalThis.setTimeout(() => callback(performance.now()), 16) as unknown as number,
         cancelAnimationFrame: (handle: number): void => {
@@ -233,7 +234,7 @@ describe('NavigationSidebar', () => {
         clearTimeout: (handle: number): void => {
           globalThis.clearTimeout(handle as unknown as ReturnType<typeof setTimeout>);
         },
-      } as Window,
+      },
       configurable: true,
     });
     Object.defineProperty(globalThis, 'MutationObserver', {
