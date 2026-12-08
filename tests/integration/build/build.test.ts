@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -51,6 +52,63 @@ describe('build script', () => {
       );
 
       expect(pluginModule.exports.loadSqlite()).toBe(sqlite);
+    } finally {
+      await rm(root, { force: true, recursive: true });
+    }
+  });
+
+  it('bundles WebSocket without native peer probes and can still mask frames', async () => {
+    const root = await mkdtemp(path.join(tmpdir(), 'claudian-websocket-build-'));
+    try {
+      await mkdir(path.join(root, 'src'));
+      await copyFile(path.resolve('manifest.json'), path.join(root, 'manifest.json'));
+      await writeFile(path.join(root, 'src', 'main.ts'), "module.exports = require('ws');\n");
+
+      execFileSync(process.execPath, [path.resolve('esbuild.config.mjs'), 'production'], {
+        cwd: root,
+        env: { ...process.env, OBSIDIAN_VAULT: '' },
+        stdio: 'pipe',
+      });
+
+      const loadModule = createRequire(path.resolve('esbuild.config.mjs'));
+      const requested: string[] = [];
+      const pluginModule = {
+        exports: {} as { Sender: { frame(payload: Buffer, options: Record<string, unknown>): Buffer[] } },
+      };
+      Function(
+        'require',
+        'module',
+        'exports',
+        'process',
+        await readFile(path.join(root, 'main.js'), 'utf8'),
+      )(
+        (name: string) => {
+          requested.push(name);
+          if (name === 'bufferutil' || name === 'utf-8-validate') {
+            throw new Error(`Optional native peer is unavailable: ${name}`);
+          }
+          // Exercise the branch taken when the runtime lacks Node's UTF-8 helper.
+          return name === 'buffer' ? { ...loadModule(name), isUtf8: undefined } : loadModule(name);
+        },
+        pluginModule,
+        pluginModule.exports,
+        { ...process, env: { ...process.env, WS_NO_BUFFER_UTIL: undefined, WS_NO_UTF_8_VALIDATE: undefined } },
+      );
+
+      expect(requested).not.toContain('bufferutil');
+      expect(requested).not.toContain('utf-8-validate');
+      const payload = Buffer.from(Array.from({ length: 64 }, (_, index) => index));
+      const mask = Buffer.from([0x12, 0x34, 0x56, 0x78]);
+      const [, maskedPayload] = pluginModule.exports.Sender.frame(Buffer.from(payload), {
+        fin: true,
+        generateMask: (buffer: Buffer) => { mask.copy(buffer); },
+        mask: true,
+        maskBuffer: Buffer.alloc(4),
+        opcode: 2,
+        readOnly: false,
+        rsv1: false,
+      });
+      expect(maskedPayload).toEqual(payload.map((byte, index) => byte ^ mask[index % mask.length]));
     } finally {
       await rm(root, { force: true, recursive: true });
     }
