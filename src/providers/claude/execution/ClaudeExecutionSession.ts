@@ -26,12 +26,14 @@ import {
 } from '../../../core/execution';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import type { PermissionMode, TurnStats } from '../../../core/types';
+import { parseEnvironmentVariables } from '../../../utils/env';
 import {
   getMissingSessionId,
   isSessionMissingError,
 } from '../../../utils/session';
 import type { ClaudeWorkspaceServices } from '../app/ClaudeWorkspaceServices';
 import { mapClaudeSdkCommand } from '../commands/ClaudeSdkCommand';
+import { findClaudePromptParent } from '../history/ClaudeRewindAnchor';
 import { loadClaudeTurnStats } from '../history/ClaudeTurnStats';
 import { executeClaudeRewind } from '../runtime/ClaudeRewindService';
 import { buildClaudeSDKUserMessage } from '../runtime/ClaudeUserMessageFactory';
@@ -464,6 +466,9 @@ ClaudeExecutionStrategySink {
         error: 'No Claude Code session is available to rewind.',
       };
     }
+    if (await this.findRewindAnchor(userMessageId) === undefined) {
+      return { canRewind: false, error: 'No safe Claude Code checkpoint was found for this prompt.' };
+    }
     if (mode === 'conversation') {
       return {
         canRewind: true,
@@ -487,7 +492,7 @@ ClaudeExecutionStrategySink {
 
   async rewind(
     userMessageId: string,
-    assistantMessageId: string | undefined,
+    _assistantMessageId: string | undefined,
     mode: ChatRewindMode = 'code-and-conversation',
   ): Promise<ChatRewindResult> {
     if (!this.hasRewindSeed()) {
@@ -495,6 +500,10 @@ ClaudeExecutionStrategySink {
         canRewind: false,
         error: 'No Claude Code session is available to rewind.',
       };
+    }
+    const resumeAt = await this.findRewindAnchor(userMessageId);
+    if (resumeAt === undefined) {
+      return { canRewind: false, error: 'No safe Claude Code checkpoint was found for this prompt.' };
     }
     const query = mode === 'conversation'
       ? this.strategy.getRewindQuery()
@@ -506,7 +515,7 @@ ClaudeExecutionStrategySink {
       };
     }
     const result = await executeClaudeRewind(userMessageId, {
-      assistantMessageId,
+      resumeAt,
       mode,
       rewindFiles: async (id, dryRun) => {
         if (!query) {
@@ -518,16 +527,30 @@ ClaudeExecutionStrategySink {
         return await query.rewindFiles(id, { dryRun });
       },
       closePersistentQuery: () => this.strategy.cancel(null, true),
-      setPendingResumeAt: () => undefined,
-      resetSession: () => undefined,
       vaultPath: this.config.vaultWorkingDirectory,
     });
     return result.canRewind
       ? {
         ...result,
         sessionStrategy: 'checkpoint-resume',
+        resumeAtMessageId: resumeAt,
       }
       : result;
+  }
+
+  private async findRewindAnchor(userMessageId: string): Promise<string | null | undefined> {
+    const sessionId = this.providerSessionId;
+    if (!sessionId || this.disposed) return undefined;
+    const vaultPath = this.config.vaultWorkingDirectory;
+    const environment = this.lastEncodedRequest?.options.env ?? {
+      ...process.env,
+      ...parseEnvironmentVariables(this.host.getActiveEnvironmentVariables('claude')),
+    };
+    const anchor = await findClaudePromptParent(vaultPath, sessionId, userMessageId, { environment, vaultPath });
+    if (this.disposed || this.providerSessionId !== sessionId) return undefined;
+    // Starting fresh in a later segment would discard the earlier segments.
+    if (anchor === null && getClaudeState(this.providerState).previousProviderSessionIds?.length) return undefined;
+    return anchor;
   }
 
   getProviderSessionId(): string | null {

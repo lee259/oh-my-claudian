@@ -820,6 +820,9 @@ export class ConversationController {
       this.updateWelcomeVisibility();
 
       const filesChanged = result.filesChanged?.length ?? 0;
+      const resumeAt = result.sessionStrategy === 'checkpoint-resume' && result.resumeAtMessageId !== undefined
+        ? result.resumeAtMessageId
+        : prevAssistantUuid;
       let saveError: string | null = null;
       try {
         await this.save(
@@ -827,8 +830,8 @@ export class ConversationController {
           result.sessionStrategy === 'preserve-provider-session'
             ? { resumeAtMessageId: undefined }
             : {
-              resumeAtMessageId: prevAssistantUuid,
-              resetProviderSession: !prevAssistantUuid,
+              resumeAtMessageId: resumeAt ?? undefined,
+              resetProviderSession: resumeAt == null,
             },
         );
       } catch (e) {

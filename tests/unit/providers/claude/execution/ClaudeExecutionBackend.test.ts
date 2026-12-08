@@ -1,5 +1,9 @@
 import '@/providers';
 
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
 import * as sdkModule from '@anthropic-ai/claude-agent-sdk';
 import { createProviderExecutionContractCases } from '@test/helpers/providerExecutionContractRunner';
 import { createProviderRecoveryTestHarness } from '@test/unit/features/chat/execution/ProviderRecoveryTestHarness';
@@ -20,6 +24,7 @@ import { ClaudeExecutionBackend } from '@/providers/claude/execution/ClaudeExecu
 import { ClaudeConversationHistoryService } from '@/providers/claude/history/ClaudeConversationHistoryService';
 import * as historyStore from '@/providers/claude/history/ClaudeHistoryStore';
 import * as claudeTurnStats from '@/providers/claude/history/ClaudeTurnStats';
+import { getSDKSessionPath } from '@/providers/claude/history/sdkSessionPaths';
 
 interface MockContextUsage {
   rawMaxTokens: number;
@@ -2224,46 +2229,84 @@ describe('ClaudeExecutionBackend', () => {
     expect(recoveredSnapshot.providerStateDeletes).toBeUndefined();
   });
 
-  it('previews and performs checkpoint rewind only from a resumable persistent seed', async () => {
-    const query = createIdlePersistentQuery();
+  it('uses the native prompt parent for manual rewind and keeps the preceding interrupted turn on reload', async () => {
+    const configDir = await mkdtemp(path.join(tmpdir(), 'claude-rewind-anchor-'));
+    const host = createHost();
+    jest.mocked(host.getActiveEnvironmentVariables).mockReturnValue(`CLAUDE_CONFIG_DIR=${configDir}`);
+    const context = { environment: { CLAUDE_CONFIG_DIR: configDir } };
+    const transcript = getSDKSessionPath('/vault', 'session-1', context);
+    const records = [
+      { type: 'user', uuid: 'first-prompt', parentUuid: null, message: { content: 'First prompt' } },
+      { type: 'assistant', uuid: 'older-visible-reply', parentUuid: 'first-prompt', message: { content: [{ type: 'text', text: 'First reply' }] } },
+      { type: 'user', uuid: 'stopped-prompt', parentUuid: 'older-visible-reply', message: { content: 'Interrupted prompt' } },
+      { type: 'assistant', uuid: 'partial', parentUuid: 'stopped-prompt', message: { content: [
+        { type: 'text', text: 'Partial reply' },
+        { type: 'tool_use', id: 'tool-1', name: 'Read', input: { file_path: 'note.md' } },
+      ] } },
+      { type: 'user', uuid: 'tool-result', parentUuid: 'partial', toolUseResult: {},
+        message: { content: [{ type: 'tool_result', tool_use_id: 'tool-1', content: 'Tool output' }] } },
+      { type: 'user', uuid: 'stop-marker', parentUuid: 'tool-result', message: { content: '[Request interrupted by user]' } },
+      { type: 'user', uuid: 'user-1', parentUuid: 'stop-marker', message: { content: 'Rewind target' } },
+      { type: 'assistant', uuid: 'later-reply', parentUuid: 'user-1', message: { content: [{ type: 'text', text: 'Later reply' }] } },
+    ];
+    let finishQuery!: () => void;
+    const query = createScriptedPersistentQuery([[
+      new Promise<null>(resolve => { finishQuery = () => resolve(null); }),
+    ]]);
     jest.spyOn(
       await import('@/providers/claude/loadClaudeAgentSdk'),
       'loadClaudeAgentQuery',
     ).mockResolvedValueOnce((() => query) as never);
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
-      .createSession(createConfig({
-        resumeSeed: { providerSessionId: 'session-1' },
+    const backend = new ClaudeExecutionBackend(host, services);
+    const session = backend.createSession(createConfig({ resumeSeed: { providerSessionId: 'session-1' } }));
+    try {
+      await mkdir(path.dirname(transcript), { recursive: true });
+      await writeFile(transcript, records.map(record => JSON.stringify(record)).join('\n') + '\n');
+
+      await expect(backend.createSession(createConfig()).previewRewind('user-1', undefined))
+        .resolves.toMatchObject({ canRewind: false });
+      await expect(session.rewind('missing-prompt', 'older-visible-reply'))
+        .resolves.toMatchObject({ canRewind: false });
+      expect(query.rewindFiles).not.toHaveBeenCalled();
+
+      const continued = backend.createSession(createConfig({
+        resumeSeed: {
+          providerSessionId: 'session-1',
+          providerState: { previousProviderSessionIds: ['earlier-segment'] },
+        },
       }));
+      try {
+        await expect(continued.previewRewind('first-prompt', undefined, 'conversation'))
+          .resolves.toMatchObject({ canRewind: false });
+      } finally {
+        await continued.dispose();
+      }
 
-    await expect(session.previewRewind(
-      'user-1',
-      'assistant-1',
-    )).resolves.toEqual(expect.objectContaining({
-      canRewind: true,
-      filesChanged: [],
-    }));
-    await expect(session.rewind(
-      'user-1',
-      'assistant-1',
-    )).resolves.toEqual(expect.objectContaining({
-      canRewind: true,
-      sessionStrategy: 'checkpoint-resume',
-    }));
-    expect(query.rewindFiles).toHaveBeenCalledWith(
-      'user-1',
-      { dryRun: true },
-    );
-    expect('steer' in session).toBe(true);
+      await expect(session.previewRewind('user-1', 'older-visible-reply'))
+        .resolves.toMatchObject({ canRewind: true, filesChanged: [] });
+      const result = await session.rewind('user-1', 'older-visible-reply');
+      expect(result).toMatchObject({
+        canRewind: true,
+        sessionStrategy: 'checkpoint-resume',
+        resumeAtMessageId: 'stop-marker',
+      });
+      expect(query.rewindFiles).toHaveBeenCalledWith('user-1', { dryRun: true });
+      expect(query.rewindFiles).toHaveBeenCalledWith('user-1', { dryRun: undefined });
+      expect('steer' in session).toBe(true);
 
-    const withoutSeed = new ClaudeExecutionBackend(createHost(), services)
-      .createSession(createConfig());
-    await expect(withoutSeed.previewRewind(
-      'user-1',
-      undefined,
-    )).resolves.toEqual(expect.objectContaining({
-      canRewind: false,
-    }));
+      const reloaded = await historyStore.loadSDKSessionMessages('/vault', 'session-1', 'stop-marker', undefined, context);
+      expect(reloaded.messages.map(message => message.content)).toEqual([
+        'First prompt', 'First reply', 'Interrupted prompt', 'Partial reply', '[Request interrupted by user]',
+      ]);
+      expect(reloaded.messages[3].toolCalls).toEqual([
+        expect.objectContaining({ id: 'tool-1', result: 'Tool output' }),
+      ]);
+    } finally {
+      finishQuery();
+      await session.dispose();
+      await rm(configDir, { recursive: true, force: true });
+    }
   });
 
   it('emits provider-triggered turns and async subagent completion only on the session channel', async () => {
