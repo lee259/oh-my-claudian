@@ -147,7 +147,7 @@ describe('ClaudeConversationHistoryService', () => {
   });
 
   describe('recoverConversationModelSelection', () => {
-    it('recovers the last model across transcript segments at the resume checkpoint', async () => {
+    it('recovers the model at the resume checkpoint without reading older segments', async () => {
       const locationsSpy = jest.spyOn(historyStore, 'locateSDKSessions')
         .mockResolvedValue(new Map([
           ['session-previous', {
@@ -160,8 +160,9 @@ describe('ClaudeConversationHistoryService', () => {
           }],
         ]));
       const modelSpy = jest.spyOn(historyStore, 'loadSDKSessionModel')
-        .mockResolvedValueOnce('claude-sonnet-4-5')
-        .mockResolvedValueOnce('claude-opus-4-6');
+        .mockImplementation(async (_vault, id) => (
+          id === 'session-current' ? 'claude-opus-4-6' : 'claude-sonnet-4-5'
+        ));
       const service = new ClaudeConversationHistoryService();
       const conversation = createConversation({
         sessionId: 'session-current',
@@ -176,16 +177,9 @@ describe('ClaudeConversationHistoryService', () => {
         conversation,
         '/vault',
       )).resolves.toBe('claude-code/claude-opus-4-6');
-      expect(modelSpy).toHaveBeenNthCalledWith(
-        1,
-        '/vault',
-        'session-previous',
-        undefined,
-        '/vault/session-previous.jsonl',
-        undefined,
-      );
-      expect(modelSpy).toHaveBeenNthCalledWith(
-        2,
+      expect(locationsSpy).toHaveBeenCalledWith('/vault', ['session-current']);
+      expect(modelSpy).toHaveBeenCalledTimes(1);
+      expect(modelSpy).toHaveBeenCalledWith(
         '/vault',
         'session-current',
         'assistant-checkpoint',
@@ -210,8 +204,7 @@ describe('ClaudeConversationHistoryService', () => {
           }],
         ]));
       const modelSpy = jest.spyOn(historyStore, 'loadSDKSessionModel')
-        .mockResolvedValueOnce('claude-sonnet-4-5')
-        .mockResolvedValueOnce(null);
+        .mockImplementation(async (_vault, id) => id === 'session-previous' ? 'claude-sonnet-4-5' : null);
       const service = new ClaudeConversationHistoryService();
       const conversation = createConversation({
         sessionId: 'session-current',
@@ -226,6 +219,8 @@ describe('ClaudeConversationHistoryService', () => {
         conversation,
         '/vault',
       )).resolves.toBeNull();
+
+      expect(modelSpy).toHaveBeenCalledTimes(1);
 
       locationsSpy.mockRestore();
       modelSpy.mockRestore();
@@ -244,8 +239,7 @@ describe('ClaudeConversationHistoryService', () => {
           }],
         ]));
       const modelSpy = jest.spyOn(historyStore, 'loadSDKSessionModel')
-        .mockResolvedValueOnce('claude-sonnet-4-5')
-        .mockResolvedValueOnce(null);
+        .mockImplementation(async (_vault, id) => id === 'session-older' ? 'claude-sonnet-4-5' : null);
       const service = new ClaudeConversationHistoryService();
       const conversation = createConversation({
         sessionId: null,
@@ -258,6 +252,8 @@ describe('ClaudeConversationHistoryService', () => {
         conversation,
         '/vault',
       )).resolves.toBeNull();
+
+      expect(modelSpy).toHaveBeenCalledTimes(1);
 
       locationsSpy.mockRestore();
       modelSpy.mockRestore();
