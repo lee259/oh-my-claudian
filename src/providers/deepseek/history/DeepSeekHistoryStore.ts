@@ -1,6 +1,7 @@
 import { isWriteEditTool } from '@/core/tools/toolNames';
-import type { ChatMessage, SubagentInfo, ToolCallInfo } from '@/core/types';
+import type { ChatMessage, ImageAttachment, SubagentInfo, ToolCallInfo } from '@/core/types';
 import { extractDiffData } from '@/utils/diff';
+import { toError } from '@/utils/error';
 
 import { DeepSeekOutput, type DeepSeekOutputEvent, deepseekText } from '../normalization/DeepSeekOutput';
 import { DeepSeekSubagents } from '../normalization/DeepSeekSubagents';
@@ -9,12 +10,80 @@ import { encodeDeepSeekCheckpoint } from '../types';
 import { materializeDeepSeekToolImages, readDeepSeekImages } from './DeepSeekImages';
 import { type DeepSeekAddress, type DeepSeekRecord, readDeepSeekJournal, readDeepSeekProjection } from './DeepSeekJournal';
 
+const HISTORY_IMAGE_READ_CONCURRENCY = 4;
+
+function isReplayed(record: DeepSeekRecord): boolean {
+  // Replacement copies change model context and failed attempts are native diagnostics.
+  return (record.surfaceOp === undefined || record.surfaceOp === 'append')
+    && record.type !== 'assistant/attempt';
+}
+
+function userMessageSource(record: DeepSeekRecord): unknown {
+  return isRecord(record.data.source) ? record.data.source.kind : undefined;
+}
+
+function hasHistoryImages(record: DeepSeekRecord): boolean {
+  if (!isReplayed(record)) return false;
+  const content = record.type === 'user/message' && userMessageSource(record) === 'user'
+    ? record.data.content
+    : record.type === 'tool/result' && isRecord(record.data.message)
+      ? record.data.message.content
+      : undefined;
+  return Array.isArray(content) && content.some(block => isRecord(block) && block.type === 'image');
+}
+
+type HistoryImageRead =
+  | { kind: 'input'; images: ImageAttachment[] }
+  | { kind: 'output'; record: DeepSeekRecord }
+  | { kind: 'failure'; error: Error };
+
+function prefetchHistoryImages(client: DeepSeekReader, sessionId: string, records: readonly DeepSeekRecord[]) {
+  const imageRecords = records.filter(hasHistoryImages).values();
+  const pending = new Map<DeepSeekRecord, Promise<HistoryImageRead>>();
+  const abort = new AbortController();
+  const reader: DeepSeekReader = {
+    call: (method, args) => client.call(method, args, { signal: abort.signal }),
+  };
+  let failed = false;
+
+  const startReads = (): void => {
+    while (!failed && pending.size < HISTORY_IMAGE_READ_CONCURRENCY) {
+      const next = imageRecords.next();
+      if (next.done) return;
+      const record = next.value;
+      const read: Promise<HistoryImageRead> = record.type === 'user/message'
+        ? readDeepSeekImages(reader, sessionId, record.data.content).then(images => ({ kind: 'input', images }))
+        : materializeDeepSeekToolImages(reader, sessionId, record).then(output => ({ kind: 'output', record: output }));
+      pending.set(record, read.catch((error: unknown) => {
+        failed = true;
+        return { kind: 'failure', error: toError(error, 'DeepSeek history image read failed.') };
+      }));
+    }
+  };
+
+  startReads();
+  return async (record: DeepSeekRecord): Promise<HistoryImageRead | undefined> => {
+    const read = pending.get(record);
+    if (!read) return undefined;
+    const result = await read;
+    if (result.kind === 'failure') {
+      abort.abort();
+      throw result.error;
+    }
+    // Refill only after replay consumes a slot. Fast later reads cannot queue the rest of the transcript.
+    pending.delete(record);
+    startReads();
+    return result;
+  };
+}
+
 export async function loadDeepSeekHistory(
   client: DeepSeekReader, sessionId: string, throughSeq: number,
   address?: Extract<DeepSeekAddress, { kind: 'subagent' }>,
 ): Promise<ChatMessage[]> {
   const records: DeepSeekRecord[] = [];
   for await (const page of readDeepSeekJournal(client, sessionId, throughSeq, address)) records.unshift(...page);
+  const readImages = prefetchHistoryImages(client, sessionId, records);
   const messages: ChatMessage[] = [];
   let assistant: ChatMessage | undefined;
   let turnStart = 0;
@@ -39,10 +108,7 @@ export async function loadDeepSeekHistory(
   };
   for (const record of records) {
     current = record;
-    // Replacement copies change model context; the native chat retains append-origin history.
-    if (record.surfaceOp !== undefined && record.surfaceOp !== 'append') continue;
-    // Failed attempts are native diagnostics, not committed assistant messages.
-    if (record.type === 'assistant/attempt') continue;
+    if (!isReplayed(record)) continue;
     if (record.type === 'turn/start') {
       assistant = undefined; automatic = true; turnStart = record.time; turnStartIndex = messages.length; pendingNotices.length = 0;
       turnId = `deepseek:${sessionId}:turn:${typeof record.data.turn === 'number' ? record.data.turn : record.seq}`;
@@ -50,17 +116,18 @@ export async function loadDeepSeekHistory(
       continue;
     }
     if (record.type === 'user/message') {
-      const source = isRecord(record.data.source) ? record.data.source : {};
-      if (source.kind === 'user') {
+      const source = userMessageSource(record);
+      if (source === 'user') {
         automatic = false;
         // User input claimed mid-turn is a steer: what follows is a new reply, as live steering renders it.
         assistant = undefined;
-        const images = await readDeepSeekImages(client, sessionId, record.data.content);
+        const read = await readImages(record);
+        const images = read?.kind === 'input' ? read.images : [];
         messages.push({ id: `deepseek:${sessionId}:user:${record.seq}`, role: 'user', timestamp: record.time,
           content: deepseekText(record.data.content), userMessageId: typeof record.data.id === 'string' ? record.data.id : undefined,
           ...(images.length ? { images } : {}),
         });
-      } else if (source.kind === 'tool-jobs' || source.kind === 'subagent-settled') {
+      } else if (source === 'tool-jobs' || source === 'subagent-settled') {
         // A native turn may consume pending notices before its queued user input.
         // Keep them for the reply so hydration matches live requested-turn attribution.
         (assistant?.contentBlocks ?? pendingNotices).push({ type: 'task_notification', content: deepseekText(record.data.content) });
@@ -99,7 +166,8 @@ export async function loadDeepSeekHistory(
     }
     if (record.type.startsWith('assistant/') || record.type.startsWith('tool/') || record.type === 'compaction/end' || record.type === 'request/context') {
       output ??= new DeepSeekOutput(event => applyOutput(ensureAssistant(current!), tools, event));
-      output.record(await materializeDeepSeekToolImages(client, sessionId, record));
+      const read = await readImages(record);
+      output.record(read?.kind === 'output' ? read.record : record);
     }
   }
   if (pendingNotices.length && records.length) ensureAssistant(records.at(-1)!);
