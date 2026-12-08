@@ -107,7 +107,16 @@ function resolveDefaultWslDistroName(): string | undefined {
   }
 }
 
-async function resolveDefaultWslDistroNameAsync(): Promise<string | undefined> {
+let defaultWslDistroProbe: Promise<string | undefined> | undefined;
+
+function resolveDefaultWslDistroNameAsync(): Promise<string | undefined> {
+  // Share only an active query so the next lookup observes changes made in Windows.
+  return defaultWslDistroProbe ??= probeDefaultWslDistro().finally(() => {
+    defaultWslDistroProbe = undefined;
+  });
+}
+
+async function probeDefaultWslDistro(): Promise<string | undefined> {
   try {
     const { stdout } = await execFileAsync('wsl.exe', ['--list', '--verbose'], {
       encoding: null,

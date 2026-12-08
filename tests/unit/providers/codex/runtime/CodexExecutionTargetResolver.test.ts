@@ -1,7 +1,30 @@
+import type * as childProcess from 'child_process';
+import { execFile } from 'child_process';
+import type * as util from 'util';
+import { promisify } from 'util';
+
 import {
   parseDefaultWslDistroListOutput,
   resolveCodexExecutionTarget,
+  resolveCodexExecutionTargetAsync,
 } from '@/providers/codex/runtime/CodexExecutionTargetResolver';
+
+jest.mock('child_process', () => {
+  const { promisify } = jest.requireActual<typeof util>('util');
+  return {
+    ...jest.requireActual<typeof childProcess>('child_process'),
+    execFile: Object.assign(jest.fn(), { [promisify.custom]: jest.fn() }),
+  };
+});
+
+type WslListOutput = { stdout: Buffer; stderr: Buffer };
+const probeWsl = jest.mocked(
+  promisify(execFile) as (file: string, args: string[], options: object) => Promise<WslListOutput>,
+);
+const wslListOutput = (distro: string): WslListOutput => ({
+  stdout: Buffer.from(`* ${distro}  Running  2`, 'utf16le'),
+  stderr: Buffer.alloc(0),
+});
 
 describe('resolveCodexExecutionTarget', () => {
   it('infers the WSL distro from a \\\\wsl$ workspace path', () => {
@@ -83,6 +106,57 @@ describe('resolveCodexExecutionTarget', () => {
       platformFamily: 'unix',
       platformOs: 'macos',
     });
+  });
+});
+
+describe('resolveCodexExecutionTargetAsync', () => {
+  const options = {
+    settings: { providerConfigs: { codex: { installationMethod: 'wsl' } } },
+    hostPlatform: 'win32' as const,
+    hostVaultPath: 'C:/vault',
+  };
+
+  beforeEach(() => { probeWsl.mockReset(); });
+
+  it('shares an active default distro lookup and reads the current default on a later request', async () => {
+    let finish!: (output: WslListOutput) => void;
+    const listOutput = new Promise<WslListOutput>(resolve => { finish = resolve; });
+    probeWsl.mockReturnValue(listOutput);
+
+    const first = resolveCodexExecutionTargetAsync(options);
+    const second = resolveCodexExecutionTargetAsync({ ...options, hostVaultPath: 'D:/other-vault' });
+    finish(wslListOutput('Ubuntu'));
+
+    const targets = await Promise.all([first, second]);
+    expect(probeWsl).toHaveBeenCalledTimes(1);
+    expect(targets.map(target => target.distroName)).toEqual(['Ubuntu', 'Ubuntu']);
+    expect(probeWsl).toHaveBeenCalledWith('wsl.exe', ['--list', '--verbose'], {
+      encoding: null, timeout: 5_000, windowsHide: true,
+    });
+
+    probeWsl.mockResolvedValue(wslListOutput('Debian'));
+    await expect(resolveCodexExecutionTargetAsync(options)).resolves.toMatchObject({ distroName: 'Debian' });
+    expect(probeWsl).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries after a failed default distro lookup', async () => {
+    probeWsl.mockRejectedValueOnce(new Error('wsl.exe timed out'));
+    probeWsl.mockResolvedValueOnce(wslListOutput('Debian'));
+
+    await expect(resolveCodexExecutionTargetAsync(options)).resolves.toMatchObject({ method: 'wsl', distroName: undefined });
+    await expect(resolveCodexExecutionTargetAsync(options)).resolves.toMatchObject({ distroName: 'Debian' });
+    expect(probeWsl).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips the system lookup when the vault or settings name the distro', async () => {
+    const inferred = resolveCodexExecutionTargetAsync({ ...options, hostVaultPath: '//wsl$/Ubuntu/home/vault' });
+    const configured = resolveCodexExecutionTargetAsync({
+      ...options,
+      settings: { providerConfigs: { codex: { installationMethod: 'wsl', wslDistroOverride: 'Fedora' } } },
+    });
+    await expect(inferred).resolves.toMatchObject({ distroName: 'Ubuntu' });
+    await expect(configured).resolves.toMatchObject({ distroName: 'Fedora' });
+    expect(probeWsl).not.toHaveBeenCalled();
   });
 });
 
