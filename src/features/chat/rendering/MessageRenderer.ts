@@ -101,6 +101,13 @@ export interface RenderContentOptions {
   deferMath?: boolean;
   /** Keeps diagram fences inert while content is still streaming in. */
   deferDiagrams?: boolean;
+  /** Boundary after the independently renderable prose at the start of a live reply. */
+  settledParagraphEnd?: number;
+}
+
+interface StreamingMarkdown {
+  settledSource: string;
+  tail: HTMLElement;
 }
 
 export type RenderContentFn = (
@@ -186,6 +193,7 @@ export class MessageRenderer {
   private getWelcomeHomeOptions?: () => WelcomeHomeOptions | undefined;
   private forkCallback?: (messageId: string) => Promise<void>;
   private liveMessageEls = new Map<string, HTMLElement>();
+  private readonly streamingMarkdown = new WeakMap<HTMLElement, StreamingMarkdown>();
   private readonly contentRenders = new Map<HTMLElement, MarkdownRenderScope>();
   private contentRemovalObserver?: MutationObserver;
   #pendingLayoutScroll: ResizeObserver | null = null;
@@ -3096,6 +3104,74 @@ export class MessageRenderer {
     options?: RenderContentOptions
   ): Promise<void> {
     if (this.isDisposed) return;
+    if (options?.settledParagraphEnd) {
+      await this.renderStreamingMarkdown(el, markdown, options.settledParagraphEnd, options);
+      return;
+    }
+    if (this.streamingMarkdown.delete(el)) this.releaseContentRenders(el);
+    await this.renderWholeMarkdown(el, markdown, options);
+  }
+
+  private async renderStreamingMarkdown(
+    el: HTMLElement,
+    markdown: string,
+    settledEnd: number,
+    options: RenderContentOptions,
+  ): Promise<void> {
+    const previous = this.streamingMarkdown.get(el);
+    const settledSource = markdown.slice(0, settledEnd);
+    const reuse = previous?.tail.parentElement === el
+      && settledSource.startsWith(previous.settledSource);
+    if (!reuse) {
+      if (previous) this.releaseContentRenders(el);
+      else this.releaseContentRender(el);
+    }
+    const tail = reuse ? previous.tail : createDiv({ cls: 'claudian-streaming-markdown-part' });
+    const state = { settledSource: reuse ? previous.settledSource : '', tail };
+    this.streamingMarkdown.set(el, state);
+
+    const newlySettled = settledSource.slice(state.settledSource.length);
+    if (newlySettled.trim()) {
+      const settled = el.createDiv({ attr: { hidden: '' } });
+      await this.renderWholeMarkdown(settled, newlySettled, undefined, false);
+      if (this.isDisposed || this.streamingMarkdown.get(el) !== state || settled.parentElement !== el) {
+        this.releaseContentRender(settled);
+        settled.remove();
+        return;
+      }
+      if (!this.contentRenders.has(settled)) {
+        const failed = settled.querySelector('.claudian-render-error');
+        settled.remove();
+        if (failed) {
+          const { deferMath, deferDiagrams } = options;
+          await this.renderContent(el, markdown, { deferMath, deferDiagrams });
+        }
+        return;
+      }
+
+      settled.addClass('claudian-streaming-markdown-part');
+      settled.hidden = false;
+      if (reuse) el.insertBefore(settled, tail);
+      else el.replaceChildren(settled, tail);
+    }
+
+    state.settledSource = settledSource;
+    const remaining = markdown.slice(settledEnd);
+    if (remaining.trim()) {
+      await this.renderWholeMarkdown(tail, remaining, options);
+    } else {
+      this.releaseContentRender(tail);
+      tail.empty();
+      this.restoreMarkdownViewports(el);
+    }
+  }
+
+  private async renderWholeMarkdown(
+    el: HTMLElement,
+    markdown: string,
+    options?: RenderContentOptions,
+    restoreLayout = true,
+  ): Promise<void> {
     this.releaseContentRender(el);
     const scope = new MarkdownRenderScope();
     this.contentRenders.set(el, scope);
@@ -3246,15 +3322,16 @@ export class MessageRenderer {
         text: t('chat.rendering.renderFailed'),
       });
     } finally {
-      if (isCurrent()) {
-        const contentEl = el.closest<HTMLElement>('.claudian-message-content');
-        if (contentEl && this.messagesEl.contains(contentEl)) {
-          this.restoreStreamingPhaseViewports(contentEl);
-          for (const fold of contentEl.querySelectorAll<HTMLElement>('.claudian-streaming-work-fold')) {
-            this.restoreStreamingWorkViewport(fold);
-          }
-        }
-      }
+      if (restoreLayout && isCurrent()) this.restoreMarkdownViewports(el);
+    }
+  }
+
+  private restoreMarkdownViewports(el: HTMLElement): void {
+    const contentEl = el.closest<HTMLElement>('.claudian-message-content');
+    if (!contentEl || !this.messagesEl.contains(contentEl)) return;
+    this.restoreStreamingPhaseViewports(contentEl);
+    for (const fold of contentEl.querySelectorAll<HTMLElement>('.claudian-streaming-work-fold')) {
+      this.restoreStreamingWorkViewport(fold);
     }
   }
 
@@ -3266,6 +3343,7 @@ export class MessageRenderer {
   }
 
   private releaseContentRenders(container?: HTMLElement): void {
+    if (container) this.streamingMarkdown.delete(container);
     for (const el of this.contentRenders.keys()) {
       if (!container || container === el || container.contains(el)) {
         this.releaseContentRender(el);
@@ -3290,6 +3368,7 @@ export class MessageRenderer {
       if (messageId && this.liveMessageEls.get(messageId) === el) {
         this.liveMessageEls.delete(messageId);
       }
+      this.streamingMarkdown.delete(el);
       this.releaseContentRender(el);
     }
   }

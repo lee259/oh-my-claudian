@@ -350,6 +350,59 @@ describe('StreamController - Text Content', () => {
       );
     });
 
+    it('keeps long replies formatted when the settled paragraphs leave a short tail', async () => {
+      const msg = createTestMessage();
+      const textEl = createMockEl();
+      deps.state.currentTextEl = textEl;
+      const prefix = ('A completed paragraph with **formatting**. '.repeat(12) + '\n\n').repeat(5);
+      const content = prefix + 'A short continuation';
+
+      await controller.handleStreamChunk({ type: 'text', content }, msg);
+      await jest.advanceTimersByTimeAsync(16);
+
+      expect(textEl.hasClass('claudian-streaming-plain-text')).toBe(false);
+      expect(deps.renderer.renderContent).toHaveBeenLastCalledWith(
+        textEl, content, { settledParagraphEnd: prefix.length },
+      );
+
+      await controller.finalizeCurrentTextBlock(msg);
+
+      expect(deps.renderer.renderContent).toHaveBeenLastCalledWith(textEl, content);
+    });
+
+    it('keeps reference definitions with the paragraphs that use them', async () => {
+      const textEl = createMockEl();
+      deps.state.currentTextEl = textEl;
+      const intro = 'An independent introduction.\n\n';
+      const notes = 'See the [guide][docs].\n\nA second paragraph.\n\n[docs]: https://example.com';
+
+      await controller.appendText(intro + notes);
+      await jest.advanceTimersByTimeAsync(16);
+
+      expect(deps.renderer.renderContent).toHaveBeenLastCalledWith(
+        textEl, intro + notes, { settledParagraphEnd: intro.length },
+      );
+    });
+
+    it('keeps a long unfinished tail on the plain text path', async () => {
+      const textEl = createMockEl();
+      deps.state.currentTextEl = textEl;
+      await controller.appendText('A settled paragraph.\n\nDraft');
+      await jest.advanceTimersByTimeAsync(16);
+      expect(deps.renderer.renderContent).toHaveBeenCalledTimes(1);
+
+      const delta = 'x'.repeat(STREAMING_RENDER_PLAIN_TEXT_THRESHOLD);
+      await controller.appendText(delta);
+      await jest.advanceTimersByTimeAsync(200);
+
+      expect(textEl.hasClass('claudian-streaming-plain-text')).toBe(true);
+      expect(deps.renderer.renderContent).toHaveBeenCalledTimes(1);
+      await controller.finalizeCurrentTextBlock(createTestMessage());
+      expect(deps.renderer.renderContent).toHaveBeenLastCalledWith(
+        textEl, 'A settled paragraph.\n\nDraft' + delta,
+      );
+    });
+
     it('appends only new text while a large live block remains plain', async () => {
       const msg = createTestMessage();
       const contentEl = createMockEl();

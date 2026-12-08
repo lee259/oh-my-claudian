@@ -776,6 +776,10 @@ button.claudian-message-input-context-file:focus-visible,
   margin: 0;
 }
 
+.claudian-streaming-markdown-part {
+  display: contents;
+}
+
 .claudian-text-block--plain-streaming {
   white-space: pre-wrap;
 }
@@ -866,6 +870,10 @@ button.claudian-message-input-context-file:focus-visible,
 .claudian-message-content p:last-child,
 .claudian-activity-narration p:last-child {
   margin-bottom: 0;
+}
+
+.claudian-message-content .claudian-streaming-markdown-part:has(~ .claudian-streaming-markdown-part:not(:empty)) > p:last-child {
+  margin-bottom: 8px;
 }
 
 .claudian-message-content ul,
