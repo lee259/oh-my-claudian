@@ -723,7 +723,10 @@ export function* transformSDKMessage(
           yield { type: 'text', content: event.delta.text };
         }
       } else if (event?.type === 'content_block_stop' && typeof event.index === 'number') {
-        options?.streamState?.clearContentBlock(parentToolUseId, event.index);
+        const toolUseFields = options?.streamState?.finishContentBlock(parentToolUseId, event.index);
+        if (toolUseFields) {
+          yield emitToolUse(parentToolUseId, toolUseFields);
+        }
       }
       break;
     }

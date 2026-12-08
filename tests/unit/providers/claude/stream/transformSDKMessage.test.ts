@@ -805,6 +805,39 @@ describe('transformSDKMessage', () => {
       ]);
     });
 
+    it('coalesces large tool-input deltas and publishes the complete preview at block stop', () => {
+      const streamState = createTransformStreamState();
+      const transform = (event: unknown) => [...transformSDKMessage(msg({ type: 'stream_event', event }), { streamState })];
+      const delta = (partial_json: string) => transform({
+        type: 'content_block_delta',
+        index: 0,
+        delta: { type: 'input_json_delta', partial_json },
+      });
+      const id = 'large-input';
+      const name = 'mcp__example__batch';
+      transform({
+        type: 'content_block_start',
+        index: 0,
+        content_block: { type: 'tool_use', id, name, input: {} },
+      });
+      const label = 'x'.repeat(4096);
+      const values = Array.from({ length: 81 }, (_, index) => index);
+      expect(delta(`{"label":"${label}","values":[0`)).toHaveLength(1);
+      const intermediateUpdates = values.slice(1).flatMap(value => delta(`,${value}`));
+      expect(intermediateUpdates).toHaveLength(0);
+      const largeValue = { text: 'y'.repeat(640) };
+      expect(delta(`,${JSON.stringify(largeValue)},`)).toEqual([
+        { type: 'tool_use', id, name, input: { label, values: [...values, largeValue] } },
+      ]);
+      expect(delta('81]}')).toHaveLength(0);
+
+      const stop = { type: 'content_block_stop', index: 0 };
+      expect(transform(stop)).toEqual([
+        { type: 'tool_use', id, name, input: { label, values: [...values, largeValue, 81] } },
+      ]);
+      expect(transform(stop)).toEqual([]);
+    });
+
     it('yields thinking for content_block_start with thinking', () => {
       const message = msg({
         type: 'stream_event',
