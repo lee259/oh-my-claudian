@@ -1,3 +1,6 @@
+import type { Dirent } from 'node:fs';
+import { readdir } from 'node:fs/promises';
+
 import { forEachJSONLLine } from '@/utils/jsonlFile';
 
 import type { ChatMessage, SubagentInfo } from '../../../core/types';
@@ -14,6 +17,17 @@ export async function hydrateCodexSubagentHistory(
   roots: string[],
   deadline: number,
 ): Promise<void> {
+  // Keep successful directory listings for this hydration only.
+  const directories = new Map<string, Dirent[]>();
+  const readDirectory = async (directory: string): Promise<Dirent[]> => {
+    const cached = directories.get(directory);
+    if (cached) return cached;
+
+    const entries = await readdir(directory, { withFileTypes: true });
+    directories.set(directory, entries);
+    return entries;
+  };
+
   // Share raw lines so each child projection owns its parsed payloads.
   const contents = new Map<string, string[]>();
   for (const tool of messages.flatMap(message => message.toolCalls ?? [])) {
@@ -22,7 +36,7 @@ export async function hydrateCodexSubagentHistory(
     for (const root of roots) {
       const remaining = deadline - Date.now();
       if (remaining <= 0) return;
-      const file = await findCodexSessionFileAsync(info.agentId, root, remaining);
+      const file = await findCodexSessionFileAsync(info.agentId, root, remaining, { readDirectory });
       if (!file) continue;
       try {
         const lines = contents.get(file) ?? await readLinesBeforeDeadline(file, deadline);
