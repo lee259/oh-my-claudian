@@ -388,6 +388,9 @@ describe('PiConversationHistoryService', () => {
     await fs.mkdir(trustedDir, { recursive: true });
     const previousFile = path.join(trustedDir, 'previous.jsonl');
     const activeFile = path.join(trustedDir, 'active.jsonl');
+    const afterCheckpoint = JSON.stringify({
+      id: 'later-assistant', message: { content: 'Later', role: 'assistant' }, type: 'message',
+    });
     await fs.writeFile(previousFile, [
       JSON.stringify({ type: 'session', id: 'previous-session' }),
       JSON.stringify({
@@ -395,6 +398,7 @@ describe('PiConversationHistoryService', () => {
         message: { content: 'Previous', role: 'assistant', timestamp: 1 },
         type: 'message',
       }),
+      afterCheckpoint,
     ].join('\n'));
     await fs.writeFile(activeFile, [
       JSON.stringify({ type: 'session', id: 'active-session' }),
@@ -424,14 +428,20 @@ describe('PiConversationHistoryService', () => {
       { environment: { HOME: home } },
     );
 
-    await expect(service.buildForkProviderState(
-      'active-session',
-      'previous-assistant',
-      providerState,
-    )).resolves.toEqual({
-      forkSource: { sessionId: 'previous-session', resumeAt: 'previous-assistant' },
-      forkSourceSessionFile: previousFile,
-    });
+    const parse = jest.spyOn(JSON, 'parse');
+    try {
+      await expect(service.buildForkProviderState(
+        'active-session',
+        'previous-assistant',
+        providerState,
+      )).resolves.toEqual({
+        forkSource: { sessionId: 'previous-session', resumeAt: 'previous-assistant' },
+        forkSourceSessionFile: previousFile,
+      });
+      expect(parse).not.toHaveBeenCalledWith(afterCheckpoint);
+    } finally {
+      parse.mockRestore();
+    }
     await expect(service.buildForkProviderState(
       'active-session',
       'active-assistant',
