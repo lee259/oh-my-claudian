@@ -1072,21 +1072,24 @@ export class ClaudeConversationHistoryService implements ProviderConversationHis
 
     const state = getClaudeState(conversation.providerState);
     const sessionIds = getClaudeConversationSessionIds(conversation);
-    if (sessionIds.length === 0) return null;
+    const latestSessionId = sessionIds.at(-1);
+    if (latestSessionId === undefined) return null;
 
-    const locations = await (pathContext
-      ? locateSDKSessions(vaultPath, sessionIds, pathContext)
-      : locateSDKSessions(vaultPath, sessionIds));
     const isPendingFork = this.isPendingForkConversation(conversation);
     const checkpointSessionId = isPendingFork
       ? state.forkSource!.sessionId
-      : (state.providerSessionId ?? conversation.sessionId)
-        ?? sessionIds.at(-1)
-        ?? null;
-    let model: string | null = null;
-    let resolvedAuthoritativeSegment = checkpointSessionId === null;
+      : state.providerSessionId ?? conversation.sessionId ?? latestSessionId;
+    const checkpointIndex = sessionIds.indexOf(checkpointSessionId);
+    if (checkpointIndex < 0) return null;
 
-    for (const sessionId of sessionIds) {
+    // Recovery requires a model from the checkpoint segment. Only newer segments can supersede it.
+    const recoverySessionIds = sessionIds.slice(checkpointIndex);
+    const locations = await (pathContext
+      ? locateSDKSessions(vaultPath, recoverySessionIds, pathContext)
+      : locateSDKSessions(vaultPath, recoverySessionIds));
+    let model: string | null = null;
+
+    for (const sessionId of recoverySessionIds) {
       const location = locations.get(sessionId);
       const resumeAt = sessionId === checkpointSessionId
         ? (isPendingFork ? state.forkSource!.resumeAt : conversation.resumeAtMessageId)
@@ -1099,15 +1102,10 @@ export class ClaudeConversationHistoryService implements ProviderConversationHis
         pathContext,
         ...(isPendingFork && sessionId === checkpointSessionId ? ['exact' as const] : []),
       );
-      if (sessionId === checkpointSessionId) {
-        if (!recovered) return null;
-        resolvedAuthoritativeSegment = true;
-      }
+      if (sessionId === checkpointSessionId && !recovered) return null;
       if (recovered) model = recovered;
     }
 
-    return model && resolvedAuthoritativeSegment
-      ? encodeProviderModelSelectionId('claude', model)
-      : null;
+    return model ? encodeProviderModelSelectionId('claude', model) : null;
   }
 }
