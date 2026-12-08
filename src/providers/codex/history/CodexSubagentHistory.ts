@@ -1,7 +1,12 @@
 import { forEachJSONLLine } from '@/utils/jsonlFile';
 
 import type { ChatMessage, SubagentInfo } from '../../../core/types';
-import { findCodexSessionFileAsync, parseCodexSessionRecordLines, parseCodexSessionTurns } from './CodexHistoryStore';
+import {
+  type CodexSessionRecord,
+  findCodexSessionFileAsync,
+  parseCodexSessionTurns,
+  toCodexSessionRecord,
+} from './CodexHistoryStore';
 
 /** Reads completed child transcripts once during parent-history hydration. */
 export async function hydrateCodexSubagentHistory(
@@ -9,6 +14,7 @@ export async function hydrateCodexSubagentHistory(
   roots: string[],
   deadline: number,
 ): Promise<void> {
+  // Share raw lines so each child projection owns its parsed payloads.
   const contents = new Map<string, string[]>();
   for (const tool of messages.flatMap(message => message.toolCalls ?? [])) {
     const info = tool.subagent;
@@ -48,7 +54,7 @@ async function readLinesBeforeDeadline(file: string, deadline: number): Promise<
 function readCodexChildDetails(lines: string[], info: SubagentInfo): SubagentInfo {
   let ownMetadataRead = false;
   let createdAt = -Infinity;
-  const turnLines: string[] = [];
+  const turnRecords: CodexSessionRecord[] = [];
   let nickname: string | undefined;
   let role: string | undefined;
   let result: string | undefined;
@@ -73,7 +79,7 @@ function readCodexChildDetails(lines: string[], info: SubagentInfo): SubagentInf
     const timestamp = Date.parse(typeof record.timestamp === 'string' ? record.timestamp : '');
     if (!Number.isFinite(timestamp) || timestamp > info.completedAt! || timestamp < createdAt) continue;
     if (record.type === 'event_msg' && payload.type === 'task_started') result = undefined;
-    turnLines.push(line);
+    turnRecords.push(toCodexSessionRecord(record));
     if (record.type === 'response_item' && payload.type === 'message'
       && payload.role === 'assistant' && payload.phase === 'final_answer' && Array.isArray(payload.content)) {
       result = payload.content
@@ -86,7 +92,7 @@ function readCodexChildDetails(lines: string[], info: SubagentInfo): SubagentInf
   }
   const label = nickname ?? info.description;
   const details = [role].filter(Boolean);
-  const toolCalls = parseCodexSessionTurns(parseCodexSessionRecordLines(turnLines))
+  const toolCalls = parseCodexSessionTurns(turnRecords)
     .flatMap(turn => turn.messages).flatMap(message => message.toolCalls ?? []);
   return { ...info, toolCalls, description: details.length ? `${label} (${details.join(', ')})` : label, ...(result ? { result } : {}) };
 }
