@@ -73,19 +73,38 @@ describe('Welcome', () => {
     expect(onOpenConversation).not.toHaveBeenCalled();
   });
 
+  it('offers project links on an empty welcome surface', () => {
+    const welcomeEl = createWelcomeElement(document.createElement('div'), 'Hello');
+    const links = [...welcomeEl.querySelectorAll<HTMLAnchorElement>('.claudian-project-links a')];
+
+    expect(links.map(link => link.textContent)).toEqual(['Docs', 'GitHub', 'Star on GitHub']);
+    expect(links[0]?.getAttribute('href')).toBe('https://github.com/lee259/oh-my-claudian#readme');
+    expect(links[1]?.getAttribute('href')).toBe('https://github.com/lee259/oh-my-claudian');
+    expect(links[2]?.getAttribute('href')).toBe('https://github.com/lee259/oh-my-claudian');
+  });
+
+  it('offers project links on the home surface', () => {
+    const welcomeEl = createWelcomeElement(document.createElement('div'), undefined, undefined, {
+      getConversations: () => [],
+    });
+
+    expect(welcomeEl.querySelectorAll('.claudian-project-links a')).toHaveLength(3);
+  });
+
   it('renders Oh My Claudian branding before the dynamic greeting', () => {
     const parentEl = document.createElement('div');
 
     const welcomeEl = createWelcomeElement(parentEl, 'Good morning');
 
     expect(welcomeEl.classList.contains('claudian-welcome')).toBe(true);
-    expect(welcomeEl.children).toHaveLength(2);
+    expect(welcomeEl.children).toHaveLength(3);
     expect(welcomeEl.children[0].classList.contains('claudian-welcome-brand')).toBe(true);
     expect(welcomeEl.children[0].classList.contains('claudian-welcome-text')).toBe(true);
     expect(welcomeEl.children[0].textContent).toBe('Oh My Claudian');
     expect(welcomeEl.children[1].classList.contains('claudian-welcome-greeting')).toBe(true);
     expect(welcomeEl.children[1].classList.contains('claudian-welcome-text')).toBe(true);
     expect(welcomeEl.children[1].textContent).toBe('Good morning');
+    expect(welcomeEl.children[2].classList.contains('claudian-project-links')).toBe(true);
   });
 
   it('replaces existing welcome content instead of duplicating branding', () => {
@@ -94,7 +113,7 @@ describe('Welcome', () => {
     renderWelcomeContent(welcomeEl, 'Hello');
     renderWelcomeContent(welcomeEl, 'Welcome back');
 
-    expect(welcomeEl.children).toHaveLength(2);
+    expect(welcomeEl.children).toHaveLength(3);
     expect(welcomeEl.querySelectorAll('.claudian-welcome-brand')).toHaveLength(1);
     expect(welcomeEl.querySelector('.claudian-welcome-greeting')?.textContent)
       .toBe('Welcome back');
@@ -122,8 +141,9 @@ describe('Welcome', () => {
 
     const welcomeEl = createWelcomeElement(parentEl);
 
-    expect(welcomeEl.children).toHaveLength(1);
+    expect(welcomeEl.children).toHaveLength(2);
     expect(welcomeEl.children[0].textContent).toBe('Oh My Claudian');
+    expect(welcomeEl.children[1].classList.contains('claudian-project-links')).toBe(true);
   });
 
   it('explains the current provider capabilities on an empty conversation', () => {

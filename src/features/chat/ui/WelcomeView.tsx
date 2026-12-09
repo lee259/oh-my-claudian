@@ -6,6 +6,7 @@ import type { ConversationMeta, ProviderId } from '../../../core/types';
 import { t } from '../../../i18n/i18n';
 import { createProviderIconSvg } from '../../../shared/icons';
 import { IconButton } from '../../../shared/ui/IconButton';
+import { ProjectLinks } from '../../../shared/ui/ProjectLinks';
 import { formatActivity } from '../utils/formatActivity';
 
 const WELCOME_BRAND_NAME = 'Oh My Claudian';
@@ -210,6 +211,7 @@ function HomeSurface({ greeting, options }: { greeting?: string; options: Welcom
       </div>
       <div className="claudian-home-center">
         {greeting && <div className="claudian-home-greeting">{greeting}</div>}
+        <ProjectLinks variant="welcome" />
       </div>
     </>
   );
@@ -233,6 +235,7 @@ export function WelcomeView({ greeting, providerSummary, homeOptions }: WelcomeV
         <div className="claudian-welcome-greeting claudian-welcome-text">{greeting}</div>
       )}
       {providerSummary && <CapabilitySummary providerSummary={providerSummary} />}
+      <ProjectLinks variant="welcome" />
     </>
   );
 }

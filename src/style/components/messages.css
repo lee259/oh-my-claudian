@@ -383,9 +383,11 @@ button.claudian-message-selection-action svg {
 
 .claudian-home-center {
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   flex: 1 1 auto;
+  gap: 10px;
   min-height: 180px;
   padding: 20px;
 }

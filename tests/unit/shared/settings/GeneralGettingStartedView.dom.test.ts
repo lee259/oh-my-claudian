@@ -32,4 +32,43 @@ describe('GeneralGettingStartedView', () => {
     button?.click();
     expect(onOpenChat).toHaveBeenCalledTimes(1);
   });
+
+  it('renders documentation, GitHub, and star links', () => {
+    const container = document.createElement('div');
+
+    render(h(GeneralGettingStartedView, {
+      steps: ['Choose a provider.'],
+      actionLabel: 'Open chat',
+      actionDescription: 'Start a conversation.',
+      onOpenChat: jest.fn(),
+    }), container);
+
+    const links = [...container.querySelectorAll<HTMLAnchorElement>('.claudian-project-links a')];
+
+    expect(links.map(link => ({
+      label: link.textContent,
+      href: link.getAttribute('href'),
+      target: link.getAttribute('target'),
+      rel: link.getAttribute('rel'),
+    }))).toEqual([
+      {
+        label: 'Docs',
+        href: 'https://github.com/lee259/oh-my-claudian#readme',
+        target: '_blank',
+        rel: 'noopener noreferrer',
+      },
+      {
+        label: 'GitHub',
+        href: 'https://github.com/lee259/oh-my-claudian',
+        target: '_blank',
+        rel: 'noopener noreferrer',
+      },
+      {
+        label: 'Star on GitHub',
+        href: 'https://github.com/lee259/oh-my-claudian',
+        target: '_blank',
+        rel: 'noopener noreferrer',
+      },
+    ]);
+  });
 });

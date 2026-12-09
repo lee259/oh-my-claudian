@@ -1,0 +1,36 @@
+.claudian-project-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--size-4-1);
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.claudian-project-links a {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.claudian-project-links a:hover {
+  color: var(--text-normal);
+  text-decoration: underline;
+}
+
+.claudian-project-links a:focus-visible {
+  border-radius: var(--radius-s);
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.claudian-project-links--settings {
+  justify-content: flex-start;
+  margin-top: var(--size-4-4);
+  padding-top: var(--size-4-3);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.claudian-project-links--welcome {
+  flex: 0 0 auto;
+}

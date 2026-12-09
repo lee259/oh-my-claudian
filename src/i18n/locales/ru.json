@@ -33,7 +33,12 @@
     "import": "Импортировать",
     "enable": "Включить",
     "disable": "Отключить",
-    "errorDetails": "{message}: {error}"
+    "errorDetails": "{message}: {error}",
+    "projectLinks": {
+      "docs": "Документация",
+      "github": "GitHub",
+      "star": "Поставить звезду на GitHub"
+    }
   },
   "chat": {
     "backgroundTasks": {
