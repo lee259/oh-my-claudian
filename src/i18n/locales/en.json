@@ -33,7 +33,12 @@
     "import": "Import",
     "enable": "Enable",
     "disable": "Disable",
-    "errorDetails": "{message}: {error}"
+    "errorDetails": "{message}: {error}",
+    "projectLinks": {
+      "docs": "Docs",
+      "github": "GitHub",
+      "star": "Star on GitHub"
+    }
   },
   "chat": {
     "backgroundTasks": {

@@ -25,6 +25,7 @@
 @import "./components/follow-up-queue.css";
 @import "./components/context-tray.css";
 @import "./components/context-footer.css";
+@import "./components/project-links.css";
 
 /* Toolbar */
 @import "./toolbar/model-selector.css";

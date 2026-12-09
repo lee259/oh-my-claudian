@@ -1,3 +1,5 @@
+import { ProjectLinks } from '../ui/ProjectLinks';
+
 export interface GeneralGettingStartedViewProps {
   steps: readonly string[];
   actionLabel: string;
@@ -28,6 +30,7 @@ export function GeneralGettingStartedView({
           {actionDescription}
         </p>
       </div>
+      <ProjectLinks variant="settings" />
     </>
   );
 }

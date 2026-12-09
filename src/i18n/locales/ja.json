@@ -33,7 +33,12 @@
     "import": "インポート",
     "enable": "有効にする",
     "disable": "無効にする",
-    "errorDetails": "{message}: {error}"
+    "errorDetails": "{message}: {error}",
+    "projectLinks": {
+      "docs": "ドキュメント",
+      "github": "GitHub",
+      "star": "GitHub でスターを付ける"
+    }
   },
   "chat": {
     "backgroundTasks": {

@@ -33,7 +33,12 @@
     "import": "导入",
     "enable": "启用",
     "disable": "禁用",
-    "errorDetails": "{message}：{error}"
+    "errorDetails": "{message}：{error}",
+    "projectLinks": {
+      "docs": "文档",
+      "github": "GitHub",
+      "star": "在 GitHub 点 Star"
+    }
   },
   "chat": {
     "backgroundTasks": {
