@@ -213,9 +213,13 @@
   min-width: 0;
 }
 
-.claudian-settings .claudian-settings-tabs {
+.claudian-settings > .claudian-settings-tabs {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
   flex-wrap: wrap;
   margin-inline-end: 0;
+  background: var(--modal-background, var(--background-primary));
 }
 
 .claudian-settings button.claudian-settings-tab,

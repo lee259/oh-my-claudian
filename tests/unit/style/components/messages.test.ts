@@ -50,25 +50,34 @@ describe('Message styles', () => {
     }
   });
 
-  it('animates only the active phase label and stops when the phase settles', () => {
+  it('keeps the active phase heading above its tool rows without pulsing', () => {
     const style = document.createElement('style');
-    style.textContent = readFileSync(path.resolve('src/style/components/messages.css'), 'utf8');
+    style.textContent = ['messages.css', 'activity-rows.css']
+      .map(file => readFileSync(path.resolve('src/style/components', file), 'utf8'))
+      .join('\n');
     document.head.appendChild(style);
+    const styleText = style.textContent;
+    const messages = document.createElement('div');
+    messages.className = 'claudian-messages';
     const phase = document.createElement('div');
     phase.className = 'claudian-activity-phase';
-    phase.innerHTML = '<button class="claudian-activity-phase-header"><span class="claudian-activity-phase-label">Explored the project</span></button><div class="claudian-activity-phase-details">Tool output</div>';
-    document.body.appendChild(phase);
+    phase.innerHTML = '<button class="claudian-activity-phase-header"><span class="claudian-activity-phase-label">In progress</span></button><div class="claudian-activity-phase-details"><div class="claudian-tool-call"><div class="claudian-tool-header">Read index.md</div></div></div>';
+    messages.appendChild(phase);
+    document.body.appendChild(messages);
     const label = phase.querySelector('.claudian-activity-phase-label')!;
 
     try {
+      expect(styleText).toContain('font-size: calc(15 * var(--claudian-font-px));');
+      expect(styleText).toContain('font-weight: var(--font-semibold);');
+      expect(styleText).toContain('font-size: calc(14 * var(--claudian-font-px));');
       expect(window.getComputedStyle(label).animation).toBe('');
       phase.dataset.active = 'true';
-      expect(window.getComputedStyle(label).animation).toContain('claudian-activity-live-pulse');
-      expect(window.getComputedStyle(phase.lastElementChild!).animation).toBe('');
+      expect(window.getComputedStyle(label).color).toBe('var(--text-normal)');
+      expect(window.getComputedStyle(label).animation).toBe('');
       phase.removeAttribute('data-active');
       expect(window.getComputedStyle(label).animation).toBe('');
     } finally {
-      phase.remove();
+      messages.remove();
       style.remove();
     }
   });

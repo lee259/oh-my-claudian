@@ -1157,7 +1157,8 @@ button.claudian-activity-phase-header {
   box-shadow: none;
   color: var(--text-muted);
   font: inherit;
-  font-size: calc(13 * var(--claudian-font-px));
+  font-size: calc(15 * var(--claudian-font-px));
+  font-weight: var(--font-semibold);
   cursor: pointer;
   text-align: start;
 }
@@ -1175,27 +1176,16 @@ button.claudian-activity-phase-header:focus-visible {
   outline-offset: 2px;
 }
 
-@keyframes claudian-activity-live-pulse {
-  0%,
-  100% {
-    opacity: 0.62;
-  }
-
-  50% {
-    opacity: 1;
-  }
-}
-
 .claudian-activity-phase-label {
   min-width: 0;
-  font-weight: 400;
+  font-weight: var(--font-semibold);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .claudian-activity-phase[data-active='true'] > .claudian-activity-phase-header > .claudian-activity-phase-label {
-  animation: claudian-activity-live-pulse 1.6s ease-in-out infinite;
+  color: var(--text-normal);
 }
 
 .claudian-activity-phase[data-active='true'] > .claudian-activity-phase-header > .claudian-activity-phase-indicator {

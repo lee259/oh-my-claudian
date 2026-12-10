@@ -25,7 +25,7 @@
   box-shadow: none;
   color: var(--text-muted);
   font: inherit;
-  font-size: 14px;
+  font-size: calc(14 * var(--claudian-font-px));
   line-height: 1.5;
   opacity: 1;
 }
