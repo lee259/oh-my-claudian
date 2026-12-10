@@ -36,8 +36,8 @@
     "errorDetails": "{message}：{error}",
     "projectLinks": {
       "docs": "文档",
-      "github": "GitHub",
-      "star": "在 GitHub 点 Star"
+      "feedback": "反馈",
+      "star": "Star"
     }
   },
   "chat": {

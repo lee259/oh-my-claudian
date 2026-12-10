@@ -33,7 +33,7 @@ describe('GeneralGettingStartedView', () => {
     expect(onOpenChat).toHaveBeenCalledTimes(1);
   });
 
-  it('renders documentation, GitHub, and star links', () => {
+  it('renders documentation, feedback, and star links', () => {
     const container = document.createElement('div');
 
     render(h(GeneralGettingStartedView, {
@@ -58,17 +58,18 @@ describe('GeneralGettingStartedView', () => {
         rel: 'noopener noreferrer',
       },
       {
-        label: 'GitHub',
-        href: 'https://github.com/lee259/oh-my-claudian',
+        label: 'Feedback',
+        href: 'https://github.com/lee259/oh-my-claudian/issues',
         target: '_blank',
         rel: 'noopener noreferrer',
       },
       {
-        label: 'Star on GitHub',
+        label: 'Star',
         href: 'https://github.com/lee259/oh-my-claudian',
         target: '_blank',
         rel: 'noopener noreferrer',
       },
     ]);
+    expect(links[2]?.querySelector('.claudian-project-link-icon')).not.toBeNull();
   });
 });

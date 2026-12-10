@@ -36,8 +36,8 @@
     "errorDetails": "{message} : {error}",
     "projectLinks": {
       "docs": "Documentation",
-      "github": "GitHub",
-      "star": "Ajouter une étoile sur GitHub"
+      "feedback": "Retours",
+      "star": "Star"
     }
   },
   "chat": {

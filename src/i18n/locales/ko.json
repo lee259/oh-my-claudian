@@ -36,8 +36,8 @@
     "errorDetails": "{message}: {error}",
     "projectLinks": {
       "docs": "문서",
-      "github": "GitHub",
-      "star": "GitHub에서 별표 누르기"
+      "feedback": "피드백",
+      "star": "Star"
     }
   },
   "chat": {
