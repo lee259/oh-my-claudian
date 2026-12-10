@@ -2032,7 +2032,7 @@ describe('Tab provider execution ownership', () => {
     expect(tab.dom.stopButtonEl.getAttribute('aria-label')).toBe('Stop');
   });
 
-  it('keeps Stop available alongside the follow-up action while composing', () => {
+  it('shows one primary composer action while streaming with a follow-up draft', () => {
     const tab = createTab({ plugin: createPlugin(), containerEl: createMockEl() as any });
     tab.state.isStreaming = true;
     tab.dom.inputEl.value = '21';
@@ -2040,11 +2040,13 @@ describe('Tab provider execution ownership', () => {
     expect(setIcon).toHaveBeenLastCalledWith(tab.dom.sendButtonEl, 'send');
     expect(tab.dom.sendButtonEl.classList.contains('is-streaming')).toBe(false);
     expect(tab.dom.sendButtonEl.classList.contains('claudian-hidden')).toBe(false);
-    expect(tab.dom.stopButtonEl.classList.contains('claudian-hidden')).toBe(false);
+    expect(tab.dom.sendButtonEl.getAttribute('title')).toContain('(Esc)');
+    expect(tab.dom.stopButtonEl.classList.contains('claudian-hidden')).toBe(true);
     expect(tab.dom.inputContainerEl.querySelector('.claudian-follow-up-mode')).toBeNull();
     tab.dom.inputEl.value = '';
     updateSendButton(tab);
     expect(tab.dom.sendButtonEl.classList.contains('claudian-hidden')).toBe(true);
+    expect(tab.dom.stopButtonEl.classList.contains('claudian-hidden')).toBe(false);
     expect(tab.dom.stopButtonEl.classList.contains('claudian-input-stop-button--primary')).toBe(true);
   });
 
@@ -2071,7 +2073,7 @@ describe('Tab provider execution ownership', () => {
     expect(cancelStreaming).toHaveBeenCalledTimes(1);
   });
 
-  it('stops with a draft intact and shows cancellation feedback', () => {
+  it('stops from the composer keyboard shortcut with a draft intact', () => {
     const tab = createTab({ plugin: createPlugin(), containerEl: createMockEl() as any });
     const cancelStreaming = jest.fn(() => { tab.state.cancelRequested = true; });
     tab.controllers.inputController = { cancelStreaming, handleResumeKeydown: () => false } as any;
@@ -2080,12 +2082,16 @@ describe('Tab provider execution ownership', () => {
     wireTabInputEvents(tab, createPlugin());
     updateSendButton(tab);
 
+    expect(tab.dom.sendButtonEl.classList.contains('claudian-hidden')).toBe(false);
+    expect(tab.dom.stopButtonEl.classList.contains('claudian-hidden')).toBe(true);
+    tab.dom.inputEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    expect(cancelStreaming).toHaveBeenCalledWith({ withdrawUnansweredPrompt: true });
+    expect(tab.dom.inputEl.value).toBe('Keep this draft');
+    updateSendButton(tab);
+    expect(tab.dom.sendButtonEl.classList.contains('claudian-hidden')).toBe(true);
     expect(tab.dom.stopButtonEl.classList.contains('claudian-hidden')).toBe(false);
-    tab.dom.stopButtonEl.click();
-    expect(cancelStreaming).toHaveBeenCalledTimes(1);
     expect(tab.dom.stopButtonEl.disabled).toBe(true);
     expect(tab.dom.stopButtonEl.getAttribute('aria-label')).toBe('Stopping…');
-    expect(tab.dom.inputEl.value).toBe('Keep this draft');
   });
 
   it('uses the selected follow-up mode for both keyboard and mouse and steers with the chord', () => {

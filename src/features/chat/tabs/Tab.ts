@@ -1124,16 +1124,24 @@ export function updateSendButton(tab: TabData): void {
   const canSend = inputEl.value.trim().length > 0 || tab.ui.quotedMessages.length > 0
     || tab.ui.imageContextManager?.hasImages() === true;
   const isSteer = isStreaming && tab.state.followUpMode === 'steer';
-  sendButtonEl.disabled = !canSend || (isSteer && !canSteer);
+  const showSend = !isStreaming || (canSend && !isStopping);
+  const showStop = isStreaming && (!canSend || isStopping);
+  sendButtonEl.disabled = !canSend || (isSteer && !canSteer) || isStopping;
   sendButtonEl.toggleClass('is-streaming', false);
   setIcon(sendButtonEl, 'send');
-  sendButtonEl.toggleClass('claudian-hidden', isStreaming && !canSend);
+  sendButtonEl.toggleClass('claudian-hidden', !showSend);
   const label = isStreaming ? t(isSteer ? 'chat.followUp.submitSteer' : 'chat.followUp.submitQueue') : t('chat.followUp.send');
   sendButtonEl.setAttribute('aria-label', label);
-  sendButtonEl.setAttribute('title', isStreaming && supportsSteer
-    ? `${label} · ${t('chat.followUp.mode')} (${Platform.isMacOS ? 'Cmd' : 'Ctrl'}+Shift+Enter)` : label);
+  const titleParts = [label];
+  if (isStreaming && supportsSteer) {
+    titleParts.push(`${t('chat.followUp.mode')} (${Platform.isMacOS ? 'Cmd' : 'Ctrl'}+Shift+Enter)`);
+  }
+  if (isStreaming && canSend && !isStopping) {
+    titleParts.push(`${t('chat.followUp.stop')} (Esc)`);
+  }
+  sendButtonEl.setAttribute('title', titleParts.join(' · '));
   sendButtonEl.setAttribute('aria-haspopup', isStreaming && supportsSteer ? 'menu' : 'false');
-  stopButtonEl.toggleClass('claudian-hidden', !isStreaming);
+  stopButtonEl.toggleClass('claudian-hidden', !showStop);
   stopButtonEl.toggleClass('claudian-input-stop-button--primary', isStreaming);
   stopButtonEl.disabled = isStopping;
   const stopLabel = t(isStopping ? 'chat.backgroundTasks.stopping' : 'chat.followUp.stop');
