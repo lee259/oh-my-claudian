@@ -2115,6 +2115,25 @@ export class ConversationController {
     this.updateWelcomeVisibility();
   }
 
+  /** Re-renders the welcome/home surface after the interface locale changes. */
+  refreshWelcomeLocale(): void {
+    const welcomeEl = this.deps.getWelcomeEl();
+    if (!welcomeEl) return;
+
+    const existingGreeting =
+      welcomeEl.querySelector('.claudian-home-greeting')?.textContent
+      ?? welcomeEl.querySelector('.claudian-welcome-greeting')?.textContent
+      ?? undefined;
+    const providerSummary = this.deps.getWelcomeProviderSummary?.();
+    renderWelcomeContent(
+      welcomeEl,
+      existingGreeting || this.getGreeting(),
+      providerSummary,
+      this.deps.getWelcomeHomeOptions?.(),
+    );
+    this.updateWelcomeVisibility();
+  }
+
   // ============================================
   // Utilities
   // ============================================

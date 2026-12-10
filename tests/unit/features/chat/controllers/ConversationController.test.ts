@@ -8,6 +8,7 @@ import type { ChatMessage } from '@/core/types';
 import { ConversationController, type ConversationControllerDeps } from '@/features/chat/controllers/ConversationController';
 import { OPEN_SUBAGENT_TRANSCRIPT_EVENT, type OpenSubagentTranscriptDetail } from '@/features/chat/OpenSubagentTranscriptEvent';
 import { ChatState } from '@/features/chat/state/ChatState';
+import { getLocale, setLocale } from '@/i18n/i18n';
 import { confirm } from '@/shared/modals/ConfirmModal';
 
 jest.mock('@/shared/modals/ConfirmModal', () => ({
@@ -452,6 +453,25 @@ describe('ConversationController', () => {
 
       expect(deps.getWelcomeEl()?.querySelector('.claudian-welcome-provider-name')?.textContent)
         .toBe('OMP');
+    });
+
+    it('re-renders localized welcome links when the interface locale changes', () => {
+      const previousLocale = getLocale();
+      try {
+        setLocale('zh-CN');
+        controller.initializeWelcome();
+        const initialLinks = [...(deps.getWelcomeEl()?.querySelectorAll('.claudian-project-links a') ?? [])]
+          .map(link => link.textContent);
+        expect(initialLinks).toEqual(['文档', '反馈', 'Star']);
+
+        setLocale('en');
+        controller.refreshWelcomeLocale();
+        const updatedLinks = [...(deps.getWelcomeEl()?.querySelectorAll('.claudian-project-links a') ?? [])]
+          .map(link => link.textContent);
+        expect(updatedLinks).toEqual(['Docs', 'Feedback', 'Star']);
+      } finally {
+        setLocale(previousLocale);
+      }
     });
   });
 
