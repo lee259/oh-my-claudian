@@ -77,10 +77,11 @@ describe('Welcome', () => {
     const welcomeEl = createWelcomeElement(document.createElement('div'), 'Hello');
     const links = [...welcomeEl.querySelectorAll<HTMLAnchorElement>('.claudian-project-links a')];
 
-    expect(links.map(link => link.textContent)).toEqual(['Docs', 'GitHub', 'Star on GitHub']);
+    expect(links.map(link => link.textContent)).toEqual(['Docs', 'Feedback', 'Star']);
     expect(links[0]?.getAttribute('href')).toBe('https://github.com/lee259/oh-my-claudian#readme');
-    expect(links[1]?.getAttribute('href')).toBe('https://github.com/lee259/oh-my-claudian');
+    expect(links[1]?.getAttribute('href')).toBe('https://github.com/lee259/oh-my-claudian/issues');
     expect(links[2]?.getAttribute('href')).toBe('https://github.com/lee259/oh-my-claudian');
+    expect(links[2]?.querySelector('.claudian-project-link-icon')).not.toBeNull();
   });
 
   it('offers project links on the home surface', () => {

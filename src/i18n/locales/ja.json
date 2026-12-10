@@ -36,8 +36,8 @@
     "errorDetails": "{message}: {error}",
     "projectLinks": {
       "docs": "ドキュメント",
-      "github": "GitHub",
-      "star": "GitHub でスターを付ける"
+      "feedback": "フィードバック",
+      "star": "Star"
     }
   },
   "chat": {

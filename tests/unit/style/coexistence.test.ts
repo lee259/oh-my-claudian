@@ -20,6 +20,8 @@ describe('Generated coexistence styles', () => {
     expect(css).not.toContain('claudian-session-sidebar');
     expect(css).not.toMatch(/(?:^|})\.claudian-input-container\s*\{/);
     expect(css).not.toMatch(/(?:^|})\.claudian-message-user\s*\{/);
+    expect(css).not.toContain('.oh-my-claudian-root .claudian-project-links');
+    expect(css).toMatch(/\.claudian-project-links\s*\{/);
   });
 
   it('compacts production styles and keeps the development output readable', () => {

@@ -24,6 +24,9 @@ const ROOT_STATE_CLASSES = new Set([
   'claudian-resizing-session-sidebar',
 ]);
 const SCOPED_MODULE_PREFIXES = ['components/', 'toolbar/'];
+const UNSCOPED_COMPONENT_MODULES = new Set([
+  'components/project-links.css',
+]);
 const SCOPED_FEATURE_MODULES = new Set([
   'features/ask-user-question.css',
   'features/diff.css',
@@ -208,6 +211,7 @@ function scopeCss(content) {
 }
 
 function shouldScopeModule(modulePath) {
+  if (UNSCOPED_COMPONENT_MODULES.has(modulePath)) return false;
   return SCOPED_MODULE_PREFIXES.some(prefix => modulePath.startsWith(prefix)) ||
     SCOPED_FEATURE_MODULES.has(modulePath);
 }
