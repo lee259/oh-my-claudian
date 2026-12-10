@@ -1648,6 +1648,7 @@ function initializeInputToolbar(
     toolbarComponents.refreshLocale();
     updateSendButton(tab);
     tab.controllers.inputController?.updateQueueIndicator();
+    tab.controllers.conversationController?.refreshWelcomeLocale();
   };
 
   tab.ui.mcpServerSelector.setMcpManager(getProviderMcpManager(getTabProviderId(tab, plugin)));
