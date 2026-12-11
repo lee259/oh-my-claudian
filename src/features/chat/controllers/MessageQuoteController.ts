@@ -147,10 +147,9 @@ export class MessageQuoteController {
   #addAction(menu: HTMLElement, label: string, icon: string, cls: string, action: (text: string, range: Range) => void, format: 'text' | 'markdown'): void {
     const button = menu.createEl('button', {
       cls: `claudian-message-selection-action ${cls}`,
-      attr: { type: 'button', 'aria-label': label },
+      attr: { type: 'button', 'aria-label': label, 'data-tooltip-position': 'bottom' },
     });
     setIcon(button.createSpan({ attr: { 'aria-hidden': 'true' } }), icon);
-    button.createSpan({ text: label });
     // Preserve the browser selection until the click handler reads it.
     button.addEventListener('mousedown', event => event.preventDefault());
     button.addEventListener('click', (event) => {

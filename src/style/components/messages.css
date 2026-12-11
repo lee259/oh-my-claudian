@@ -62,13 +62,13 @@
   left: var(--claudian-quote-btn-left, 8px);
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   max-width: calc(100% - 16px);
-  padding: 4px;
+  padding: 2px;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 8px;
+  border-radius: 7px;
   background: var(--background-primary);
-  box-shadow: 0 2px 8px var(--background-modifier-box-shadow);
+  box-shadow: 0 1px 4px var(--background-modifier-box-shadow);
 }
 
 .claudian-message-selection-actions[hidden] {
@@ -83,16 +83,14 @@ button.claudian-message-selection-action:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 30px;
-  padding: 4px 8px;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: 0;
   border-radius: 4px;
   background: transparent;
   box-shadow: none;
   color: var(--text-muted);
-  font: inherit;
-  font-size: var(--font-ui-smaller);
   cursor: pointer;
 }
 
@@ -114,8 +112,8 @@ button.claudian-message-selection-action:disabled {
 
 button.claudian-message-selection-action svg {
   display: block;
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   color: currentColor;
 }
 
