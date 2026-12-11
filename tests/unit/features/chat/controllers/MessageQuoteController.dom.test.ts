@@ -92,9 +92,10 @@ describe('MessageQuoteController', () => {
 
     const button = hostEl.querySelector<HTMLButtonElement>('.claudian-message-quote-btn');
     expect(button).not.toBeNull();
-    expect(button?.textContent).toContain('Quote');
+    expect(button?.textContent).toBe('');
     expect(button?.hidden).toBe(false);
     expect(button?.getAttribute('aria-label')).toBe('Quote');
+    expect(button?.getAttribute('data-tooltip-position')).toBe('bottom');
 
     button?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
     button?.click();
@@ -126,6 +127,9 @@ describe('MessageQuoteController', () => {
     const save = hostEl.querySelector<HTMLButtonElement>('.claudian-message-save-selection-btn')!;
     expect(save).not.toBeNull();
     expect(save.parentElement).toBe(quote.parentElement);
+    expect(save.textContent).toBe('');
+    expect(save.getAttribute('aria-label')).toBe('Save to note');
+    expect(save.getAttribute('data-tooltip-position')).toBe('bottom');
     save.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
     save.click();
     expect(onSave).toHaveBeenCalledWith('Keep this part.');
