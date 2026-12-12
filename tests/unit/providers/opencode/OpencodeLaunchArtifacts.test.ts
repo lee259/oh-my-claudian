@@ -2,6 +2,8 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
+import * as fileReplace from '@/utils/fileReplace';
+
 import {
   buildOpencodeManagedConfig,
   prepareOpencodeLaunchArtifacts,
@@ -127,6 +129,60 @@ describe('buildOpencodeManagedConfig', () => {
 });
 
 describe('prepareOpencodeLaunchArtifacts', () => {
+  it('leaves an open config reader on its complete snapshot during a second launch', async () => {
+    const workspaceRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'opencode-shared-'));
+    const prepare = (userName: string) => prepareOpencodeLaunchArtifacts({
+      workspaceRoot, runtimeEnv: { HOME: workspaceRoot }, systemPrompt: { kind: 'none' }, userName,
+    });
+    try {
+      const first = await prepare('First');
+      const reader = await fs.open(first.configPath, 'r');
+      try {
+        const next = await prepare('Second');
+        expect(await reader.readFile('utf8')).toBe(first.configContent);
+        expect(await fs.readFile(next.configPath, 'utf8')).toBe(next.configContent);
+      } finally {
+        await reader.close();
+      }
+    } finally {
+      await fs.rm(workspaceRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('preserves linked launch files when updating their contents', async () => {
+    const workspaceRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'opencode-linked-'));
+    const params = { workspaceRoot, runtimeEnv: { HOME: workspaceRoot }, systemPrompt: { kind: 'none' as const } };
+    try {
+      const first = await prepareOpencodeLaunchArtifacts(params);
+      const link = path.join(workspaceRoot, 'linked.json');
+      await fs.link(first.configPath, link);
+      const next = await prepareOpencodeLaunchArtifacts({ ...params, userName: 'Changed' });
+      expect(await fs.readFile(link, 'utf8')).toBe(next.configContent);
+    } finally {
+      await fs.rm(workspaceRoot, { recursive: true, force: true });
+    }
+  });
+
+  it.each([true, false])('accepts a concurrent replacement only for identical content (same: %s)', async same => {
+    const workspaceRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'opencode-race-'));
+    const replace = jest.spyOn(fileReplace, 'replaceFile').mockImplementationOnce(async (source, target) => {
+      await fs.writeFile(target, same ? await fs.readFile(source) : 'different');
+      throw new Error('replacement failed');
+    });
+    try {
+      const launch = prepareOpencodeLaunchArtifacts({
+        workspaceRoot, runtimeEnv: { HOME: workspaceRoot }, systemPrompt: { kind: 'none' },
+      });
+      const outcome = await launch.then(() => 'published', (error: Error) => error.message);
+      expect(outcome).toBe(same ? 'published' : 'replacement failed');
+      expect(replace).toHaveBeenCalledTimes(1);
+      expect(await fs.readdir(path.join(workspaceRoot, '.claudian', 'opencode'))).toEqual(['config.json']);
+    } finally {
+      replace.mockRestore();
+      await fs.rm(workspaceRoot, { recursive: true, force: true });
+    }
+  });
+
   it('layers the managed prompt config on top of OPENCODE_CONFIG', async () => {
     const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'claudian-opencode-artifacts-'));
     const baseConfigPath = path.join(tmpRoot, 'opencode.base.json');
