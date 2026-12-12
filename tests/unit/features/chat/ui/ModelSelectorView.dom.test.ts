@@ -53,12 +53,31 @@ describe('ModelSelectorView browsing', () => {
     };
     await act(() => render(h(ModelSelectorView, props), container));
     await click('.claudian-model-btn');
+    await click('button.claudian-model-settings-name');
   });
 
   afterEach(() => {
     setLocale('en');
     render(null, container);
     container.remove();
+  });
+
+  it('opens current controls first and browses from the model name', async () => {
+    await click('.claudian-model-btn');
+    await click('.claudian-model-btn');
+    const browsing = () => !container.querySelector<HTMLElement>('.claudian-model-options')!.hidden;
+    expect(browsing()).toBe(false);
+    expect(container.querySelector('input[type="range"]')).not.toBeNull();
+    await click('button.claudian-model-settings-name');
+    expect(document.activeElement).toBe(container.querySelector('input[type="search"]'));
+    expect(options()).toHaveLength(3);
+    await click('.claudian-model-option');
+    expect(browsing()).toBe(true);
+    await act(() => render(h(ModelSelectorView, {
+      ...props, currentProviderId: 'codex', displayModelLabel: 'GPT Sol',
+    }), container));
+    expect(browsing()).toBe(false);
+    expect(document.activeElement).toBe(container.querySelector('button.claudian-model-settings-name'));
   });
 
   it('localizes model browsing controls and empty search results', async () => {
@@ -84,7 +103,7 @@ describe('ModelSelectorView browsing', () => {
     expect(options().map(option => option.textContent)).toEqual(['Model 8']);
   });
 
-  it('opens on all enabled models and only browses when a provider is clicked', async () => {
+  it('browses all enabled models and only browses when a provider is clicked', async () => {
     expect(container.querySelector('[data-provider-filter="all"]')?.getAttribute('aria-pressed')).toBe('true');
     expect(options().map(option => option.textContent)).toEqual(['GPT Sol', 'Opus', 'Sonnet']);
     await click('[data-provider-filter="codex"]');
@@ -256,6 +275,7 @@ describe('ModelSelectorView browsing', () => {
     props = { ...props, reasoningOptions: [], serviceTier: null };
     await act(() => render(h(ModelSelectorView, props), container));
     expect(container.querySelector('.claudian-model-menu-footer')).toBeNull();
+    expect(container.querySelector<HTMLElement>('.claudian-model-options')?.hidden).toBe(false);
     await act(() => { document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })); });
     expect(container.querySelector('.claudian-model-dropdown')?.hasAttribute('hidden')).toBe(true);
   });
@@ -314,6 +334,7 @@ describe('ModelSelectorView browsing', () => {
     await search('nothing');
     await click('.claudian-model-btn');
     await click('.claudian-model-btn');
+    await click('button.claudian-model-settings-name');
     expect(options().map(option => option.textContent)).toEqual(['GPT Sol', 'Opus', 'Sonnet']);
     expect(container.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('');
   });
