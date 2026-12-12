@@ -2143,7 +2143,8 @@ export class ConversationController {
 
   /** Generates a fallback title from the first message (used when AI fails). */
   generateFallbackTitle(firstMessage: string): string {
-    const firstSentence = firstMessage.split(/[.!?\n]/)[0].trim();
+    const firstLine = firstMessage.trimStart().split(/[\r\n]/, 1)[0].trimEnd();
+    const firstSentence = firstLine.split(/[.!?]/, 1)[0].trimEnd() || firstLine;
     let autoTitle = firstSentence.substring(0, 50);
     if (/[\uD800-\uDBFF]$/.test(autoTitle) && /^[\uDC00-\uDFFF]/.test(firstSentence.slice(50))) {
       autoTitle = autoTitle.slice(0, -1);
