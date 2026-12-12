@@ -135,6 +135,7 @@ export function parseAntigravityTranscript(
   argumentsEncoded = false,
 ): ChatMessage[] {
   const messages: ChatMessage[] = [];
+  const launches = new Map<string, ToolCallInfo>();
   let turn: TurnBuilder | null = null;
 
   const abortPendingTools = (): void => {
@@ -215,7 +216,11 @@ export function parseAntigravityTranscript(
         const target = !current || answered ? startTurn(stepId, timestamp, true) : current;
         const report = SYSTEM_REPORT_PATTERN.exec(step.content ?? '');
         if (report && report[1] !== 'system' && report[2].trim()) {
-          target.blocks.push({ content: report[2].trim(), type: 'task_notification' });
+          const result = report[2].trim();
+          target.blocks.push({ content: result, type: 'task_notification' });
+          // A child can report more than once. Keep the latest report on its launch.
+          const launch = launches.get(report[1]);
+          if (launch) launch.result = result;
         }
         break;
       }
@@ -251,7 +256,13 @@ export function parseAntigravityTranscript(
       }
       case 'GENERIC': {
         const pending = (turn as TurnBuilder | null)?.pending.shift();
-        if (pending) completeTool(pending, step);
+        if (!pending) break;
+        completeTool(pending, step);
+        if (pending.rawName === 'invoke_subagent' && pending.call.status === 'completed') {
+          const body = stripAntigravityResultHeader(step.content ?? '');
+          const child = /^Created the following subagent:\s*\{\s*"conversationId":\s*"([\w-]+)"/.exec(body);
+          if (child) launches.set(child[1], pending.call);
+        }
         break;
       }
       default:
