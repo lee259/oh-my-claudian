@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { basename, extname } from 'node:path';
+
 import { TEST_CODEX_MODEL } from '@test/helpers/codexModels';
 import { createProviderExecutionContractCases } from '@test/helpers/providerExecutionContractRunner';
 
@@ -1018,6 +1021,49 @@ describe('CodexExecutionBackend', () => {
       await eventsPromise;
       await session.dispose();
       jest.useRealTimers();
+    }
+  });
+
+  it('sends long image names as distinct bounded files and removes them after the turn', async () => {
+    const stem = 'a'.repeat(300);
+    const names = [stem + '.png', stem + '.png', 'photo.' + stem, 'short.png'];
+    const files: string[] = [];
+    const contents: string[] = [];
+    mockTransportRequest.mockImplementation(async (method: string, params) => {
+      if (method === 'initialize') return {
+        userAgent: 'test', codexHome: '/tmp/.codex', platformFamily: 'unix', platformOs: 'macos',
+      };
+      if (method === 'thread/start') return createThreadResult('thread-images');
+      if (method === 'turn/start') {
+        for (const block of params.input) {
+          if (block.type !== 'localImage') continue;
+          files.push(block.path);
+          contents.push(readFileSync(block.path, 'utf8'));
+        }
+        queueMicrotask(() => completeTurn('thread-images', 'turn-images'));
+        return createTurnResult('turn-images');
+      }
+      throw new Error(`Unexpected method: ${method}`);
+    });
+    const session = new CodexExecutionBackend(createPlugin()).createSession(createSessionConfig());
+    try {
+      await collectEvents(session.execute(createRequest(undefined, {
+        input: names.map((name, index) => ({
+          type: 'image',
+          image: { name, id: String(index), source: 'paste', size: 1,
+            data: Buffer.from(String(index)).toString('base64'), mediaType: index === 2 ? 'image/jpeg' : 'image/png' },
+        })),
+      })).events);
+      expect(contents).toEqual(['0', '1', '2', '3']);
+      expect(new Set(files).size).toBe(4);
+      expect(files.map(file => extname(file))).toEqual(['.png', '.png', '.jpg', '.png']);
+      expect(basename(files[3])).toBe('4-short.png');
+      for (const file of files) {
+        expect(Buffer.byteLength(basename(file))).toBeLessThanOrEqual(255);
+        expect(existsSync(file)).toBe(false);
+      }
+    } finally {
+      await session.dispose();
     }
   });
 
