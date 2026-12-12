@@ -167,6 +167,33 @@ describe('AgentSkillModal', () => {
     expect(modal.close).toHaveBeenCalledTimes(1);
   });
 
+  it('admits one save while pending and allows a corrected retry after rejection', async () => {
+    const onSave = jest.fn()
+      .mockRejectedValueOnce(new AgentSkillCollisionError('shared-skill'))
+      .mockResolvedValueOnce({ value: makeSkill(), refreshFailed: false });
+    const modal = new AgentSkillModal({} as never, null, onSave);
+    modal.onOpen();
+    const inputs = modal.getTestInputs();
+    inputs.nameInput.value = 'shared-skill';
+    inputs.descriptionInput.value = 'Description';
+    inputs.instructionsArea.value = 'Instructions';
+    const fields = [inputs.nameInput, inputs.descriptionInput, inputs.instructionsArea];
+
+    const first = inputs.triggerSave();
+    const second = inputs.triggerSave();
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(fields.every(field => field.disabled)).toBe(true);
+    await Promise.all([first, second]);
+    expect(modal.close).not.toHaveBeenCalled();
+    expect(fields.some(field => field.disabled)).toBe(false);
+
+    inputs.nameInput.value = 'unique-skill';
+    await inputs.triggerSave();
+    expect(onSave).toHaveBeenCalledTimes(2);
+    expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ name: 'unique-skill' }));
+    expect(modal.close).toHaveBeenCalledTimes(1);
+  });
+
   it('reports collisions without closing or retrying the modal', async () => {
     const onSave = jest.fn().mockRejectedValue(new AgentSkillCollisionError('shared-skill'));
     const modal = new AgentSkillModal({} as never, null, onSave);

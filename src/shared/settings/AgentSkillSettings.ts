@@ -127,13 +127,16 @@ export class AgentSkillModal extends Modal {
     this.instructionsArea.value = this.existing?.instructions ?? '';
 
     this.triggerSave = async (): Promise<void> => {
+      if (saveButton.disabled) return;
       const input: AgentSkillInput = {
         name: this.nameInput.value.trim(),
         description: this.descriptionInput.value.trim(),
         instructions: this.instructionsArea.value,
       };
+      const controls = [this.nameInput, this.descriptionInput, this.instructionsArea, saveButton];
       try {
         validateAgentSkillInput(input);
+        for (const control of controls) control.disabled = true;
         const result = await this.onSave(input);
         if (result.refreshFailed) {
           new Notice(t('settings.agentSkills.savedRefreshFailed'));
@@ -145,6 +148,8 @@ export class AgentSkillModal extends Modal {
         this.close();
       } catch (error) {
         showSaveError(error, input.name);
+      } finally {
+        for (const control of controls) control.disabled = false;
       }
     };
 
