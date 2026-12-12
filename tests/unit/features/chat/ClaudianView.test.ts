@@ -925,6 +925,26 @@ describe('ClaudianView tab controls', () => {
     expect(viewContainerEl.children[0].children).toContain(view.inputFooterEl);
   });
 
+  it.each([false, true])('keeps chat content first with multiple tabs and legacy title setting %s', showTabTitlesByDefault => {
+    const view = Object.create(ClaudianView.prototype) as any;
+    const executionCoordinator = { subscribeBackgroundTasks: jest.fn(), getBackgroundTasks: () => [] };
+    Object.assign(view, {
+      viewContainerEl: createMockEl(),
+      plugin: { settings: { showTabTitlesByDefault } },
+      tabManager: {
+        getActiveTab: () => ({ executionCoordinator }),
+        getTabBarItems: () => [{ id: 'one', index: 1 }, { id: 'two', index: 2 }],
+        canCreateTab: () => true,
+      },
+    });
+    view.buildViewLayout();
+    expect(view.chatPanelEl.children[0] === view.tabContentEl).toBe(true);
+    view.updateTabBar();
+    view.refreshTabControls();
+    expect(view.chatPanelEl.querySelector('.claudian-tab-strip')).toBeNull();
+    expect(executionCoordinator.subscribeBackgroundTasks).toHaveBeenCalledTimes(1);
+  });
+
   it('mounts the history overlay in the chat panel instead of the input footer', () => {
     const viewContainerEl = createMockEl();
     const view = Object.create(ClaudianView.prototype) as any;

@@ -298,10 +298,6 @@
       "notes": "Notas relacionadas"
     },
     "history": {
-      "labelTab": "Nombrar pestaña",
-      "resetTab": "Restablecer nombre",
-      "moveTabLeft": "Mover a la izquierda",
-      "moveTabRight": "Mover a la derecha",
       "newTab": "Nueva pestaña",
       "new": "Nuevo",
       "search": "Buscar",

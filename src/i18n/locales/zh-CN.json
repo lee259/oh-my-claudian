@@ -298,10 +298,6 @@
       "notes": "相关笔记"
     },
     "history": {
-      "labelTab": "设置标签名",
-      "resetTab": "恢复默认标签名",
-      "moveTabLeft": "向左移动标签页",
-      "moveTabRight": "向右移动标签页",
       "newTab": "新标签页",
       "new": "新建",
       "search": "搜索",

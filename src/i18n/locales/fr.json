@@ -298,10 +298,6 @@
       "notes": "Notes associées"
     },
     "history": {
-      "labelTab": "Nommer l’onglet",
-      "resetTab": "Réinitialiser le nom",
-      "moveTabLeft": "Déplacer à gauche",
-      "moveTabRight": "Déplacer à droite",
       "newTab": "Nouvel onglet",
       "new": "Nouveau",
       "search": "Rechercher",

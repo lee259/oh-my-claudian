@@ -298,10 +298,6 @@
       "notes": "関連ノート"
     },
     "history": {
-      "labelTab": "タブ名を設定",
-      "resetTab": "タブ名をリセット",
-      "moveTabLeft": "タブを左に移動",
-      "moveTabRight": "タブを右に移動",
       "newTab": "新しいタブ",
       "new": "新規",
       "search": "検索",
