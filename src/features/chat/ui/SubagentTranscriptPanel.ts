@@ -2,6 +2,7 @@ import { setIcon } from 'obsidian';
 
 import type { ChatMessage, ToolCallInfo } from '../../../core/types';
 import { t } from '../../../i18n/i18n';
+import { OPEN_SUBAGENT_TRANSCRIPT_EVENT, type OpenSubagentTranscriptDetail } from '../OpenSubagentTranscriptEvent';
 
 export type TranscriptMessageRenderer = (
   containerEl: HTMLElement,
@@ -62,7 +63,7 @@ export class SubagentTranscriptPanel {
   private previouslyFocusedEl: HTMLElement | null = null;
   private pendingDescription: string | null = null;
 
-  constructor(hostEl: HTMLElement) {
+  constructor(hostEl: HTMLElement, private readonly openChild?: (detail: OpenSubagentTranscriptDetail) => void) {
     this.hostEl = hostEl;
   }
 
@@ -72,6 +73,15 @@ export class SubagentTranscriptPanel {
 
   setMessageRenderer(renderer: TranscriptMessageRenderer): void {
     this.renderer = renderer;
+  }
+
+  getScrollTop(): number {
+    return this.messagesContainerEl?.scrollTop ?? 0;
+  }
+
+  restorePosition(top: number): void {
+    if (this.messagesContainerEl) this.messagesContainerEl.scrollTop = top;
+    this.backBarEl?.focus?.();
   }
 
   /** Register a handler invoked when the user leaves the transcript view. */
@@ -238,7 +248,7 @@ export class SubagentTranscriptPanel {
     });
     // Escape leaves the transcript view while focus stays inside the panel.
     rootEl.addEventListener('keydown', (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented) {
         event.preventDefault();
         this.close();
         this.backHandler?.();
@@ -248,6 +258,16 @@ export class SubagentTranscriptPanel {
     const messagesContainerEl = rootEl.createDiv({
       cls: 'claudian-messages claudian-subagent-transcript-messages',
     });
+
+    if (this.openChild) {
+      messagesContainerEl.addEventListener(OPEN_SUBAGENT_TRANSCRIPT_EVENT, event => {
+        event.stopPropagation?.();
+        const detail = (event as CustomEvent<OpenSubagentTranscriptDetail>).detail;
+        if (this.isOpen() && detail?.taskToolId && detail.agentId) this.openChild?.(detail);
+      });
+    } else {
+      messagesContainerEl.addClass('claudian-no-subagent-transcript');
+    }
 
     this.rootEl = rootEl;
     this.backBarEl = backBar;

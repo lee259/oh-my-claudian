@@ -1906,6 +1906,20 @@ describe('ClaudianView Escape handling', () => {
     );
   });
 
+  it('backs out of an open subagent before Escape can stop the main turn', () => {
+    const { cancelStreaming, view } = createEscapeHarness({ isStreaming: true });
+    const back = jest.fn().mockReturnValueOnce(true).mockReturnValue(false);
+    view.tabManager.getActiveTab().controllers.conversationController.backFromSubagentTranscript = back;
+    view.wireEventHandlers();
+    const escape = view.scope.handlers.find((entry: any) => entry.key === 'Escape').func;
+    const event = { key: 'Escape', preventDefault: jest.fn() };
+    expect(escape(event)).toBe(false);
+    expect(cancelStreaming).not.toHaveBeenCalled();
+    expect(event.preventDefault).toHaveBeenCalled();
+    escape({ key: 'Escape' });
+    expect(cancelStreaming).toHaveBeenCalledTimes(1);
+  });
+
   it('cancels streaming and consumes scoped Escape', () => {
     const { cancelStreaming, view } = createEscapeHarness({ isStreaming: true });
 

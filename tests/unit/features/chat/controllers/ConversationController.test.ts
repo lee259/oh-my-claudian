@@ -3062,6 +3062,42 @@ describe('ConversationController subagent transcript view', () => {
     expect(loadSubagentConversation).not.toHaveBeenCalled();
   });
 
+  it('returns from nested cards to the pinned parent and ignores late child reads', async () => {
+    deps.resolveTranscriptProviderSessionId = jest.fn().mockReturnValueOnce('original').mockReturnValue('changed');
+    await controller.openSubagentTranscript(transcriptDetail());
+    const root = messagesEl.querySelector('.claudian-subagent-transcript');
+    const body = root.querySelector('.claudian-subagent-transcript-messages');
+    body.scrollTop = 42;
+    let finish!: (value: ChatMessage[]) => void;
+    loadSubagentConversation.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    body.dispatchEvent({
+      type: OPEN_SUBAGENT_TRANSCRIPT_EVENT,
+      detail: transcriptDetail({ agentId: 'child', taskToolId: 'child-tool', description: 'Child' }),
+    });
+    await Promise.resolve();
+    expect(loadSubagentConversation).toHaveBeenLastCalledWith({ subagentId: 'child', providerSessionId: 'original' });
+    root.querySelector('.claudian-subagent-transcript-backbar').click();
+    finish([{ id: 'late', role: 'assistant', content: 'late child', timestamp: 5 }]);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(controller.isSubagentTranscriptOpen()).toBe(true);
+    expect(root.querySelector('.claudian-subagent-transcript-entry-text')?.textContent).toBe('hello from subagent');
+    expect(body.scrollTop).toBe(42);
+    root.querySelector('.claudian-subagent-transcript-backbar').click();
+    expect(controller.isSubagentTranscriptOpen()).toBe(false);
+  });
+
+  it('restores the task list on explicit back but never on presentation teardown', async () => {
+    const onReturn = jest.fn();
+    await controller.openBackgroundTaskTranscript('Task', async () => [], () => false, onReturn);
+    expect(controller.backFromSubagentTranscript()).toBe(true);
+    expect(controller.backFromSubagentTranscript()).toBe(false);
+    expect(onReturn).toHaveBeenCalledTimes(1);
+    await controller.openBackgroundTaskTranscript('Task', async () => [], () => false, onReturn);
+    controller.detachPresentation();
+    expect(controller.backFromSubagentTranscript()).toBe(false);
+    expect(onReturn).toHaveBeenCalledTimes(1);
+  });
+
   it('opens from the delegated card event', async () => {
     messagesEl.dispatchEvent({
       type: OPEN_SUBAGENT_TRANSCRIPT_EVENT,
