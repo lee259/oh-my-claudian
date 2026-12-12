@@ -92,7 +92,11 @@ function readCodexChildDetails(lines: string[], info: SubagentInfo): SubagentInf
     }
     const timestamp = Date.parse(typeof record.timestamp === 'string' ? record.timestamp : '');
     if (!Number.isFinite(timestamp) || timestamp > info.completedAt! || timestamp < createdAt) continue;
-    if (record.type === 'event_msg' && payload.type === 'task_started') result = undefined;
+    if (record.type === 'event_msg' && payload.type === 'task_started') {
+      // The parent cutoff selects a run. Earlier tool calls belong to earlier cards.
+      turnRecords.length = 0;
+      result = undefined;
+    }
     turnRecords.push(toCodexSessionRecord(record));
     if (record.type === 'response_item' && payload.type === 'message'
       && payload.role === 'assistant' && payload.phase === 'final_answer' && Array.isArray(payload.content)) {
