@@ -16,6 +16,7 @@ import {
   normalizeAntigravityToolResult,
   stripAntigravityResultHeader,
 } from '../normalization/antigravityToolNormalization';
+import { readAntigravityCompletionTimes } from './AntigravityCompletionTime';
 import { resolveAntigravityTranscriptPaths } from './AntigravityHistoryPaths';
 
 interface TranscriptStep {
@@ -99,7 +100,15 @@ export async function loadAntigravityHistory(
   const steps = endStep === undefined
     ? transcript.steps
     : transcript.steps.filter(step => typeof step.step_index === 'number' && step.step_index < endStep);
-  const messages = parseAntigravityTranscript(steps, sessionId, transcript.argumentsEncoded);
+  const created = new Map<number, number>();
+  for (const step of steps) {
+    if (step.type !== 'PLANNER_RESPONSE' || step.status !== 'DONE' || step.tool_calls?.length) continue;
+    const index = step.step_index;
+    const start = parseTimestamp(step.created_at);
+    if (index !== undefined && Number.isSafeInteger(index) && index >= 0 && start) created.set(index, start);
+  }
+  const times = readAntigravityCompletionTimes(storeRoot, sessionId, created);
+  const messages = parseAntigravityTranscript(steps, sessionId, transcript.argumentsEncoded, times);
   await attachUploadedImages(messages, steps, storeRoot, sessionId);
   return messages;
 }
@@ -133,6 +142,7 @@ export function parseAntigravityTranscript(
   steps: readonly TranscriptStep[],
   sessionId: string,
   argumentsEncoded = false,
+  completionTimes?: ReadonlyMap<number, number>,
 ): ChatMessage[] {
   const messages: ChatMessage[] = [];
   const launches = new Map<string, ToolCallInfo>();
@@ -156,7 +166,9 @@ export function parseAntigravityTranscript(
       || (lastStep?.type === 'PLANNER_RESPONSE' && !lastStep.tool_calls?.length)
       || isPermissionDenial(lastStep));
     if (lastStep && !completed && (stopped || endOfTranscript)) assistant.isInterrupt = true;
-    const lastStepAt = lastStep?.type === 'CHECKPOINT' ? 0 : parseTimestamp(lastStep?.created_at);
+    const end = lastStep?.type === 'PLANNER_RESPONSE' && lastStep.step_index !== undefined
+      ? completionTimes?.get(lastStep.step_index) : undefined;
+    const lastStepAt = lastStep?.type === 'CHECKPOINT' ? 0 : end ?? parseTimestamp(lastStep?.created_at);
     if (completed && requestedAt && lastStepAt && lastStepAt >= requestedAt) {
       assistant.completedAt = lastStepAt;
       assistant.durationSeconds = Math.floor((lastStepAt - requestedAt) / 1_000);
