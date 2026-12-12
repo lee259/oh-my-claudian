@@ -25,7 +25,8 @@
   min-height: 1px;
 }
 
-.claudian-diagram-source-hidden {
+.claudian-diagram-wrapper > pre[hidden],
+.claudian-diagram-block[hidden] {
   display: none;
 }
 
@@ -91,11 +92,11 @@
   font: 12px var(--font-monospace);
 }
 
-.claudian-code-wrapper .claudian-code-copy-btn,
-.claudian-code-wrapper .claudian-code-copy-btn:hover,
-.claudian-code-wrapper .claudian-code-copy-btn:focus-visible,
-.claudian-code-wrapper .claudian-code-copy-btn:active,
-.claudian-code-wrapper .claudian-code-copy-btn:disabled {
+.claudian-code-wrapper :is(.claudian-code-copy-btn, .claudian-diagram-toggle),
+.claudian-code-wrapper :is(.claudian-code-copy-btn, .claudian-diagram-toggle):hover,
+.claudian-code-wrapper :is(.claudian-code-copy-btn, .claudian-diagram-toggle):focus-visible,
+.claudian-code-wrapper :is(.claudian-code-copy-btn, .claudian-diagram-toggle):active,
+.claudian-code-wrapper :is(.claudian-code-copy-btn, .claudian-diagram-toggle):disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -114,18 +115,18 @@
   cursor: pointer;
 }
 
-.claudian-code-wrapper .claudian-code-copy-btn:hover,
-.claudian-code-wrapper .claudian-code-copy-btn:focus-visible,
-.claudian-code-wrapper .claudian-code-copy-btn:active {
+.claudian-code-wrapper :is(.claudian-code-copy-btn, .claudian-diagram-toggle):hover,
+.claudian-code-wrapper :is(.claudian-code-copy-btn, .claudian-diagram-toggle):focus-visible,
+.claudian-code-wrapper :is(.claudian-code-copy-btn, .claudian-diagram-toggle):active {
   color: var(--text-normal);
 }
 
-.claudian-code-wrapper .claudian-code-copy-btn:disabled {
+.claudian-code-wrapper :is(.claudian-code-copy-btn, .claudian-diagram-toggle):disabled {
   color: var(--text-faint);
   cursor: default;
 }
 
-.claudian-code-copy-btn svg {
+:is(.claudian-code-copy-btn, .claudian-diagram-toggle) svg {
   width: 16px;
   height: 16px;
 }
@@ -135,12 +136,16 @@
   border-start-end-radius: 0;
 }
 
-.claudian-diagram-wrapper > .claudian-code-header {
-  display: none;
+.claudian-diagram-wrapper > pre {
+  text-align: start;
+}
+
+.claudian-diagram-wrapper .claudian-code-header .claudian-diagram-toggle {
+  margin-inline-start: 0;
 }
 
 @media (hover: none) {
-  .claudian-code-wrapper .claudian-code-copy-btn {
+  .claudian-code-wrapper :is(.claudian-code-copy-btn, .claudian-diagram-toggle) {
     width: 44px;
     height: 44px;
     min-width: 44px;
