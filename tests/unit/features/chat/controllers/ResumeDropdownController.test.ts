@@ -205,6 +205,36 @@ it('does not duplicate native sessions already represented by a Claudian convers
   } finally { lookup.mockRestore(); }
 });
 
+it('keeps archived conversations out of both the initial list and native refresh', async () => {
+  const lookup = jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
+    resolveSessionIdForConversation: () => 'native-archived',
+  } as never);
+  jest.mocked(ProviderWorkspaceRegistry.getServices).mockReturnValue({ listNativeSessions: async () => [
+    { sessionId: 'native-archived' }, { sessionId: 'local-archived' }, { sessionId: 'fresh' },
+  ] } as never);
+  const active = { id: 'active', providerId: 'claude' };
+  const archived = { id: 'local-archived', providerId: 'hermes', isArchived: true };
+  const controller = new ResumeDropdownController({
+    plugin: { getConversationList: () => [active, archived], getConversationSync: () => archived } as never,
+    conversationController: {} as never, getInputContainerEl: () => ({}) as never,
+    getInputEl: () => ({ addEventListener: jest.fn(), removeEventListener: jest.fn() }) as never,
+    getCurrentConversationId: () => null, getProviderId: () => 'hermes',
+  });
+  try {
+    controller.show();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const dropdown = jest.mocked(ResumeSessionDropdown);
+    expect(dropdown.mock.calls.at(-1)?.[2]).toEqual([active]);
+    const view = dropdown.mock.results.at(-1)!.value as { updateConversations: jest.Mock };
+    expect(view.updateConversations.mock.calls.at(-1)?.[0]).toEqual([
+      active, expect.objectContaining({ id: 'native:hermes:fresh' }),
+    ]);
+  } finally {
+    controller.destroy();
+    lookup.mockRestore();
+  }
+});
+
 it('hides native sessions previously deleted from Claudian', async () => {
   jest.mocked(ResumeSessionDropdown).mockClear();
   jest.mocked(ProviderWorkspaceRegistry.getServices).mockReturnValue({ listNativeSessions: async () => [
