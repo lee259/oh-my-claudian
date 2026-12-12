@@ -45,8 +45,16 @@ function splitChildTurns(messages: ChatMessage[]): ChatMessage[][] {
 
 function assignChildTurns(spawns: ToolCallInfo[], turns: ChatMessage[][]): Array<ChatMessage[] | undefined> {
   let next = 0;
-  return spawns.map(spawn => {
-    const prompt = typeof spawn.input.prompt === 'string' ? spawn.input.prompt.trim() : '';
+  const prompts = spawns.map(spawn => typeof spawn.input.prompt === 'string' ? spawn.input.prompt.trim() : '');
+  return spawns.map((spawn, position) => {
+    const prompt = prompts[position];
+    const head = turns[next]?.[0];
+    const candidate = head?.role === 'user' ? head.content.trim() : '';
+    // An aborted launch may leave no child turn. Reserve the next recorded
+    // prompt for a later matching launch instead of consuming it by position.
+    if (candidate && turns.length - next < spawns.length - position
+      && (prompt !== candidate || spawn.status === 'error')
+      && prompts.indexOf(candidate, position + 1) !== -1) return undefined;
     const matched = prompt ? turns.findIndex((turn, index) => index >= next
       && turn[0]?.role === 'user' && turn[0].content.trim() === prompt) : -1;
     const index = matched >= 0 ? matched : next;
