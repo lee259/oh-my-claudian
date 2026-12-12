@@ -137,13 +137,13 @@ interface StreamingContentSnapshot {
 }
 
 /**
- * Only split off complete, standalone prose paragraphs. Constructs that can
+ * Only split off complete, standalone prose paragraphs and simple ATX headings. Constructs that can
  * change the meaning of later blocks (references, comments, lists, fences and
  * Obsidian extensions) keep the remainder on the whole Markdown path.
  */
 function findSettledParagraphEnd(markdown: string): number {
   let end = 0;
-  const paragraph = /\p{L}[^\r\n[\]$%<`\\|@~^!{}]*\r?\n[ \t]*\r?\n(?:[ \t]*\r?\n)*/uy;
+  const paragraph = /(?:#{1,6}[ \t]+[\p{L}\p{N}]|\p{L})[^\r\n[\]$%<`\\|@~^!{}]*\r?\n[ \t]*\r?\n(?:[ \t]*\r?\n)*/uy;
   while (paragraph.test(markdown)) {
     end = paragraph.lastIndex;
   }
