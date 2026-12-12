@@ -516,6 +516,7 @@ export class SlashCommandDropdown {
     ) {
       this.commandList ??= new SelectableDropdown(this.scrollEl, {
         listClassName: 'claudian-slash-list',
+        scrollContainer: this.scrollEl,
         itemClassName: 'claudian-slash-item claudian-panel-option',
         emptyClassName: 'claudian-slash-empty claudian-panel-message',
         groupStyle: { groupClassName: 'claudian-slash-group', headingClassName: 'claudian-slash-group-heading' },

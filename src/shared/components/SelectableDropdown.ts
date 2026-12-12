@@ -16,6 +16,8 @@ export interface SelectableDropdownOptions {
   fixed?: boolean;
   fixedClassName?: string;
   scrollSelectedIntoView?: boolean;
+  /** Defaults to the list itself. Grouped menus may scroll a surrounding panel. */
+  scrollContainer?: HTMLElement;
   accessibility?: { inputEl: HTMLElement; label: string };
   groupStyle?: SelectableDropdownGroupStyle;
 }
@@ -131,12 +133,12 @@ export class SelectableDropdown<T> {
         getItemClass: options.getItemClass,
         onItemClick: (item, index, e) => {
           this.selectedIndex = index;
-          this.updateSelection();
+          this.updateSelection(false);
           options.onItemClick?.(item, index, e);
         },
         onItemHover: (item, index) => {
           this.selectedIndex = index;
-          this.updateSelection();
+          this.updateSelection(false);
           options.onItemHover?.(item, index);
         },
         itemEls: this.itemEls,
@@ -196,12 +198,12 @@ export class SelectableDropdown<T> {
       options.renderItem(item, itemEl);
       itemEl.addEventListener('click', (e) => {
         this.selectedIndex = i;
-        this.updateSelection();
+        this.updateSelection(false);
         options.onItemClick?.(item, i, e);
       });
       itemEl.addEventListener('mouseenter', () => {
         this.selectedIndex = i;
-        this.updateSelection();
+        this.updateSelection(false);
         options.onItemHover?.(item, i);
       });
       this.itemEls.push(itemEl);
@@ -214,7 +216,12 @@ export class SelectableDropdown<T> {
       if (index === this.selectedIndex) {
         itemEl.addClass('selected');
         if (scrollSelectedIntoView && this.options.scrollSelectedIntoView !== false) {
-          itemEl.scrollIntoView({ block: 'nearest' });
+          const panel = this.options.scrollContainer ?? this.dropdownEl;
+          if (!panel) return;
+          const bounds = panel.getBoundingClientRect();
+          const row = itemEl.getBoundingClientRect();
+          if (row.top < bounds.top) panel.scrollTop -= bounds.top - row.top;
+          else if (row.bottom > bounds.bottom) panel.scrollTop += row.bottom - bounds.bottom;
         }
       } else {
         itemEl.removeClass('selected');
