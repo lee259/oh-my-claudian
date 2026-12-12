@@ -156,3 +156,52 @@ it('ignores a late Stop rejection after the source changes to a task with the sa
     root.remove();
   }
 });
+
+it('keeps ended agents separate from live tasks and clears only the current chat list', () => {
+  const root = document.body.createDiv();
+  const control = new BackgroundTasksControl(root, jest.fn());
+  const open = jest.fn();
+  const ended = {
+    id: 'spawn', description: 'Check docs', status: 'completed' as const,
+    isExpanded: false, toolCalls: [], result: 'Looks good', agentId: 'docs',
+  };
+  const messages = [{
+    id: 'm1', role: 'assistant' as const, timestamp: 1, content: '',
+    toolCalls: [{ id: 'spawn', name: 'Agent', status: 'completed' as const, input: {}, subagent: ended }],
+  }];
+  const owner = {};
+  const history = { owner, messages: () => messages, open };
+  let tasks: ProviderBackgroundTask[] = [{ id: 'shell', description: 'Tests' }];
+  let refresh = () => {};
+  const source = {
+    getBackgroundTasks: () => tasks,
+    subscribeBackgroundTasks: (fn: () => void) => { refresh = fn; return jest.fn(); },
+    stopBackgroundTask: jest.fn(),
+  };
+  try {
+    control.setSource(source, history);
+    getByRole(root, 'button', { name: 'Running tasks (1)' }).click();
+    expect(getByRole(root, 'button', { name: 'Stop Tests' })).toBeTruthy();
+    expect(queryByRole(root, 'button', { name: 'Stop Check docs' })).toBeNull();
+    tasks = [];
+    refresh();
+    expect(getByRole(root, 'button', { name: 'Subagents (1)' })).toBeTruthy();
+    const review = getByRole(root, 'button', { name: /Check docs/ });
+    review.click();
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ description: 'Check docs', status: 'completed' }));
+    getByRole(root, 'button', { name: 'Subagents (1)' }).click();
+    getByRole(root, 'button', { name: 'Clear finished subagents' }).click();
+    expect(queryByRole(root, 'button')).toBeNull();
+    expect(messages[0].toolCalls[0].subagent.result).toBe('Looks good');
+    control.setSource(null, { ...history, owner: {} });
+    expect(getByRole(root, 'button', { name: 'Subagents (1)' })).toBeTruthy();
+    review.click();
+    expect(open).toHaveBeenCalledTimes(1);
+    control.setSource(source, history);
+    expect(queryByRole(root, 'button')).toBeNull();
+    expect(source.stopBackgroundTask).not.toHaveBeenCalled();
+  } finally {
+    control.dispose();
+    root.remove();
+  }
+});

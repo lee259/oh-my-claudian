@@ -48,6 +48,7 @@ import type { ChatState } from '../state/ChatState';
 import type { TabAttention } from '../state/types';
 import { ConversationBranchesModal } from '../ui/ConversationBranchesModal';
 import type { FileContextManager } from '../ui/FileContext';
+import { type FinishedSubagent, recordedAgentMessages } from '../ui/FinishedSubagents';
 import type { ImageContextManager } from '../ui/ImageContext';
 import type { ExternalContextSelector, McpServerSelector } from '../ui/InputToolbar';
 import type { ScopePreview } from '../ui/ScopePreview';
@@ -293,6 +294,21 @@ export class ConversationController {
     if (!detail?.taskToolId) return;
     void this.openSubagentTranscript(detail);
   };
+
+  async openFinishedSubagent(entry: FinishedSubagent): Promise<void> {
+    const { agentId, status, description } = entry;
+    const load = this.deps.loadSubagentConversation;
+    const providerSessionId = this.deps.resolveTranscriptProviderSessionId?.();
+    await this.openTranscript(description, status, async () => {
+      if (agentId && load) {
+        const history = await load({ subagentId: agentId, ...(providerSessionId ? { providerSessionId } : {}) })
+          .catch(() => null);
+        if (history?.length) return history;
+      }
+      const recorded = recordedAgentMessages(entry);
+      return recorded.length ? recorded : null;
+    }, () => status, false);
+  }
 
   private getExecutionCoordinator(): ChatExecutionCoordinator | null {
     return this.deps.getExecutionCoordinator();

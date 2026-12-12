@@ -123,3 +123,11 @@ button.claudian-background-tasks-stop {
 .claudian-background-tasks-stop:disabled > span {
   transition: visibility 0s 1s;
 }
+
+button.claudian-finished-agent {
+  width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+  justify-content: flex-start;
+}
