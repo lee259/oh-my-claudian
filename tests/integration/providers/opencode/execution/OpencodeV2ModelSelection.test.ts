@@ -5,12 +5,13 @@ import * as path from 'node:path';
 import type { ProviderExecutionEvent, ProviderExecutionRequest } from '@/core/execution';
 import { OpencodeExecutionBackend } from '@/providers/opencode/execution/OpencodeExecutionBackend';
 
-const cliFixture = `#!/usr/bin/env node
+const cliFixture = (partial: boolean) => `#!/usr/bin/env node
 const http = require('node:http');
 if (process.argv.includes('--version')) { console.log('OpenCode 2.0.18'); return; }
 let feed;
 let selectedModel;
 let activated = false;
+let reads = 0;
 const emit = (type, data) => feed.write('data: ' + JSON.stringify({ type, data: { sessionID: 'ses_test', ...data } }) + '\\n\\n');
 const server = http.createServer(async (req, res) => {
   let raw = ''; for await (const chunk of req) raw += chunk;
@@ -19,6 +20,13 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('Content-Type', 'application/json');
   if (route === '/api/event') { feed = res; res.setHeader('Content-Type', 'text/event-stream'); emit('server.connected', {}); return; }
   if (route === '/api/integration') { activated = true; res.end('{}'); return; }
+  if (route === '/api/model' && activated && ${partial} && ++reads === 1) {
+    res.end(JSON.stringify({ data: [
+      { id: 'mimo-v2.6-flash-free', providerID: 'other', name: 'Other', enabled: true },
+      { id: 'mimo-v2.6-flash-free', providerID: 'opencode', name: 'Pending', enabled: false },
+    ] }));
+    return;
+  }
   if (route === '/api/model') { res.end(JSON.stringify({ data: activated ? [{ id: 'mimo-v2.6-flash-free', providerID: 'opencode', name: 'MiMo-V2.6-Flash Free', enabled: true }] : [] })); return; }
   if (route === '/api/command') { res.end(JSON.stringify({ data: [] })); return; }
   if (route === '/api/agent') { res.end(JSON.stringify({ data: [] })); return; }
@@ -55,10 +63,10 @@ function request(model: string): ProviderExecutionRequest {
   };
 }
 
-it('uses OpenCode v2 HTTP and applies the selected model before prompting', async () => {
+it.each([false, true])('selects the enabled OpenCode v2 provider/model pair before prompting (partial catalog: %s)', async partial => {
   const root = mkdtempSync(path.join(tmpdir(), 'claudian-opencode-v2-model-'));
   const cliPath = path.join(root, 'opencode.cjs');
-  writeFileSync(cliPath, cliFixture, { mode: 0o700 });
+  writeFileSync(cliPath, cliFixture(partial), { mode: 0o700 });
   const modelId = 'opencode:opencode/mimo-v2.6-flash-free';
   const plugin: any = {
     settings: {
