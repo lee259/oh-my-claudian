@@ -710,8 +710,8 @@
       "result": "Результат",
       "orphaned": "Беседа завершилась до выполнения задачи",
       "openConversation": "Открыть полную беседу {description}",
-      "header": "Субагент: {description} — Статус: {status} — нажмите, чтобы развернуть",
-      "backgroundHeader": "Фоновая задача: {description} — {status} — нажмите, чтобы развернуть",
+      "header": "Субагент: {description} — Статус: {status}",
+      "backgroundHeader": "Фоновая задача: {description} — {status}",
       "toolOne": "{count} вызов инструмента",
       "toolMany": "Вызовов инструментов: {count}",
       "tokens": "Токенов: {count}"

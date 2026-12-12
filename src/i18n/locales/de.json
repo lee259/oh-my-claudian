@@ -710,8 +710,8 @@
       "result": "Ergebnis",
       "orphaned": "Unterhaltung vor Aufgabenabschluss beendet",
       "openConversation": "Vollständige Unterhaltung zu {description} öffnen",
-      "header": "Unteragent-Aufgabe: {description} – Status: {status} – zum Aufklappen klicken",
-      "backgroundHeader": "Hintergrundaufgabe: {description} – {status} – zum Aufklappen klicken",
+      "header": "Unteragent-Aufgabe: {description} – Status: {status}",
+      "backgroundHeader": "Hintergrundaufgabe: {description} – {status}",
       "toolOne": "{count} Tool-Aufruf",
       "toolMany": "{count} Tool-Aufrufe",
       "tokens": "{count} Token"

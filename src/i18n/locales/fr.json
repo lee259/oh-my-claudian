@@ -710,8 +710,8 @@
       "result": "Résultat",
       "orphaned": "Conversation terminée avant la fin de la tâche",
       "openConversation": "Ouvrir la conversation complète de {description}",
-      "header": "Sous-agent : {description} — État : {status} — cliquer pour développer",
-      "backgroundHeader": "Tâche en arrière-plan : {description} — {status} — cliquer pour développer",
+      "header": "Sous-agent : {description} — État : {status}",
+      "backgroundHeader": "Tâche en arrière-plan : {description} — {status}",
       "toolOne": "{count} utilisation d’outil",
       "toolMany": "{count} utilisations d’outils",
       "tokens": "{count} jetons"

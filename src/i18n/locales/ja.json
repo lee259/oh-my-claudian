@@ -710,8 +710,8 @@
       "result": "結果",
       "orphaned": "タスク完了前に会話が終了しました",
       "openConversation": "「{description}」の会話全体を開く",
-      "header": "サブエージェント: {description} - 状態: {status} - クリックして展開",
-      "backgroundHeader": "バックグラウンドタスク: {description} - {status} - クリックして展開",
+      "header": "サブエージェント: {description} - 状態: {status}",
+      "backgroundHeader": "バックグラウンドタスク: {description} - {status}",
       "toolOne": "ツール使用 {count} 回",
       "toolMany": "ツール使用 {count} 回",
       "tokens": "{count} トークン"

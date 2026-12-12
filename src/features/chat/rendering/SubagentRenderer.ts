@@ -126,11 +126,17 @@ function setPromptText(promptBodyEl: HTMLElement, prompt: string): void {
   textEl.setText(prompt || t('chat.subagent.noPrompt'));
 }
 
+function updateTaskLabel(header: HTMLElement, info: SubagentInfo, background: boolean): void {
+  const { description } = info;
+  const label = background
+    ? t('chat.subagent.backgroundHeader', { description, status: getAsyncStatusLabel(info.asyncStatus) })
+    : t('chat.subagent.header', { description, status: t(`chat.toolStatus.${info.status}`) });
+  const expanded = header.getAttribute('aria-expanded') === 'true';
+  header.setAttribute('aria-label', t(expanded ? 'chat.rendering.collapse' : 'chat.rendering.expand', { label }));
+}
+
 function updateSyncHeaderAria(state: SubagentState): void {
-  state.headerEl.setAttribute(
-    'aria-label',
-    t('chat.subagent.header', { description: truncateDescription(state.info.description), status: t(`chat.toolStatus.${state.info.status}`) })
-  );
+  updateTaskLabel(state.headerEl, state.info, false);
   state.statusEl.setAttribute('aria-label', t('chat.bangBash.statusLabel', { status: t(`chat.toolStatus.${state.info.status}`) }));
 }
 
@@ -323,7 +329,9 @@ export function createSubagentBlock(
 
   const toolsContainerEl = contentEl.createDiv({ cls: 'claudian-subagent-tools' });
 
-  setupCollapsible(wrapperEl, headerEl, contentEl, info);
+  setupCollapsible(wrapperEl, headerEl, contentEl, info, {
+    onToggle: () => updateTaskLabel(headerEl, info, false),
+  });
 
   const state: SubagentState = {
     wrapperEl,
@@ -564,11 +572,7 @@ function getAsyncStatusLabel(asyncStatus: string | undefined): string {
 function updateAsyncLabel(state: AsyncSubagentState): void {
   state.labelEl.setText(truncateDescription(state.info.description));
 
-  const statusLabel = getAsyncStatusLabel(state.info.asyncStatus);
-  state.headerEl.setAttribute(
-    'aria-label',
-    t('chat.subagent.backgroundHeader', { description: truncateDescription(state.info.description), status: statusLabel })
-  );
+  updateTaskLabel(state.headerEl, state.info, true);
 }
 
 interface AsyncContentSections {
@@ -703,7 +707,6 @@ export function createAsyncSubagentBlock(
   headerEl.setAttribute('tabindex', '0');
   headerEl.setAttribute('role', 'button');
   headerEl.setAttribute('aria-expanded', 'false');
-  headerEl.setAttribute('aria-label', t('chat.subagent.backgroundHeader', { description, status: getAsyncStatusLabel('pending') }));
 
   const iconEl = headerEl.createDiv({ cls: 'claudian-subagent-icon' });
   iconEl.setAttribute('aria-hidden', 'true');
@@ -727,7 +730,10 @@ export function createAsyncSubagentBlock(
   const progressEl = wrapperEl.createDiv({ cls: 'claudian-subagent-progress claudian-hidden' });
   renderAsyncContentLikeSync(contentEl, info, 'running', options.onOpenFile);
 
-  setupCollapsible(wrapperEl, headerEl, contentEl, info);
+  setupCollapsible(wrapperEl, headerEl, contentEl, info, {
+    onToggle: () => updateTaskLabel(headerEl, info, true),
+  });
+  updateTaskLabel(headerEl, info, true);
 
   return {
     wrapperEl,
@@ -916,10 +922,6 @@ export function renderStoredAsyncSubagent(
   headerEl.setAttribute('tabindex', '0');
   headerEl.setAttribute('role', 'button');
   headerEl.setAttribute('aria-expanded', 'false');
-  headerEl.setAttribute(
-    'aria-label',
-    t('chat.subagent.backgroundHeader', { description: subagent.description, status: statusLabel })
-  );
 
   const iconEl = headerEl.createDiv({ cls: 'claudian-subagent-icon' });
   iconEl.setAttribute('aria-hidden', 'true');
@@ -984,7 +986,10 @@ export function renderStoredAsyncSubagent(
   createOpenTranscriptButton(headerRowEl, wrapperEl, subagent);
 
   const state = { isExpanded: false };
-  setupCollapsible(wrapperEl, headerEl, contentEl, state);
+  setupCollapsible(wrapperEl, headerEl, contentEl, state, {
+    onToggle: () => updateTaskLabel(headerEl, subagent, true),
+  });
+  updateTaskLabel(headerEl, subagent, true);
   options.onStateCreated?.({ wrapperEl, contentEl, headerRowEl, headerEl, labelEl, resultSummaryEl,
     progressEl: null, statusTextEl, statusEl, info: subagent, onOpenFile: options.onOpenFile });
 
