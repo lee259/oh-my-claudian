@@ -3198,7 +3198,10 @@ export class MessageRenderer {
       // as plain text. Trusted plugin markup (image embeds) is injected only
       // after this step, otherwise it would be escaped too.
       const safeMarkdown = escapeRawHtmlTags(renderMarkdown);
-      const displayOnlyCodeFences = prepareDisplayOnlyCodeFences(safeMarkdown, {
+      // Escaped tag attributes become visible text after the first math pass.
+      const visibleMarkdown = options?.deferMath && safeMarkdown !== renderMarkdown
+        ? escapeMathDelimitersForStreaming(safeMarkdown) : safeMarkdown;
+      const displayOnlyCodeFences = prepareDisplayOnlyCodeFences(visibleMarkdown, {
         diagramLanguages: this.resolveDiagramFenceLanguages(options),
       });
       const markdownWithImages = replaceImageEmbedsWithHtml(
