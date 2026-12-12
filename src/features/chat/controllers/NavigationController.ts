@@ -24,6 +24,8 @@ export class NavigationController {
   private scrollDirection: 'up' | 'down' | null = null;
   private animationFrame: ScheduledAnimationFrame | null = null;
   private keyboardDocument: Document | null = null;
+  private keyboardWindow: Window | null = null;
+  private readonly onWindowBlur = () => this.stopScrolling();
   private initialized = false;
   private disposed = false;
 
@@ -56,6 +58,9 @@ export class NavigationController {
     messagesEl.addEventListener('keydown', this.boundMessagesKeydown);
     this.keyboardDocument = messagesEl.ownerDocument;
     this.keyboardDocument.addEventListener('keyup', this.boundKeyup);
+    // Releasing the key in another window won't deliver keyup to this document.
+    this.keyboardWindow = this.keyboardDocument.defaultView;
+    this.keyboardWindow?.addEventListener('blur', this.onWindowBlur);
 
     // Use capture phase to run before other handlers
     inputEl.addEventListener('keydown', this.boundInputKeydown, { capture: true });
@@ -73,6 +78,8 @@ export class NavigationController {
     // Always clean up document listener first (most important for preventing leaks)
     this.keyboardDocument?.removeEventListener('keyup', this.boundKeyup);
     this.keyboardDocument = null;
+    this.keyboardWindow?.removeEventListener('blur', this.onWindowBlur);
+    this.keyboardWindow = null;
 
     // Element cleanup - may already be destroyed during view teardown
     const messagesEl = this.deps.getMessagesEl();

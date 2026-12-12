@@ -247,6 +247,7 @@ export class SlashCommandDropdown {
   handleKeydown(e: KeyboardEvent): boolean {
     if (!this.enabled || !this.isVisible() || isImeKeyEvent(e)) return false;
 
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && this.filteredItems.length === 0) return false;
     switch (e.key) {
       case 'ArrowDown':
         e.preventDefault();
