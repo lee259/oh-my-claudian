@@ -36,6 +36,37 @@ describe('loadOpencodeTurnStats', () => {
     }
   });
 
+  it.each(['completed', 'running', 'failed'])('counts v2 steps across %s compaction but stops at idle', async status => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'opencode-compaction-'));
+    const databasePath = path.join(root, 'opencode.db');
+    try {
+      const db = new DatabaseSync(databasePath);
+      try {
+        db.exec('CREATE TABLE session_message(id TEXT, session_id TEXT, type TEXT, time_created INTEGER, seq INTEGER, data TEXT)');
+        const insert = db.prepare('INSERT INTO session_message VALUES(?, ?, ?, ?, ?, ?)');
+        const rows = [
+          { type: 'user' },
+          { type: 'assistant', finish: 'tool-calls', tokens: { output: 12, reasoning: 3 } },
+          { type: 'compaction', status },
+          { type: 'assistant', finish: 'stop', tokens: { output: 17, reasoning: 1 }, time: { completed: 4000 } },
+          { type: 'idle' },
+          { type: 'assistant', finish: 'stop', tokens: { output: 40, reasoning: 2 }, time: { completed: 5000 } },
+        ];
+        rows.forEach((row, index) => insert.run(
+          String(index), 'session', row.type, 1000 + index * 100, index, JSON.stringify(row),
+        ));
+      } finally {
+        db.close();
+      }
+
+      await expect(loadOpencodeTurnStats(
+        'session', { databasePath, nativeVersion: 2 }, { userMessageId: '0', startedAt: 1000 },
+      )).resolves.toEqual({ outputTokens: 33, durationMs: 3000 });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it.each([1, 2])('reads the current turn from OpenCode v%s storage', async version => {
     const root = mkdtempSync(path.join(os.tmpdir(), 'opencode-throughput-'));
     const databasePath = path.join(root, 'opencode.db');
