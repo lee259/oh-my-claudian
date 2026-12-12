@@ -40,6 +40,15 @@ it('replays final background command output only for a matching native call outs
       expect(await read()).toMatchObject({ result: 'Ready', status: 'completed' });
       expect(await read(4)).toEqual(original);
 
+      const repeated = [steps[0], steps[1], steps[1], steps[2]];
+      writeFileSync(path.join(logs, 'transcript_full.jsonl'), repeated.map(step => JSON.stringify(step)).join('\n'));
+      expect(await read()).toMatchObject({ result: 'Ready', status: 'completed' });
+      expect(await read(4)).toEqual(original);
+
+      const conflict = [steps[0], steps[1], { ...steps[1], content: 'Different result' }, steps[2]];
+      writeFileSync(path.join(logs, 'transcript_full.jsonl'), conflict.map(step => JSON.stringify(step)).join('\n'));
+      expect((await read()).result).not.toBe('Ready');
+
       const duplicate = [...steps, steps[2]];
       writeFileSync(path.join(logs, 'transcript_full.jsonl'), duplicate.map(step => JSON.stringify(step)).join('\n'));
       expect(await read()).toEqual(original);
