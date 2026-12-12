@@ -1452,6 +1452,8 @@ export class ConversationController {
     const { openState, isRunning } = conversationStatus;
     const awaitingInput = conversationStatus.attention?.kind === 'action-required';
     const showRunning = isRunning && !awaitingInput;
+    const canRetryTitle = conversation.titleGenerationStatus === 'failed'
+      && this.deps.plugin.settings.enableAutoTitleGeneration;
     const showOpenStateIndicators = options.showOpenStateIndicators !== false;
     const isCurrent = openState === 'current';
     const isOpen = openState === 'open';
@@ -1480,6 +1482,7 @@ export class ConversationController {
       isArchived: conversation.isArchived === true,
       isPinned: conversation.isPinned === true,
       titleGenerationStatus: conversation.titleGenerationStatus ?? null,
+      canRetryTitle,
       openState,
       isRunning,
       attention: conversationStatus.attention ?? null,
@@ -1621,7 +1624,7 @@ export class ConversationController {
       });
       setIcon(loadingEl, 'loader-2');
       loadingEl.setAttribute('aria-label', t('chat.history.generatingTitle'));
-    } else if (conversation.titleGenerationStatus === 'failed') {
+    } else if (canRetryTitle) {
       const regenerateBtn = actions.createEl('button', { cls: 'claudian-action-btn' });
       setIcon(regenerateBtn, 'refresh-cw');
       regenerateBtn.setAttribute('aria-label', t('chat.history.regenerateTitle'));
