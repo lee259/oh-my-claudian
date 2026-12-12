@@ -416,10 +416,22 @@ export function normalizeOpencodeToolUseResult(
   return Object.keys(normalized).length > 0 ? normalized : undefined;
 }
 
+// A successful tool invocation can still report a failed shell command.
+export function isOpencodeBashFailure(rawName: string | undefined, rawOutput: unknown): boolean {
+  if (toKnownToolName(rawName) !== 'bash') return false;
+  const metadata = extractToolMetadata(rawOutput);
+  return (typeof metadata?.exit === 'number' && metadata.exit !== 0)
+    || Boolean(firstTrimmedString(metadata?.signal))
+    || metadata?.timeout === true;
+}
+
 export function createOpencodeToolStreamAdapter(): AcpToolStreamAdapter {
   return new AcpToolStreamAdapter({
     normalizeToolInput: normalizeOpencodeToolInput,
     normalizeToolName: normalizeOpencodeToolName,
+    normalizeToolResult: (rawName, content, rawOutput) => ({
+      content, isError: isOpencodeBashFailure(rawName, rawOutput),
+    }),
     normalizeToolUseResult: normalizeOpencodeToolUseResult,
     resolveRawToolName: resolveOpencodeRawToolName,
   });

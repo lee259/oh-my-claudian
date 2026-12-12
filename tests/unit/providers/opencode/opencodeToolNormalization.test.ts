@@ -103,6 +103,25 @@ describe('normalizeOpencodeToolInput', () => {
 });
 
 describe('createOpencodeToolStreamAdapter', () => {
+  it.each([
+    ['bash', { exit: 2 }, false, true],
+    ['bash', { exit: 0 }, false, false],
+    ['bash', {}, false, false],
+    ['bash', { exit: 0 }, true, true],
+    ['bash', { signal: 'SIGTERM' }, false, true],
+    ['bash', { timeout: true }, false, true],
+    ['custom', { exit: 2 }, false, false],
+  ] as const)('uses native %s outcome %j with transport error %s', (title, metadata, isError, expected) => {
+    const adapter = createOpencodeToolStreamAdapter();
+    const toolCallId = 'call';
+    adapter.normalizeToolCall({ title, toolCallId, rawInput: { command: 'check' } }, []);
+    const content = 'Text mentions exit 2';
+    const chunks = adapter.normalizeToolCallUpdate({
+      toolCallId, status: isError ? 'failed' : 'completed', rawOutput: { metadata },
+    }, [{ type: 'tool_result', id: toolCallId, isError, content }]);
+    expect(chunks.at(-1)).toMatchObject({ type: 'tool_result', content, isError: expected });
+  });
+
   it('refines a generic kind fallback to unknown late titles without extra output-only uses', () => {
     const adapter = createOpencodeToolStreamAdapter();
 
