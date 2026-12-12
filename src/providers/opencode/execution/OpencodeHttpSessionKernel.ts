@@ -100,13 +100,22 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
     this.serverStartedAt = Date.now();
     await this.client.subscribe(event => this.handleEvent(event), error => this.fail(error));
     await this.client.waitForActivation(this.controller.signal);
+    // A partial startup catalog would replace the saved selection before the first prompt.
+    const selected = options.selectedRawModelId;
     const deadline = Date.now() + 5000;
-    do {
+    for (;;) {
       const catalog = await this.client.request<{ data: Array<Record<string, unknown>> }>('/api/model');
       this.models = catalog.data.filter(model => model.enabled === true);
-      if (this.models.length) break;
-      await this.delay(25);
-    } while (Date.now() < deadline);
+      this.controller.signal.throwIfAborted();
+      if (selected
+        ? this.models.some(model => `${model.providerID}/${model.id}` === selected)
+        : this.models.length > 0) break;
+      if (Date.now() >= deadline) {
+        if (selected) throw new Error('The selected OpenCode model is unavailable. Refresh the model catalog and retry.');
+        break;
+      }
+      await this.delay(this.models.length ? 250 : 25);
+    }
     this.modes = normalizeOpencodeAgentModes(
       await this.client.request('/api/agent'),
     );

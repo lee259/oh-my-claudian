@@ -539,6 +539,30 @@ describe('OpencodeHttpSessionKernel', () => {
     await kernel.dispose();
   });
 
+  it('rejects a persistently missing model without opening a session or selecting a fallback', async () => {
+    const kernel = new OpencodeHttpSessionKernel({
+      config: { vaultWorkingDirectory: '/vault' } as any,
+      getActiveTurnId: () => null, onClosed: jest.fn(), onNotification: jest.fn(),
+      plugin: { settings: {} } as any,
+      sessionInstanceId: 'instance_test',
+    }, '/opencode', {});
+    jest.useFakeTimers();
+    try {
+      await Promise.all([
+        expect(kernel.connect({
+          profile: 'managed',
+          systemInstructions: { kind: 'none' },
+          selectedRawModelId: 'other/mimo-v2.6-flash-free',
+        })).rejects.toThrow('selected OpenCode model is unavailable'),
+        jest.advanceTimersByTimeAsync(5_000),
+      ]);
+      expect(mockRequest.mock.calls.every(([route]) => route === '/api/model')).toBe(true);
+    } finally {
+      jest.useRealTimers();
+      await kernel.dispose();
+    }
+  });
+
   it('selects the exact native provider and model IDs for a v2 model', async () => {
     const plugin = {
       settings: {},

@@ -579,6 +579,7 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
         });
         this.kernel = kernel;
         await kernel.connect({
+          selectedRawModelId: this.resolveSelectedRawModelId(request.configuration.model) ?? undefined,
           profile: resolveProfile(request, providerSettings),
           systemInstructions: request.configuration.systemInstructions,
           ...(bridgeConnection ? { obsidianWorkspaceToolBridgeConnection: bridgeConnection } : {}),
