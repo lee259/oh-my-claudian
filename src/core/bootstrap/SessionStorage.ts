@@ -252,6 +252,7 @@ export class SessionStorage implements SessionMetadataReader {
       preview: 'SDK session',
       currentNote: meta.currentNote,
       isPinned: meta.isPinned,
+      isUnread: meta.isUnread === true,
       isArchived: meta.isArchived,
       titleGenerationStatus: meta.titleGenerationStatus,
     }));

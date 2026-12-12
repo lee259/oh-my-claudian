@@ -1326,6 +1326,22 @@ describe('ClaudianView tab controls', () => {
 
 
 
+  it('clears a manual unread marker only after the requested conversation becomes active', async () => {
+    const view = Object.create(ClaudianView.prototype) as any;
+    const setConversationUnread = jest.fn().mockResolvedValue(undefined);
+    const tab = { conversationId: 'other', state: { isStreaming: false } };
+    Object.assign(view, {
+      plugin: { setConversationUnread, getConversationSync: () => ({ isUnread: true }) },
+      tabManager: { getActiveTab: () => tab, openConversation: jest.fn() },
+      closeHistoryDropdown: jest.fn(),
+    });
+    await view.openHistoryConversation('target');
+    expect(setConversationUnread).not.toHaveBeenCalled();
+    tab.conversationId = 'target';
+    await view.openHistoryConversation('target');
+    expect(setConversationUnread).toHaveBeenCalledWith('target', false);
+  });
+
   it('opens a history selection in another tab while the active conversation is streaming', async () => {
     const openConversation = jest.fn().mockResolvedValue(undefined);
     const historyDropdown = createMockEl();

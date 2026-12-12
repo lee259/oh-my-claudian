@@ -191,6 +191,7 @@ function readHistoryAttentionDot(
   allowConversationSelection?: boolean;
   searchQuery?: string;
   onStopConversation?: (id: string) => Promise<void>;
+  onSetConversationUnread?: (id: string, unread: boolean) => Promise<void>;
   onSetConversationPinned?: (id: string, isPinned: boolean) => Promise<void>;
   onSetConversationArchived?: (id: string, isArchived: boolean) => Promise<void>;
   onBeforeRestoreListState?: (container: HTMLElement) => void;
@@ -1481,6 +1482,7 @@ export class ConversationController {
       currentNote: conversation.currentNote ?? null,
       isArchived: conversation.isArchived === true,
       isPinned: conversation.isPinned === true,
+      isUnread: conversation.isUnread === true,
       titleGenerationStatus: conversation.titleGenerationStatus ?? null,
       canRetryTitle,
       openState,
@@ -1542,7 +1544,8 @@ export class ConversationController {
     });
     appendHighlightedHistoryTitle(titleEl, conversation.title, searchTerms);
     titleEl.setAttribute('title', conversation.title);
-    const attentionDot = readHistoryAttentionDot(conversationStatus);
+    const attentionDot = readHistoryAttentionDot(conversationStatus)
+      ?? (conversation.isUnread ? { state: 'unread', label: t('chat.history.unread') } : null);
     if (attentionDot) {
       titleRow.createSpan({
         cls: 'claudian-history-item-attention',
@@ -1855,6 +1858,18 @@ export class ConversationController {
         }));
       menu.showAtMouseEvent(event);
       return;
+    }
+
+    if (options.onSetConversationUnread) {
+      const unread = conversation.isUnread === true;
+      menu.addItem(entry => entry.setTitle(t(unread ? 'chat.history.markRead' : 'chat.history.markUnread'))
+        .setIcon(unread ? 'mail-open' : 'mail')
+        .onClick(() => {
+          void this.runHistoryAction(
+            () => options.onSetConversationUnread?.(conversationId, !unread),
+            t('chat.history.readStateFailed'),
+          );
+        }));
     }
 
     if (options.onSetConversationPinned) {

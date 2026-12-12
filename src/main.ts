@@ -1182,6 +1182,11 @@ export default class ClaudianPlugin extends Plugin {
     this.notifyConversationViewsChanged();
   }
 
+  async setConversationUnread(id: string, unread: boolean): Promise<void> {
+    await this.conversationRepository.setUnread(id, unread);
+    this.notifyConversationViewsChanged();
+  }
+
   async setConversationPinned(id: string, isPinned: boolean): Promise<void> {
     await this.conversationRepository.setPinned(id, isPinned);
     this.notifyConversationViewsChanged();
