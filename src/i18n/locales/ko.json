@@ -710,8 +710,8 @@
       "result": "결과",
       "orphaned": "작업 완료 전에 대화가 종료되었습니다",
       "openConversation": "{description} 전체 대화 열기",
-      "header": "하위 작업: {description} - 상태: {status} - 클릭하여 펼치기",
-      "backgroundHeader": "백그라운드 작업: {description} - {status} - 클릭하여 펼치기",
+      "header": "하위 작업: {description} - 상태: {status}",
+      "backgroundHeader": "백그라운드 작업: {description} - {status}",
       "toolOne": "도구 사용 {count}회",
       "toolMany": "도구 사용 {count}회",
       "tokens": "토큰 {count}개"

@@ -710,8 +710,8 @@
       "result": "结果",
       "orphaned": "任务完成前会话已结束",
       "openConversation": "打开“{description}”的完整会话",
-      "header": "子 Agent 任务：{description} - 状态：{status} - 点击展开",
-      "backgroundHeader": "后台任务：{description} - {status} - 点击展开",
+      "header": "子 Agent 任务：{description} - 状态：{status}",
+      "backgroundHeader": "后台任务：{description} - {status}",
       "toolOne": "调用了 {count} 次工具",
       "toolMany": "调用了 {count} 次工具",
       "tokens": "{count} 个 token"
