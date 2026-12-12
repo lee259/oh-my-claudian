@@ -211,6 +211,9 @@ describe('SlashCommandDropdown', () => {
   it.each([
     { key: 'Enter', shiftKey: true },
     { key: 'Tab', shiftKey: true },
+    { key: 'Tab', ctrlKey: true },
+    { key: 'Tab', metaKey: true },
+    { key: 'Tab', altKey: true },
     { key: 'Enter', isComposing: true },
   ])('leaves modified or composing key presses to the input (%j)', keys => {
     inputEl.value = '/cl';
