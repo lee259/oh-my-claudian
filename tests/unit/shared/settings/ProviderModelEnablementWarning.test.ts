@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 
 import {
+  destroyProviderWarnings,
   renderLastEnabledProviderWarning,
   renderProviderModelEnablementWarning,
 } from '@/shared/settings/ProviderModelEnablementWarning';
@@ -52,6 +53,19 @@ describe('renderLastEnabledProviderWarning', () => {
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it('cancels pending warnings and ignores late callbacks when the settings host is cleared', () => {
+    const container = document.createElement('div');
+    const warning = renderLastEnabledProviderWarning(container);
+    const initial = jest.getTimerCount();
+    warning.showFor();
+    expect(jest.getTimerCount()).toBe(initial + 1);
+    destroyProviderWarnings(container);
+    expect(jest.getTimerCount()).toBe(initial);
+    warning.showFor();
+    expect(jest.getTimerCount()).toBe(initial);
+    expect(container.childElementCount).toBe(0);
   });
 
   it('shows accessibly for ten seconds, resets on repeated attempts, hides, and unmounts', () => {

@@ -21,6 +21,7 @@ export interface ProviderEnablementWarning {
 }
 
 interface StyledProviderWarning {
+  mount: HTMLElement;
   destroy(): void;
   setVisible(visible: boolean): void;
 }
@@ -76,6 +77,7 @@ function renderProviderWarning(
   render();
 
   return {
+    mount,
     destroy,
     setVisible(nextVisible) {
       visible = nextVisible;
@@ -123,6 +125,8 @@ export function renderLastEnabledProviderWarning(
     }, durationMs);
   };
 
+  // Host teardown must also cancel the timer and invalidate late save callbacks.
+  warningDestructors.set(warning.mount, destroy);
   return { destroy, hide, showFor };
 }
 
