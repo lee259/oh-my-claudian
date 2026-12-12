@@ -1725,6 +1725,17 @@ describe('ConversationController - Title Generation', () => {
       expect(controller.generateFallbackTitle(input)).toBe(expected);
     });
 
+    it.each([
+      ['.NET dependency injection  \nMore details', '.NET dependency injection'],
+      ['...explain this error', '...explain this error'],
+      ['? Why does this happen', '? Why does this happen'],
+      ['\r\n  First line\rSecond line', 'First line'],
+      ['\n\n First sentence! More details', 'First sentence'],
+      ['   \n  ', ''],
+    ])('uses the first nonblank line when punctuation would leave the title empty (%#)', (input, expected) => {
+      expect(controller.generateFallbackTitle(input)).toBe(expected);
+    });
+
     it('should generate title from first sentence', () => {
       const title = controller.generateFallbackTitle('How do I set up React? I need help.');
 
