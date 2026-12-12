@@ -286,6 +286,18 @@ describe('Pi event normalization', () => {
     }]);
   });
 
+  it('does not report a successful boundary for failed or cancelled automatic compaction', () => {
+    const state = createPiEventNormalizationState();
+    const failed = { type: 'compaction_end', errorMessage: 'Summary unavailable' };
+    expect(normalizePiRpcEvent(failed, state)).toEqual([
+      { type: 'notice', level: 'warning', content: failed.errorMessage },
+    ]);
+    expect(normalizePiRpcEvent({ ...failed, aborted: true }, state)).toEqual([]);
+    expect(normalizePiRpcEvent({ type: 'compaction_end', aborted: true }, state)).toEqual([]);
+    expect(normalizePiRpcEvent({ type: 'compaction_end', aborted: false }, state))
+      .toEqual([{ type: 'context_compacted' }]);
+  });
+
   it('maps compaction and extension errors', () => {
     const state = createPiEventNormalizationState();
     expect(normalizePiRpcEvent({ type: 'compaction_end' }, state)).toEqual([{ type: 'context_compacted' }]);
