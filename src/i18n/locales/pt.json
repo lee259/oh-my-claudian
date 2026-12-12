@@ -320,6 +320,7 @@
       "awaitingInput": "Aguardando sua resposta",
       "unread": "Não lida",
       "markRead": "Marcar como lida",
+      "branchTree": "Ver árvore de conversas",
       "markUnread": "Marcar como não lida",
       "readStateFailed": "Não foi possível atualizar o estado de leitura",
       "unreviewedResult": "Novo resultado para revisar",

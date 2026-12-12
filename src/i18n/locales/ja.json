@@ -320,6 +320,7 @@
       "awaitingInput": "入力待ち",
       "unread": "未読",
       "markRead": "既読にする",
+      "branchTree": "会話の分岐ツリーを表示",
       "markUnread": "未読にする",
       "readStateFailed": "既読状態を更新できませんでした",
       "unreviewedResult": "確認待ちの新しい結果",

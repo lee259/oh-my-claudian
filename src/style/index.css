@@ -56,6 +56,7 @@
 @import "./modals/session-handoff.css";
 @import "./modals/fork-target.css";
 @import "./modals/conversation-rename.css";
+@import "./modals/conversation-branches.css";
 @import "./modals/provider-diagnostic.css";
 @import "./modals/save-note.css";
 

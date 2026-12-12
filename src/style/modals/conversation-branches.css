@@ -1,0 +1,66 @@
+.claudian-branch-row:not([hidden]) {
+  display: flex;
+  align-items: center;
+  padding-inline-start: min(calc(var(--branch-depth) * 1rem), 30%);
+  gap: 4px;
+}
+
+.claudian-branch-row button,
+.claudian-branch-row button:is(:hover, :focus-visible, :active) {
+  display: flex;
+  align-items: center;
+  height: auto;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  padding: 6px 4px;
+  cursor: pointer;
+}
+
+.claudian-branch-row button:is(:hover, :focus-visible, :active) {
+  color: var(--text-normal);
+}
+
+.claudian-branch-row button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.claudian-branch-row button.claudian-branch-toggle,
+.claudian-branch-leaf {
+  display: flex;
+  flex: 0 0 24px;
+  justify-content: center;
+  color: var(--text-muted);
+}
+
+.claudian-branch-toggle svg,
+.claudian-branch-leaf svg {
+  width: 16px;
+  height: 16px;
+  color: currentColor;
+}
+
+.claudian-branch-open {
+  flex: 1;
+  min-width: 0;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: start;
+}
+
+.claudian-branch-open span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.claudian-branch-open small {
+  flex: none;
+  color: var(--text-faint);
+}
+
+.claudian-branch-open[aria-current] span {
+  color: var(--text-accent);
+  font-weight: var(--font-semibold);
+}

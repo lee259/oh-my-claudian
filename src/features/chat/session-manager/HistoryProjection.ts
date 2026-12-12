@@ -57,3 +57,49 @@ export function projectHistory(options: HistoryProjectionOptions): HistoryProjec
     hasResults: filteredConversations.length > 0,
   };
 }
+
+export interface BranchRow {
+  id: string;
+  title: string;
+  createdAt: number;
+  depth: number;
+  childCount: number;
+}
+
+/** Resolve only explicit local fork links. A missing or archived parent ends the visible path. */
+export function projectBranchTree(conversations: readonly ConversationMeta[], anchorId: string): BranchRow[] {
+  const active = new Map<string, ConversationMeta>();
+  const children = new Map<string, ConversationMeta[]>();
+  for (const conversation of conversations) {
+    if (conversation.isArchived || active.has(conversation.id)) continue;
+    active.set(conversation.id, conversation);
+    const origin = conversation.origin;
+    if (origin?.kind !== 'fork' || !origin.sourceConversationId) continue;
+    const siblings = children.get(origin.sourceConversationId) ?? [];
+    siblings.push(conversation);
+    children.set(origin.sourceConversationId, siblings);
+  }
+
+  let root = active.get(anchorId);
+  if (!root) return [];
+  const path = new Set<string>();
+  while (root.origin?.kind === 'fork' && root.origin.sourceConversationId) {
+    if (path.has(root.id)) return [];
+    path.add(root.id);
+    const parent = active.get(root.origin.sourceConversationId);
+    if (!parent) break;
+    root = parent;
+  }
+
+  const rows: BranchRow[] = [];
+  const stack = [{ conversation: root, depth: 0 }];
+  while (stack.length) {
+    const { conversation, depth } = stack.pop()!;
+    const { id, title, createdAt } = conversation;
+    const forks = children.get(id) ?? [];
+    rows.push({ id, title, createdAt, depth, childCount: forks.length });
+    forks.sort((a, b) => b.createdAt - a.createdAt || b.id.localeCompare(a.id));
+    for (const fork of forks) stack.push({ conversation: fork, depth: depth + 1 });
+  }
+  return rows.length > 1 ? rows : [];
+}
