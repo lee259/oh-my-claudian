@@ -256,6 +256,7 @@ export class MentionDropdownController {
       return false;
     }
 
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && this.filteredMentionItems.length === 0) return false;
     if (e.key === 'Tab' && this.filteredMentionItems.length === 0) {
       this.hide();
       return false;

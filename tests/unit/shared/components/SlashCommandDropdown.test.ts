@@ -138,6 +138,11 @@ describe('SlashCommandDropdown', () => {
       const tab = { key: 'Tab', preventDefault: jest.fn() } as unknown as KeyboardEvent;
 
       expect(instance.isVisible()).toBe(true);
+      for (const key of ['ArrowUp', 'ArrowDown']) {
+        const arrow = { key, preventDefault: jest.fn() } as unknown as KeyboardEvent;
+        expect(instance.handleKeydown(arrow)).toBe(false);
+        expect(arrow.preventDefault).not.toHaveBeenCalled();
+      }
       expect(instance.handleKeydown(enter)).toBe(true);
       expect(enter.preventDefault).toHaveBeenCalledTimes(1);
       expect(instance.handleKeydown(tab)).toBe(false);

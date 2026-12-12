@@ -508,6 +508,15 @@ describe('MentionDropdownController', () => {
       expect(event.preventDefault).toHaveBeenCalled();
     });
 
+    it.each(['ArrowUp', 'ArrowDown'])('leaves %s to the editor when suggestions are empty', key => {
+      setQuery('@unknown');
+      const event = { key, preventDefault: jest.fn() } as unknown as KeyboardEvent;
+      expect(controller.handleKeydown(event)).toBe(false);
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(getLatestDropdownInstance().moveSelection).not.toHaveBeenCalled();
+      expect(controller.isVisible()).toBe(true);
+    });
+
     it('lets Tab leave an empty result list', () => {
       setQuery('@unknown');
       jest.advanceTimersByTime(200);
