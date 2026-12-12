@@ -589,16 +589,23 @@ export class ClaudianView extends ItemView {
         const tab = this.tabManager?.getActiveTab();
         if (!tab || tab.executionCoordinator !== source) return;
         const controller = tab.controllers.conversationController;
+        const returnToTasks = () => {
+          if (this.tabManager?.getActiveTab() !== tab || tab.executionCoordinator !== source) return;
+          const control = this.backgroundTasksControl;
+          const disclosure = control?.getDisclosure();
+          if (disclosure && !disclosure.expanded) control?.toggle();
+        };
         if (task.subagentTranscript) {
           void controller?.openSubagentTranscript(
             { ...task.subagentTranscript, description: task.description },
             () => source.getBackgroundTasks().some(current => current.id === task.id),
+            returnToTasks,
           );
           return;
         }
         const transcript = tab.executionCoordinator.openBackgroundTaskTranscript(task.id);
         if (transcript) {
-          void controller?.openBackgroundTaskTranscript(task.description, transcript.read, transcript.isRunning);
+          void controller?.openBackgroundTaskTranscript(task.description, transcript.read, transcript.isRunning, returnToTasks);
         }
       },
       () => this.plugin.zenMode?.refresh(),
@@ -1328,6 +1335,10 @@ export class ClaudianView extends ItemView {
         return false;
       }
       if (this.backgroundTasksControl?.close(true)) return false;
+      if (!e.defaultPrevented && activeTab?.controllers.conversationController?.backFromSubagentTranscript?.()) {
+        e.preventDefault();
+        return false;
+      }
       if (!e.defaultPrevented) {
         if (activeTab?.state.isStreaming) {
           activeTab.controllers.inputController?.cancelStreaming({ withdrawUnansweredPrompt: true });

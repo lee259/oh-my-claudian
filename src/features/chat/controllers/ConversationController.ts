@@ -139,6 +139,19 @@ export interface ConversationControllerDeps {
   }) => Promise<ChatMessage[] | null>;
 }
 
+interface TranscriptPage {
+  description?: string;
+  status: SubagentTranscriptStatus;
+  read: () => Promise<ChatMessage[] | null>;
+  readStatus: () => SubagentTranscriptStatus | undefined;
+  hideUnknownStatus: boolean;
+  agentId?: string;
+  providerSessionId?: string | null;
+  messages?: ChatMessage[];
+  scrollTop?: number;
+  onReturn?: () => void;
+}
+
 type SaveOptions = {
   resumeAtMessageId?: string;
   resetProviderSession?: boolean;
@@ -252,8 +265,8 @@ export class ConversationController {
   private readonly historyViewport = new HistoryViewport();
   private subagentTranscriptPanel: SubagentTranscriptPanel | null = null;
   private subagentTranscriptRefreshTimer: number | null = null;
-  private subagentTranscriptRead: (() => Promise<ChatMessage[] | null>) | null = null;
-  private subagentTranscriptStatus: (() => SubagentTranscriptStatus | undefined) | null = null;
+  private transcriptPage: TranscriptPage | null = null;
+  private readonly transcriptParents: TranscriptPage[] = [];
   private subagentTranscriptHasMessages = false;
   private subagentTranscriptOpenSeq = 0;
   private subagentTranscriptBinding: { messagesEl: HTMLElement } | null = null;
@@ -307,23 +320,40 @@ export class ConversationController {
    * The panel overlays the live message area; the main conversation keeps
    * streaming underneath and reappears when the user navigates back.
    */
-  async openSubagentTranscript(detail: OpenSubagentTranscriptDetail, isBackgroundTaskRunning?: () => boolean): Promise<void> {
+  async openSubagentTranscript(
+    detail: OpenSubagentTranscriptDetail,
+    isBackgroundTaskRunning?: () => boolean,
+    onReturn?: () => void,
+  ): Promise<void> {
+    await this.openAgentPage(detail, null, isBackgroundTaskRunning, onReturn);
+  }
+
+  private async openAgentPage(
+    detail: OpenSubagentTranscriptDetail,
+    parent: TranscriptPage | null,
+    isBackgroundTaskRunning?: () => boolean,
+    onReturn?: () => void,
+  ): Promise<void> {
     const { agentId, taskToolId, description, status = 'running' } = detail;
     const load = this.deps.loadSubagentConversation;
     if (!agentId || !load) return;
-    const providerSessionId = this.deps.resolveTranscriptProviderSessionId?.();
+    if (parent && (parent.agentId === agentId || this.transcriptParents.some(page => page.agentId === agentId))) return;
+    const providerSessionId = parent ? parent.providerSessionId : this.deps.resolveTranscriptProviderSessionId?.();
     await this.openTranscript(
       description,
       status,
       () => load({ subagentId: agentId, ...(providerSessionId ? { providerSessionId } : {}) }),
       () => {
         if (status !== 'running') return status;
+        // A nested task id is not an id in the main conversation's live task registry.
+        if (parent) return undefined;
         const runtimeStatus = this.deps.subagentManager.getByTaskId?.(taskToolId)?.asyncStatus;
         if (isTerminalSubagentTranscriptStatus(runtimeStatus)) return runtimeStatus;
         if (runtimeStatus === 'pending' || runtimeStatus === 'running' || isBackgroundTaskRunning?.()) return 'running';
         return undefined;
       },
-      Boolean(isBackgroundTaskRunning),
+      Boolean(isBackgroundTaskRunning || parent),
+      { agentId, providerSessionId, parent, onReturn },
     );
   }
 
@@ -331,8 +361,9 @@ export class ConversationController {
     description: string,
     read: () => Promise<ChatMessage[] | null>,
     isRunning: () => boolean,
+    onReturn?: () => void,
   ): Promise<void> {
-    await this.openTranscript(description, 'running', read, () => isRunning() ? 'running' : undefined, true);
+    await this.openTranscript(description, 'running', read, () => isRunning() ? 'running' : undefined, true, { onReturn });
   }
 
   private async openTranscript(
@@ -341,19 +372,46 @@ export class ConversationController {
     read: () => Promise<ChatMessage[] | null>,
     readStatus: () => SubagentTranscriptStatus | undefined,
     hideUnknownStatus: boolean,
+    link?: { agentId?: string; providerSessionId?: string | null; parent?: TranscriptPage | null; onReturn?: () => void },
   ): Promise<void> {
     if (this.deps.isDisposed?.()) return;
+    if (link?.parent) {
+      link.parent.scrollTop = this.subagentTranscriptPanel?.getScrollTop();
+      this.transcriptParents.push(link.parent);
+    } else {
+      this.transcriptParents.length = 0;
+    }
+    await this.showTranscriptPage({
+      description, status, read, readStatus, hideUnknownStatus,
+      agentId: link?.agentId, providerSessionId: link?.providerSessionId, onReturn: link?.onReturn,
+    });
+  }
+
+  private async showTranscriptPage(page: TranscriptPage): Promise<void> {
     const panel = this.ensureSubagentTranscriptPanel();
     if (!panel) return;
     const openSeq = ++this.subagentTranscriptOpenSeq;
     this.clearSubagentTranscriptRefresh();
-    this.subagentTranscriptRead = read;
-    this.subagentTranscriptStatus = readStatus;
-    this.subagentTranscriptHasMessages = false;
-    panel.setBackHandler(() => this.closeSubagentTranscript());
-    panel.open({ description, status });
-    panel.renderMessages([]);
-    await this.refreshSubagentTranscript(openSeq, hideUnknownStatus);
+    this.transcriptPage = page;
+    this.subagentTranscriptHasMessages = Boolean(page.messages?.length);
+    panel.setBackHandler(() => this.backFromSubagentTranscript());
+    panel.open({ description: page.description || t('chat.subagentTranscript.title'), status: page.status });
+    panel.renderMessages(page.messages ?? []);
+    panel.restorePosition(page.scrollTop ?? 0);
+    if (page.messages?.length && page.status !== 'running') return;
+    await this.refreshSubagentTranscript(openSeq, page.hideUnknownStatus);
+  }
+
+  backFromSubagentTranscript(): boolean {
+    if (!this.transcriptPage) return false;
+    const parent = this.transcriptParents.pop();
+    if (parent) void this.showTranscriptPage(parent);
+    else {
+      const onReturn = this.transcriptPage.onReturn;
+      this.closeSubagentTranscript();
+      onReturn?.();
+    }
+    return true;
   }
 
   /** Closes the subagent transcript overlay and stops any live refresh. */
@@ -361,8 +419,8 @@ export class ConversationController {
     this.subagentTranscriptOpenSeq++;
     this.clearSubagentTranscriptRefresh();
     this.subagentTranscriptPanel?.close();
-    this.subagentTranscriptRead = null;
-    this.subagentTranscriptStatus = null;
+    this.transcriptPage = null;
+    this.transcriptParents.length = 0;
   }
 
   /** True while the subagent transcript overlay is visible. */
@@ -375,7 +433,12 @@ export class ConversationController {
       const messagesEl = this.deps.getMessagesEl();
       const hostEl = messagesEl?.parentElement ?? messagesEl;
       if (!hostEl || typeof hostEl.createDiv !== 'function') return null;
-      this.subagentTranscriptPanel = new SubagentTranscriptPanel(hostEl);
+      this.subagentTranscriptPanel = new SubagentTranscriptPanel(hostEl, this.deps.loadSubagentConversation
+        ? detail => {
+          const parent = this.transcriptPage;
+          if (parent) void this.openAgentPage(detail, parent);
+        }
+        : undefined);
       this.configureSubagentTranscriptRenderer();
     }
     return this.subagentTranscriptPanel;
@@ -404,20 +467,21 @@ export class ConversationController {
 
   private async refreshSubagentTranscript(openSeq: number, hideUnknownStatus: boolean, finalRead = false): Promise<void> {
     const panel = this.subagentTranscriptPanel;
-    const read = this.subagentTranscriptRead;
-    if (!panel?.isOpen() || !read || this.deps.isDisposed?.()) return;
+    const page = this.transcriptPage;
+    if (!panel?.isOpen() || !page || this.deps.isDisposed?.()) return;
 
-    const wasRunning = hideUnknownStatus && !finalRead && this.subagentTranscriptStatus?.() === 'running';
-    const messages = await Promise.resolve().then(read).catch(() => null);
+    const wasRunning = hideUnknownStatus && !finalRead && page.readStatus() === 'running';
+    const messages = await Promise.resolve().then(page.read).catch(() => null);
     if (this.deps.isDisposed?.() || !panel.isOpen() || openSeq !== this.subagentTranscriptOpenSeq) return;
     if (messages && (messages.length > 0 || !this.subagentTranscriptHasMessages)) {
+      page.messages = messages;
       panel.renderMessages(messages);
       this.subagentTranscriptHasMessages = messages.length > 0;
     } else if (!this.subagentTranscriptHasMessages) {
       panel.showUnavailable();
     }
 
-    const status = this.subagentTranscriptStatus?.();
+    const status = page.readStatus();
     if (wasRunning && status !== 'running') {
       await this.refreshSubagentTranscript(openSeq, hideUnknownStatus, true);
       return;
