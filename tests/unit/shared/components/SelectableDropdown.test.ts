@@ -226,6 +226,32 @@ describe('SelectableDropdown', () => {
   });
 
   describe('moveSelection', () => {
+    it.each([false, true])('scrolls only the popup on keyboard navigation (outer scroller: %s)', outer => {
+      const host = document.createElement('div');
+      const picker = new SelectableDropdown<string>(host, {
+        listClassName: 'list', itemClassName: 'row', emptyClassName: 'empty',
+        ...(outer ? { scrollContainer: host } : {}),
+      });
+      try {
+        picker.render(createRenderOptions({ items: ['a', 'b'] }));
+        const list = picker.getElement()!;
+        const scroller = outer ? host : list;
+        const rows = list.querySelectorAll<HTMLElement>('.row');
+        scroller.getBoundingClientRect = () => new DOMRect(0, 100, 200, 80);
+        rows[0].getBoundingClientRect = () => new DOMRect(0, 85, 200, 30);
+        rows[1].getBoundingClientRect = () => new DOMRect(0, 165, 200, 30);
+        const reveal = jest.spyOn(rows[1], 'scrollIntoView');
+        picker.moveSelection(1);
+        expect(scroller.scrollTop).toBe(15);
+        picker.moveSelection(-1);
+        expect(scroller.scrollTop).toBe(0);
+        rows[1].dispatchEvent(new MouseEvent('mouseenter'));
+        expect(picker.getSelectedIndex()).toBe(1);
+        expect(scroller.scrollTop).toBe(0);
+        expect(reveal).not.toHaveBeenCalled();
+      } finally { picker.destroy(); }
+    });
+
     it('moves selection down', () => {
       dropdown.render(createRenderOptions({
         items: ['a', 'b', 'c'],
