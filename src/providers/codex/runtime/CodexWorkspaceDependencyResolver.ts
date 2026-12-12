@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import { runProcessProbe } from '@/core/process/ProcessProbe';
+
 import type { CodexRuntimeContext } from './CodexRuntimeContext';
 
 const RUNTIME_DEPENDENCY_ENV_KEYS = [
@@ -310,11 +312,38 @@ async function resolveCandidate(
   };
 }
 
+// Store runtimes can move between volumes and change directory on each update.
+async function resolveStoreRuntimeRoots(context: CodexRuntimeContext): Promise<string[]> {
+  const systemRoot = process.env.SystemRoot;
+  if (context.launchSpec.target.method !== 'native-windows' || !systemRoot) return [];
+  const output = await runProcessProbe({
+    command: path.win32.join(systemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
+    cwd: systemRoot,
+    env: process.env,
+    args: ['-NoProfile', '-NonInteractive', '-Command', [
+      '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false);',
+      "Get-AppxPackage -Name 'OpenAI.CodexPrimaryRuntime*'",
+      "| Where-Object PublisherId -eq '3k8sg7r9htsxt'",
+      '| Sort-Object { [version]$_.Version } -Descending',
+      '| Select-Object -ExpandProperty InstallLocation',
+    ].join(' ')],
+  });
+  // Only inspect local drive paths, never UNC shares or device paths.
+  return (output ?? '').split(/\r?\n/).filter(location => /^[a-z]:\\/i.test(location));
+}
+
 export async function resolveCodexWorkspaceDependencies(
   context: CodexRuntimeContext,
 ): Promise<CodexWorkspaceDependencies | null> {
   for (const candidate of resolveDependencyCandidates(context)) {
     const dependencies = await resolveCandidate(context, candidate);
+    if (dependencies) return dependencies;
+  }
+  for (const runtimeRoot of await resolveStoreRuntimeRoots(context)) {
+    const dependencies = await resolveCandidate(context, {
+      runtimeRoot,
+      dependenciesRoot: path.win32.join(runtimeRoot, 'dependencies'),
+    });
     if (dependencies) return dependencies;
   }
   return null;
