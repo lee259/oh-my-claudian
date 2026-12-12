@@ -416,7 +416,7 @@ function isPlaceholderWebSearchResult(result: string | undefined): boolean {
 }
 
 function parseWebSearchResult(result: string): { links: WebSearchLink[]; summary: string } | null {
-  const linksMatch = result.match(/Links:\s*(\[[\s\S]*?\])(?:\n|$)/);
+  const linksMatch = result.match(/Links:\s*(\[[\s\S]*?\])(?:\r?\n|$)/);
   if (!linksMatch) return null;
 
   try {
