@@ -80,6 +80,24 @@ describe('mention picker interactions', () => {
     expect(controller.isVisible()).toBe(false);
   });
 
+  it.each([
+    [' next', ' next'],
+    ['  next', '  next'],
+    ['\tnext', '\tnext'],
+    ['\nnext', ' \nnext'],
+    ['\n\nnext', ' \n\nnext'],
+  ])('reuses a horizontal separator and preserves paragraphs before %j', (suffix, expected) => {
+    input.value = '@plan' + suffix;
+    input.setSelectionRange(5, 5);
+    input.dispatchEvent(new Event('input'));
+    jest.advanceTimersByTime(200);
+    controller.handleKeydown(new KeyboardEvent('keydown', { key: 'Enter' }));
+    const mention = '@projects/one/plan.md';
+    expect(input.value).toBe(mention + expected);
+    expect(input.selectionStart).toBe(mention.length + 1);
+    expect(input.selectionEnd).toBe(input.selectionStart);
+  });
+
   it('shows ready vault rows on the next task and rejects a click from the previous query', () => {
     input.value = '@plan'; input.selectionStart = input.selectionEnd = input.value.length;
     input.dispatchEvent(new Event('input'));
