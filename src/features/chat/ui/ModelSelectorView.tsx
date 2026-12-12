@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 import { t } from '@/i18n/i18n';
 
@@ -105,6 +105,13 @@ export function ModelSelectorView({
     && (model.providerId ?? currentProviderId) === currentProviderId;
   const selectedModelIndex = visibleModels.findIndex(isCurrentModel);
   const hasCurrentModel = models.some(isCurrentModel);
+  const reasoningHasChoice = reasoningOptions.length > 1
+    || (reasoningOptions.length === 1 && reasoningOptions[0]?.value !== reasoningDefaultValue);
+  const selectionKey = JSON.stringify([currentProviderId, currentModel]);
+  const [browseKey, setBrowseKey] = useState<string | null>(null);
+  const nameRef = useRef<HTMLButtonElement>(null);
+  const hasControls = hasCurrentModel && (reasoningHasChoice || serviceTier !== null);
+  const browsing = !hasControls || browseKey === selectionKey;
   const resetBrowsing = (): void => {
     setFilter('all');
     setQuery('');
@@ -132,12 +139,14 @@ export function ModelSelectorView({
     if (open && optionsRef.current) optionsRef.current.scrollTop = 0;
   }, [open, activeFilter, normalizedQuery]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     const root = rootRef.current;
     if (!root) return;
     const ownerDocument = root.ownerDocument;
-    if (openFromKeyboardRef.current) {
+    if (!browsing) {
+      nameRef.current?.focus();
+    } else if (openFromKeyboardRef.current) {
       const selectedOption = root?.querySelector<HTMLButtonElement>('.claudian-model-option[aria-pressed="true"]');
       (selectedOption ?? root?.querySelector<HTMLButtonElement>('.claudian-model-option'))?.focus();
       openFromKeyboardRef.current = false;
@@ -161,7 +170,7 @@ export function ModelSelectorView({
       ownerDocument.removeEventListener('pointerdown', handlePointerDown, true);
       ownerDocument.removeEventListener('keydown', handleKeydown, true);
     };
-  }, [open]);
+  }, [open, browsing]);
 
   const moveModelFocus = (event: KeyboardEvent): void => {
     const navigationKeys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
@@ -204,6 +213,7 @@ export function ModelSelectorView({
           title={model.description ? `${model.value} — ${model.description}` : model.value}
           type="button"
           onClick={() => {
+            if (selected) setBrowseKey(null);
             onModelChange(model);
           }}
           onKeyDown={moveModelFocus}
@@ -245,8 +255,6 @@ export function ModelSelectorView({
     </button>
   );
 
-  const reasoningHasChoice = reasoningOptions.length > 1
-    || (reasoningOptions.length === 1 && reasoningOptions[0]?.value !== reasoningDefaultValue);
   const displayReasoning = selectedReasoning?.label
     ?? (reasoningValue || t('chat.modelPicker.defaultReasoning'));
 
@@ -277,13 +285,17 @@ export function ModelSelectorView({
         type="button"
         onClick={() => {
           openFromKeyboardRef.current = false;
-          if (!open) resetBrowsing();
+          if (!open) {
+            resetBrowsing();
+            setBrowseKey(null);
+          }
           setOpen(value => !value);
         }}
         onKeyDown={(event) => {
           if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
           event.preventDefault();
           openFromKeyboardRef.current = true;
+          setBrowseKey(selectionKey);
           if (!open) resetBrowsing();
           setOpen(true);
         }}
@@ -300,13 +312,14 @@ export function ModelSelectorView({
       <div
         aria-label={t('chat.modelPicker.options')}
         className="claudian-model-dropdown"
+        data-view={browsing ? 'list' : 'controls'}
         hidden={!open}
         id={id}
         role="dialog"
         tabIndex={-1}
       >
         <div className="claudian-model-browser">
-          <nav aria-label={t('chat.modelPicker.filter')} className="claudian-model-provider-rail">
+          <nav hidden={!browsing} aria-label={t('chat.modelPicker.filter')} className="claudian-model-provider-rail">
             {renderFilter('favorites', t('chat.modelPicker.favorites'), undefined, 'star')}
             {renderFilter('all', t('chat.modelPicker.all'))}
             <div className="claudian-model-provider-divider" />
@@ -315,7 +328,7 @@ export function ModelSelectorView({
             </div>
           </nav>
           <div className="claudian-model-browser-main">
-            <div className="claudian-model-search">
+            <div hidden={!browsing} className="claudian-model-search">
               <ObsidianIcon icon="search" />
               <input
                 aria-label={t('chat.modelPicker.search')}
@@ -345,7 +358,7 @@ export function ModelSelectorView({
                 </button>
               )}
             </div>
-            <div className="claudian-model-options" ref={optionsRef}>
+            <div hidden={!browsing} className="claudian-model-options" ref={optionsRef}>
               {visibleModels.length > 0
                 ? <div aria-label={t('chat.modelPicker.model')} className="claudian-model-list" role="list">{visibleModels.map(renderModelOption)}</div>
                 : <div className="claudian-model-empty" role="status">{
@@ -356,10 +369,23 @@ export function ModelSelectorView({
                       : t('chat.modelPicker.noFavorites')
                 }</div>}
             </div>
-            {hasCurrentModel && (reasoningHasChoice || serviceTier) && (
+            {hasControls && (
               <section aria-label={t('chat.modelPicker.currentSettings')} className="claudian-model-menu-footer">
                 <div className="claudian-model-settings-heading">
-                  <span className="claudian-model-settings-name" title={displayModelLabel}>{displayModelLabel}</span>
+                  <button
+                    ref={nameRef}
+                    type="button"
+                    className="claudian-model-settings-name"
+                    aria-expanded={browsing}
+                    aria-label={`${t('chat.modelPicker.chooseModel')}: ${displayModelLabel}`}
+                    onClick={() => {
+                      if (!browsing) resetBrowsing();
+                      setBrowseKey(browsing ? null : selectionKey);
+                    }}
+                  >
+                    <span>{displayModelLabel}</span>
+                    <ObsidianIcon icon={browsing ? 'chevron-down' : 'chevron-up'} />
+                  </button>
                   {serviceTier && standardTier && (
                     serviceTierOptions.length === 2 && serviceTierOptions[1]?.value === serviceTier.fastValue
                       ? (
