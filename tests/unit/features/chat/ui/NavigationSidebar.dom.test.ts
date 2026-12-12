@@ -200,3 +200,32 @@ describe('Conversation directory keyboard interaction', () => {
     }
   });
 });
+
+it('keeps a scrolled directory on the same prompt through title changes and inserts', async () => {
+  const { parentEl, messagesEl, view } = mount(true);
+  for (let i = 0; i < 98; i++) {
+    messagesEl.createDiv({ cls: 'claudian-message-user', attr: { 'data-toc-title': 'Question ' + i } });
+  }
+  await Promise.resolve();
+  fireEvent.click(view.getByRole('button', { name: 'Conversation directory' }));
+  const list = parentEl.querySelector<HTMLElement>('.claudian-nav-toc-list')!;
+  const items = Array.from(list.querySelectorAll<HTMLButtonElement>('button'));
+  items[65].focus();
+  list.scrollTop = 1800;
+  messagesEl.children[65].setAttribute('data-toc-title', 'Updated');
+  await Promise.resolve();
+  const updated = parentEl.querySelector<HTMLElement>('.claudian-nav-toc-list')!;
+  expect(items.filter(item => updated.contains(item))).toHaveLength(100);
+  expect(updated.scrollTop).toBe(1800);
+  expect(document.activeElement).toBe(items[65]);
+  expect(items[65].textContent).toBe('66. Updated');
+
+  const first = messagesEl.createDiv({ cls: 'claudian-message-user', attr: { 'data-toc-title': 'Earlier' } });
+  messagesEl.prepend(first);
+  await Promise.resolve();
+  expect(document.activeElement).toBe(items[65]);
+  expect(items[65].textContent).toBe('67. Updated');
+  messagesEl.children[66].remove();
+  await Promise.resolve();
+  expect(document.activeElement).toBe(items[66]);
+});
