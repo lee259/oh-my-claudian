@@ -462,7 +462,7 @@ export class StreamController {
 
       case 'notice':
         this.flushPendingTools();
-        await this.appendText(`\n\n⚠️ **${chunk.level === 'warning' ? 'Blocked' : 'Notice'}:** ${chunk.content}`);
+        await this.appendText(`\n\n⚠️ **${chunk.level === 'warning' ? t('common.warning') : 'Notice'}:** ${chunk.content}`);
         break;
 
       case 'stop_hook': {

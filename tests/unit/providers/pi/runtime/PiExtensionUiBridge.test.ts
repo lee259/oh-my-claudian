@@ -67,6 +67,20 @@ describe('PiExtensionUiBridge', () => {
     }
   });
 
+  it.each([
+    ['warning', 'warning'],
+    ['error', 'warning'],
+    ['info', 'info'],
+    ['unknown', 'info'],
+  ])('projects a %s extension notification as %s without ending the turn', (notifyType, level) => {
+    const emit = jest.fn();
+    const transport = { send: jest.fn() } as unknown as PiRpcTransport;
+    const bridge = new PiExtensionUiBridge(transport, null, emit);
+    bridge.handleRequest({ type: 'extension_ui_request', method: 'notify', notifyType, message: 'Update' });
+    expect(emit).toHaveBeenCalledWith({ type: 'notice', content: 'Update', level });
+    expect(transport.send).not.toHaveBeenCalled();
+  });
+
   it('handles notify without sending a response', () => {
     const renderer = {
       notify: jest.fn(),
