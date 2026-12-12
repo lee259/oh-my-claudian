@@ -167,10 +167,10 @@ describe('NavigationController', () => {
     // Mock document for event listeners
     const documentListeners: Map<string, Listener[]> = new Map();
     (global as any).document = {
-      defaultView: {
+      defaultView: Object.assign(new EventTarget(), {
         requestAnimationFrame: mockRaf,
         cancelAnimationFrame: mockCancelRaf,
-      },
+      }),
       addEventListener: (type: string, listener: Listener) => {
         if (!documentListeners.has(type)) {
           documentListeners.set(type, []);
@@ -311,6 +311,21 @@ describe('NavigationController', () => {
       jest.advanceTimersByTime(16);
 
       expect(messagesEl.scrollTop).toBeGreaterThan(100);
+    });
+
+    it('stops scrolling when the owning window loses focus without a keyup', () => {
+      messagesEl.dispatchEvent(new KeyboardEvent('keydown', { key: 's' }));
+      const position = messagesEl.scrollTop;
+      expect(position).toBeGreaterThan(100);
+      const owner = messagesEl.ownerDocument.defaultView!;
+      owner.dispatchEvent(new Event('blur'));
+      jest.advanceTimersByTime(64);
+      expect(messagesEl.scrollTop).toBe(position);
+      expect(mockCancelRaf).toHaveBeenCalledTimes(1);
+
+      const remove = jest.spyOn(owner, 'removeEventListener');
+      controller.dispose();
+      expect(remove).toHaveBeenCalledWith('blur', expect.any(Function));
     });
 
     it('stops scrolling when key is released', () => {
