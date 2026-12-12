@@ -765,6 +765,20 @@ describe('ConversationRepository hydration', () => {
     }));
   });
 
+  it('persists manual unread state without changing activity and rolls back failed saves', async () => {
+    const conversation = createConversation();
+    conversation.lastActivityAt = 42;
+    const { repository, persistence } = createRepository(conversation);
+    await repository.setUnread(conversation.id, true);
+    expect(repository.list()[0]).toMatchObject({ isUnread: true, lastActivityAt: 42 });
+    expect(persistence.saveMetadata).toHaveBeenCalledWith(expect.objectContaining({ isUnread: true }));
+    persistence.saveMetadata.mockRejectedValueOnce(new Error('offline'));
+    await expect(repository.setUnread(conversation.id, false)).rejects.toThrow('offline');
+    expect(repository.getMetadata(conversation.id)?.isUnread).toBe(true);
+    await repository.setUnread(conversation.id, false);
+    expect(repository.getMetadata(conversation.id)?.isUnread).toBe(false);
+  });
+
   it('persists and projects pinned session metadata', async () => {
     const conversation = createConversation();
     conversation.lastActivityAt = 42;

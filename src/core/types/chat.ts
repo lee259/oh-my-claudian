@@ -215,6 +215,8 @@ export interface Conversation {
   currentNote?: string;
   /** Whether the conversation is pinned in History. */
   isPinned?: boolean;
+  /** Manual reading reminder, independent of runtime attention. */
+  isUnread?: boolean;
   /** Whether the session is archived and hidden from active session lists. */
   isArchived?: boolean;
   /** Session-specific external context paths (directories with full access). Resets on new session. */
@@ -254,6 +256,8 @@ export interface ConversationMeta {
   currentNote?: string;
   /** Whether the conversation is pinned in History. */
   isPinned?: boolean;
+  /** Manual reading reminder, independent of runtime attention. */
+  isUnread?: boolean;
   /** Whether the session is archived and hidden from active session lists. */
   isArchived?: boolean;
   /** Status of AI title generation. */
@@ -287,6 +291,8 @@ export interface SessionMetadata {
   origin?: ConversationOrigin;
   currentNote?: string;
   isPinned?: boolean;
+  /** Manual reading reminder, independent of runtime attention. */
+  isUnread?: boolean;
   isArchived?: boolean;
   externalContextPaths?: string[];
   enabledMcpServers?: string[];

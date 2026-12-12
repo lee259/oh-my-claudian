@@ -554,6 +554,21 @@ export class ConversationRepository {
     await this.save(conversation);
   }
 
+  async setUnread(id: string, unread: boolean): Promise<void> {
+    const conversation = this.getSync(id);
+    if (!conversation || !!conversation.isUnread === unread) return;
+    const previous = conversation.isUnread;
+    conversation.isUnread = unread;
+    try {
+      await this.save(conversation);
+    } catch (error) {
+      if (this.getSync(id) === conversation && conversation.isUnread === unread) {
+        conversation.isUnread = previous;
+      }
+      throw error;
+    }
+  }
+
   async setPinned(id: string, isPinned: boolean): Promise<void> {
     const conversation = this.getSync(id);
     if (
@@ -1125,6 +1140,7 @@ export class ConversationRepository {
       ...(conversation.origin ? { origin: conversation.origin } : {}),
       currentNote: conversation.currentNote,
       isPinned: conversation.isPinned,
+      isUnread: conversation.isUnread,
       isArchived: conversation.isArchived,
       titleGenerationStatus: conversation.titleGenerationStatus,
     };
@@ -1236,6 +1252,7 @@ export class ConversationRepository {
       ...(conversation.origin ? { origin: conversation.origin } : {}),
       currentNote: conversation.currentNote,
       isPinned: conversation.isPinned,
+      isUnread: conversation.isUnread,
       isArchived: conversation.isArchived,
       titleGenerationStatus: conversation.titleGenerationStatus,
     }));
@@ -1910,6 +1927,7 @@ export class ConversationRepository {
       ...(conversation.origin ? { origin: conversation.origin } : {}),
       currentNote: conversation.currentNote,
       isPinned: conversation.isPinned,
+      isUnread: conversation.isUnread,
       isArchived: conversation.isArchived,
       externalContextPaths: conversation.externalContextPaths,
       enabledMcpServers: conversation.enabledMcpServers,

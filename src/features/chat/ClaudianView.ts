@@ -273,6 +273,7 @@ export class ClaudianView extends ItemView {
           this.persistCurrentTabState();
         },
         onTabSwitched: () => {
+          this.readActiveConversation();
           this.updateTabBar();
           this.notifyConversationNavigationChanged();
           this.updateInputLocation();
@@ -302,7 +303,8 @@ export class ClaudianView extends ItemView {
           this.notifyConversationNavigationChanged();
           this.refreshConversationRuntimeState();
         },
-        onTabConversationChanged: () => {
+        onTabConversationChanged: (tabId) => {
+          if (this.tabManager?.getActiveTab()?.id === tabId) this.readActiveConversation();
           this.updateTabBar();
           this.notifyConversationNavigationChanged();
           this.syncProviderBrandColor();
@@ -1021,6 +1023,7 @@ export class ClaudianView extends ItemView {
         sessionActionMode: 'mixed',
         searchQuery,
         allowConversationSelection: true,
+        onSetConversationUnread: (id, unread) => this.plugin.setConversationUnread(id, unread),
         onSetConversationPinned: (id: string, isPinned: boolean) => (
           this.setConversationPinned(id, isPinned)
         ),
@@ -1063,6 +1066,7 @@ export class ClaudianView extends ItemView {
       sessionScope: 'active',
       sessionActionMode: 'active',
       allowConversationSelection: true,
+      onSetConversationUnread: (id, unread) => this.plugin.setConversationUnread(id, unread),
       onSetConversationPinned: (id: string, isPinned: boolean) => (
         this.setConversationPinned(id, isPinned)
       ),
@@ -1241,6 +1245,12 @@ export class ClaudianView extends ItemView {
     return openTabs;
   }
 
+  private readActiveConversation(): void {
+    const id = this.tabManager?.getActiveTab()?.conversationId;
+    if (!id || !this.plugin.getConversationSync?.(id)?.isUnread) return;
+    void this.plugin.setConversationUnread(id, false).catch(() => new Notice(t('chat.history.readStateFailed')));
+  }
+
   private async openHistoryConversation(
     conversationId: string,
     options?: { source: 'keyboard' },
@@ -1256,6 +1266,7 @@ export class ClaudianView extends ItemView {
         || (!previousFocus.isConnected && doc.activeElement === doc.body));
     this.closeHistoryDropdown();
     const selectedTab = this.tabManager?.getActiveTab();
+    if (selectedTab?.conversationId === conversationId) this.readActiveConversation();
     if (canRestoreFocus && selectedTab?.conversationId === conversationId) selectedTab.dom.inputEl.focus();
   }
 
