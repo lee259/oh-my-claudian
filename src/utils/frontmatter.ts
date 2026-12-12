@@ -87,7 +87,12 @@ function parseFrontmatterFallback(yamlContent: string): Record<string, unknown> 
 
     const key = trimmed.slice(0, colonIndex).trim();
     if (!isValidKey(key)) continue;
-    result[key] = parseScalarValue(trimmed.slice(colonIndex + 2));
+    const value = trimmed.slice(colonIndex + 2).trim();
+    // Adjacent placeholders can contain commas that belong to a single argument.
+    const isHint = key === 'argument-hint' || key === 'argumentHint';
+    result[key] = isHint && value.startsWith('[') && /\]\s*\[/.test(value)
+      ? value
+      : parseScalarValue(value);
   }
 
   if (pendingBareKey) {
