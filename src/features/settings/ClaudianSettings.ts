@@ -787,6 +787,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
         await this.plugin.mutateSettings((settings) => {
           settings.enableAutoTitleGeneration = value;
         });
+        for (const view of this.plugin.getAllViews()) view.notifyConversationListChanged();
         this.renderSettings();
       },
     }));

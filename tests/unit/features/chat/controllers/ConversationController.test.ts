@@ -973,6 +973,21 @@ describe('ConversationController', () => {
         expect(actions!.children.length).toBe(3);
       });
 
+      it('removes the failed-title retry and invalidates its row when automatic titles are disabled', () => {
+        (deps.plugin.getConversationList as jest.Mock).mockReturnValue([
+          { id: 'conv-1', title: 'Fallback', createdAt: 1000, lastActivityAt: 1000, titleGenerationStatus: 'failed' },
+        ]);
+        controller.updateHistoryDropdown();
+        const row = () => dropdown.children[1].children[0];
+        const before = row().getAttribute('data-history-render-key');
+        const actions = () => row().querySelector('.claudian-history-item-actions')!.children.length;
+        expect(actions()).toBe(3);
+        deps.plugin.settings.enableAutoTitleGeneration = false;
+        controller.updateHistoryDropdown();
+        expect(actions()).toBe(2);
+        expect(row().getAttribute('data-history-render-key')).not.toBe(before);
+      });
+
       it('should not show select click handler on current conversation', () => {
         deps.state.currentConversationId = 'conv-1';
 
