@@ -227,6 +227,26 @@ describe('Tool row disclosures', () => {
     expect(element.querySelector('.claudian-tool-icon svg title')?.textContent).toBe('MCP');
   });
 
+  it('labels each expanded patch section with its path and move destination', () => {
+    const patch = [
+      '*** Begin Patch',
+      '*** Update File: old/index.ts',
+      '*** Move to: new/index.ts',
+      '@@', '-before', '+after',
+      '*** Delete File: other/index.ts',
+      '*** End Patch',
+    ].join('\n');
+    const element = renderStoredToolCall(document.createElement('div'), call({
+      name: 'apply_patch', status: 'completed', input: { patch },
+    }), { initiallyExpanded: true });
+    const sections = element.querySelectorAll('.claudian-tool-patch-section');
+    expect(sections).toHaveLength(2);
+    for (const [index, name] of ['old/index.ts → new/index.ts', 'other/index.ts'].entries()) {
+      expect(getByRole(element, 'group', { name })).toBe(sections[index]);
+      expect(sections[index].firstElementChild?.textContent).toBe(name);
+    }
+  });
+
   it('shares the initial row limit among files in a large patch and reveals later files separately', () => {
     const files = Array.from({ length: 20 }, (_, file) => {
       const removed = Array.from({ length: 250 }, (_, line) => `-const file_${file}_line_${line} = 'before';`);
