@@ -144,6 +144,9 @@ describe('Sync Subagent Renderer', () => {
       // Expand
       (state.headerEl as any).click();
       expect(state.headerEl.getAttribute('aria-expanded')).toBe('true');
+      expect(state.headerEl.getAttribute('aria-label')).toContain('click to collapse');
+      finalizeSubagentBlock(state, 'Done', false);
+      expect(state.headerEl.getAttribute('aria-label')).toContain('click to collapse');
 
       // Collapse
       (state.headerEl as any).click();
@@ -371,6 +374,17 @@ describe('Async Subagent Renderer', () => {
     it('should have aria-label indicating expand action', () => {
       const state = createAsyncSubagentBlock(parentEl as any, 'task-1', { description: 'Test task' });
 
+      expect(state.headerEl.getAttribute('aria-label')).toContain('click to expand');
+    });
+
+    it('keeps the collapse action through background status changes', () => {
+      const state = createAsyncSubagentBlock(parentEl as any, 'task-1', { description: 'Inspect' });
+      state.headerEl.click();
+      updateAsyncSubagentRunning(state, 'agent');
+      expect(state.headerEl.getAttribute('aria-label')).toContain('click to collapse');
+      finalizeAsyncSubagent(state, 'Done', false);
+      expect(state.headerEl.getAttribute('aria-label')).toContain('click to collapse');
+      state.headerEl.click();
       expect(state.headerEl.getAttribute('aria-label')).toContain('click to expand');
     });
 
@@ -850,6 +864,8 @@ describe('Async Subagent Renderer', () => {
       const headerEl = (wrapperEl as any).querySelector('.claudian-subagent-header');
 
       expect(headerEl.getAttribute('aria-label')).toContain('click to expand');
+      headerEl.click();
+      expect(headerEl.getAttribute('aria-label')).toContain('click to collapse');
     });
 
     it('should toggle expansion on repeated clicks', () => {

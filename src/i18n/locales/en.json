@@ -710,8 +710,8 @@
       "result": "Result",
       "orphaned": "Conversation ended before task completed",
       "openConversation": "Open full conversation of {description}",
-      "header": "Subagent task: {description} - Status: {status} - click to expand",
-      "backgroundHeader": "Background task: {description} - {status} - click to expand",
+      "header": "Subagent task: {description} - Status: {status}",
+      "backgroundHeader": "Background task: {description} - {status}",
       "toolOne": "{count} tool use",
       "toolMany": "{count} tool uses",
       "tokens": "{count} tokens"

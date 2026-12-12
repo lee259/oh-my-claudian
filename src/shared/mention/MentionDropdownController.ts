@@ -773,8 +773,10 @@ export class MentionDropdownController {
 
   private insertReplacement(beforeAt: string, replacement: string, afterCursor: string): void {
     const replace = (this.inputEl as ComposerInputElement).replaceText;
-    if (replace) replace(beforeAt.length, this.inputEl.selectionStart ?? beforeAt.length, replacement);
-    else this.inputEl.value = beforeAt + replacement + afterCursor;
+    // Leave existing whitespace untouched and place the caret after the first separator.
+    const insertion = replacement.endsWith(' ') && /^[ \t]/.test(afterCursor) ? replacement.slice(0, -1) : replacement;
+    if (replace) replace(beforeAt.length, this.inputEl.selectionStart ?? beforeAt.length, insertion);
+    else this.inputEl.value = beforeAt + insertion + afterCursor;
     this.inputEl.selectionStart = this.inputEl.selectionEnd = beforeAt.length + replacement.length;
   }
 

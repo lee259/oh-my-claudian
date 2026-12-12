@@ -710,8 +710,8 @@
       "result": "結果",
       "orphaned": "任務完成前對話已結束",
       "openConversation": "開啟「{description}」的完整對話",
-      "header": "子 Agent 任務：{description} - 狀態：{status} - 點選展開",
-      "backgroundHeader": "背景任務：{description} - {status} - 點選展開",
+      "header": "子 Agent 任務：{description} - 狀態：{status}",
+      "backgroundHeader": "背景任務：{description} - {status}",
       "toolOne": "呼叫了 {count} 次工具",
       "toolMany": "呼叫了 {count} 次工具",
       "tokens": "{count} 個 token"

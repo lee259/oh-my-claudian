@@ -710,8 +710,8 @@
       "result": "Resultado",
       "orphaned": "La conversación terminó antes de completar la tarea",
       "openConversation": "Abrir la conversación completa de {description}",
-      "header": "Subagente: {description} — Estado: {status} — clic para expandir",
-      "backgroundHeader": "Tarea en segundo plano: {description} — {status} — clic para expandir",
+      "header": "Subagente: {description} — Estado: {status}",
+      "backgroundHeader": "Tarea en segundo plano: {description} — {status}",
       "toolOne": "{count} uso de herramienta",
       "toolMany": "{count} usos de herramientas",
       "tokens": "{count} tokens"
