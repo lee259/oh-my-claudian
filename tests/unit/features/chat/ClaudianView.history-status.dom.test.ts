@@ -5,6 +5,8 @@ import '@/providers';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { Menu } from 'obsidian';
+
 import { DEFAULT_CLAUDIAN_SETTINGS } from '@/app/settings/defaultSettings';
 import { ClaudianView } from '@/features/chat/ClaudianView';
 import { ConversationController } from '@/features/chat/controllers/ConversationController';
@@ -124,6 +126,25 @@ describe('ClaudianView history runtime status', () => {
     cleanup = null;
     document.body.replaceChildren();
     document.head.querySelectorAll('style').forEach(style => style.remove());
+  });
+
+  it('shows a manual unread marker, prioritizes approvals and offers a read action', () => {
+    const harness = createHistoryHarness();
+    cleanup = harness.cleanup;
+    const { historyDropdown, state, view } = harness;
+    view.plugin.getConversationSync().isUnread = true;
+    view.plugin.setConversationUnread = jest.fn().mockResolvedValue(undefined);
+    state.isStreaming = false;
+    const marker = () => historyDropdown.querySelector('.claudian-history-item-attention')?.getAttribute('data-attention');
+    expect(marker()).toBe('unread');
+    state.beginActionRequired('request');
+    expect(marker()).toBe('needs-you');
+    state.endActionRequired('request');
+    expect(marker()).toBe('unread');
+    historyDropdown.querySelector('.claudian-history-item')!.dispatchEvent(new MouseEvent('contextmenu'));
+    const menu = (Menu as unknown as { instances: { items: { title: string; clickHandler(): void }[] }[] }).instances.at(-1)!;
+    menu.items.find(item => item.title === 'Mark as read')!.clickHandler();
+    expect(view.plugin.setConversationUnread).toHaveBeenCalledWith('conversation-1', false);
   });
 
   it('updates the rendered history row as soon as the active conversation finishes', () => {

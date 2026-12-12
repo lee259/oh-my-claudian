@@ -234,6 +234,7 @@ export function createConversationMetadataShell(meta: SessionMetadata): Conversa
     messages: [],
     currentNote: meta.currentNote,
     isPinned: meta.isPinned,
+    isUnread: meta.isUnread === true,
     isArchived: meta.isArchived,
     externalContextPaths: meta.externalContextPaths,
     enabledMcpServers: meta.enabledMcpServers,

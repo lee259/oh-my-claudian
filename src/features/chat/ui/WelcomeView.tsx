@@ -161,13 +161,18 @@ function HomeSurface({ greeting, options }: { greeting?: string; options: Welcom
               <button
                 className="claudian-home-conversation-open"
                 type="button"
-                aria-label={isLoading ? `${conversation.title} · ${t(hasRuntimeStatus ? 'chat.history.running' : 'chat.history.generatingTitle')}` : conversation.title}
+                aria-label={[
+                  conversation.title,
+                  conversation.isUnread && t('chat.history.unread'),
+                  isLoading && t(hasRuntimeStatus ? 'chat.history.running' : 'chat.history.generatingTitle'),
+                ].filter(Boolean).join(' · ')}
                 onClick={(event) => {
                   event.stopPropagation();
                   options.onOpenConversation?.(conversation.id);
                 }}
               >
                 <HomeConversationProviderIcon providerId={conversation.providerId} />
+                {conversation.isUnread && <span className="claudian-history-item-attention" aria-hidden="true" />}
                 <span className="claudian-home-conversation-title">{conversation.title}</span>
                 {!(isLoading && hasRuntimeStatus) && (
                   <span className="claudian-home-conversation-time">

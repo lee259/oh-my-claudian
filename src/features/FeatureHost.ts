@@ -85,6 +85,7 @@ export interface FeatureHost {
     missingProviderSessionId?: string,
   ): Promise<'deleted' | 'reset' | 'preserved' | 'not_found'>;
   renameConversation(id: string, title: string): Promise<void>;
+  setConversationUnread(id: string, unread: boolean): Promise<void>;
   setConversationPinned(id: string, isPinned: boolean): Promise<void>;
   setConversationArchived(id: string, isArchived: boolean): Promise<(() => Promise<boolean>) | void>;
   archiveConversationsIf(
