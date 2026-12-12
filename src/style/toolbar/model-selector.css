@@ -476,6 +476,7 @@
 }
 
 .claudian-model-dropdown[data-view="controls"] {
+  max-width: 255px;
   height: auto;
   max-height: 60vh;
 }
