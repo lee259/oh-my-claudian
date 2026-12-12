@@ -50,6 +50,7 @@ import {
   scheduleDelayedFrame,
 } from '../../../utils/animationFrame';
 import { extractDiffData } from '../../../utils/diff';
+import { escapeRawHtmlTags } from '../../../utils/markdownHtml';
 import { hasStreamingMathDelimiters } from '../../../utils/markdownMath';
 import { openVaultFile } from '../../../utils/obsidianCompat';
 import { getVaultPath, normalizePathForVault } from '../../../utils/path';
@@ -825,7 +826,7 @@ export class StreamController {
 
   private getStreamingRenderOptions(content: string): RenderContentOptions | undefined {
     const options: RenderContentOptions = {};
-    if (this.shouldDeferMathRendering() && hasStreamingMathDelimiters(content)) {
+    if (this.shouldDeferMathRendering() && hasStreamingMathDelimiters(escapeRawHtmlTags(content))) {
       options.deferMath = true;
     }
     if (this.shouldDeferDiagramRendering(content)) {

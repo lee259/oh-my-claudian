@@ -4080,6 +4080,19 @@ describe('MessageRenderer', () => {
     );
   });
 
+  it('defers exposed math once while preserving code and final rendering', async () => {
+    const { MarkdownRenderer } = await import('obsidian');
+    const { renderer } = createRenderer();
+    const el = createMockEl();
+    const source = '<span title="$x$">note</span> $y$ `$code$`';
+    await renderer.renderContent(el, source, { deferMath: true });
+    expect(jest.mocked(MarkdownRenderer.renderMarkdown).mock.calls.at(-1)?.[0])
+      .toBe('&lt;span title=&quot;\\$x\\$&quot;&gt;note&lt;/span&gt; \\$y\\$ `$code$`');
+    await renderer.renderContent(el, source);
+    expect(jest.mocked(MarkdownRenderer.renderMarkdown).mock.calls.at(-1)?.[0])
+      .toBe('&lt;span title=&quot;$x$&quot;&gt;note&lt;/span&gt; $y$ `$code$`');
+  });
+
   it('renderContent normalizes LaTeX math delimiters before rendering', async () => {
     const { MarkdownRenderer } = await import('obsidian');
     const { renderer } = createRenderer();
