@@ -116,9 +116,10 @@ function resolveClaudeFromPathEntries(
 }
 
 function getNpmGlobalPrefix(): string | null {
-  if (process.env.npm_config_prefix) {
-    return process.env.npm_config_prefix;
-  }
+  // npm treats config keys case-insensitively and sets lowercase keys in scripts.
+  const prefix = process.env.npm_config_prefix || process.env.NPM_CONFIG_PREFIX
+    || Object.entries(process.env).find(([key, value]) => value && key.toLowerCase() === 'npm_config_prefix')?.[1];
+  if (prefix) return prefix;
 
   if (process.platform === 'win32') {
     const appDataNpm = process.env.APPDATA
@@ -163,8 +164,9 @@ function getNpmClaudeCodeEntrypointPaths(): string[] {
     addClaudeCodeEntrypointPaths(entrypointPaths, '/usr/local/lib');
     addClaudeCodeEntrypointPaths(entrypointPaths, '/usr/lib');
 
-    if (process.env.npm_config_prefix) {
-      addClaudeCodeEntrypointPaths(entrypointPaths, path.join(process.env.npm_config_prefix, 'lib'));
+    const npmPrefix = getNpmGlobalPrefix();
+    if (npmPrefix) {
+      addClaudeCodeEntrypointPaths(entrypointPaths, path.join(npmPrefix, 'lib'));
     }
   }
 
