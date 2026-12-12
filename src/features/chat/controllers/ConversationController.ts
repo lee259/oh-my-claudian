@@ -37,7 +37,7 @@ import {
 } from '../rendering/WelcomeRenderer';
 import { findRewindContext } from '../rewind';
 import type { SubagentManager } from '../services/SubagentManager';
-import { projectHistory } from '../session-manager/HistoryProjection';
+import { projectBranchTree, projectHistory } from '../session-manager/HistoryProjection';
 import {
   buildHistoryRenderKey,
   HistoryViewport,
@@ -46,6 +46,7 @@ import type { ConversationMetadataContext } from '../sessions/RuntimeContext';
 import type { MessagePresentation } from '../sessions/RuntimeMessagePresentation';
 import type { ChatState } from '../state/ChatState';
 import type { TabAttention } from '../state/types';
+import { ConversationBranchesModal } from '../ui/ConversationBranchesModal';
 import type { FileContextManager } from '../ui/FileContext';
 import type { ImageContextManager } from '../ui/ImageContext';
 import type { ExternalContextSelector, McpServerSelector } from '../ui/InputToolbar';
@@ -1858,6 +1859,20 @@ export class ConversationController {
         }));
       menu.showAtMouseEvent(event);
       return;
+    }
+
+    if (options.allowConversationSelection !== false) {
+      const plugin = this.deps.plugin;
+      const branches = projectBranchTree(plugin.getConversationList(), conversationId);
+      if (branches.length) {
+        menu.addItem(entry => entry.setTitle(t('chat.history.branchTree')).setIcon('git-fork').onClick(() => {
+          new ConversationBranchesModal(plugin.app, branches, conversationId, id => {
+            if (plugin.getConversationList().some(row => row.id === id && !row.isArchived)) {
+              void this.runHistoryAction(() => options.onSelectConversation(id), t('chat.status.loadFailed'));
+            }
+          }).open();
+        }));
+      }
     }
 
     if (options.onSetConversationUnread) {

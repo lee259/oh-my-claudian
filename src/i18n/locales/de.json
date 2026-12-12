@@ -316,6 +316,7 @@
       "awaitingInput": "Wartet auf deine Eingabe",
       "unread": "Ungelesen",
       "markRead": "Als gelesen markieren",
+      "branchTree": "Gesprächsverzweigungen anzeigen",
       "markUnread": "Als ungelesen markieren",
       "readStateFailed": "Lesestatus konnte nicht aktualisiert werden",
       "unreviewedResult": "Neues Ergebnis zur Prüfung",

@@ -316,6 +316,7 @@
       "awaitingInput": "等待你的操作",
       "unread": "未读",
       "markRead": "标为已读",
+      "branchTree": "查看会话分支树",
       "markUnread": "标为未读",
       "readStateFailed": "更新已读状态失败",
       "unreviewedResult": "有新的结果待查看",

@@ -316,6 +316,7 @@
       "awaitingInput": "입력 대기 중",
       "unread": "읽지 않음",
       "markRead": "읽음으로 표시",
+      "branchTree": "대화 분기 트리 보기",
       "markUnread": "읽지 않음으로 표시",
       "readStateFailed": "읽음 상태를 업데이트하지 못했습니다",
       "unreviewedResult": "검토할 새 결과",

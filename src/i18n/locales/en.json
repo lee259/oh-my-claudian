@@ -316,6 +316,7 @@
       "awaitingInput": "Waiting for your input",
       "unread": "Unread",
       "markRead": "Mark as read",
+      "branchTree": "View branch tree",
       "markUnread": "Mark as unread",
       "readStateFailed": "Could not update read status",
       "unreviewedResult": "New result to review",
