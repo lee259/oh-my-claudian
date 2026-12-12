@@ -79,6 +79,8 @@ export async function loadOpencodeTurnStats(
       result = undefined;
       continue;
     }
+    // Compaction is part of the active turn, even when the compaction itself fails.
+    if (rows.nativeVersion === 2 && row.role === 'compaction') continue;
     if (row.role !== 'user' && row.role !== 'assistant') {
       if (rows.nativeVersion === 2) return result;
       continue;
