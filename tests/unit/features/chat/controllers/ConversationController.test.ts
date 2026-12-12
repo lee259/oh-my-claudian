@@ -2997,6 +2997,19 @@ describe('ConversationController subagent transcript view', () => {
     ...overrides,
   });
 
+  it('reopens a finished result when native history is unavailable', async () => {
+    loadSubagentConversation.mockResolvedValueOnce(null);
+    await controller.openFinishedSubagent({
+      key: 'entry', description: 'Review', agentId: 'agent-1', status: 'completed', endedAt: 1,
+      runs: [{ key: 'entry', timestamp: 1, agent: {
+        id: 'task-1', description: 'Review', result: 'Recorded answer',
+        isExpanded: false, status: 'completed', toolCalls: [],
+      } }],
+    });
+    expect(messagesEl.querySelector('.claudian-subagent-transcript-entry-text')?.textContent).toBe('Recorded answer');
+    expect(loadSubagentConversation).toHaveBeenCalledTimes(1);
+  });
+
   it('does not open without an agent id', async () => {
     await controller.openSubagentTranscript(transcriptDetail({ agentId: undefined }));
     expect(controller.isSubagentTranscriptOpen()).toBe(false);

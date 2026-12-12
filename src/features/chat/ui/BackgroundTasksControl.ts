@@ -1,7 +1,16 @@
 import { Notice, setIcon } from 'obsidian';
 
 import type { ProviderBackgroundTask } from '@/core/execution';
+import type { ChatMessage } from '@/core/types';
 import { t } from '@/i18n/i18n';
+
+import { type FinishedSubagent, finishedSubagents } from './FinishedSubagents';
+
+interface AgentHistory {
+  owner: object;
+  messages(): readonly ChatMessage[];
+  open(entry: FinishedSubagent): void;
+}
 
 interface BackgroundTaskSource {
   getBackgroundTasks(): readonly ProviderBackgroundTask[];
@@ -13,6 +22,7 @@ export interface BackgroundTasksDisclosure {
   id: string;
   count: number;
   expanded: boolean;
+  finishedOnly?: boolean;
 }
 
 interface BackgroundTaskRow {
@@ -32,6 +42,11 @@ export class BackgroundTasksControl {
   private readonly trigger: HTMLButtonElement;
   private readonly list: HTMLUListElement;
   private readonly rows = new Map<string, BackgroundTaskRow>();
+  private history?: AgentHistory;
+  private readonly cleared = new WeakMap<object, Set<string>>();
+  private readonly finishedRows = new Map<string, HTMLLIElement>();
+  private finished = new Map<string, FinishedSubagent>();
+  private clearRow: HTMLLIElement | null = null;
   private source: BackgroundTaskSource | null = null;
   private unsubscribe: (() => void) | null = null;
   private opener: HTMLButtonElement | null = null;
@@ -58,11 +73,17 @@ export class BackgroundTasksControl {
   }
 
   getDisclosure(): BackgroundTasksDisclosure | null {
-    return this.rows.size ? { id: this.list.id, count: this.rows.size, expanded: !this.list.hidden } : null;
+    const count = this.rows.size || this.finished.size;
+    return count ? {
+      id: this.list.id, count, expanded: !this.list.hidden,
+      ...(!this.rows.size ? { finishedOnly: true } : {}),
+    } : null;
   }
 
   toggle(opener = this.trigger): void {
-    if (this.close() || !this.rows.size) return;
+    if (this.close()) return;
+    this.refresh();
+    if (!this.rows.size && !this.finished.size) return;
     this.opener = opener;
     this.list.hidden = false;
     this.trigger.setAttribute('aria-expanded', 'true');
@@ -70,14 +91,21 @@ export class BackgroundTasksControl {
     this.onDisclosureChanged?.();
   }
 
-  setSource(source: BackgroundTaskSource | null): void {
-    if (this.source === source) return;
+  setSource(source: BackgroundTaskSource | null, history?: AgentHistory): void {
+    const unchanged = this.source === source && this.history?.owner === history?.owner;
+    this.history = history;
+    if (unchanged) {
+      if (history) this.refresh();
+      return;
+    }
     const hadFocus = this.element.contains(this.element.ownerDocument.activeElement);
     const openedFromZen = this.opener !== null && this.opener !== this.trigger;
     this.unsubscribe?.();
     this.close();
     this.list.replaceChildren();
     this.rows.clear();
+    this.finishedRows.clear();
+    this.clearRow = null;
     this.source = source;
     this.unsubscribe = source?.subscribeBackgroundTasks(() => this.refresh()) ?? null;
     this.refresh();
@@ -115,10 +143,16 @@ export class BackgroundTasksControl {
     const previousRows = Array.from(this.rows.values());
     const focusedIndex = previousRows.findIndex(row => row.stop === focused || row.open === focused);
     const tasks = this.source?.getBackgroundTasks() ?? [];
-    this.element.hidden = tasks.length === 0;
-    if (!tasks.length) this.close();
-    this.trigger.textContent = t('chat.backgroundTasks.count', { count: tasks.length });
+    const history = this.history;
+    const live = new Set(tasks.flatMap(task => task.subagentTranscript ? [task.subagentTranscript.agentId] : []));
+    const ended = history ? finishedSubagents(history.messages(), live, this.cleared.get(history.owner)) : [];
+    this.element.hidden = !tasks.length && !ended.length;
+    if (this.element.hidden) this.close();
+    const triggerLabel = tasks.length
+      ? t('chat.backgroundTasks.count', { count: tasks.length })
+      : t('chat.backgroundTasks.agents', { count: ended.length });
 
+    if (this.trigger.textContent !== triggerLabel) this.trigger.textContent = triggerLabel;
     const activeIds = new Set(tasks.map(task => task.id));
     for (const [id, row] of this.rows) {
       if (activeIds.has(id)) continue;
@@ -139,6 +173,7 @@ export class BackgroundTasksControl {
         { task: task.description },
       ));
     }
+    this.updateFinishedRows(ended);
     if (hadFocus && this.element.hidden) {
       this.focusComposer();
     } else if (focusedIndex >= 0) {
@@ -152,6 +187,61 @@ export class BackgroundTasksControl {
       ];
       const next = alternatives.find(row => this.list.contains(row.element) && !row.stop.disabled);
       (next?.stop ?? (this.opener?.isConnected ? this.opener : this.trigger)).focus();
+    }
+  }
+
+  private updateFinishedRows(entries: FinishedSubagent[]): void {
+    this.finished = new Map(entries.map(entry => [entry.key, entry]));
+    for (const [key, row] of this.finishedRows) {
+      if (this.finished.has(key)) continue;
+      row.remove();
+      this.finishedRows.delete(key);
+    }
+    if (!entries.length) {
+      this.clearRow?.remove();
+      this.clearRow = null;
+      return;
+    }
+    if (!this.clearRow) {
+      const header = this.clearRow = this.list.createEl('li', { cls: 'claudian-background-tasks-row' });
+      const clear = header.createEl('button', {
+        cls: 'claudian-background-tasks-trigger', text: t('chat.backgroundTasks.clearFinished'), attr: { type: 'button' },
+      });
+      clear.addEventListener('click', () => {
+        if (!this.history || this.clearRow !== header) return;
+        const owner = this.history.owner;
+        const cleared = this.cleared.get(owner) ?? new Set<string>();
+        for (const key of this.finished.keys()) cleared.add(key);
+        this.cleared.set(owner, cleared);
+        this.refresh();
+        if (!this.element.hidden) this.list.focus();
+      });
+    }
+    let previous = this.clearRow;
+    const lastTask = Array.from(this.rows.values()).at(-1)?.element;
+    if (lastTask && lastTask.nextElementSibling !== previous) lastTask.after(previous);
+    for (const { key, description, status } of entries) {
+      let row = this.finishedRows.get(key);
+      if (!row) {
+        const item = this.list.createEl('li', { cls: 'claudian-background-tasks-row' });
+        const button = item.createEl('button', {
+          cls: 'claudian-background-tasks-trigger claudian-finished-agent', attr: { type: 'button' },
+        });
+        button.addEventListener('click', () => {
+          const current = this.finished.get(key);
+          if (!current || this.finishedRows.get(key) !== item || !this.history) return;
+          this.close(true);
+          this.history.open(current);
+        });
+        this.finishedRows.set(key, item);
+        row = item;
+      }
+      const label = t(status === 'error' ? 'chat.subagentTranscript.errorLabel'
+        : status === 'orphaned' ? 'chat.subagentTranscript.orphanedLabel' : 'chat.subagentTranscript.completedLabel');
+      const text = `${description} · ${label}`;
+      if (row.firstElementChild!.textContent !== text) row.firstElementChild!.textContent = text;
+      if (previous.nextElementSibling !== row) previous.after(row);
+      previous = row;
     }
   }
 

@@ -719,7 +719,16 @@ export class ClaudianView extends ItemView {
   }
 
   private updateTabBar(): void {
-    this.backgroundTasksControl?.setSource(this.tabManager?.getActiveTab()?.executionCoordinator ?? null);
+    const tab = this.tabManager?.getActiveTab();
+    this.backgroundTasksControl?.setSource(tab?.executionCoordinator ?? null, tab?.state ? {
+      owner: tab.state,
+      messages: () => tab.state.getPersistedMessages?.() ?? tab.state.messages ?? [],
+      open: entry => {
+        if (this.tabManager?.getActiveTab() === tab) {
+          void tab.controllers.conversationController?.openFinishedSubagent(entry);
+        }
+      },
+    } : undefined);
     this.plugin.zenMode?.refresh();
   }
 
