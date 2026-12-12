@@ -16,6 +16,7 @@ import {
   normalizeAntigravityToolResult,
   stripAntigravityResultHeader,
 } from '../normalization/antigravityToolNormalization';
+import { readCommandOutputs } from './AntigravityCommandOutput';
 import { readAntigravityCompletionTimes } from './AntigravityCompletionTime';
 import { resolveAntigravityTranscriptPaths } from './AntigravityHistoryPaths';
 
@@ -108,7 +109,9 @@ export async function loadAntigravityHistory(
     if (index !== undefined && Number.isSafeInteger(index) && index >= 0 && start) created.set(index, start);
   }
   const times = readAntigravityCompletionTimes(storeRoot, sessionId, created);
-  const messages = parseAntigravityTranscript(steps, sessionId, transcript.argumentsEncoded, times);
+  // Inherited transcripts are frozen at the fork. A later result must not cross that boundary.
+  const outputs = endStep === undefined ? readCommandOutputs(storeRoot, sessionId, steps) : undefined;
+  const messages = parseAntigravityTranscript(steps, sessionId, transcript.argumentsEncoded, times, outputs);
   await attachUploadedImages(messages, steps, storeRoot, sessionId);
   return messages;
 }
@@ -143,6 +146,7 @@ export function parseAntigravityTranscript(
   sessionId: string,
   argumentsEncoded = false,
   completionTimes?: ReadonlyMap<number, number>,
+  commandOutputs?: ReadonlyMap<number, string>,
 ): ChatMessage[] {
   const messages: ChatMessage[] = [];
   const launches = new Map<string, ToolCallInfo>();
@@ -269,7 +273,9 @@ export function parseAntigravityTranscript(
       case 'GENERIC': {
         const pending = (turn as TurnBuilder | null)?.pending.shift();
         if (!pending) break;
-        completeTool(pending, step);
+        const output = pending.rawName === 'run_command' && step.step_index !== undefined
+          ? commandOutputs?.get(step.step_index) : undefined;
+        completeTool(pending, output ? { ...step, content: output, status: 'DONE' } : step);
         if (pending.rawName === 'invoke_subagent' && pending.call.status === 'completed') {
           const body = stripAntigravityResultHeader(step.content ?? '');
           const child = /^Created the following subagent:\s*\{\s*"conversationId":\s*"([\w-]+)"/.exec(body);
