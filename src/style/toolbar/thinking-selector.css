@@ -164,3 +164,36 @@
 .claudian-model-slider:focus-within .claudian-model-slider-thumb {
   box-shadow: 0 0 0 2px var(--background-secondary), 0 0 0 4px var(--interactive-accent);
 }
+
+button.claudian-model-effort-toggle,
+button.claudian-model-effort-toggle:is(:hover, :focus, :active, :disabled) {
+  display: inline-flex;
+  align-self: center;
+  margin-inline-start: auto;
+  padding: 2px 6px;
+  height: auto;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+button.claudian-model-effort-toggle:is(:hover, :focus-visible) {
+  color: var(--text-normal);
+}
+
+button.claudian-model-effort-toggle[aria-pressed="true"] {
+  color: var(--interactive-accent);
+}
+
+button.claudian-model-effort-toggle:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.claudian-model-effort-toggle svg {
+  width: 18px;
+  height: 18px;
+  color: currentColor;
+}

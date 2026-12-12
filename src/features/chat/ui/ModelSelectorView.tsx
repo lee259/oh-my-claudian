@@ -22,6 +22,7 @@ export interface ModelSelectorViewProps {
   displayModelLabel: string;
   providerIcon?: ProviderIconSvg;
   modelTitle: string;
+  reasoningReturnPoints?: Map<string, string>;
   reasoningOptions: ProviderReasoningOption[];
   reasoningValue: string;
   reasoningDefaultValue: string;
@@ -66,6 +67,7 @@ export function ModelSelectorView({
   providerIcon,
   modelTitle,
   reasoningOptions,
+  reasoningReturnPoints,
   reasoningValue,
   reasoningDefaultValue,
   reasoningLabel,
@@ -116,12 +118,20 @@ export function ModelSelectorView({
     setFilter('all');
     setQuery('');
   };
-  const committedReasoningIndex = Math.max(0, reasoningOptions.findIndex(option => option.value === reasoningValue));
-  const selectedIndex = reasoningPreviewIndex !== null && reasoningOptions[reasoningPreviewIndex]
+  const toggle = reasoningOptions.find(option => option.effortStyle === 'infinity');
+  const stops = toggle ? reasoningOptions.filter(option => option !== toggle) : reasoningOptions;
+  const activeToggle = toggle && toggle.value === reasoningValue ? toggle : null;
+  const returnKey = JSON.stringify([currentProviderId, currentModel]);
+  const previous = reasoningReturnPoints?.get(returnKey);
+  const resume = stops.find(option => option.value === previous)
+    ?? stops.find(option => option.value === reasoningDefaultValue) ?? stops.at(-1);
+  const sliderValue = activeToggle ? resume?.value : reasoningValue;
+  const committedReasoningIndex = Math.max(0, stops.findIndex(option => option.value === sliderValue));
+  const selectedIndex = reasoningPreviewIndex !== null && stops[reasoningPreviewIndex]
     ? reasoningPreviewIndex
     : committedReasoningIndex;
-  const selectedReasoning = reasoningOptions[selectedIndex];
-  const sliderProgress = selectedIndex / Math.max(1, reasoningOptions.length - 1);
+  const selectedReasoning = activeToggle ?? stops[selectedIndex];
+  const sliderProgress = selectedIndex / Math.max(1, stops.length - 1);
   const serviceTierOptions = serviceTier?.options ?? [];
   const standardTier = serviceTierOptions[0];
   const selectedTier = serviceTierOptions.find(option => option.value === serviceTier?.selectedValue);
@@ -189,7 +199,7 @@ export function ModelSelectorView({
 
   const updateReasoningPreview = (event: Event): void => {
     const index = Number((event.currentTarget as HTMLInputElement).value);
-    if (reasoningOptions[index]) {
+    if (stops[index]) {
       reasoningInteractionRef.current++;
       setReasoningPreviewIndex(index);
     }
@@ -446,58 +456,79 @@ export function ModelSelectorView({
                       <div className="claudian-model-slider-heading">
                         <span className="claudian-model-slider-label">{reasoningLabel}</span>
                         <span className="claudian-model-slider-value">{displayReasoning}</span>
+                        {toggle && (
+                          <button
+                            type="button"
+                            className="claudian-model-effort-toggle"
+                            aria-label={toggle.label}
+                            aria-pressed={Boolean(activeToggle)}
+                            title={toggle.description || toggle.label}
+                            disabled={!resume}
+                            onClick={() => {
+                              if (!resume) return;
+                              reasoningInteractionRef.current++;
+                              setReasoningPreviewIndex(null);
+                              if (!activeToggle) reasoningReturnPoints?.set(returnKey, reasoningValue);
+                              void onReasoningChange(activeToggle ? resume.value : toggle.value);
+                            }}
+                          >
+                            <ObsidianIcon icon="infinity" />
+                          </button>
+                        )}
                       </div>
-                      <div className="claudian-model-slider-endpoints" aria-hidden="true">
-                        <span>{t('chat.modelPicker.faster')}</span>
-                        <span>{t('chat.modelPicker.smarter')}</span>
-                      </div>
-                      <div className="claudian-model-slider">
-                        <div aria-hidden="true" className="claudian-model-slider-track">
+                      {stops.length > 1 && (<>
+                        <div className="claudian-model-slider-endpoints" aria-hidden="true">
+                          <span>{t('chat.modelPicker.faster')}</span>
+                          <span>{t('chat.modelPicker.smarter')}</span>
+                        </div>
+                        <div className="claudian-model-slider">
+                          <div aria-hidden="true" className="claudian-model-slider-track">
+                            <span
+                              className="claudian-model-slider-fill"
+                              style={{ width: `calc(${sliderProgress * 100}% + ${(0.5 - sliderProgress) * 28}px)` }}
+                            />
+                          </div>
+                          <div aria-hidden="true" className="claudian-model-slider-stops">
+                            {stops.map((option, index) => (
+                              <span
+                                className={`claudian-model-slider-tick${index <= selectedIndex ? ' is-filled' : ''}${option.value === reasoningDefaultValue ? ' is-recommended' : ''}`}
+                                key={option.value}
+                              />
+                            ))}
+                          </div>
                           <span
-                            className="claudian-model-slider-fill"
-                            style={{ width: `calc(${sliderProgress * 100}% + ${(0.5 - sliderProgress) * 28}px)` }}
+                            aria-hidden="true"
+                            className="claudian-model-slider-thumb"
+                            style={{ insetInlineStart: `calc(${sliderProgress * 100}% - ${sliderProgress * 28}px)` }}
+                          />
+                          <input
+                            aria-label={reasoningLabel}
+                            aria-description={stops[selectedIndex]?.description}
+                            aria-valuetext={stops[selectedIndex]?.label}
+                            className="claudian-model-slider-input"
+                            max={String(stops.length - 1)}
+                            min="0"
+                            step="1"
+                            type="range"
+                            value={String(selectedIndex)}
+                            onInput={updateReasoningPreview}
+                            onChange={(event) => {
+                              const index = Number(event.currentTarget.value);
+                              const option = stops[index];
+                              if (!option) return;
+                              const interaction = ++reasoningInteractionRef.current;
+                              setReasoningPreviewIndex(index);
+                              void (async () => {
+                                try {
+                                  await onReasoningChange(option.value);
+                                } finally {
+                                  if (reasoningInteractionRef.current === interaction) setReasoningPreviewIndex(null);
+                                }
+                              })();
+                            }}
                           />
                         </div>
-                        <div aria-hidden="true" className="claudian-model-slider-stops">
-                          {reasoningOptions.map((option, index) => (
-                            <span
-                              className={`claudian-model-slider-tick${index <= selectedIndex ? ' is-filled' : ''}${option.value === reasoningDefaultValue ? ' is-recommended' : ''}`}
-                              key={option.value}
-                            />
-                          ))}
-                        </div>
-                        <span
-                          aria-hidden="true"
-                          className="claudian-model-slider-thumb"
-                          style={{ insetInlineStart: `calc(${sliderProgress * 100}% - ${sliderProgress * 28}px)` }}
-                        />
-                        <input
-                          aria-label={reasoningLabel}
-                          aria-description={selectedReasoning?.description}
-                          aria-valuetext={displayReasoning}
-                          className="claudian-model-slider-input"
-                          max={String(reasoningOptions.length - 1)}
-                          min="0"
-                          step="1"
-                          type="range"
-                          value={String(selectedIndex)}
-                          onInput={updateReasoningPreview}
-                          onChange={(event) => {
-                            const index = Number(event.currentTarget.value);
-                            const option = reasoningOptions[index];
-                            if (!option) return;
-                            const interaction = ++reasoningInteractionRef.current;
-                            setReasoningPreviewIndex(index);
-                            void (async () => {
-                              try {
-                                await onReasoningChange(option.value);
-                              } finally {
-                                if (reasoningInteractionRef.current === interaction) setReasoningPreviewIndex(null);
-                              }
-                            })();
-                          }}
-                        />
-                      </div>
+                      </>)}
                     </section>
                   )}
 

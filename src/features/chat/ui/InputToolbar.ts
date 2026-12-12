@@ -83,6 +83,7 @@ export interface ToolbarSettings {
 }
 
 export interface ToolbarCallbacks {
+  reasoningReturnPoints?: Map<string, string>;
   getModelProvider?: () => { id: ProviderId; label: string };
   getFavoriteModels?: () => StoredChatModelSelection[];
   onFavoriteModelToggle?: (model: ProviderUIOption) => Promise<void>;
@@ -169,6 +170,7 @@ export class ModelSelector {
       displayModelLabel,
       providerIcon: displayModel?.providerIcon ?? uiConfig.getProviderIcon?.() ?? undefined,
       modelTitle: displayModel ? '' : t('chat.modelPicker.chooseModelTitle'),
+      reasoningReturnPoints: this.callbacks.reasoningReturnPoints,
       reasoningOptions,
       reasoningValue,
       reasoningDefaultValue: uiConfig.getDefaultReasoningValue(currentModel, settings),

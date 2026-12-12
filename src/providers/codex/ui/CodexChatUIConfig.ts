@@ -113,6 +113,7 @@ export const codexChatUIConfig: ProviderChatUIConfig = {
     return getCodexReasoningEffortOptions(model, codexSettings.enableUltraEffort).map(option => ({
       value: option.value,
       label: formatReasoningValueLabel(option.value),
+      ...(option.value === 'persistent' ? { effortStyle: 'infinity' as const } : {}),
       ...(option.description ? { description: option.description } : {}),
     }));
   },
