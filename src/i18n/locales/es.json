@@ -147,6 +147,7 @@
       "copyFailed": "No se pudo copiar al portapapeles"
     },
     "subagentTranscript": {
+      "task": "Tarea",
       "runningLabel": "Ejecutándose en segundo plano",
       "completedLabel": "Completado",
       "errorLabel": "Error",

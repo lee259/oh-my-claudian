@@ -147,6 +147,7 @@
       "copyFailed": "Falha ao copiar para a área de transferência"
     },
     "subagentTranscript": {
+      "task": "Tarefa",
       "runningLabel": "Executando em segundo plano",
       "completedLabel": "Concluído",
       "errorLabel": "Erro",

@@ -147,6 +147,7 @@
       "copyFailed": "클립보드에 복사하지 못했습니다"
     },
     "subagentTranscript": {
+      "task": "작업",
       "runningLabel": "백그라운드에서 실행 중",
       "completedLabel": "완료됨",
       "errorLabel": "오류",

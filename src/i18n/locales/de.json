@@ -147,6 +147,7 @@
       "copyFailed": "Kopieren in die Zwischenablage fehlgeschlagen"
     },
     "subagentTranscript": {
+      "task": "Aufgabe",
       "runningLabel": "Läuft im Hintergrund",
       "completedLabel": "Abgeschlossen",
       "errorLabel": "Fehler",
