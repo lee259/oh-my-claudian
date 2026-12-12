@@ -9,8 +9,10 @@ import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import type { ProviderId } from '@/core/providers/types';
 import { projectTranscript } from '@/core/transcript/TranscriptProjection';
 import type { ChatMessage, ContentBlock, ToolCallInfo } from '@/core/types';
+import { StreamController, type StreamControllerDeps } from '@/features/chat/controllers/StreamController';
 import { MessageRenderer } from '@/features/chat/rendering/MessageRenderer';
 import { renderToolCall, updateToolCallResult } from '@/features/chat/rendering/ToolCallRenderer';
+import { ChatState } from '@/features/chat/state/ChatState';
 import type { FeatureHost } from '@/features/FeatureHost';
 import { setLocale } from '@/i18n/i18n';
 
@@ -57,6 +59,44 @@ function createTurn(
 }
 
 describe('MessageRenderer streaming Markdown', () => {
+  it('submits a completed heading and prose to Markdown only once while the tail grows', async () => {
+    jest.useFakeTimers();
+    const { renderer, component, messagesEl, content } = createTurn();
+    const state = new ChatState();
+    state.currentContentEl = content;
+    const stream = new StreamController({
+      state, renderer, plugin: { settings: { enableAutoScroll: false } },
+    } as unknown as StreamControllerDeps);
+    const sources: string[] = [];
+    const render = jest.mocked(MarkdownRenderer.render);
+    const previous = render.getMockImplementation();
+    render.mockImplementation(async (_app, source, target) => {
+      sources.push(source);
+      target.createEl('p', { text: source });
+    });
+    const prefix = '## 分析结果\n\n' + ('A finished paragraph. '.repeat(9) + '\n\n').repeat(6);
+    try {
+      await stream.appendText(prefix + 'x');
+      await jest.advanceTimersByTimeAsync(200);
+      const first = content.querySelector('p');
+      for (let index = 1; index < 40; index++) {
+        await stream.appendText('x');
+        await jest.advanceTimersByTimeAsync(200);
+      }
+      expect(sources.reduce((sum, source) => sum + source.length, 0)).toBe(prefix.length + 820);
+      expect(content.querySelector('p')).toBe(first);
+      await stream.finalizeCurrentTextBlock();
+      expect(sources.at(-1)).toBe(prefix + 'x'.repeat(40));
+    } finally {
+      render.mockReset();
+      if (previous) render.mockImplementation(previous);
+      renderer.dispose();
+      component.unload();
+      messagesEl.remove();
+      jest.useRealTimers();
+    }
+  });
+
   it('keeps settled paragraph nodes while re-rendering only the growing tail', async () => {
     const { renderer, component, messagesEl, content } = createTurn();
     const textEl = content.createDiv({ cls: 'claudian-text-block' });

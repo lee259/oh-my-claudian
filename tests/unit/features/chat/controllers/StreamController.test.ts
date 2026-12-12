@@ -370,6 +370,19 @@ describe('StreamController - Text Content', () => {
       expect(deps.renderer.renderContent).toHaveBeenLastCalledWith(textEl, content);
     });
 
+    it.each(['## [Guide][docs]', '## $x$', '#not-a-heading', '####### Too deep', '## Title\nbody'])(
+      'keeps ambiguous Markdown intact while streaming %s', async heading => {
+        const textEl = createMockEl();
+        deps.state.currentTextEl = textEl;
+        const content = heading + '\n\nMore';
+        await controller.appendText(content);
+        await jest.advanceTimersByTimeAsync(16);
+        expect(deps.renderer.renderContent).toHaveBeenCalledTimes(1);
+        expect(deps.renderer.renderContent).not.toHaveBeenCalledWith(textEl, content,
+          expect.objectContaining({ settledParagraphEnd: expect.any(Number) }));
+      },
+    );
+
     it('keeps reference definitions with the paragraphs that use them', async () => {
       const textEl = createMockEl();
       deps.state.currentTextEl = textEl;
