@@ -1,3 +1,5 @@
+import * as obsidian from 'obsidian';
+
 import { extractFirstParagraph, parseSlashCommandContent, serializeCommand, serializeSlashCommandMarkdown, validateCommandName, yamlString } from '@/utils/slashCommand';
 
 describe('parseSlashCommandContent', () => {
@@ -20,6 +22,25 @@ Review this code: $ARGUMENTS`;
       expect(parsed.allowedTools).toEqual(['Read', 'Grep']);
       expect(parsed.model).toBe('claude-sonnet-4-5');
       expect(parsed.promptContent).toBe('Review this code: $ARGUMENTS');
+    });
+
+    it('preserves commas inside adjacent argument placeholders when editing a command', () => {
+      const hint = '[file1,file2] [mode]';
+      const yaml = jest.spyOn(obsidian, 'parseYaml').mockImplementationOnce(() => {
+        throw new Error('Unexpected second flow sequence');
+      });
+      try {
+        const parsed = parseSlashCommandContent(
+          `---\nargument-hint: ${hint}\nallowed-tools: [Read, Grep]\n---\nPrompt`,
+        );
+        const saved = serializeSlashCommandMarkdown(parsed, parsed.promptContent);
+        expect(parseSlashCommandContent(saved)).toMatchObject({
+          argumentHint: hint,
+          allowedTools: ['Read', 'Grep'],
+        });
+      } finally {
+        yaml.mockRestore();
+      }
     });
 
     it('should parse command with minimal frontmatter', () => {
