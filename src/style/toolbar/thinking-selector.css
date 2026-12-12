@@ -197,3 +197,36 @@ button.claudian-model-effort-toggle:disabled {
   height: 18px;
   color: currentColor;
 }
+
+.claudian-model-dropdown[data-view="controls"] .claudian-thinking-selector {
+  flex-direction: row;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.claudian-model-dropdown[data-view="controls"] .claudian-model-slider-heading {
+  display: contents;
+}
+
+.claudian-model-dropdown[data-view="controls"] .claudian-model-effort-toggle {
+  order: 1;
+}
+
+.claudian-model-dropdown[data-view="controls"] .claudian-model-slider-label,
+.claudian-model-dropdown[data-view="controls"] .claudian-model-slider-value,
+.claudian-model-dropdown[data-view="controls"] .claudian-model-slider-endpoints {
+  display: none;
+}
+
+.claudian-model-dropdown[data-view="controls"] .claudian-model-slider-track {
+  height: 24px;
+}
+
+.claudian-model-dropdown[data-view="controls"] .claudian-model-slider-thumb {
+  box-sizing: border-box;
+}
+
+.claudian-model-dropdown[data-view="controls"] .claudian-model-slider-tick.is-recommended::before {
+  inset: 1px;
+  border-radius: 50%;
+}

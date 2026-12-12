@@ -80,6 +80,30 @@ describe('ModelSelectorView browsing', () => {
     expect(document.activeElement).toBe(container.querySelector('button.claudian-model-settings-name'));
   });
 
+  it('makes the current effort and model one browsing target without changing either setting', async () => {
+    setLocale('zh-CN');
+    await act(() => render(h(ModelSelectorView, {
+      ...props, displayModelLabel: 'GPT-6.3 Astra',
+      reasoningOptions: [{ value: 'low', label: 'Low' }, { value: 'medium', label: 'Medium' }],
+      reasoningValue: 'medium',
+    }), container));
+    await click('.claudian-model-settings-name');
+    const button = container.querySelector<HTMLButtonElement>('.claudian-model-settings-name')!;
+    expect(button.querySelector('.claudian-model-current-effort')?.textContent).toBe('中');
+    expect(button.querySelector('.claudian-model-current-caption')?.textContent).toBe('GPT-6.3 Astra');
+    expect(button.getAttribute('aria-label')).toContain('中');
+    const slider = container.querySelector<HTMLInputElement>('input[type="range"]')!;
+    await act(() => {
+      slider.value = '0';
+      slider.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(button.querySelector('.claudian-model-current-effort')?.textContent).toBe('低');
+    await click('.claudian-model-current-effort');
+    expect(container.querySelector('.claudian-model-dropdown')?.getAttribute('data-view')).toBe('list');
+    expect(props.onModelChange).not.toHaveBeenCalled();
+    expect(props.onReasoningChange).not.toHaveBeenCalled();
+  });
+
   it('localizes model browsing controls and empty search results', async () => {
     setLocale('zh-CN');
     await act(() => render(h(ModelSelectorView, { ...props }), container));

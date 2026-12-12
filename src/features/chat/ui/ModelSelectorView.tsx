@@ -33,6 +33,18 @@ export interface ModelSelectorViewProps {
   onServiceTierChange: (serviceTier: string) => void;
 }
 
+function effortLabel(option: ProviderReasoningOption): string {
+  // Only translate canonical labels. Keep provider-specific names and budget units.
+  if (option.label.toLowerCase() !== option.value) return option.label;
+  switch (option.value) {
+    case 'low': return t('chat.modelPicker.lowEffort');
+    case 'medium': return t('chat.modelPicker.mediumEffort');
+    case 'high': return t('chat.modelPicker.highEffort');
+    case 'xhigh': return t('chat.modelPicker.xhighEffort');
+    default: return option.label;
+  }
+}
+
 function ProviderIcon({ icon }: { icon: ProviderIconSvg }) {
   if (icon.kind === 'composite') {
     return (
@@ -265,8 +277,10 @@ export function ModelSelectorView({
     </button>
   );
 
-  const displayReasoning = selectedReasoning?.label
-    ?? (reasoningValue || t('chat.modelPicker.defaultReasoning'));
+  const displayReasoning = selectedReasoning
+    ? effortLabel(selectedReasoning)
+    : reasoningValue || t('chat.modelPicker.defaultReasoning');
+  const stacked = !browsing && reasoningHasChoice;
 
   return (
     <div
@@ -387,14 +401,19 @@ export function ModelSelectorView({
                     type="button"
                     className="claudian-model-settings-name"
                     aria-expanded={browsing}
-                    aria-label={`${t('chat.modelPicker.chooseModel')}: ${displayModelLabel}`}
+                    aria-label={[`${t('chat.modelPicker.chooseModel')}: ${displayModelLabel}`,
+                      stacked && `${reasoningLabel}: ${displayReasoning}`].filter(Boolean).join(', ')}
+                    data-tooltip-position="top"
                     onClick={() => {
                       if (!browsing) resetBrowsing();
                       setBrowseKey(browsing ? null : selectionKey);
                     }}
                   >
-                    <span>{displayModelLabel}</span>
-                    <ObsidianIcon icon={browsing ? 'chevron-down' : 'chevron-up'} />
+                    {stacked && <span className="claudian-model-current-effort">{displayReasoning}</span>}
+                    <span className="claudian-model-current-caption">
+                      <span>{displayModelLabel}</span>
+                      <ObsidianIcon icon={browsing ? 'chevron-down' : 'chevron-right'} />
+                    </span>
                   </button>
                   {serviceTier && standardTier && (
                     serviceTierOptions.length === 2 && serviceTierOptions[1]?.value === serviceTier.fastValue
@@ -414,8 +433,10 @@ export function ModelSelectorView({
                           )}
                         >
                           <ObsidianIcon className="claudian-model-service-tier-icon" icon="zap" />
-                          <span>{t('chat.modelPicker.fast')}</span>
-                          <span aria-hidden="true" className="claudian-toggle-switch" />
+                          {browsing && <>
+                            <span>{t('chat.modelPicker.fast')}</span>
+                            <span aria-hidden="true" className="claudian-toggle-switch" />
+                          </>}
                         </button>
                       )
                       : (
@@ -504,7 +525,7 @@ export function ModelSelectorView({
                           <input
                             aria-label={reasoningLabel}
                             aria-description={stops[selectedIndex]?.description}
-                            aria-valuetext={stops[selectedIndex]?.label}
+                            aria-valuetext={stops[selectedIndex] && effortLabel(stops[selectedIndex])}
                             className="claudian-model-slider-input"
                             max={String(stops.length - 1)}
                             min="0"
