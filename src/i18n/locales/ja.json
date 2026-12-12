@@ -1831,6 +1831,7 @@
   "inlineEdit": {
     "insert": "挿入する内容を指示…",
     "edit": "編集内容を指示…",
+    "revise": "質問または修正を入力… 空欄で Enter を押すと承認",
     "reply": "返信して続ける…",
     "actions": "インライン編集の操作",
     "accept": "承認（Enter）",

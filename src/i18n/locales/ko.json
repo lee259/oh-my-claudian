@@ -1831,6 +1831,7 @@
   "inlineEdit": {
     "insert": "삽입 지침 입력…",
     "edit": "편집 지침 입력…",
+    "revise": "질문 또는 수정 요청… 비워 두고 Enter로 수락",
     "reply": "답변하여 계속…",
     "actions": "인라인 편집 작업",
     "accept": "수락 (Enter)",

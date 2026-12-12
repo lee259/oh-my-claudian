@@ -307,6 +307,7 @@ export class InlineEditSession {
   private spinnerEl: HTMLElement | null = null;
   private agentReplyEl: HTMLElement | null = null;
   private containerEl: HTMLElement | null = null;
+  private acceptButton: HTMLButtonElement | null = null;
   private editedText: string | null = null;
   private insertedText: string | null = null;
   private selFrom = 0;
@@ -535,13 +536,17 @@ export class InlineEditSession {
   createDiffPreviewDOM(diffOps: DiffOp[]): HTMLElement {
     const previewEl = createDiv({ cls: 'claudian-inline-diff-preview' });
 
+    if (this.containerEl) previewEl.appendChild(this.containerEl);
     const bodyEl = previewEl.createDiv({ cls: 'claudian-inline-diff-preview-body markdown-rendered' });
 
     const actionsEl = previewEl.createDiv({ cls: 'claudian-inline-preview-actions' });
     actionsEl.setAttribute('role', 'toolbar');
     actionsEl.setAttribute('aria-label', t('inlineEdit.actions'));
     actionsEl.appendChild(this.createPreviewActionButton('Reject', 'reject', () => this.reject()));
-    actionsEl.appendChild(this.createPreviewActionButton('Accept', 'accept', () => this.accept()));
+    const revising = this.acceptButton?.disabled ?? false;
+    this.acceptButton = this.createPreviewActionButton('Accept', 'accept', () => this.accept());
+    this.acceptButton.disabled = revising;
+    actionsEl.appendChild(this.acceptButton);
 
     void this.renderMarkdownDiffPreview(bodyEl, diffOps);
     return previewEl;
@@ -611,12 +616,21 @@ export class InlineEditSession {
     }
   }
 
+  private get hasProposal(): boolean {
+    return this.editedText !== null || this.insertedText !== null;
+  }
+
   private async generate(): Promise<void> {
-    if (this.settled || !this.inputEl || !this.spinnerEl) return;
+    if (this.settled || !this.inputEl || this.inputEl.disabled || !this.spinnerEl) return;
     const userMessage = this.inputEl.value.trim();
     if (!userMessage) return;
     const generation = ++this.generation;
 
+    if (this.hasProposal && !this.isSourceUnchanged()) {
+      this.rejectStaleSource();
+      return;
+    }
+    if (this.acceptButton) this.acceptButton.disabled = true;
     const sourceDoc = this.editorView.state.doc;
     this.sourceSnapshot = {
       doc: sourceDoc,
@@ -668,6 +682,7 @@ export class InlineEditSession {
     } finally {
       if (this.isGenerationActive(generation)) {
         this.spinnerEl?.addClass('claudian-hidden');
+        if (this.acceptButton) this.acceptButton.disabled = false;
       }
     }
 
@@ -682,6 +697,13 @@ export class InlineEditSession {
     if (result.success) {
       const proposal = resolveInlineEditProposal(this.mode, result.editedText, result.insertedText);
       if (proposal) {
+        this.isConversing = true;
+        this.inputEl.disabled = false;
+        this.inputEl.value = '';
+        this.inputEl.placeholder = t('inlineEdit.revise');
+        this.agentReplyRenderVersion++;
+        this.agentReplyEl?.addClass('claudian-hidden');
+        this.containerEl?.classList.remove('has-agent-reply');
         if (proposal.kind === 'insertion') {
           this.insertedText = proposal.text;
           this.showInsertionInPlace();
@@ -689,12 +711,13 @@ export class InlineEditSession {
           this.editedText = proposal.text;
           this.showDiffInPlace();
         }
+        this.inputEl.focus();
       } else if (result.clarification) {
         this.showAgentReply(result.clarification);
         this.isConversing = true;
         this.inputEl.disabled = false;
         this.inputEl.value = '';
-        this.inputEl.placeholder = t('inlineEdit.reply');
+        this.inputEl.placeholder = t(this.hasProposal ? 'inlineEdit.revise' : 'inlineEdit.reply');
         this.inputEl.focus();
       } else {
         this.handleError(t('inlineEdit.noResponse'));
@@ -729,9 +752,18 @@ export class InlineEditSession {
     if (!this.inputEl) return;
     this.inputEl.disabled = false;
     this.inputEl.placeholder = errorMessage;
-    this.updatePositionsFromEditor();
-    this.updateHighlight();
-    this.attachSelectionListeners();
+    if (this.acceptButton) {
+      new Notice(errorMessage);
+      if (!this.isConversing) {
+        this.inputEl.disabled = true;
+        this.acceptButton.focus();
+        return;
+      }
+    } else {
+      this.updatePositionsFromEditor();
+      this.updateHighlight();
+      this.attachSelectionListeners();
+    }
     this.inputEl.focus();
   }
 
@@ -788,7 +820,8 @@ export class InlineEditSession {
       }
       if (e.key === 'Escape' && !e.isComposing) {
         this.reject();
-      } else if (e.key === 'Enter' && !e.isComposing) {
+      } else if (e.key === 'Enter' && !e.isComposing && !e.defaultPrevented
+        && e.target !== this.inputEl && (e.target as HTMLElement)?.tagName !== 'BUTTON') {
         this.accept();
       }
     };
@@ -796,7 +829,7 @@ export class InlineEditSession {
   }
 
   accept() {
-    if (this.settled) {
+    if (this.settled || this.acceptButton?.disabled) {
       return;
     }
     const textToInsert = this.editedText ?? this.insertedText;
@@ -972,7 +1005,9 @@ export class InlineEditSession {
 
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
-      void this.generate();
+      e.stopPropagation();
+      if (this.hasProposal && !this.inputEl?.value.trim()) this.accept();
+      else void this.generate();
     }
   }
 

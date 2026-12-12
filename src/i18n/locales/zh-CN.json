@@ -1831,6 +1831,7 @@
   "inlineEdit": {
     "insert": "输入插入指令…",
     "edit": "输入编辑指令…",
+    "revise": "追问或继续修改，留空按 Enter 接受",
     "reply": "回复以继续…",
     "actions": "行内编辑操作",
     "accept": "接受（Enter）",
