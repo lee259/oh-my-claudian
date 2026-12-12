@@ -1,5 +1,6 @@
 import { htmlToMarkdown, setIcon } from 'obsidian';
 
+import { selectedMathText } from '@/features/chat/rendering/renderedMath';
 import type { ComposerInputElement } from '@/shared/components/ComposerInput';
 
 const MESSAGE_SELECTOR = '.claudian-message';
@@ -52,6 +53,15 @@ export class MessageQuoteController {
   #menuEl: HTMLElement | null = null;
   #disposed = false;
 
+  readonly #onCopy = (event: ClipboardEvent): void => {
+    if (!event.clipboardData || event.defaultPrevented) return;
+    const range = this.#getMessageSelectionRange();
+    if (!range) return;
+    const text = selectedMathText(range);
+    if (text === null) return;
+    event.clipboardData.setData('text/plain', text);
+    event.preventDefault();
+  };
   readonly #onMouseUp = (): void => this.#showForCurrentSelection();
   readonly #onSelectionChange = (): void => {
     if (this.#menuEl && !this.#menuEl.hidden) this.#showForCurrentSelection();
@@ -68,6 +78,7 @@ export class MessageQuoteController {
     this.#saveSelection = options.saveSelection;
 
     const doc = this.#messagesEl.ownerDocument;
+    this.#messagesEl.addEventListener('copy', this.#onCopy);
     this.#messagesEl.addEventListener('mouseup', this.#onMouseUp);
     this.#messagesEl.addEventListener('scroll', this.#onScroll, { passive: true });
     doc.addEventListener('selectionchange', this.#onSelectionChange);
@@ -80,6 +91,7 @@ export class MessageQuoteController {
     if (this.#disposed) return;
     this.#disposed = true;
     const doc = this.#messagesEl.ownerDocument;
+    this.#messagesEl.removeEventListener('copy', this.#onCopy);
     this.#messagesEl.removeEventListener('mouseup', this.#onMouseUp);
     this.#messagesEl.removeEventListener('scroll', this.#onScroll);
     doc.removeEventListener('selectionchange', this.#onSelectionChange);
@@ -113,7 +125,7 @@ export class MessageQuoteController {
     const range = selection.getRangeAt(0);
     const startContent = this.#closestMessageContent(range.startContainer);
     const endContent = this.#closestMessageContent(range.endContainer);
-    return startContent && startContent === endContent && selection.toString().trim() ? range : null;
+    return startContent && startContent === endContent && (selection.toString().trim() || selectedMathText(range)) ? range : null;
   }
 
   #closestMessageContent(node: Node): HTMLElement | null {
@@ -185,7 +197,7 @@ export class MessageQuoteController {
     const selection = this.#messagesEl.ownerDocument.getSelection();
     const range = this.#getMessageSelectionRange();
     const text = range
-      ? format === 'markdown' ? this.#selectionMarkdown(range) : selection?.toString() ?? ''
+      ? format === 'markdown' ? this.#selectionMarkdown(range) : selectedMathText(range) ?? selection?.toString() ?? ''
       : '';
     selection?.removeAllRanges();
     this.#hide();
@@ -221,6 +233,9 @@ export class MessageQuoteController {
       }
       checkbox.toggleAttribute('checked', sourceCheckbox.checked);
     });
+    for (const math of container.querySelectorAll<HTMLElement>('.math[data-claudian-tex]')) {
+      math.replaceWith(math.dataset.claudianTex!);
+    }
     return htmlToMarkdown(container);
   }
 

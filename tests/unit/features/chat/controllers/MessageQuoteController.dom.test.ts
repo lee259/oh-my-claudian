@@ -65,6 +65,25 @@ describe('MessageQuoteController', () => {
     messagesEl.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
   }
 
+  it('copies mixed text and quotes a textless formula as TeX', () => {
+    contentEl.innerHTML = 'Area <span class="math" data-claudian-tex="$r^2$"><i></i></span>';
+    const range = document.createRange();
+    range.selectNodeContents(contentEl);
+    window.getSelection()!.addRange(range);
+    const copy = new Event('copy', { bubbles: true, cancelable: true });
+    const setData = jest.fn();
+    Object.defineProperty(copy, 'clipboardData', { value: { setData } });
+    contentEl.dispatchEvent(copy);
+    expect(setData).toHaveBeenCalledWith('text/plain', 'Area $r^2$');
+    expect(copy.defaultPrevented).toBe(true);
+
+    range.selectNodeContents(contentEl.querySelector('.math')!);
+    range.getClientRects = () => [contentEl.getBoundingClientRect()] as unknown as DOMRectList;
+    messagesEl.dispatchEvent(new MouseEvent('mouseup'));
+    hostEl.querySelector<HTMLButtonElement>('.claudian-message-quote-btn')!.click();
+    expect(onQuote.mock.calls[0][0]).toBe('$r^2$');
+  });
+
   it('formats selected lines as a Markdown blockquote', () => {
     expect(formatSelectionQuote('first\r\n\r\nthird')).toBe('> first\n>\n> third');
   });
