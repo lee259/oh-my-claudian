@@ -1693,9 +1693,9 @@ export class ConversationController {
         runConversationAction(
           () => this.runHistoryAction(
             () => conversationOptions.onSetConversationArchived?.(conversation.id, false),
-            'Failed to restore session',
+            t('chat.errors.restoreSession'),
           ),
-          'Failed to restore session',
+          t('chat.errors.restoreSession'),
         );
       });
       createDeleteButton();
@@ -1832,6 +1832,7 @@ export class ConversationController {
     if (options.showOpenStateActions !== false && openState === 'open') {
       menu.addItem((menuItem) => menuItem
         .setTitle(t('chat.history.switchOpen'))
+        .setIcon('arrow-up-right')
         .onClick(() => {
           void this.runHistoryAction(
             () => options.onSelectConversation(conversationId),
@@ -1843,14 +1844,16 @@ export class ConversationController {
     if (options.sessionActionMode === 'archived') {
       menu.addItem((menuItem) => menuItem
         .setTitle(t('chat.history.restore'))
+        .setIcon('undo-2')
         .onClick(() => {
           void this.runHistoryAction(
             () => options.onSetConversationArchived?.(conversationId, false),
-            'Failed to restore session',
+            t('chat.errors.restoreSession'),
           );
         }));
       menu.addItem((menuItem) => menuItem
         .setTitle(t('chat.history.delete'))
+        .setIcon('trash-2')
         .onClick(() => {
           void this.runHistoryAction(
             () => this.deleteHistoryConversation(conversationId, options),
@@ -1890,11 +1893,12 @@ export class ConversationController {
     if (options.onSetConversationPinned) {
       const isPinned = conversation.isPinned === true;
       menu.addItem((menuItem) => menuItem
-        .setTitle(isPinned ? 'Unpin' : 'Pin')
+        .setTitle(t(isPinned ? 'chat.history.unpin' : 'chat.history.pin'))
+        .setIcon(isPinned ? 'pin-off' : 'pin')
         .onClick(() => {
           void this.runHistoryAction(
             () => options.onSetConversationPinned?.(conversationId, !isPinned),
-            isPinned ? 'Failed to unpin session' : 'Failed to pin session',
+            t(isPinned ? 'chat.errors.unpinSession' : 'chat.errors.pinSession'),
           );
         }));
     }
@@ -1902,12 +1906,14 @@ export class ConversationController {
     if (options.sessionActionMode === 'active') {
       menu.addItem((menuItem) => menuItem
         .setTitle(t('chat.history.rename'))
+        .setIcon('pencil')
         .onClick(() => {
           this.showRenameEditor(item, conversationId, title, options);
         }));
       menu.addItem((menuItem) => {
         menuItem
-      .setTitle(t('chat.history.archive'))
+          .setTitle(t('chat.history.archive'))
+          .setIcon('archive')
           .setDisabled(isRunning);
         if (!isRunning) {
           menuItem.onClick(() => {
@@ -1924,11 +1930,13 @@ export class ConversationController {
 
     menu.addItem((menuItem) => menuItem
       .setTitle(t('chat.history.rename'))
+      .setIcon('pencil')
       .onClick(() => {
         this.showRenameEditor(item, conversationId, title, options);
       }));
     menu.addItem((menuItem) => menuItem
       .setTitle(t('chat.history.delete'))
+      .setIcon('trash-2')
       .onClick(() => {
         void this.runHistoryAction(
           () => this.deleteHistoryConversation(conversationId, options),
