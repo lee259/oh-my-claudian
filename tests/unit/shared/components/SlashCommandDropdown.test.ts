@@ -17,15 +17,19 @@ jest.mock('@/core/commands/builtInCommands', () => ({
 }));
 
 function createMockInput(): any {
-  return {
+  const input = {
     ...createMockEl('textarea'),
     value: '',
-    selectionStart: 0,
     selectionEnd: 0,
     focus: jest.fn(),
     addEventListener: jest.fn(),
     removeEventListener: jest.fn(),
   };
+  let caret = 0;
+  return Object.defineProperty(input, 'selectionStart', {
+    get: () => caret,
+    set: (value: number) => { caret = input.selectionEnd = value; },
+  });
 }
 
 function createMockCallbacks(overrides: Partial<SlashCommandDropdownCallbacks> = {}): SlashCommandDropdownCallbacks {
@@ -199,6 +203,30 @@ describe('SlashCommandDropdown', () => {
     expect(inputEl.value).toBe(expected);
     expect(inputEl.selectionStart).toBe(caret);
     expect(callbacks.onSelect).toHaveBeenCalledWith(expect.objectContaining({ name: 'clear' }));
+  });
+
+  it.each([
+    { start: 2, end: 2, key: 'Enter' },
+    { start: 3, end: 6, key: 'Tab' },
+  ])('does not accept a stale slash action after moving the selection ($key)', ({ start, end, key }) => {
+    const run = jest.fn();
+    const instance = new SlashCommandDropdown(containerEl, inputEl, callbacks, {
+      sessionActions: [{ name: 'plan', description: 'Plan', label: 'Switch mode', canRun: () => true, run }],
+    });
+    try {
+      inputEl.value = '/pl keep';
+      inputEl.selectionStart = inputEl.selectionEnd = 3;
+      instance.handleInputChange();
+      expect(instance.isVisible()).toBe(true);
+      inputEl.selectionStart = start;
+      inputEl.selectionEnd = end;
+      instance.handleKeydown({ key, preventDefault: jest.fn() } as unknown as KeyboardEvent);
+      expect(run).not.toHaveBeenCalled();
+      expect(inputEl.value).toBe('/pl keep');
+      expect(instance.isVisible()).toBe(false);
+    } finally {
+      instance.destroy();
+    }
   });
 
   it('keeps the draft intact if the caret leaves the command token before selection', () => {

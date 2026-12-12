@@ -30,15 +30,19 @@ jest.mock('@/core/commands/builtInCommands', () => ({
 }));
 
 function createMockInput(): any {
-  return {
+  const input = {
     ...createMockEl('textarea'),
     value: '',
-    selectionStart: 0,
     selectionEnd: 0,
     focus: jest.fn(),
     addEventListener: jest.fn(),
     removeEventListener: jest.fn(),
   };
+  let caret = 0;
+  return Object.defineProperty(input, 'selectionStart', {
+    get: () => caret,
+    set: (value: number) => { caret = input.selectionEnd = value; },
+  });
 }
 
 function createMockCallbacks(overrides: Partial<SlashCommandDropdownCallbacks> = {}): SlashCommandDropdownCallbacks {
