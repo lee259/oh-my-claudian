@@ -1,6 +1,8 @@
 import type { App } from 'obsidian';
 import { Component, MarkdownRenderer, Menu, Notice, setIcon } from 'obsidian';
 
+import { renderWithMathSource } from '@/features/chat/rendering/renderedMath';
+
 import type { ChatRewindMode } from '../../../core/execution';
 import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
 import {
@@ -3205,13 +3207,8 @@ export class MessageRenderer {
         { mediaFolder: this.plugin.settings.mediaFolder }
       );
       const processedMarkdown = escapeTableWikilinkPipes(markdownWithImages);
-      await MarkdownRenderer.render(
-        this.app,
-        processedMarkdown,
-        rendered,
-        '',
-        scope
-      );
+      const render = () => MarkdownRenderer.render(this.app, processedMarkdown, rendered, '', scope);
+      await (processedMarkdown.includes('$') ? renderWithMathSource(render) : render());
       if (!isCurrent()) return;
       el.replaceChildren(...Array.from(rendered.childNodes));
       await restoreDisplayOnlyCodeFences(el, displayOnlyCodeFences.fences);
