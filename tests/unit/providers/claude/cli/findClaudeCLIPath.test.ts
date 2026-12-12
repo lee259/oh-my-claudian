@@ -3,7 +3,7 @@ import * as path from 'path';
 
 import { findClaudeCLIPath } from '@/providers/claude/cli/findClaudeCLIPath';
 
-jest.mock('fs', () => ({ existsSync: jest.fn(), statSync: jest.fn() }));
+jest.mock('fs', () => ({ existsSync: jest.fn(), statSync: jest.fn(), accessSync: jest.fn(), constants: { X_OK: 1 } }));
 
 describe('Claude npm prefix discovery', () => {
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
@@ -11,7 +11,7 @@ describe('Claude npm prefix discovery', () => {
   beforeEach(() => {
     Object.defineProperty(process, 'platform', { value: 'linux' });
     jest.replaceProperty(process, 'env', { PATH: '' });
-    jest.mocked(fs.statSync).mockReturnValue({ isFile: () => true } as fs.Stats);
+    jest.mocked(fs.statSync).mockImplementation(file => ({ isFile: () => fs.existsSync(file) }) as fs.Stats);
   });
 
   afterEach(() => {
