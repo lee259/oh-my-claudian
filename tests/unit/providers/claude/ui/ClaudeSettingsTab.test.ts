@@ -420,7 +420,13 @@ describe('ClaudeSettingsTab', () => {
     claudeSettingsTabRenderer.render(createContainer(), context);
     const enablement = mockProviderEnablementOptions[0];
 
-    await enablement.onChange(false);
+    jest.useFakeTimers();
+    try {
+      await enablement.onChange(false);
+      jest.runOnlyPendingTimers();
+    } finally {
+      jest.useRealTimers();
+    }
 
     expect(plugin.settings.providerConfigs.claude.enabled).toBe(true);
     expect(plugin.runProviderExecutionTransition).not.toHaveBeenCalled();

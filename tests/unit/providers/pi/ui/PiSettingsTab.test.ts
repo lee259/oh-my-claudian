@@ -473,7 +473,13 @@ describe('PiSettingsTab', () => {
     const coordinator = jest.requireMock('@/core/providers/ProviderSettingsCoordinator')
       .ProviderSettingsCoordinator;
     coordinator.canApplyProviderEnablement.mockImplementationOnce(() => false);
-    await enablement.onChange(false);
+    jest.useFakeTimers();
+    try {
+      await enablement.onChange(false);
+      jest.runOnlyPendingTimers();
+    } finally {
+      jest.useRealTimers();
+    }
 
     expect(context.plugin.runProviderExecutionTransition).not.toHaveBeenCalled();
     expect(coordinator.applyProviderEnablement).not.toHaveBeenCalled();
