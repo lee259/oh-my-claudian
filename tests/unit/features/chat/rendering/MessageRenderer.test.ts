@@ -4430,6 +4430,28 @@ describe('MessageRenderer', () => {
       expect(renderStoredSubagent).toHaveBeenCalledWith(expect.anything(), subagent, expect.anything());
     });
 
+    it('resolves stored tool blocks with linear id reads and preserves first-match ordering', () => {
+      const { renderer } = createRenderer();
+      let reads = 0;
+      const tools = Array.from({ length: 200 }, (_, index) => ({
+        get id() { reads++; return 'read-' + index; },
+        name: 'Read', status: 'completed' as const, input: { file_path: 'file-' + index },
+      }));
+      const msg: ChatMessage = {
+        id: 'many-tools', role: 'assistant', timestamp: 1, content: '',
+        contentBlocks: tools.map(tool => ({ type: 'tool_use' as const, toolId: tool.id })).reverse(),
+        toolCalls: [...tools, { ...tools[0], input: { file_path: 'duplicate' } }],
+      };
+      reads = 0;
+      const render = jest.mocked(renderStoredToolCall);
+      render.mockClear();
+      renderer.renderStoredMessage(msg, [msg], 0, { collapseCompletedWork: false });
+      expect(reads).toBeLessThan(tools.length * 12);
+      expect(render).toHaveBeenCalledTimes(tools.length);
+      expect(render.mock.calls[0][1]).toBe(tools.at(-1));
+      expect(render.mock.calls.at(-1)?.[1]).toBe(tools[0]);
+    });
+
     it('renders Codex spawn_agent with the same prompt and result recovered on reload', () => {
       const messagesEl = createMockEl();
       const { renderer } = createRenderer(messagesEl, 'codex');
