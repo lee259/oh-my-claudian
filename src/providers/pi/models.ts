@@ -119,7 +119,10 @@ export function getPiSupportedThinkingLevels(value: unknown): PiThinkingLevel[] 
   return result.length > 0 ? sortThinkingLevels(result) : [...DEFAULT_REASONING_LEVELS];
 }
 
-export function normalizePiDiscoveredModels(value: unknown): PiDiscoveredModel[] {
+export function normalizePiDiscoveredModels(
+  value: unknown,
+  source: 'settings' | 'rpc' = 'settings',
+): PiDiscoveredModel[] {
   if (!Array.isArray(value)) {
     return [];
   }
@@ -144,7 +147,9 @@ export function normalizePiDiscoveredModels(value: unknown): PiDiscoveredModel[]
     }
 
     seen.add(key);
-    const label = firstString(entry.label, entry.displayName, entry.name)?.trim()
+    // Pi 1.9 uses label for notes like "preset". Stored labels are display names.
+    const nativeName = source === 'rpc' ? firstString(entry.name)?.trim() : undefined;
+    const label = nativeName || firstString(entry.label, entry.displayName, entry.name)?.trim()
       || `${provider}/${id}`;
     const api = firstString(entry.api)?.trim();
     const contextWindow = firstFinitePositiveNumber(
