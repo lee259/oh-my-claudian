@@ -1272,3 +1272,43 @@ describe('ConversationRepository hydration', () => {
     }));
   });
 });
+
+describe('explicit model selection persistence', () => {
+  it('does not publish a failed selection or leak it through a later metadata save', async () => {
+    const conversation = createConversation();
+    conversation.selectedModel = 'sonnet';
+    const { repository, persistence } = createRepository(conversation);
+    persistence.saveMetadata.mockRejectedValueOnce(new Error('disk full'));
+    await expect(repository.update(conversation.id, { selectedModel: 'opus' })).rejects.toThrow('disk full');
+    expect(repository.getMetadata(conversation.id)?.selectedModel).toBe('sonnet');
+    await repository.rename(conversation.id, 'Later');
+    expect(persistence.saveMetadata).toHaveBeenLastCalledWith(expect.objectContaining({ selectedModel: 'sonnet' }));
+  });
+
+  it('keeps the original model when reselected during a pending write', async () => {
+    const conversation = createConversation();
+    conversation.selectedModel = 'sonnet';
+    const { repository, persistence } = createRepository(conversation);
+    let finish!: () => void;
+    persistence.saveMetadata.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+    const first = repository.update(conversation.id, { selectedModel: 'opus' });
+    await new Promise<void>(resolve => setImmediate(resolve));
+    const second = repository.update(conversation.id, { selectedModel: 'sonnet' });
+    finish();
+    await Promise.all([first, second]);
+    expect(repository.getMetadata(conversation.id)?.selectedModel).toBe('sonnet');
+    expect(persistence.saveMetadata).toHaveBeenLastCalledWith(expect.objectContaining({ selectedModel: 'sonnet' }));
+  });
+});
+
+it('retains the last durable choice when a follow-up pick fails', async () => {
+  const conversation = createConversation();
+  conversation.selectedModel = 'sonnet';
+  const { repository, persistence } = createRepository(conversation);
+  persistence.saveMetadata.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('disk full'));
+  const first = repository.update(conversation.id, { selectedModel: 'opus' });
+  const second = repository.update(conversation.id, { selectedModel: 'sonnet' });
+  await expect(first).resolves.toBeUndefined();
+  await expect(second).rejects.toThrow('disk full');
+  expect(repository.getMetadata(conversation.id)?.selectedModel).toBe('opus');
+});
