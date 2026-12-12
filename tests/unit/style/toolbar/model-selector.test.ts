@@ -13,6 +13,11 @@ describe('Model selector popover styles', () => {
     );
   });
 
+  it('caps only the current model controls at 255px', () => {
+    const controls = css.match(/\.claudian-model-dropdown\[data-view="controls"\]\s*\{([^}]*)\}/)?.[1];
+    expect(controls).toContain('max-width: 255px;');
+  });
+
   it('keeps the popover height independent of filtered content and bounds it to the viewport', () => {
     expect(css).toMatch(
       /\.claudian-model-dropdown\s*\{[^}]*?\sheight:\s*min\(360px, 60vh\);/,
