@@ -753,7 +753,14 @@ function renderApplyPatchDiffSections(
 ): void {
   const budget = createDiffCardBudget();
   for (const fileDiff of fileDiffs) {
-    const sectionEl = container.createDiv({ cls: 'claudian-tool-patch-section' });
+    const label = fileDiff.movedTo ? `${fileDiff.filePath} → ${fileDiff.movedTo}` : fileDiff.filePath;
+    const sectionEl = container.createDiv({
+      cls: 'claudian-tool-patch-section',
+      attr: { role: 'group', 'aria-label': label },
+    });
+    if (fileDiffs.length > 1 || fileDiff.movedTo) {
+      sectionEl.createDiv({ cls: 'claudian-tool-line claudian-tool-line-wrap', text: label });
+    }
 
     if (fileDiff.operation === 'delete' && fileDiff.diffLines.length === 0) {
       sectionEl.createDiv({ cls: 'claudian-tool-empty', text: t('chat.tools.fileDeleted') });
