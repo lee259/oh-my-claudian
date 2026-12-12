@@ -111,6 +111,27 @@ describe('PiModelDiscoveryService', () => {
     expect(mockProcessShutdown).toHaveBeenCalled();
   });
 
+  it('uses Pi model names instead of shared catalog notes while retaining legacy labels', async () => {
+    mockTransportRequest.mockResolvedValue({
+      models: [
+        { provider: 'llamacpp', id: 'a', name: 'Alpha', label: 'preset' },
+        { provider: 'llamacpp', id: 'b', name: 'Beta', label: 'preset' },
+        { provider: 'local', id: 'c', name: '  ', label: 'Legacy' },
+      ],
+    });
+
+    const result = await new PiModelDiscoveryService(createPlugin()).discoverModels();
+
+    expect(result).toMatchObject({
+      kind: 'completed',
+      models: [
+        { id: 'a', label: 'Alpha' },
+        { id: 'b', label: 'Beta' },
+        { id: 'c', label: 'Legacy' },
+      ],
+    });
+  });
+
   it('discovers and normalizes Pi models through a short-lived no-session runtime', async () => {
     mockTransportRequest.mockResolvedValue({
       models: [{
