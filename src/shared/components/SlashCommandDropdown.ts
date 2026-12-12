@@ -258,7 +258,7 @@ export class SlashCommandDropdown {
         return true;
       case 'Enter':
       case 'Tab':
-        if (e.shiftKey) return false;
+        if (e.shiftKey || (e.key === 'Tab' && (e.ctrlKey || e.metaKey || e.altKey))) return false;
         if (e.key === 'Tab' && this.filteredItems.length === 0) return false;
         e.preventDefault();
         this.selectItem();
