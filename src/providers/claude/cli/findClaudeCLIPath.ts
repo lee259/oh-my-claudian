@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import { isRunnableCliCandidate } from '../../../utils/cliBinaryLocator';
 import { parsePathEntries, resolveNvmDefaultBin } from '../../../utils/path';
 
 const CLAUDE_CODE_PACKAGE_SEGMENTS = ['node_modules', '@anthropic-ai', 'claude-code'];
@@ -21,12 +22,12 @@ function dedupePaths(entries: string[]): string[] {
   });
 }
 
-function findFirstExistingPath(entries: string[], candidates: string[]): string | null {
+function findFirstRunnablePath(entries: string[], candidates: string[]): string | null {
   for (const dir of entries) {
     if (!dir) continue;
     for (const candidate of candidates) {
       const fullPath = path.join(dir, candidate);
-      if (isExistingFile(fullPath)) {
+      if (isExistingFile(fullPath, true)) {
         return fullPath;
       }
     }
@@ -34,9 +35,11 @@ function findFirstExistingPath(entries: string[], candidates: string[]): string 
   return null;
 }
 
-function isExistingFile(filePath: string): boolean {
+function isExistingFile(filePath: string, requireExecutable = false): boolean {
   try {
-    return fs.existsSync(filePath) && fs.statSync(filePath).isFile();
+    if (!fs.existsSync(filePath)) return false;
+    // Node reads npm entrypoints directly, so only launched binaries need execute permission.
+    return requireExecutable ? isRunnableCliCandidate(filePath, process.platform) : fs.statSync(filePath).isFile();
   } catch {
     return false;
   }
@@ -95,14 +98,14 @@ function resolveClaudeFromPathEntries(
   }
 
   if (!isWindows) {
-    const unixCandidate = findFirstExistingPath(entries, ['claude']);
+    const unixCandidate = findFirstRunnablePath(entries, ['claude']);
     return unixCandidate;
   }
 
   // An extension-less `claude` on a Windows PATH entry is npm's POSIX sh shim, which
   // cannot be spawned directly. Skip it like the .cmd shim and fall through to the
   // Node-backed package entrypoint below.
-  const exeCandidate = findFirstExistingPath(entries, ['claude.exe']);
+  const exeCandidate = findFirstRunnablePath(entries, ['claude.exe']);
   if (exeCandidate) {
     return exeCandidate;
   }
@@ -236,7 +239,7 @@ export function findClaudeCLIPath(pathValue?: string): string | null {
   }
 
   for (const p of commonPaths) {
-    if (isExistingFile(p)) {
+    if (isExistingFile(p, true)) {
       return p;
     }
   }

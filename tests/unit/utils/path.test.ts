@@ -466,6 +466,8 @@ describe('normalizePathForVault', () => {
 });
 
 describe('findClaudeCLIPath', () => {
+  beforeEach(() => { jest.spyOn(fs, 'accessSync').mockImplementation(() => {}); });
+
   afterEach(() => {
     jest.restoreAllMocks();
   });

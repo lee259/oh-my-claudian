@@ -485,6 +485,7 @@ describe('utils.ts', () => {
       });
 
       function mockExistingFile(...paths: string[]) {
+        jest.spyOn(fs, 'accessSync').mockImplementation(() => {});
         const pathSet = new Set(paths);
         jest.spyOn(fs, 'existsSync').mockImplementation((p: any) => pathSet.has(p));
         jest.spyOn(fs, 'statSync').mockImplementation((p: any) => ({
