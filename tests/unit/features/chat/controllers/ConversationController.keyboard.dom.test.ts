@@ -7,6 +7,7 @@ import { Menu } from 'obsidian';
 import type { ConversationMeta } from '@/core/types';
 import { ConversationController, type ConversationControllerDeps } from '@/features/chat/controllers/ConversationController';
 import { ChatState } from '@/features/chat/state/ChatState';
+import { getLocale, setLocale } from '@/i18n/i18n';
 
 HTMLElement.prototype.empty = function empty(): void { this.replaceChildren(); };
 
@@ -271,4 +272,33 @@ it('offers the branch tree on a search hit even when its parent is outside the r
   fireEvent.contextMenu(container.querySelector('.claudian-history-item')!);
   const menu = (Menu as unknown as { instances: { items: { title: string }[] }[] }).instances.at(-1)!;
   expect(menu.items.map(item => item.title)).toContain('View branch tree');
+});
+
+it.each([false, true])('localizes history pin actions and matches row icons when pinned=%s', isPinned => {
+  const previous = getLocale();
+  try {
+    setLocale('zh-CN');
+    const conversation: ConversationMeta = {
+      id: 'chat', providerId: 'claude', title: 'Notes', createdAt: 1, lastActivityAt: 1,
+      messageCount: 1, preview: '', isPinned,
+    };
+    const controller = new ConversationController({
+      plugin: { getConversationList: () => [conversation] },
+      state: new ChatState(), getMessagesEl: () => null,
+    } as unknown as ConversationControllerDeps);
+    const container = document.body.createDiv();
+    const onSetConversationPinned = jest.fn();
+    controller.renderHistoryDropdown(container, {
+      onSelectConversation: jest.fn(), sessionActionMode: 'active', onSetConversationPinned,
+    });
+    fireEvent.contextMenu(container.querySelector('.claudian-history-item')!);
+    type Item = { title: string; icon: string; clickHandler(): void };
+    const menu = (Menu as unknown as { instances: { items: Item[] }[] }).instances.at(-1)!;
+    expect(menu.items.map(item => item.icon)).toEqual([isPinned ? 'pin-off' : 'pin', 'pencil', 'archive']);
+    expect(menu.items[0].title).toBe(isPinned ? '取消置顶' : '置顶');
+    menu.items[0].clickHandler();
+    expect(onSetConversationPinned).toHaveBeenCalledWith('chat', !isPinned);
+  } finally {
+    setLocale(previous);
+  }
 });
