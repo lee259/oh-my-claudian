@@ -298,6 +298,10 @@
       "notes": "관련 노트"
     },
     "history": {
+      "labelTab": "탭 이름 설정",
+      "resetTab": "탭 이름 재설정",
+      "moveTabLeft": "탭을 왼쪽으로 이동",
+      "moveTabRight": "탭을 오른쪽으로 이동",
       "newTab": "새 탭",
       "new": "새로 만들기",
       "search": "검색",

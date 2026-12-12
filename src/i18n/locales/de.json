@@ -298,6 +298,10 @@
       "notes": "Zugehörige Notizen"
     },
     "history": {
+      "labelTab": "Tab benennen",
+      "resetTab": "Tabnamen zurücksetzen",
+      "moveTabLeft": "Tab nach links",
+      "moveTabRight": "Tab nach rechts",
       "newTab": "Neuer Tab",
       "new": "Neu",
       "search": "Suchen",

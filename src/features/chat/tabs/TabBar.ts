@@ -11,6 +11,8 @@ function isTabWorking(item: { isWorking: boolean; isStreaming?: boolean }): bool
 
 /** Callbacks for TabBar interactions. */
 export interface TabBarCallbacks {
+  onMove?: (id: TabId, target: TabId) => void;
+  onMenu?: (item: TabBarItem, event: MouseEvent) => void;
   /** Called when a tab badge is clicked. */
   onTabClick: (tabId: TabId) => void;
 
@@ -34,7 +36,8 @@ export interface TabBarOptions {
 export class TabBar {
   private containerEl: HTMLElement;
   private callbacks: TabBarCallbacks;
-  private readonly showTitlesByDefault: boolean;
+  private showTitlesByDefault: boolean;
+  private draggedId: TabId | null = null;
   private expandedTitleTabIds = new Set<TabId>();
   private collapsedDefaultTitleTabIds = new Set<TabId>();
   private lastKnownScrollLeft = 0;
@@ -63,10 +66,14 @@ export class TabBar {
    * Updates the tab bar with new tab data.
    * @param items Tab items to render.
    */
-  update(items: TabBarItem[]): void {
+  update(items: TabBarItem[], showTitles = this.showTitlesByDefault): void {
+    this.showTitlesByDefault = showTitles;
+    this.draggedId = null;
     this.captureStableScrollPosition();
     this.pruneExpandedTitleState(items);
 
+    const focused = this.containerEl.ownerDocument?.activeElement;
+    const focusId = focused && this.containerEl.contains(focused) ? focused.getAttribute('data-tab-id') : null;
     // Clear existing badges
     this.containerEl.empty();
 
@@ -76,6 +83,19 @@ export class TabBar {
     }
 
     this.restoreScrollPosition();
+    if (this.callbacks.onMenu) {
+      const badges = Array.from(this.containerEl.querySelectorAll<HTMLElement>('[data-tab-id]'));
+      const next = badges.find(badge => badge.dataset.tabId === focusId);
+      next?.focus({ preventScroll: true });
+      const selected = next ?? badges.find(badge => badge.getAttribute('aria-pressed') === 'true');
+      if (selected && this.containerEl.clientWidth) {
+        const bounds = this.containerEl.getBoundingClientRect();
+        const rect = selected.getBoundingClientRect();
+        if (rect.left < bounds.left) this.containerEl.scrollLeft -= bounds.left - rect.left;
+        else if (rect.right > bounds.right) this.containerEl.scrollLeft += rect.right - bounds.right;
+        this.captureScrollPosition();
+      }
+    }
   }
 
   getExpandedTitleTabIds(): TabId[] {
@@ -100,7 +120,7 @@ export class TabBar {
       stateClass = 'claudian-tab-badge-streaming';
     }
 
-    const isTitleExpanded = this.isTitleExpanded(item.id);
+    const isTitleExpanded = item.hasLabel || this.isTitleExpanded(item.id);
     const badgeEl = this.containerEl.createDiv({
       cls: [
         'claudian-tab-badge',
@@ -124,11 +144,54 @@ export class TabBar {
     badgeEl.addEventListener('dblclick', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      this.toggleBadgeTitle(item, badgeEl);
+      if (!item.hasLabel) this.toggleBadgeTitle(item, badgeEl);
     });
 
-    // Right-click to close (if allowed)
-    if (item.canClose) {
+    if (this.callbacks.onMove) {
+      badgeEl.draggable = true;
+      badgeEl.addEventListener('dragstart', event => {
+        this.draggedId = item.id;
+        if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+      });
+      badgeEl.addEventListener('dragover', event => {
+        if (!this.draggedId || this.draggedId === item.id) return;
+        event.preventDefault();
+        badgeEl.addClass('is-drop-target');
+      });
+      badgeEl.addEventListener('dragleave', () => badgeEl.removeClass('is-drop-target'));
+      badgeEl.addEventListener('dragend', () => { this.draggedId = null; });
+      badgeEl.addEventListener('drop', event => {
+        const from = this.draggedId;
+        this.draggedId = null;
+        badgeEl.removeClass('is-drop-target');
+        if (!from || from === item.id) return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.callbacks.onMove?.(from, item.id);
+      });
+    }
+    if (this.callbacks.onMenu) {
+      badgeEl.setAttribute('data-tab-id', item.id);
+      badgeEl.setAttribute('role', 'button');
+      badgeEl.setAttribute('tabindex', '0');
+      badgeEl.setAttribute('aria-pressed', String(item.isActive));
+      badgeEl.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          badgeEl.click();
+        } else if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+          event.preventDefault();
+          const { left, bottom } = badgeEl.getBoundingClientRect();
+          const owner = badgeEl.ownerDocument.defaultView ?? window;
+          this.callbacks.onMenu?.(item, new owner.MouseEvent('contextmenu', { clientX: left, clientY: bottom }));
+        }
+      });
+      badgeEl.addEventListener('contextmenu', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.callbacks.onMenu?.(item, event);
+      });
+    } else if (item.canClose) {
       badgeEl.addEventListener('contextmenu', (e) => {
         e.preventDefault();
         this.callbacks.onTabClose(item.id);
@@ -197,7 +260,7 @@ export class TabBar {
       }
     }
 
-    const isTitleExpanded = this.isTitleExpanded(item.id);
+    const isTitleExpanded = item.hasLabel || this.isTitleExpanded(item.id);
     badgeEl.textContent = this.getBadgeLabel(item);
     badgeEl.toggleClass('claudian-tab-badge-expanded', isTitleExpanded);
     badgeEl.setAttribute('data-title-expanded', isTitleExpanded ? 'true' : 'false');
@@ -205,7 +268,7 @@ export class TabBar {
   }
 
   private getBadgeLabel(item: TabBarItem): string {
-    if (!this.isTitleExpanded(item.id)) {
+    if (!item.hasLabel && !this.isTitleExpanded(item.id)) {
       return String(item.index);
     }
 

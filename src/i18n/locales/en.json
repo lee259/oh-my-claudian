@@ -298,6 +298,10 @@
       "notes": "Related notes"
     },
     "history": {
+      "labelTab": "Set tab label",
+      "resetTab": "Reset tab label",
+      "moveTabLeft": "Move tab left",
+      "moveTabRight": "Move tab right",
       "newTab": "New tab",
       "new": "New",
       "search": "Search",

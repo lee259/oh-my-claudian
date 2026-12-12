@@ -126,6 +126,7 @@ export class TabManager implements TabManagerInterface {
 
   private tabs: Map<TabId, TabData> = new Map();
   private activeTabId: TabId | null = null;
+  private readonly tabLabels = new WeakMap<TabData, string>();
   private closedTabs: ClosedTab[] = [];
   private callbacks: TabManagerCallbacks;
   private providerRuntimeCommandWarmups = new Map<TabId, ProviderCommandWarmupEntry>();
@@ -713,6 +714,27 @@ export class TabManager implements TabManagerInterface {
   // Tab Bar Data
   // ============================================
 
+  /** Change only view membership order. The same attached runtimes stay active. */
+  moveTab(id: TabId, targetId: TabId): void {
+    const source = this.tabs.get(id);
+    const target = this.tabs.get(targetId);
+    if (this.destroyed || !source || !target || source === target
+      || source.lifecycleState === 'closing' || target.lifecycleState === 'closing') return;
+    const ordered = this.getAllTabs();
+    const destination = ordered.indexOf(target);
+    ordered.splice(ordered.indexOf(source), 1);
+    ordered.splice(destination, 0, source);
+    this.tabs = new Map(ordered.map(tab => [tab.id, tab]));
+  }
+
+  setTabLabel(id: TabId, label: string): void {
+    const tab = this.tabs.get(id);
+    if (this.destroyed || !tab || tab.lifecycleState === 'closing') return;
+    const value = label.trim();
+    if (value) this.tabLabels.set(tab, value);
+    else this.tabLabels.delete(tab);
+  }
+
   /** Gets data for rendering the tab bar. */
   getTabBarItems(): TabBarItem[] {
     const items: TabBarItem[] = [];
@@ -722,7 +744,8 @@ export class TabManager implements TabManagerInterface {
       items.push({
         id: tab.id,
         index: index++,
-        title: getTabTitle(tab, this.plugin),
+        title: this.tabLabels.get(tab) ?? getTabTitle(tab, this.plugin),
+        hasLabel: this.tabLabels.has(tab),
         providerId: getTabProviderId(tab, this.plugin),
         isActive: tab.id === this.activeTabId,
         isWorking: this.isTabWorking(tab.id),

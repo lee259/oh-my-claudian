@@ -298,6 +298,10 @@
       "notes": "相關筆記"
     },
     "history": {
+      "labelTab": "設定分頁名稱",
+      "resetTab": "還原分頁名稱",
+      "moveTabLeft": "向左移動分頁",
+      "moveTabRight": "向右移動分頁",
       "newTab": "新分頁",
       "new": "新增",
       "search": "搜尋",
