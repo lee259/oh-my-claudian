@@ -98,7 +98,7 @@ export function renderHostnameCliPathSetting(
 
     const normalizedValue = value.trim();
     if (normalizedValue === currentValue) {
-      draftValue = currentValue;
+      // A trailing space may separate words in a path that is still being typed.
       render();
       return;
     }
@@ -108,7 +108,8 @@ export function renderHostnameCliPathSetting(
     try {
       await options.onChange(normalizedValue);
       if (generation !== saveGeneration || disposed) return;
-      synchronizeValue();
+      currentValue = options.getValue().trim();
+      if (currentValue !== normalizedValue) draftValue = currentValue;
     } catch (error) {
       if (generation === saveGeneration && !disposed) {
         synchronizeValue();

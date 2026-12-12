@@ -1662,9 +1662,9 @@ export class CodexNotificationRouter {
     rawResult?: RawToolResult,
     resultId = item.id,
   ): void {
-    const normalizedName = normalizeCodexToolName('command_execution');
+    // The canonical field already contains command output, including any literal JSON.
     const output = item.aggregatedOutput ?? '';
-    const content = rawResult?.content ?? normalizeCodexToolResult(normalizedName, output);
+    const content = rawResult?.content ?? output;
     const isDeclined = item.status === 'declined';
     const isError = isDeclined || (item.exitCode !== null
       ? item.exitCode !== 0
