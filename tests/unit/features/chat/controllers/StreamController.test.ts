@@ -546,6 +546,17 @@ describe('StreamController - Text Content', () => {
       );
     });
 
+    it('defers math that becomes visible when a tag is escaped', async () => {
+      const content = '<span title="$x$">note</span>';
+      deps.state.currentTextEl = createMockEl();
+      await controller.appendText(content);
+      jest.advanceTimersByTime(16);
+      await Promise.resolve();
+      expect(deps.renderer.renderContent).toHaveBeenCalledWith(
+        deps.state.currentTextEl, content, { deferMath: true },
+      );
+    });
+
     it('should defer LaTeX-delimited math during live text renders', async () => {
       deps.state.currentTextEl = createMockEl();
 
