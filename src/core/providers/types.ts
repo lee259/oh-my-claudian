@@ -277,6 +277,8 @@ export type ProviderIconSvg = ProviderPathIconSvg | ProviderCompositeIconSvg;
 
 /** Extended option with token count for budget-based reasoning controls. */
 export interface ProviderReasoningOption extends ProviderUIOption {
+  /** A reversible mode outside the ordered effort slider. */
+  effortStyle?: 'infinity';
   tokens?: number;
 }
 

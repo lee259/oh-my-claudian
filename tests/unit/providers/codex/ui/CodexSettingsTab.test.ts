@@ -426,7 +426,7 @@ describe('CodexSettingsTab', () => {
     expect(headings.indexOf('Models')).toBeLessThan(headings.indexOf('Safety'));
   });
 
-  it('renders a default-off ultra effort toggle and publishes changes to chat consumers', async () => {
+  it('renders a default-on ultra effort toggle and publishes changes to chat consumers', async () => {
     Object.defineProperty(process, 'platform', { value: 'darwin' });
     const plugin = createPlugin();
     const context = createContext(plugin);
@@ -435,11 +435,11 @@ describe('CodexSettingsTab', () => {
 
     const setting = findSetting('Enable ultra effort');
     const toggle = setting.toggleComponents[0];
-    expect(toggle.value).toBe(false);
+    expect(toggle.value).toBe(true);
 
-    await toggle.onChangeCallback?.(true);
+    await toggle.onChangeCallback?.(false);
 
-    expect(plugin.settings.providerConfigs.codex.enableUltraEffort).toBe(true);
+    expect(plugin.settings.providerConfigs.codex.enableUltraEffort).toBe(false);
     expect(ProviderSettingsCoordinator.normalizeAllModelVariants).toHaveBeenCalledWith(
       plugin.settings,
     );

@@ -144,7 +144,7 @@ export const DEFAULT_CODEX_PROVIDER_CONFIG: Readonly<CodexProviderConfig> = Obje
   discoveredModels: [],
   modelAliases: {},
   visibleModels: null,
-  enableUltraEffort: false,
+  enableUltraEffort: true,
   reasoningSummary: 'detailed',
   environmentVariables: '',
   environmentHash: '',
@@ -422,7 +422,9 @@ function getCodexStoredConfig(
       getCodexAliasModelIds(visibleModels, discoveredModels),
     ),
     visibleModels,
-    enableUltraEffort: config.enableUltraEffort === true,
+    enableUltraEffort: config.enableUltraEffort === undefined
+      ? DEFAULT_CODEX_PROVIDER_CONFIG.enableUltraEffort
+      : config.enableUltraEffort === true,
     reasoningSummary: readStoredCodexReasoningSummary(
       config.reasoningSummary,
       readStoredCodexReasoningSummary(

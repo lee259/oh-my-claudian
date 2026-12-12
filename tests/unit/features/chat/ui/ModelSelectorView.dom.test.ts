@@ -131,6 +131,31 @@ describe('ModelSelectorView browsing', () => {
     expect(container.querySelector('.claudian-model-menu-footer')).not.toBeNull();
   });
 
+  it('keeps an advertised toggle outside the slider and restores the prior model-specific choice', async () => {
+    const returnPoints = new Map<string, string>();
+    const options = [...props.reasoningOptions, { value: 'continuous', label: 'Continuous', effortStyle: 'infinity' as const }];
+    const draw = async (value: string, provider = 'claude') => {
+      await act(() => render(h(ModelSelectorView, {
+        ...props, reasoningOptions: options, reasoningValue: value, currentProviderId: provider,
+        reasoningReturnPoints: returnPoints,
+      }), container));
+    };
+    await draw('high');
+    expect(container.querySelector<HTMLInputElement>('input[type="range"]')?.max).toBe('1');
+    await click('.claudian-model-effort-toggle');
+    expect(props.onReasoningChange).toHaveBeenLastCalledWith('continuous');
+    await act(() => render(null, container));
+    await draw('continuous');
+    expect(container.querySelector('.claudian-model-effort-toggle')?.getAttribute('aria-pressed')).toBe('true');
+    await click('.claudian-model-effort-toggle');
+    expect(props.onReasoningChange).toHaveBeenLastCalledWith('high');
+    await draw('continuous', 'codex');
+    await click('.claudian-model-effort-toggle');
+    expect(props.onReasoningChange).toHaveBeenLastCalledWith('low');
+    await act(() => render(h(ModelSelectorView, props), container));
+    expect(container.querySelector('.claudian-model-effort-toggle')).toBeNull();
+  });
+
   it('retains the slider preview while the setting is being saved', async () => {
     let finish!: () => void;
     props.onReasoningChange = jest.fn(() => new Promise<void>(resolve => { finish = resolve; }));
