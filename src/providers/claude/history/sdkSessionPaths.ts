@@ -24,14 +24,17 @@ export async function getSDKSessionSignature(sessionPath: string): Promise<strin
   }
 }
 
-/**
- * Encodes a vault path for the SDK project directory name.
- * The SDK replaces ALL non-alphanumeric characters with `-`.
- * This handles Unicode characters and special chars.
- */
+// The SDK shortens long project names using the original path's UTF-16 code units.
 export function encodeVaultPathForSDK(vaultPath: string): string {
   const absolutePath = path.resolve(vaultPath);
-  return absolutePath.replace(/[^a-zA-Z0-9]/g, '-');
+  const encoded = absolutePath.replace(/[^a-zA-Z0-9]/g, '-');
+  if (encoded.length <= 200) return encoded;
+
+  let hash = 0;
+  for (let i = 0; i < absolutePath.length; i++) {
+    hash = (31 * hash + absolutePath.charCodeAt(i)) | 0;
+  }
+  return `${encoded.slice(0, 200)}-${Math.abs(hash).toString(36)}`;
 }
 
 export function getSDKProjectsPath(context?: ClaudeConfigDirContext): string {
