@@ -18,6 +18,14 @@ describe('Model selector popover styles', () => {
     expect(controls).toContain('max-width: 255px;');
   });
 
+  it('highlights the current model target only during pointer interaction', () => {
+    const target = '.claudian-model-dropdown[data-view="controls"] button.claudian-model-settings-name';
+    const idle = css.split(target + ' {')[1].split('}')[0];
+    expect(idle).not.toMatch(/background:\s*var\(/);
+    expect(css).toContain(target + ':enabled:hover');
+    expect(css).toContain(target + ':enabled:active');
+  });
+
   it('keeps the popover height independent of filtered content and bounds it to the viewport', () => {
     expect(css).toMatch(
       /\.claudian-model-dropdown\s*\{[^}]*?\sheight:\s*min\(360px, 60vh\);/,

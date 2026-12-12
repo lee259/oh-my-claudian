@@ -561,10 +561,13 @@ button.claudian-model-settings-name:disabled {
   font-size: 12px;
   line-height: 16px;
   border-radius: 6px;
+}
+
+.claudian-model-dropdown[data-view="controls"] button.claudian-model-settings-name:enabled:hover {
   background: var(--background-modifier-hover);
 }
 
-.claudian-model-dropdown[data-view="controls"] button.claudian-model-settings-name:hover {
+.claudian-model-dropdown[data-view="controls"] button.claudian-model-settings-name:enabled:active {
   background: var(--background-modifier-active-hover, var(--background-modifier-hover));
 }
 
