@@ -11,6 +11,7 @@ import { ProviderWorkspaceRegistry } from '@/core/providers/ProviderWorkspaceReg
 import { isVersionedRuntimeInputFingerprint } from '@/core/providers/settings/RuntimeInputFingerprint';
 import { TOOL_SUBAGENT } from '@/core/tools/toolNames';
 import { type Conversation, VIEW_TYPE_CLAUDIAN } from '@/core/types';
+import { InactiveSessionArchiver } from '@/features/chat/session-manager/InactiveSessionArchiver';
 import { ConversationRuntime } from '@/features/chat/sessions/ConversationRuntime';
 import * as sdkSession from '@/providers/claude/history/ClaudeHistoryStore';
 import { createCustomSpawnFunction } from '@/providers/claude/runtime/customSpawn';
@@ -110,6 +111,28 @@ describe('ClaudianPlugin', () => {
     return files;
   }
 
+  // Exercise real teardown for loaded and restarted instances, including timers
+  // scheduled by deferred metadata reads after the test body returns.
+  const instances = new Set<ClaudianPlugin>();
+  function createPluginInstance(): ClaudianPlugin {
+    const instance = new ClaudianPlugin(mockApp, mockManifest);
+    instances.add(instance);
+    const unload = instance.onunload.bind(instance);
+    instance.onunload = () => {
+      instances.delete(instance);
+      unload();
+    };
+    return instance;
+  }
+
+  afterEach(() => {
+    for (const instance of instances) {
+      // Partial test views have already left the workspace at fixture teardown.
+      jest.spyOn(instance, 'getAllViews').mockReturnValue([]);
+      instance.onunload();
+    }
+  });
+
   beforeEach(() => {
     // Reset mocks
     jest.clearAllMocks();
@@ -165,7 +188,7 @@ describe('ClaudianPlugin', () => {
     };
 
     // Create plugin instance with mocked app
-    plugin = new ClaudianPlugin(mockApp, mockManifest);
+    plugin = createPluginInstance();
     (plugin.loadData as jest.Mock).mockResolvedValue({});
   });
 
@@ -263,6 +286,23 @@ describe('ClaudianPlugin', () => {
       finish('{');
       await scan;
       expect(Notice).not.toHaveBeenCalled();
+    });
+
+    it('runs one archive pass per day and stops scheduling on unload', async () => {
+      jest.useFakeTimers();
+      const run = jest.spyOn(InactiveSessionArchiver.prototype, 'run').mockResolvedValue(undefined);
+      try {
+        await plugin.loadSettings();
+        expect(run).toHaveBeenCalledTimes(1);
+        await jest.advanceTimersByTimeAsync(86_400_000);
+        expect(run).toHaveBeenCalledTimes(2);
+        plugin.onunload();
+        await jest.advanceTimersByTimeAsync(86_400_000);
+        expect(run).toHaveBeenCalledTimes(2);
+      } finally {
+        run.mockRestore();
+        jest.useRealTimers();
+      }
     });
 
     it('defers the CLI update check until layout is ready and cancels it on unload', async () => {
@@ -1153,7 +1193,7 @@ describe('ClaudianPlugin', () => {
       expect(pendingGeneration).toEqual(expect.any(Number));
 
       plugin.onunload();
-      const restartedPlugin = new ClaudianPlugin(mockApp, mockManifest);
+      const restartedPlugin = createPluginInstance();
       (restartedPlugin.loadData as jest.Mock).mockResolvedValue({});
       const restartedSaveMetadataSpy = jest.spyOn(
         ConversationPersistenceStore.prototype,
@@ -2563,7 +2603,7 @@ describe('ClaudianPlugin', () => {
         .toEqual(expect.any(Number));
 
       plugin.onunload();
-      const restartedPlugin = new ClaudianPlugin(mockApp, mockManifest);
+      const restartedPlugin = createPluginInstance();
       (restartedPlugin.loadData as jest.Mock).mockResolvedValue({});
       const saveMetadataSpy = jest.spyOn(
         ConversationPersistenceStore.prototype,

@@ -849,11 +849,7 @@ export default class ClaudianPlugin extends Plugin {
     }
     this.sessionArchiveTimer = window.setTimeout(() => {
       this.sessionArchiveTimer = null;
-      void this.inactiveSessionArchiver.run()
-        .catch((error: unknown) => {
-          new Notice(error instanceof Error ? error.message : t('chat.errors.archiveSession'));
-        })
-        .finally(() => this.scheduleInactiveSessionArchive());
+      this.scheduleInactiveSessionArchive();
     }, 24 * 60 * 60 * 1000);
     void this.inactiveSessionArchiver.run().catch((error: unknown) => {
       new Notice(error instanceof Error ? error.message : t('chat.errors.archiveSession'));
