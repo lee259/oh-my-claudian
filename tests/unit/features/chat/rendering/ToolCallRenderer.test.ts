@@ -836,7 +836,7 @@ describe('ToolCallRenderer', () => {
   });
 
   describe('WebSearch expanded rendering', () => {
-    it('keeps valid links and the summary when neighboring result entries are malformed', () => {
+    it.each(['\n', '\r\n'])('keeps valid links and the summary beside malformed entries with %j endings', newline => {
       const toolCall = createToolCall({
         name: 'WebSearch',
         status: 'completed',
@@ -851,7 +851,7 @@ describe('ToolCallRenderer', () => {
           { title: 'Missing URL' },
           { title: 'Empty URL', url: '' },
           { title: 'Second', url: 'https://second.example.com/' },
-        ])}\nSearch summary`,
+        ])}${newline}Search summary`,
       });
 
       const toolEl = renderStoredToolCall(createMockEl(), toolCall);
