@@ -2816,8 +2816,8 @@ export class MessageRenderer {
         }),
       });
     } else if (
-      subagentAdapter?.protocol === 'managed-agent'
-      && subagentAdapter.isSpawnTool(toolCall.name)
+      (!subagentAdapter && toolCall.subagent?.status === 'completed')
+      || (subagentAdapter?.protocol === 'managed-agent' && subagentAdapter.isSpawnTool(toolCall.name))
     ) {
       this.renderTaskSubagent(contentEl, toolCall);
     } else if (

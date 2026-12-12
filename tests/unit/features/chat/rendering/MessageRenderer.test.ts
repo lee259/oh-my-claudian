@@ -106,7 +106,7 @@ function enableDomLikeNodeMoves(element: MockElement): void {
   };
 }
 
-function mockCapabilities(providerId: 'claude' | 'codex' | 'grok' = 'claude') {
+function mockCapabilities(providerId: 'claude' | 'codex' | 'grok' | 'antigravity' = 'claude') {
   return () => ({
     providerId,
     supportsNativeHistory: providerId === 'claude',
@@ -123,7 +123,7 @@ function mockCapabilities(providerId: 'claude' | 'codex' | 'grok' = 'claude') {
 
 function createRenderer(
   messagesEl?: any,
-  providerId: 'claude' | 'codex' | 'grok' = 'claude',
+  providerId: 'claude' | 'codex' | 'grok' | 'antigravity' = 'claude',
   settings: Record<string, unknown> = {},
   forkCallback?: (messageId: string) => Promise<void>,
   shouldAutoFollow?: () => boolean,
@@ -4413,6 +4413,21 @@ describe('MessageRenderer', () => {
         }),
         expect.objectContaining({ onOpenFile: expect.any(Function) }),
       );
+    });
+
+    it('renders an explicitly recovered agent without a live lifecycle adapter', () => {
+      const { renderer } = createRenderer(createMockEl(), 'antigravity');
+      const subagent = {
+        id: 'spawn', description: 'Research', result: 'Report', status: 'completed' as const,
+        toolCalls: [], isExpanded: false,
+      };
+      jest.mocked(renderStoredSubagent).mockClear();
+      renderer.renderStoredMessage({
+        id: 'parent', role: 'assistant', content: '', timestamp: 1,
+        toolCalls: [{ id: 'spawn', name: TOOL_SPAWN_AGENT, input: {}, status: 'completed', subagent }],
+        contentBlocks: [{ type: 'tool_use', toolId: 'spawn' }],
+      });
+      expect(renderStoredSubagent).toHaveBeenCalledWith(expect.anything(), subagent, expect.anything());
     });
 
     it('renders Codex spawn_agent with the same prompt and result recovered on reload', () => {
