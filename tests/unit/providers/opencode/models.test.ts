@@ -246,6 +246,21 @@ describe('opencodeChatUIConfig', () => {
     expect(opencodeChatUIConfig.ownsModel('opencode:anthropic/claude-sonnet-4', {})).toBe(true);
   });
 
+  it('formats native effort labels without changing values or custom display names', () => {
+    const settings = { providerConfigs: { opencode: {
+      thinkingOptionsByModel: { 'local/test': [
+        { label: 'high', value: 'high' },
+        { label: 'xhigh', value: 'xhigh' },
+        { label: 'iOS profile', value: 'custom' },
+      ] },
+    } } };
+    expect(opencodeChatUIConfig.getReasoningOptions('opencode:local/test', settings)).toEqual([
+      { label: 'High', value: 'high' },
+      { label: 'xHigh', value: 'xhigh' },
+      { label: 'iOS profile', value: 'custom' },
+    ]);
+  });
+
   it('returns per-model thinking options from ACP thought-level discovery', () => {
     const settings = {
       model: 'opencode:anthropic/claude-sonnet-4',

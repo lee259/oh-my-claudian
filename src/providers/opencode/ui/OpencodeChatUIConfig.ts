@@ -1,3 +1,4 @@
+import { formatReasoningValueLabel } from '../../../core/providers/reasoning';
 import type {
   ProviderChatUIConfig,
   ProviderPermissionModeOption,
@@ -84,7 +85,7 @@ export const opencodeChatUIConfig: ProviderChatUIConfig = {
     return getOpencodeThinkingOptions(model, settings)
       .map((variant) => ({
         description: variant.description,
-        label: variant.label,
+        label: variant.label === variant.value ? formatReasoningValueLabel(variant.value) : variant.label,
         value: variant.value,
       }));
   },

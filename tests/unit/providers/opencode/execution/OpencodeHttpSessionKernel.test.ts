@@ -454,6 +454,30 @@ describe('OpencodeHttpSessionKernel', () => {
     await kernel.dispose();
   });
 
+  it('rounds and caps usage percentages without truncating native token counts', async () => {
+    const onNativeOutput = jest.fn();
+    const kernel = new OpencodeHttpSessionKernel({
+      config: { vaultWorkingDirectory: '/vault' } as any,
+      getActiveTurnId: () => 'turn', onClosed: jest.fn(), onNotification: jest.fn(), onNativeOutput,
+      plugin: { settings: {} } as any, sessionInstanceId: 'instance',
+    }, '/opencode', {});
+    mockRequest.mockResolvedValueOnce({ data: [
+      { providerID: 'local', id: 'test', enabled: true, limit: { context: 300 } },
+    ] });
+    try {
+      await kernel.connect({ profile: 'managed', systemInstructions: { kind: 'none' } });
+      const { sessionId } = await kernel.openSession();
+      await kernel.setConfigOption({ configId: 'model', sessionId, value: 'local/test' });
+      for (const input of [101, 330]) {
+        emitEvent?.({ type: 'session.step.ended', data: { sessionID: sessionId, tokens: { input } } });
+      }
+      expect(onNativeOutput.mock.calls.map(([event]) => event.usage)).toEqual([
+        expect.objectContaining({ percentage: 34, contextTokens: 101 }),
+        expect.objectContaining({ percentage: 100, contextTokens: 330 }),
+      ]);
+    } finally { await kernel.dispose(); }
+  });
+
   it('emits only the new suffix when tool progress contains cumulative output snapshots', async () => {
     const outputs: Array<Record<string, unknown>> = [];
     const kernel = new OpencodeHttpSessionKernel({
