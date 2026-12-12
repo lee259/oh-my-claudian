@@ -529,19 +529,11 @@ export class ConversationRepository {
 
     const safeUpdates = { ...updates };
     delete safeUpdates.providerId;
-    if ('selectedModel' in safeUpdates) {
-      const selectedModel = normalizeProviderModelSelection(
-        conversation.providerId,
-        this.deps.getSettings(),
-        safeUpdates.selectedModel,
-      );
-      if (selectedModel) {
-        safeUpdates.selectedModel = selectedModel;
-        this.markSelectedModelMutation(conversation);
-      } else {
-        delete safeUpdates.selectedModel;
-      }
-    }
+    const selectedModel = 'selectedModel' in safeUpdates
+      ? normalizeProviderModelSelection(conversation.providerId, this.deps.getSettings(), safeUpdates.selectedModel)
+      : null;
+    delete safeUpdates.selectedModel;
+    if (selectedModel) this.markSelectedModelMutation(conversation);
     Object.assign(conversation, safeUpdates);
     if (
       'sessionId' in safeUpdates
@@ -551,7 +543,7 @@ export class ConversationRepository {
       this.hydratedConversationIds.delete(id);
       this.invalidateConversation(id);
     }
-    await this.save(conversation);
+    await this.save(conversation, selectedModel ?? undefined);
   }
 
   async setUnread(id: string, unread: boolean): Promise<void> {
@@ -1851,7 +1843,7 @@ export class ConversationRepository {
     }
   }
 
-  private save(conversation: Conversation): Promise<void> {
+  private save(conversation: Conversation, selectedModel?: string): Promise<void> {
     const generation = this.getConversationGeneration(conversation.id);
     return this.enqueuePersistence(conversation.id, async () => {
       if (
@@ -1860,7 +1852,13 @@ export class ConversationRepository {
       ) {
         return;
       }
-      await this.persistence.saveMetadata(this.toSessionMetadata(conversation));
+      // Publish a picker choice inside the queue only after its own write succeeds.
+      // A later failed choice must leave the last successful selection in place.
+      const snapshot = selectedModel ? { ...conversation, selectedModel } : conversation;
+      await this.persistence.saveMetadata(this.toSessionMetadata(snapshot));
+      if (selectedModel && this.isConversationCurrent(conversation, generation)) {
+        conversation.selectedModel = selectedModel;
+      }
     });
   }
 
