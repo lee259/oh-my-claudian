@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'preact/hooks';
 
 import { formatContextLimit, parseContextLimit } from '../../utils/env';
+import { isImeKeyEvent } from '../../utils/keyboard';
 import {
   SettingsSaveFeedback,
   type SettingsSaveLabels,
@@ -144,6 +145,7 @@ export function CustomModelOverridesView({
                     onInput={(event) => updateAlias(item.modelId, event.currentTarget.value)}
                     onBlur={() => void saveAlias(item.modelId)}
                     onKeyDown={(event) => {
+                      if (isImeKeyEvent(event)) return;
                       if (event.key === 'Enter') {
                         event.preventDefault();
                         event.currentTarget.blur();

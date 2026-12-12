@@ -149,6 +149,30 @@ describe('ProviderModelPicker public renderer', () => {
     }
   });
 
+  it.each(['Enter', 'Escape'])('leaves composing %s to the model alias input', async key => {
+    const container = document.body.appendChild(document.createElement('div'));
+    const state = createPickerState();
+    state.aliases = { 'claude-sonnet': 'Original' };
+    const onAliasesChange = jest.fn(async () => {});
+    const picker = renderProviderModelPicker({
+      container, emptyCatalogText: 'empty', failedCatalogText: 'failed', getState: () => state,
+      loadCatalog: async () => 'loaded', loadingCatalogText: 'loading', modifier: 'test',
+      onAliasesChange, onSelectedIdsChange: async () => {}, providerName: 'Test',
+    });
+    try {
+      const alias = container.querySelector<HTMLInputElement>('.claudian-provider-model-picker-selected-alias')!;
+      alias.focus();
+      alias.value = 'mo';
+      alias.dispatchEvent(new Event('input', { bubbles: true }));
+      const event = new KeyboardEvent('keydown', { key, isComposing: true, bubbles: true, cancelable: true });
+      await act(async () => { alias.dispatchEvent(event); });
+      expect(event.defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(alias);
+      expect(alias.value).toBe('mo');
+      expect(onAliasesChange).not.toHaveBeenCalled();
+    } finally { picker.dispose(); container.remove(); }
+  });
+
   it('cancels the refreshed alias draft on Escape and follows later saved aliases', async () => {
     const container = document.body.appendChild(document.createElement('div'));
     const state = createPickerState();

@@ -75,6 +75,29 @@ describe('ClaudianSettingTab custom model overrides', () => {
     expect(plugin.mutateSettings).not.toHaveBeenCalled();
   });
 
+  it.each(['Enter', 'Escape'])('keeps a custom alias draft during composing %s', async key => {
+    const { plugin, tab } = createSettingsTab();
+    document.body.appendChild(tab.containerEl);
+    try {
+      tab.display();
+      await Promise.resolve();
+      await Promise.resolve();
+      const input = tab.containerEl.querySelector<HTMLInputElement>('.claudian-context-alias-input')!;
+      input.focus();
+      input.value = 'mo';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      const event = new KeyboardEvent('keydown', { key, isComposing: true, bubbles: true, cancelable: true });
+      input.dispatchEvent(event);
+      await Promise.resolve();
+      expect(event.defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(input);
+      expect(input.value).toBe('mo');
+      expect(plugin.mutateSettings).not.toHaveBeenCalled();
+    } finally {
+      tab.containerEl.remove();
+    }
+  });
+
   it('saves valid limits as tokens and commits aliases on blur', async () => {
     const { plugin, tab } = createSettingsTab();
     tab.display();
