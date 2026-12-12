@@ -41,7 +41,9 @@ export function ZenModePanelView({
   const title = activity.title ?? (activity.text || t('chat.home.title'));
   const disclosureLabel = t(showHistory ? 'chat.zen.hideHistory' : 'chat.zen.showHistory');
   const status = activity.requiresAction ? t('chat.zen.actionRequired') : activity.working ? t('chat.zen.working') : '';
-  const taskLabel = backgroundTasks ? t('chat.backgroundTasks.count', { count: backgroundTasks.count }) : '';
+  const taskLabel = backgroundTasks
+    ? t(backgroundTasks.finishedOnly ? 'chat.backgroundTasks.agents' : 'chat.backgroundTasks.count', { count: backgroundTasks.count })
+    : '';
   const restoreStatus = status || taskLabel;
   const toggleLabel = t(minimized ? 'chat.zen.restore' : 'chat.zen.minimize');
   const toggleIcon = activity.requiresAction ? 'circle-alert' : activity.working ? 'loader-circle'

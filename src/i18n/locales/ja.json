@@ -42,6 +42,8 @@
   },
   "chat": {
     "backgroundTasks": {
+      "agents": "サブエージェント（{count}）",
+      "clearFinished": "終了したサブエージェントを非表示",
       "count": "実行中のタスク（{count}）",
       "stopTask": "{task}を停止",
       "stopping": "停止中…",

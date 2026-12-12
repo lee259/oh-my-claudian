@@ -42,6 +42,8 @@
   },
   "chat": {
     "backgroundTasks": {
+      "agents": "子代理（{count}）",
+      "clearFinished": "清除已結束的子代理",
       "count": "{count} 個工作執行中",
       "stopTask": "停止 {task}",
       "stopping": "正在停止…",

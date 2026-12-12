@@ -42,6 +42,8 @@
   },
   "chat": {
     "backgroundTasks": {
+      "agents": "Sous-agents ({count})",
+      "clearFinished": "Masquer les sous-agents terminés",
       "count": "Tâches en cours ({count})",
       "stopTask": "Arrêter {task}",
       "stopping": "Arrêt en cours…",

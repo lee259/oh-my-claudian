@@ -195,7 +195,7 @@
   color: var(--text-warning);
 }
 
-.claudian-zen[data-background-tasks] .claudian-background-tasks-trigger {
+.claudian-zen[data-background-tasks] .claudian-background-tasks > .claudian-background-tasks-trigger {
   display: none;
 }
 
