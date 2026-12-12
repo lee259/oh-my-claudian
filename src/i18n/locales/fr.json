@@ -147,6 +147,7 @@
       "copyFailed": "Échec de la copie dans le presse-papiers"
     },
     "subagentTranscript": {
+      "task": "Tâche",
       "runningLabel": "Exécution en arrière-plan",
       "completedLabel": "Terminé",
       "errorLabel": "Erreur",

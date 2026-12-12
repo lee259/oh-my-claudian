@@ -358,6 +358,12 @@ export class MessageRenderer {
   private renderUserMessageBody(contentEl: HTMLElement, markdown: string): void {
     if (!markdown) return;
 
+    if (this.messagesEl.classList.contains('claudian-subagent-transcript-messages')) {
+      const label = contentEl.createDiv({ cls: 'claudian-subagent-task-label' });
+      setIcon(label.createSpan({ attr: { 'aria-hidden': 'true' } }), 'clipboard-list');
+      label.createSpan({ text: t('chat.subagentTranscript.task') });
+    }
+
     const previewId = `claudian-user-message-preview-${MessageRenderer.nextUserMessagePreviewId++}`;
     const previewEl = contentEl.createDiv({
       cls: 'claudian-user-message-preview',
@@ -3328,6 +3334,15 @@ export class MessageRenderer {
         )
       ) {
         processFileLinks(this.app, el);
+      }
+
+      if (processedMarkdown.includes('`') && el.closest?.('.claudian-subagent-transcript-messages .claudian-message-assistant')) {
+        for (const code of el.querySelectorAll('p > code:last-child')) {
+          const path = code.textContent ?? '';
+          if (path.length > 40 && /^(?:\/|[A-Za-z]:[\\/])/.test(path) && !code.nextSibling?.textContent?.trim()) {
+            code.addClass('claudian-subagent-path');
+          }
+        }
       }
 
       if (!isCurrent()) return;

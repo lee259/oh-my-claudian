@@ -190,6 +190,50 @@ describe('MessageRenderer streaming Markdown', () => {
 describe('MessageRenderer live turn disclosure in a real DOM', () => {
   afterEach(() => { setLocale('en'); document.body.replaceChildren(); });
 
+  it('keeps a long output path intact and scopes its treatment to transcript results', async () => {
+    const { renderer, component, messagesEl } = createTurn();
+    const transcript = messagesEl.createDiv({ cls: 'claudian-subagent-transcript-messages' });
+    const output = transcript.createDiv({ cls: 'claudian-message-assistant' });
+    const path = '/Users/demo/images/2026/12/12/very-long-output-file-name.png';
+    try {
+      for (const host of [messagesEl, output]) {
+        const block = host.createDiv({ cls: 'claudian-text-block' });
+        jest.mocked(MarkdownRenderer.render).mockImplementationOnce(async (_app, _text, el) => {
+          el.createEl('p').createEl('code', { text: path });
+          el.createEl('p').createEl('code', { text: 'generate_image' });
+        });
+        await renderer.renderContent(block, 'Output: `' + path + '`');
+        const [file, command] = block.querySelectorAll('code');
+        expect(file.textContent).toBe(path);
+        expect(file.classList.contains('claudian-subagent-path')).toBe(host === output);
+        expect(command.classList.contains('claudian-subagent-path')).toBe(false);
+      }
+    } finally {
+      renderer.dispose();
+      component.unload();
+      messagesEl.remove();
+    }
+  });
+
+  it('labels the task only in a subagent transcript and retains the original copy and expand actions', () => {
+    const { renderer, component, messagesEl, user } = createTurn();
+    const transcript = document.body.createDiv({ cls: 'claudian-subagent-transcript-messages' });
+    try {
+      renderer.renderMessagesInto(transcript, [user]);
+      const task = transcript.querySelector('.claudian-message-user')!;
+      expect(task.querySelector('.claudian-subagent-task-label')?.textContent).toBe('Task');
+      expect(task.querySelector('.claudian-user-message-toggle')).toBeTruthy();
+      expect(task.querySelector('.claudian-user-msg-copy-btn')).toBeTruthy();
+      renderer.renderStoredMessage(user);
+      expect(messagesEl.querySelector('.claudian-subagent-task-label')).toBeNull();
+    } finally {
+      renderer.dispose();
+      component.unload();
+      transcript.remove();
+      messagesEl.remove();
+    }
+  });
+
   it.each(['live', 'stored'] as const)('folds overflowing %s prompts and toggles the same rendered Markdown', (mode) => {
     setLocale('zh-CN');
     const { renderer, component, messagesEl, user } = createTurn();

@@ -31,7 +31,7 @@ const STATUS_LABEL_KEYS: Record<
 
 const STATUS_ICONS: Record<NonNullable<SubagentTranscriptPanelOptions['status']>, string> = {
   running: 'loader-2',
-  completed: 'check',
+  completed: 'circle-check',
   error: 'x',
   orphaned: 'alert-circle',
 };
@@ -61,7 +61,7 @@ export class SubagentTranscriptPanel {
   private status: NonNullable<SubagentTranscriptPanelOptions['status']> = 'running';
   private lastRenderedSignature: string | null = null;
   private previouslyFocusedEl: HTMLElement | null = null;
-  private pendingDescription: string | null = null;
+  private static nextTitleId = 0;
 
   constructor(hostEl: HTMLElement, private readonly openChild?: (detail: OpenSubagentTranscriptDetail) => void) {
     this.hostEl = hostEl;
@@ -93,10 +93,8 @@ export class SubagentTranscriptPanel {
     if (options.status) {
       this.status = options.status;
     }
-    if (options.description) {
-      this.applyDescription(options.description);
-    }
     this.ensureDom();
+    this.titleEl?.setText(options.description || t('chat.subagentTranscript.title'));
     if (!this.rootEl) return;
     const wasOpen = this.isOpen();
     this.rootEl.removeClass('claudian-hidden');
@@ -213,7 +211,7 @@ export class SubagentTranscriptPanel {
       cls: 'claudian-subagent-transcript claudian-hidden',
     });
     rootEl.setAttribute('role', 'dialog');
-    rootEl.setAttribute('aria-label', t('chat.subagentTranscript.title'));
+    rootEl.setAttribute('aria-description', t('chat.subagentTranscript.subtitle'));
 
     const backBar = rootEl.createDiv({ cls: 'claudian-subagent-transcript-backbar' });
     backBar.setAttribute('role', 'button');
@@ -222,17 +220,18 @@ export class SubagentTranscriptPanel {
 
     const backIcon = backBar.createDiv({ cls: 'claudian-subagent-transcript-back' });
     backIcon.setAttribute('aria-hidden', 'true');
-    setIcon(backIcon, 'arrow-left');
+    setIcon(backIcon, 'chevron-left');
 
     const heading = backBar.createDiv({ cls: 'claudian-subagent-transcript-heading' });
     const titleEl = heading.createDiv({ cls: 'claudian-subagent-transcript-title' });
-    titleEl.setText(t('chat.subagentTranscript.title'));
-    const subtitleEl = heading.createDiv({ cls: 'claudian-subagent-transcript-subtitle' });
-    subtitleEl.setText(t('chat.subagentTranscript.subtitle'));
+    const titleId = `claudian-agent-heading-${SubagentTranscriptPanel.nextTitleId++}`;
+    titleEl.setAttribute('id', titleId);
+    rootEl.setAttribute('aria-labelledby', titleId);
 
     const statusWrapEl = backBar.createDiv({ cls: 'claudian-subagent-transcript-status-wrap' });
-    const statusTextEl = statusWrapEl.createDiv({ cls: 'claudian-subagent-transcript-status' });
     const statusEl = statusWrapEl.createDiv({ cls: 'claudian-subagent-transcript-status-icon' });
+    statusEl.setAttribute('aria-hidden', 'true');
+    const statusTextEl = statusWrapEl.createDiv({ cls: 'claudian-subagent-transcript-status' });
 
     backBar.addEventListener('click', (event: Event) => {
       event.stopPropagation();
@@ -276,21 +275,7 @@ export class SubagentTranscriptPanel {
     this.statusEl = statusEl;
     this.messagesContainerEl = messagesContainerEl;
 
-    if (this.pendingDescription) {
-      rootEl.setAttribute('aria-label', this.pendingDescription);
-      titleEl.setText(this.pendingDescription);
-      this.pendingDescription = null;
-    }
     this.updateStatus();
-  }
-
-  private applyDescription(description: string): void {
-    this.rootEl?.setAttribute('aria-label', description);
-    if (this.titleEl) {
-      this.titleEl.setText(description);
-    } else {
-      this.pendingDescription = description;
-    }
   }
 
   private updateStatus(): void {

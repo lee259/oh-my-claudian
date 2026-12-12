@@ -147,6 +147,7 @@
       "copyFailed": "复制到剪贴板失败"
     },
     "subagentTranscript": {
+      "task": "任务说明",
       "runningLabel": "后台运行中",
       "completedLabel": "已完成",
       "errorLabel": "出错",
