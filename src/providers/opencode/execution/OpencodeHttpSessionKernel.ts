@@ -101,24 +101,28 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
     await this.client.subscribe(event => this.handleEvent(event), error => this.fail(error));
     await this.client.waitForActivation(this.controller.signal);
     // A partial startup catalog would replace the saved selection before the first prompt.
-    const selected = options.selectedRawModelId;
-    const deadline = Date.now() + 5000;
-    for (;;) {
-      const catalog = await this.client.request<{ data: Array<Record<string, unknown>> }>('/api/model');
-      this.models = catalog.data.filter(model => model.enabled === true);
-      this.controller.signal.throwIfAborted();
-      if (selected
-        ? this.models.some(model => `${model.providerID}/${model.id}` === selected)
-        : this.models.length > 0) break;
-      if (Date.now() >= deadline) {
-        if (selected) throw new Error('The selected OpenCode model is unavailable. Refresh the model catalog and retry.');
-        break;
-      }
-      await this.delay(this.models.length ? 250 : 25);
-    }
+    await this.loadModels(options.selectedRawModelId);
     this.modes = normalizeOpencodeAgentModes(
       await this.client.request('/api/agent'),
     );
+  }
+
+  private async loadModels(selected?: string): Promise<void> {
+    const deadline = Date.now() + 5000;
+    for (;;) {
+      const catalog = await this.requireClient().request<{ data: Array<Record<string, unknown>> }>('/api/model');
+      this.controller.signal.throwIfAborted();
+      const models = catalog.data.filter(model => model.enabled === true);
+      if (selected ? models.some(model => `${model.providerID}/${model.id}` === selected) : models.length > 0) {
+        this.models = models;
+        return;
+      }
+      if (Date.now() >= deadline) {
+        if (selected) throw new Error('The selected OpenCode model is unavailable. Refresh the model catalog and retry.');
+        return;
+      }
+      await this.delay(models.length ? 250 : 25);
+    }
   }
 
   async openSession(resumeSessionId?: string): Promise<OpencodeNativeSessionInfo> {
@@ -166,7 +170,12 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
     } else if (request.configId === 'model') {
       const slash = value.indexOf('/');
       if (slash < 1) throw new Error('Invalid OpenCode model selection.');
-      this.model = { providerID: value.slice(0, slash), id: value.slice(slash + 1) };
+      const providerID = value.slice(0, slash);
+      const id = value.slice(slash + 1);
+      if (!this.models.some(model => model.providerID === providerID && model.id === id)) {
+        await this.loadModels(value);
+      }
+      this.model = { providerID, id };
       await this.requireClient().request(`${route}/model`, { method: 'POST', body: { model: this.model } });
     } else if (request.configId === 'effort' && this.model) {
       this.model = { providerID: this.model.providerID, id: this.model.id, ...(value === 'default' ? {} : { variant: value }) };

@@ -563,6 +563,34 @@ describe('OpencodeHttpSessionKernel', () => {
     }
   });
 
+  it('refreshes a missing model on a reused session before selecting its effort', async () => {
+    const kernel = new OpencodeHttpSessionKernel({
+      config: { vaultWorkingDirectory: '/vault' } as any,
+      getActiveTurnId: () => null, onClosed: jest.fn(), onNotification: jest.fn(),
+      plugin: { settings: {} } as any,
+      sessionInstanceId: 'instance_test',
+    }, '/opencode', {});
+    try {
+      await kernel.connect({ profile: 'managed', systemInstructions: { kind: 'none' } });
+      const { sessionId } = await kernel.openSession();
+      await kernel.setConfigOption({ sessionId, configId: 'model', value: 'opencode/mimo-v2.6-flash-free' });
+      expect(mockRequest.mock.calls.filter(([route]) => route === '/api/model')).toHaveLength(1);
+
+      mockRequest.mockClear();
+      const model = { providerID: 'local', id: 'org/model' };
+      mockRequest.mockResolvedValueOnce({ data: [{ ...model, enabled: true, variants: [{ id: 'high' }] }] });
+      const response = await kernel.setConfigOption({ sessionId, configId: 'model', value: 'local/org/model' });
+      expect(mockRequest.mock.calls.map(([route]) => route)).toEqual(['/api/model', '/api/session/ses_test/model']);
+      expect(response.configOptions?.[0]).toMatchObject({ options: [{ value: 'high' }, { value: 'default' }] });
+      await kernel.setConfigOption({ sessionId, configId: 'effort', value: 'high' });
+      expect(mockRequest).toHaveBeenLastCalledWith('/api/session/ses_test/model', {
+        method: 'POST', body: { model: { ...model, variant: 'high' } },
+      });
+    } finally {
+      await kernel.dispose();
+    }
+  });
+
   it('selects the exact native provider and model IDs for a v2 model', async () => {
     const plugin = {
       settings: {},
