@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import * as processProbe from '@/core/process/ProcessProbe';
 import type { CodexRuntimeContext } from '@/providers/codex/runtime/CodexRuntimeContext';
 import {
   formatCodexWorkspaceDependencies,
@@ -92,6 +93,41 @@ describe('CodexWorkspaceDependencyResolver', () => {
 
   afterEach(() => {
     fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('resolves relocated native Windows Store bundles only after local candidates fail', async () => {
+    const root = createRuntimeBundle(tempDir);
+    fs.writeFileSync(path.join(root, 'runtime.json'), JSON.stringify({ bundleVersion: '1', targetPlatform: 'win32' }));
+    fs.writeFileSync(path.join(root, 'dependencies', 'python', 'python.exe'), '');
+    const location = 'D:\\Program Files\\WindowsApps\\OpenAI.CodexPrimaryRuntime_1';
+    const context = createHostRuntimeContext(tempDir, { USERPROFILE: 'C:\\Users\\test' });
+    const target = { method: 'native-windows', platformFamily: 'windows', platformOs: 'windows' } as const;
+    const windows = { ...context, launchSpec: { ...context.launchSpec, target, pathMapper: {
+      ...context.launchSpec.pathMapper, target,
+      toHostPath: (value: string) => value.startsWith(location + '\\')
+        ? path.join(root, ...value.slice(location.length + 1).split('\\')) : null,
+    } } };
+    const env = jest.replaceProperty(process, 'env', { ...process.env, SystemRoot: 'C:\\Windows' });
+    const probe = jest.spyOn(processProbe, 'runProcessProbe').mockResolvedValue(
+      ['relative', '\\\\server\\share', 'D:\\Broken', location, ''].join('\r\n'),
+    );
+    try {
+      const result = await resolveCodexWorkspaceDependencies(windows);
+      expect(result?.runtimeRoot).toBe(location);
+      expect(probe).toHaveBeenCalledWith(expect.objectContaining({
+        command: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe',
+        args: ['-NoProfile', '-NonInteractive', '-Command', expect.stringContaining('3k8sg7r9htsxt')],
+      }));
+      const configured = { ...windows, launchSpec: { ...windows.launchSpec,
+        env: { CODEX_DEPENDENCIES: location + '\\dependencies' } } };
+      expect((await resolveCodexWorkspaceDependencies(configured))?.runtimeRoot).toBe(location);
+      expect(probe).toHaveBeenCalledTimes(1);
+      probe.mockResolvedValue(null);
+      expect(await resolveCodexWorkspaceDependencies(windows)).toBeNull();
+    } finally {
+      probe.mockRestore();
+      env.restore();
+    }
   });
 
   it('resolves and describes the validated primary runtime bundle', async () => {
