@@ -2,6 +2,7 @@
 import '@/providers';
 
 import { fireEvent, screen, waitFor } from '@testing-library/dom';
+import { Menu } from 'obsidian';
 
 import type { ConversationMeta } from '@/core/types';
 import { ConversationController, type ConversationControllerDeps } from '@/features/chat/controllers/ConversationController';
@@ -253,4 +254,21 @@ it.each([false, true])('returns focus to history search when the focused result 
   conversations.splice(0, empty ? 2 : 1);
   controller.renderHistoryDropdown(container, options);
   expect(document.activeElement).toBe(search);
+});
+
+it('offers the branch tree on a search hit even when its parent is outside the result', () => {
+  const parent: ConversationMeta = {
+    id: 'root', providerId: 'claude', title: 'Original', createdAt: 1, lastActivityAt: 1, messageCount: 1, preview: '',
+  };
+  const branch = { ...parent, id: 'child', title: 'Alternative', origin: { kind: 'fork', sourceConversationId: 'root' } };
+  const controller = new ConversationController({
+    plugin: { getConversationList: () => [parent, branch] },
+    state: new ChatState(), getMessagesEl: () => null,
+  } as unknown as ConversationControllerDeps);
+  const container = document.body.createDiv();
+  controller.renderHistoryDropdown(container, { onSelectConversation: jest.fn(), searchQuery: 'Alternative' });
+  expect(container.textContent).not.toContain('Original');
+  fireEvent.contextMenu(container.querySelector('.claudian-history-item')!);
+  const menu = (Menu as unknown as { instances: { items: { title: string }[] }[] }).instances.at(-1)!;
+  expect(menu.items.map(item => item.title)).toContain('View branch tree');
 });
