@@ -3,6 +3,7 @@ import { type App, MarkdownPreviewRenderer, Scope } from 'obsidian';
 import { t } from '@/i18n/i18n';
 
 import type { ImageAttachment } from '../../../core/types';
+import { ImagePreviewZoom } from './ImagePreviewZoom';
 
 export const NATIVE_IMAGE_LIGHTBOX_SELECTOR = 'body > .lightbox';
 
@@ -97,7 +98,7 @@ export class ImagePreviewModal {
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-label', t('chat.images.preview', { name }));
 
-    modal.createEl('img', {
+    const image = modal.createEl('img', {
       attr: {
         src,
         alt: name,
@@ -113,10 +114,13 @@ export class ImagePreviewModal {
     });
     closeButton.setText('\u00D7');
 
+    const zoom = new ImagePreviewZoom(image, overlay);
+    keyboardWindow?.addEventListener('resize', zoom.reset);
     let isClosed = false;
     const close = () => {
       if (isClosed) return;
       isClosed = true;
+      keyboardWindow?.removeEventListener('resize', zoom.reset);
       removeKeyboardListener(handleKeyDown);
       if (scope) keymap?.popScope(scope);
       overlay.remove();
@@ -133,6 +137,9 @@ export class ImagePreviewModal {
         event.stopPropagation();
         event.stopImmediatePropagation();
         close();
+      } else if (zoom.handleKey(event)) {
+        event.preventDefault();
+        event.stopPropagation();
       } else if (event.key === 'Tab') {
         event.preventDefault();
         closeButton.focus();

@@ -10,6 +10,7 @@
   align-items: center;
   justify-content: center;
   z-index: 10000;
+  overflow: hidden;
   cursor: pointer;
 }
 
@@ -21,11 +22,23 @@
 }
 
 .claudian-image-modal img {
+  display: block;
+  cursor: zoom-in;
+  touch-action: none;
+  user-select: none;
   max-width: 90vw;
   max-height: 90vh;
   object-fit: contain;
   border-radius: 8px;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+}
+
+.claudian-image-modal img.is-zoomed {
+  cursor: grab;
+}
+
+.claudian-image-modal img.is-zoomed:active {
+  cursor: grabbing;
 }
 
 button.claudian-image-modal-close,
