@@ -73,6 +73,17 @@ describe('AgentSkillCodec', () => {
     expect(reparsed.instructions).toBe('Updated instructions.');
   });
 
+  it('preserves indented code and Markdown line spaces through an edit', () => {
+    const body = '    first()\n    second()\n\nFollow up  ';
+    const padded = '\t\r\n\r\n' + body.replace(/\n/g, '\r\n') + '\r\n \t\r\n';
+    const parsed = parseAgentSkillMarkdown(valid.replace('Use this skill carefully.', padded), 'portable-skill');
+    expect(parsed.instructions).toBe(body);
+
+    const saved = serializeAgentSkillMarkdown(parsed.frontmatter, { ...parsed, instructions: padded });
+    expect(saved.endsWith('---\n' + body + '\n')).toBe(true);
+    expect(parseAgentSkillMarkdown(saved, parsed.name).instructions).toBe(body);
+  });
+
   it('handles CRLF input, quoted values, and multiline YAML values', () => {
     const source = [
       '---',

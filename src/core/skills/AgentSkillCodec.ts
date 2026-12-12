@@ -12,6 +12,16 @@ export interface ParsedAgentSkill {
   frontmatter: Record<string, unknown>;
 }
 
+// Only remove surrounding blank lines. Indentation and trailing spaces carry Markdown syntax.
+function normalizeInstructions(value: string): string {
+  const lines = value.replace(/\r\n/g, '\n').split('\n');
+  const first = lines.findIndex(line => line.trim().length > 0);
+  if (first < 0) return '';
+  let last = lines.length - 1;
+  while (last > first && !lines[last].trim()) last--;
+  return lines.slice(first, last + 1).join('\n');
+}
+
 export class AgentSkillCodecError extends Error {
   constructor(message: string, options?: ErrorOptions) {
     super(message, options);
@@ -56,7 +66,7 @@ export function parseAgentSkillMarkdown(content: string, directoryName: string):
   const parsed: ParsedAgentSkill = {
     name: frontmatter.name,
     description: frontmatter.description.trim(),
-    instructions: match[2].replace(/\r\n/g, '\n').trim(),
+    instructions: normalizeInstructions(match[2]),
     frontmatter,
   };
   try {
@@ -99,7 +109,7 @@ export function serializeAgentSkillMarkdown(
   const normalized: AgentSkillInput = {
     name: input.name,
     description: input.description.trim(),
-    instructions: input.instructions.trim(),
+    instructions: normalizeInstructions(input.instructions),
   };
   const frontmatter: Record<string, unknown> = {
     ...currentFrontmatter,
