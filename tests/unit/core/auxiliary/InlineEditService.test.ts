@@ -51,6 +51,12 @@ describe('InlineEditService', () => {
       success: true,
     });
 
+    const revision = service.continueConversation('Shorten');
+    await waitFor(() => backend.sessions[0]?.requests.length === 3);
+    backend.sessions[0].emitText('<replacement>Done</replacement>');
+    backend.sessions[0].complete();
+    await expect(revision).resolves.toMatchObject({ editedText: 'Done', success: true });
+
     expect(backend.sessions).toHaveLength(1);
     expect(backend.configs[0]).toMatchObject({
       lifecycle: 'ephemeral',

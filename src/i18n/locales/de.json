@@ -1831,6 +1831,7 @@
   "inlineEdit": {
     "insert": "Anweisungen zum Einfügen…",
     "edit": "Bearbeitungsanweisungen…",
+    "revise": "Fragen oder ändern… Leer mit Enter annehmen",
     "reply": "Zum Fortfahren antworten…",
     "actions": "Aktionen zur Inline-Bearbeitung",
     "accept": "Annehmen (Enter)",

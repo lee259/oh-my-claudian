@@ -60,7 +60,7 @@ export class InlineEditService implements InlineEditServiceContract {
       };
     }
     if (!this.hasConversation || !this.controller.hasSession) {
-      return { success: false, error: 'No active conversation to continue' };
+      return { success: false, resetRequired: true, error: 'No active conversation to continue' };
     }
     const prompt = contextFiles?.length
       ? appendContextFiles(message, contextFiles)
@@ -85,12 +85,12 @@ export class InlineEditService implements InlineEditServiceContract {
     } catch (error) {
       this.hasConversation = false;
       await this.controller.dispose();
-      return toFailure(error);
+      return { ...toFailure(error), resetRequired: true };
     }
   }
 }
 
-function toFailure(error: unknown): InlineEditResult {
+function toFailure(error: unknown): { success: false; error: string } {
   return {
     success: false,
     error: error instanceof Error ? error.message : 'Unknown error',

@@ -1831,6 +1831,7 @@
   "inlineEdit": {
     "insert": "Insert instructions...",
     "edit": "Edit instructions...",
+    "revise": "Ask or revise… Enter when empty to accept",
     "reply": "Reply to continue...",
     "actions": "Inline edit actions",
     "accept": "Accept (enter)",

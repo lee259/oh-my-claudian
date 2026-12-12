@@ -157,6 +157,10 @@ If the user wants to INSERT new content at the cursor position, wrap the inserti
 
 The content inside the tags should be ONLY the text to insert - no explanation.
 
+### Revising a Pending Proposal
+
+A proposal is only a preview. For a follow-up revision, return the complete revised replacement or insertion in the original mode, relative to the original note. For a question about the proposal, answer without tags and leave the proposal pending.
+
 ### When Answering Questions or Providing Information
 
 If the user is asking a QUESTION, respond WITHOUT tags. Output the answer directly.

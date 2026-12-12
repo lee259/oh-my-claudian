@@ -1831,6 +1831,7 @@
   "inlineEdit": {
     "insert": "Instruções de inserção…",
     "edit": "Instruções de edição…",
+    "revise": "Pergunte ou peça alterações… Enter em branco para aceitar",
     "reply": "Responda para continuar…",
     "actions": "Ações de edição em linha",
     "accept": "Aceitar (Enter)",
