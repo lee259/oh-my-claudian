@@ -1,5 +1,5 @@
 import type { EventRef, TFile, WorkspaceLeaf } from 'obsidian';
-import { ItemView, Notice, Scope, setIcon } from 'obsidian';
+import { ItemView, Menu, Notice, Scope, setIcon } from 'obsidian';
 import { h } from 'preact';
 
 import { StartupProfiler } from '../../core/performance/StartupProfiler';
@@ -38,8 +38,9 @@ import {
   sendTabInputMessageFromExplicitEnterShortcut,
   updatePlanModeUI,
 } from './tabs/Tab';
+import { TabBar } from './tabs/TabBar';
 import { TabManager } from './tabs/TabManager';
-import type { TabData, TabId } from './tabs/types';
+import type { TabBarItem, TabData, TabId } from './tabs/types';
 import { BackgroundTasksControl } from './ui/BackgroundTasksControl';
 import { ConversationRenameModal } from './ui/ConversationRenameModal';
 import { HistorySearchView } from './ui/HistorySearchView';
@@ -63,6 +64,8 @@ export class ClaudianView extends ItemView {
   private tabManager: TabManager | null = null;
   private mentionCacheCoordinator: MentionCacheCoordinator | null = null;
   private chatPanelEl: HTMLElement | null = null;
+  private tabBar: TabBar | null = null;
+  private tabStrip: HTMLElement | null = null;
   private tabContentEl: HTMLElement | null = null;
   private navRowContent: HTMLElement | null = null;
   private inputFooterEl: HTMLElement | null = null;
@@ -351,6 +354,9 @@ export class ClaudianView extends ItemView {
   }
 
   async onClose() {
+    this.tabBar?.destroy();
+    this.tabBar = null;
+    this.tabStrip = null;
     this.releaseZen?.();
     this.releaseZen = null;
     this.backgroundTasksControl?.dispose();
@@ -396,6 +402,18 @@ export class ClaudianView extends ItemView {
     if (!this.viewContainerEl) return;
 
     this.chatPanelEl = this.viewContainerEl.createDiv({ cls: 'claudian-chat-panel' });
+    this.tabStrip = this.chatPanelEl.createDiv({ cls: 'claudian-tab-strip claudian-hidden' });
+    this.tabBar = new TabBar(this.tabStrip, {
+      onTabClick: id => {
+        if (this.tabManager?.getActiveTab()?.id !== id) {
+          void this.tabManager?.switchToTab(id).catch(() => new Notice(t('chat.errors.openConversation')));
+        }
+      },
+      onNewTab: () => { void this.createNewTab(); },
+      onTabClose: id => this.closeBadge(id),
+      onMove: (id, target) => this.moveBadge(id, target),
+      onMenu: (item, event) => this.showTabMenu(item, event),
+    });
     this.tabContentEl = this.chatPanelEl.createDiv({ cls: 'claudian-tab-content-container' });
     this.historyDropdown = this.chatPanelEl.createDiv({ cls: 'claudian-history-menu' });
     this.buildInputFooter();
@@ -697,6 +715,7 @@ export class ClaudianView extends ItemView {
 
   /** Refreshes tab controls after settings that affect tab availability change. */
   refreshTabControls(): void {
+    this.renderTabStrip();
     this.updateNewTabButtonVisibility();
   }
 
@@ -713,12 +732,62 @@ export class ClaudianView extends ItemView {
   private updateTabBar(): void {
     this.backgroundTasksControl?.setSource(this.tabManager?.getActiveTab()?.executionCoordinator ?? null);
     this.plugin.zenMode?.refresh();
-    // Internal tab state remains available to the runtime, but numbered tab
-    // navigation is no longer rendered in the composer.
+    this.renderTabStrip();
   }
 
   private updateTabBarVisibility(): void {
-    // Kept as a lifecycle hook for callers that also refresh other controls.
+    this.renderTabStrip();
+  }
+
+  private renderTabStrip(): void {
+    if (!this.tabStrip || !this.tabBar || !this.tabManager?.getTabBarItems) return;
+    const items = this.tabManager.getTabBarItems();
+    const visible = items.length > 1 || !!items[0]?.hasLabel;
+    this.tabStrip.toggleClass('claudian-hidden', !visible);
+    this.tabBar.update(visible ? items : [], this.plugin.settings.showTabTitlesByDefault !== false);
+  }
+
+  private moveBadge(id: TabId, target: TabId): void {
+    this.tabManager?.moveTab(id, target);
+    this.renderTabStrip();
+    this.notifyConversationNavigationChanged();
+  }
+
+  private closeBadge(id: TabId): void {
+    void this.tabManager?.closeTab(id).catch(() => new Notice(t('chat.errors.saveBackground')));
+  }
+
+  private showTabMenu(item: TabBarItem, event: MouseEvent): void {
+    const manager = this.tabManager;
+    if (!manager) return;
+    const items = manager.getTabBarItems();
+    const index = items.findIndex(tab => tab.id === item.id);
+    if (index < 0) return;
+    const menu = new Menu();
+    menu.addItem(entry => entry.setTitle(t('chat.history.labelTab')).setIcon('pencil').onClick(() => {
+      new ConversationRenameModal(this.app, item.title, async label => {
+        manager.setTabLabel(item.id, label);
+        this.renderTabStrip();
+      }, t('chat.history.labelTab')).open();
+    }));
+    if (item.hasLabel) {
+      menu.addItem(entry => entry.setTitle(t('chat.history.resetTab')).setIcon('undo').onClick(() => {
+        manager.setTabLabel(item.id, '');
+        this.renderTabStrip();
+      }));
+    }
+    for (const direction of [-1, 1]) {
+      const target = items[index + direction];
+      menu.addItem(entry => entry
+        .setTitle(t(direction < 0 ? 'chat.history.moveTabLeft' : 'chat.history.moveTabRight'))
+        .setIcon(direction < 0 ? 'arrow-left' : 'arrow-right')
+        .setDisabled(!target)
+        .onClick(() => { if (target) this.moveBadge(item.id, target.id); }));
+    }
+    menu.addSeparator();
+    menu.addItem(entry => entry.setTitle(t('common.close')).setIcon('x').setDisabled(!item.canClose)
+      .onClick(() => this.closeBadge(item.id)));
+    menu.showAtMouseEvent(event);
   }
 
   private updateNewTabButtonVisibility(): void {

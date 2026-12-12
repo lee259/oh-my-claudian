@@ -345,3 +345,39 @@
     width: min(220px, calc(100cqi - 16px));
   }
 }
+
+.claudian-tab-strip {
+  flex: 0 0 auto;
+  padding: 3px 2px 5px;
+  user-select: none;
+}
+
+.claudian-tab-strip.claudian-hidden,
+.claudian-zen-surface .claudian-tab-strip {
+  display: none;
+}
+
+.claudian-tab-strip .claudian-tab-badge {
+  cursor: grab;
+  border-radius: 7px;
+  border-width: 1px;
+  max-width: 160px;
+  display: block;
+  line-height: 22px;
+  text-align: center;
+}
+
+.claudian-tab-strip .claudian-tab-badge-active {
+  background: var(--background-modifier-hover);
+  font-weight: 600;
+}
+
+.claudian-tab-strip .claudian-tab-badge:focus-visible,
+.claudian-tab-strip .is-drop-target {
+  outline: 2px solid var(--interactive-accent);
+}
+
+.claudian-tab-strip:not(.claudian-hidden) ~ .claudian-history-menu {
+  margin-top: 32px;
+  max-height: min(400px, calc(100% - 86px));
+}

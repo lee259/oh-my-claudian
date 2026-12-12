@@ -326,6 +326,7 @@ export interface TabManagerCallbacks {
  * Tab bar item representation for rendering.
  */
 export interface TabBarItem {
+  hasLabel?: boolean;
   id: TabId;
   /** 1-based index for display. */
   index: number;
