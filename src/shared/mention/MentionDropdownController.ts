@@ -251,6 +251,11 @@ export class MentionDropdownController {
     }
     if (!this.dropdown.isVisible()) return false;
 
+    if (['Enter', 'Tab', 'Escape', 'ArrowUp', 'ArrowDown'].includes(e.key) && !this.hasCurrentQuery()) {
+      this.hide();
+      return false;
+    }
+
     if (e.key === 'Tab' && this.filteredMentionItems.length === 0) {
       this.hide();
       return false;
@@ -744,6 +749,10 @@ export class MentionDropdownController {
           this.refreshQuery();
           return;
         }
+        if (!this.hasCurrentQuery()) {
+          this.hide();
+          return;
+        }
         // Stop propagation for folder items to prevent document click handler
         // from hiding dropdown (since dropdown is re-rendered with new DOM)
         if (item.type === 'context-folder' || item.type === 'agent-folder') {
@@ -779,7 +788,17 @@ export class MentionDropdownController {
     this.activeContextFilter = null;
     this.activeAgentFilter = false;
 
+    this.activeMentionSearchText = '';
     this.showMentionDropdown('');
+  }
+
+  // A mouse selection or caret move can leave the menu open without an input event.
+  private hasCurrentQuery(): boolean {
+    const { value, selectionStart, selectionEnd } = this.inputEl;
+    const start = this.mentionStartIndex;
+    return start >= 0 && selectionStart !== null && selectionStart === selectionEnd
+      && this.activeMentionSearchText !== null
+      && value.slice(start, selectionStart) === `@${this.activeMentionSearchText}`;
   }
 
   private selectMentionItem(): void {

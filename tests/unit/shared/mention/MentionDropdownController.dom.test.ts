@@ -54,6 +54,32 @@ describe('mention picker interactions', () => {
     jest.advanceTimersByTime(200);
   }
 
+  it.each(['Enter', 'Tab'])('leaves %s to the editor after a caret-only move', key => {
+    type('Keep @plan');
+    input.setSelectionRange(2, 2);
+    const event = new KeyboardEvent('keydown', { key, cancelable: true });
+    expect(controller.handleKeydown(event)).toBe(false);
+    expect(event.defaultPrevented).toBe(false);
+    expect(input.value).toBe('Keep @plan');
+    expect(controller.isVisible()).toBe(false);
+  });
+
+  it('rejects a stale click after a caret-only move', () => {
+    type('Keep @plan');
+    input.setSelectionRange(2, 2);
+    container.querySelector<HTMLElement>('[role="option"]')!.click();
+    expect(input.value).toBe('Keep @plan');
+    expect(controller.isVisible()).toBe(false);
+  });
+
+  it('does not replace a selection with an old suggestion', () => {
+    type('@plan');
+    input.setSelectionRange(2, 5);
+    container.querySelector<HTMLElement>('[role="option"]')!.click();
+    expect(input.value).toBe('@plan');
+    expect(controller.isVisible()).toBe(false);
+  });
+
   it('shows ready vault rows on the next task and rejects a click from the previous query', () => {
     input.value = '@plan'; input.selectionStart = input.selectionEnd = input.value.length;
     input.dispatchEvent(new Event('input'));
