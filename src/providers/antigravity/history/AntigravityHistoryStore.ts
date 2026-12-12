@@ -90,6 +90,37 @@ export async function readAntigravityTranscript(storeRoot: string, sessionId: st
   return null;
 }
 
+// agy can append an identical result twice inside a parallel batch. Only drop a
+// repeat if the remaining indices account for every call, including a later result.
+function alignParallelResults(steps: readonly TranscriptStep[]): readonly TranscriptStep[] {
+  const repeats = new Set<number>();
+  for (let i = 0; i < steps.length; i++) {
+    const plan = steps[i];
+    const count = plan.tool_calls?.length ?? 0;
+    if (plan.type !== 'PLANNER_RESPONSE' || count < 2 || plan.step_index === undefined) continue;
+    let end = i + 1;
+    while (steps[end]?.type === 'GENERIC') end++;
+    if (end !== i + count + 2) continue;
+
+    let repeat = -1;
+    let expected = plan.step_index + 1;
+    for (let j = i + 1; j < end; j++) {
+      if (steps[j].step_index === expected) {
+        expected++;
+      } else if (repeat < 0 && j > i + 1 && j < end - 1
+        && steps[j].step_index === expected - 1
+        && JSON.stringify(steps[j]) === JSON.stringify(steps[j - 1])) {
+        repeat = j;
+      } else {
+        repeat = -1;
+        break;
+      }
+    }
+    if (repeat >= 0) repeats.add(repeat);
+  }
+  return repeats.size ? steps.filter((_, index) => !repeats.has(index)) : steps;
+}
+
 /** Reads the first existing transcript; a missing or unreadable store yields no messages. */
 export async function loadAntigravityHistory(
   storeRoot: string,
@@ -98,9 +129,9 @@ export async function loadAntigravityHistory(
 ): Promise<ChatMessage[]> {
   const transcript = await readAntigravityTranscript(storeRoot, sessionId);
   if (!transcript) return [];
-  const steps = endStep === undefined
+  const steps = alignParallelResults(endStep === undefined
     ? transcript.steps
-    : transcript.steps.filter(step => typeof step.step_index === 'number' && step.step_index < endStep);
+    : transcript.steps.filter(step => typeof step.step_index === 'number' && step.step_index < endStep));
   const created = new Map<number, number>();
   for (const step of steps) {
     if (step.type !== 'PLANNER_RESPONSE' || step.status !== 'DONE' || step.tool_calls?.length) continue;
