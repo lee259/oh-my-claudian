@@ -13,6 +13,7 @@ export type OpencodeNativeOutput = WithoutScope<ProviderBackgroundOutputEvent>;
 export type OpencodeExecutionProfile = 'managed' | 'passive' | 'readonly';
 
 export interface OpencodeKernelConnectOptions {
+  readonly selectedRawModelId?: string;
   readonly profile: OpencodeExecutionProfile;
   readonly systemInstructions: ProviderSystemInstructions;
   readonly obsidianWorkspaceToolBridgeConnection?: ObsidianWorkspaceToolBridgeConnection;
