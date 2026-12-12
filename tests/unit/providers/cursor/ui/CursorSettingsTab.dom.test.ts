@@ -112,7 +112,7 @@ describe('Cursor settings model catalog', () => {
     const settings = renderModels(models);
     const filter = container.querySelector<HTMLSelectElement>('.claudian-provider-model-picker-provider');
     expect(filter?.classList.contains('claudian-hidden')).toBe(true);
-    expect(Array.from(filter?.options ?? []).map(option => option.value)).toEqual(['all']);
+    expect(Array.from(filter?.options ?? []).map(option => option.value)).toEqual(['']);
     expect(Array.from(container.querySelectorAll('.claudian-provider-model-picker-row-name'))
       .map(element => element.textContent)).toEqual(models.map(model => model.label));
 
@@ -132,7 +132,7 @@ describe('Cursor settings model catalog', () => {
     const filter = container.querySelector<HTMLSelectElement>('.claudian-provider-model-picker-provider');
     if (!filter) throw new Error('Expected a provider filter');
     expect(filter.classList.contains('claudian-hidden')).toBe(false);
-    expect(Array.from(filter.options).map(option => option.value)).toEqual(['all', 'anthropic', 'openai']);
+    expect(Array.from(filter.options).map(option => option.value)).toEqual(['', 'anthropic', 'openai']);
     filter.value = 'anthropic';
     filter.dispatchEvent(new Event('change', { bubbles: true }));
     await Promise.resolve();
