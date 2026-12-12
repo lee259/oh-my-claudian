@@ -309,6 +309,28 @@ describe('provider settings controls', () => {
     control.dispose();
   });
 
+  it('preserves spaces while typing a CLI path without saving redundant changes', async () => {
+    const container = document.createElement('div');
+    let saved = '/Applications/My';
+    const onChange = jest.fn(async (value: string) => { saved = value; });
+    const control = renderHostnameCliPathSetting({
+      container, description: '', getValue: () => saved, name: 'CLI path', onChange, placeholder: '',
+    });
+    try {
+      const input = getCliPathInput(container);
+      dispatchInput(input, saved + ' ');
+      expect(input.value).toBe('/Applications/My ');
+      expect(onChange).not.toHaveBeenCalled();
+      dispatchInput(input, input.value + 'Provider ');
+      await Promise.resolve();
+      expect(saved).toBe('/Applications/My Provider');
+      expect(input.value).toBe('/Applications/My Provider ');
+      dispatchInput(input, input.value + 'Tools/cli');
+      await Promise.resolve();
+      expect(saved).toBe('/Applications/My Provider Tools/cli');
+    } finally { control.dispose(); }
+  });
+
   it('validates before callbacks and suppresses duplicate persistence', async () => {
     const events: string[] = [];
     let persistedPath = '/initial/provider';
