@@ -1480,6 +1480,7 @@ function initializeInputToolbar(
   });
 
   const toolbarComponents = createInputToolbar(inputToolbar, {
+    reasoningReturnPoints: tab.session.reasoningReturnPoints,
     getModelProvider: () => ({
       id: tab.providerId,
       label: ProviderRegistry.getProviderDisplayName(tab.providerId),

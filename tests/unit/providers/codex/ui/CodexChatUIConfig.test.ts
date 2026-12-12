@@ -372,6 +372,19 @@ describe('CodexChatUIConfig', () => {
       expect(codexChatUIConfig.getDefaultReasoningValue('gpt-5.6-sol', settings)).toBe('low');
     });
 
+    it('offers advertised Ultra and marks only Persistent for the separate toggle', () => {
+      const model = { ...DISCOVERED_MODELS[0], defaultReasoningEffort: 'high',
+        supportedReasoningEfforts: ['high', 'ultra', 'persistent'].map(value => ({ value, description: '' })),
+      };
+      const settings = { providerConfigs: { codex: { discoveredModels: [model] } } };
+      expect(codexChatUIConfig.getReasoningOptions(model.model, settings)).toEqual([
+        { value: 'high', label: 'High' },
+        { value: 'ultra', label: 'Ultra' },
+        { value: 'persistent', label: 'Persistent', effortStyle: 'infinity' },
+      ]);
+      expect(codexChatUIConfig.getDefaultReasoningValue(model.model, settings)).toBe('high');
+    });
+
     it('exposes ultra only when it is enabled and advertised by the selected model', () => {
       const discoveredModels = [
         {
@@ -403,7 +416,7 @@ describe('CodexChatUIConfig', () => {
         },
       ];
       const disabledSettings = {
-        providerConfigs: { codex: { discoveredModels } },
+        providerConfigs: { codex: { discoveredModels, enableUltraEffort: false } },
       };
       const enabledSettings = {
         providerConfigs: { codex: { discoveredModels, enableUltraEffort: true } },
@@ -437,7 +450,7 @@ describe('CodexChatUIConfig', () => {
       }];
 
       expect(codexChatUIConfig.getDefaultReasoningValue('gpt-5.6-sol', {
-        providerConfigs: { codex: { discoveredModels } },
+        providerConfigs: { codex: { discoveredModels, enableUltraEffort: false } },
       })).toBe('max');
       expect(codexChatUIConfig.getDefaultReasoningValue('gpt-5.6-sol', {
         providerConfigs: { codex: { discoveredModels, enableUltraEffort: true } },
@@ -479,6 +492,7 @@ describe('CodexChatUIConfig', () => {
       const settings = {
         providerConfigs: {
           codex: {
+            enableUltraEffort: false,
             customModels: 'gpt-ultra-only',
             discoveredModels,
             environmentVariables: 'OPENAI_MODEL=openai-codex/gpt-ultra-only',

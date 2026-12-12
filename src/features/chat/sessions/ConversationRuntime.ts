@@ -58,6 +58,7 @@ export class ConversationRuntime {
   readonly composer = new RuntimeComposer();
   readonly messagePresentation = new RuntimeMessagePresentation();
   /** Per-runtime provider/model reasoning choices; committed settings seed future tabs. */
+  readonly reasoningReturnPoints = new Map<string, string>();
   readonly reasoningSelections = new Map<string, string>();
   readonly permissionSelections = new Map<ProviderId, string>();
   private stopping: Promise<void> | null = null;

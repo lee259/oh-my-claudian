@@ -31,13 +31,13 @@ describe('codex settings', () => {
     Object.defineProperty(process, 'platform', { value: originalPlatform });
   });
 
-  it('defaults installationMethod to native-windows, ultra effort off, and leaves wslDistroOverride empty', () => {
+  it('defaults installationMethod to native-windows, advertised ultra effort on, and leaves wslDistroOverride empty', () => {
     const settings = getCodexProviderSettings({});
 
     expect(settings.customModels).toBe('');
     expect(settings.modelAliases).toEqual({});
     expect(settings.visibleModels).toBeNull();
-    expect(settings.enableUltraEffort).toBe(false);
+    expect(settings.enableUltraEffort).toBe(true);
     expect(settings.installationMethod).toBe('native-windows');
     expect(settings.wslDistroOverride).toBe('');
     expect(settings.installationMethod).toBe(DEFAULT_CODEX_PROVIDER_SETTINGS.installationMethod);

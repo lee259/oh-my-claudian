@@ -474,3 +474,55 @@
     opacity: 1;
   }
 }
+
+.claudian-model-dropdown[data-view="controls"] {
+  height: auto;
+  max-height: 60vh;
+}
+
+.claudian-model-dropdown[data-view="controls"] .claudian-model-menu-footer {
+  border-top: 0;
+  overflow-y: auto;
+  flex-shrink: 1;
+}
+
+.claudian-model-provider-rail[hidden],
+.claudian-model-search[hidden],
+.claudian-model-options[hidden] {
+  display: none;
+}
+
+button.claudian-model-settings-name,
+button.claudian-model-settings-name:is(:hover, :focus, :active, :disabled) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: auto;
+  padding: 4px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+
+button.claudian-model-settings-name:is(:hover, :focus-visible) {
+  color: var(--text-normal);
+}
+
+button.claudian-model-settings-name:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.claudian-model-settings-name span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.claudian-model-settings-name svg {
+  width: 14px;
+  height: 14px;
+  color: currentColor;
+}

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 import { t } from '@/i18n/i18n';
 
@@ -22,6 +22,7 @@ export interface ModelSelectorViewProps {
   displayModelLabel: string;
   providerIcon?: ProviderIconSvg;
   modelTitle: string;
+  reasoningReturnPoints?: Map<string, string>;
   reasoningOptions: ProviderReasoningOption[];
   reasoningValue: string;
   reasoningDefaultValue: string;
@@ -66,6 +67,7 @@ export function ModelSelectorView({
   providerIcon,
   modelTitle,
   reasoningOptions,
+  reasoningReturnPoints,
   reasoningValue,
   reasoningDefaultValue,
   reasoningLabel,
@@ -105,16 +107,31 @@ export function ModelSelectorView({
     && (model.providerId ?? currentProviderId) === currentProviderId;
   const selectedModelIndex = visibleModels.findIndex(isCurrentModel);
   const hasCurrentModel = models.some(isCurrentModel);
+  const reasoningHasChoice = reasoningOptions.length > 1
+    || (reasoningOptions.length === 1 && reasoningOptions[0]?.value !== reasoningDefaultValue);
+  const selectionKey = JSON.stringify([currentProviderId, currentModel]);
+  const [browseKey, setBrowseKey] = useState<string | null>(null);
+  const nameRef = useRef<HTMLButtonElement>(null);
+  const hasControls = hasCurrentModel && (reasoningHasChoice || serviceTier !== null);
+  const browsing = !hasControls || browseKey === selectionKey;
   const resetBrowsing = (): void => {
     setFilter('all');
     setQuery('');
   };
-  const committedReasoningIndex = Math.max(0, reasoningOptions.findIndex(option => option.value === reasoningValue));
-  const selectedIndex = reasoningPreviewIndex !== null && reasoningOptions[reasoningPreviewIndex]
+  const toggle = reasoningOptions.find(option => option.effortStyle === 'infinity');
+  const stops = toggle ? reasoningOptions.filter(option => option !== toggle) : reasoningOptions;
+  const activeToggle = toggle && toggle.value === reasoningValue ? toggle : null;
+  const returnKey = JSON.stringify([currentProviderId, currentModel]);
+  const previous = reasoningReturnPoints?.get(returnKey);
+  const resume = stops.find(option => option.value === previous)
+    ?? stops.find(option => option.value === reasoningDefaultValue) ?? stops.at(-1);
+  const sliderValue = activeToggle ? resume?.value : reasoningValue;
+  const committedReasoningIndex = Math.max(0, stops.findIndex(option => option.value === sliderValue));
+  const selectedIndex = reasoningPreviewIndex !== null && stops[reasoningPreviewIndex]
     ? reasoningPreviewIndex
     : committedReasoningIndex;
-  const selectedReasoning = reasoningOptions[selectedIndex];
-  const sliderProgress = selectedIndex / Math.max(1, reasoningOptions.length - 1);
+  const selectedReasoning = activeToggle ?? stops[selectedIndex];
+  const sliderProgress = selectedIndex / Math.max(1, stops.length - 1);
   const serviceTierOptions = serviceTier?.options ?? [];
   const standardTier = serviceTierOptions[0];
   const selectedTier = serviceTierOptions.find(option => option.value === serviceTier?.selectedValue);
@@ -132,12 +149,14 @@ export function ModelSelectorView({
     if (open && optionsRef.current) optionsRef.current.scrollTop = 0;
   }, [open, activeFilter, normalizedQuery]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open) return;
     const root = rootRef.current;
     if (!root) return;
     const ownerDocument = root.ownerDocument;
-    if (openFromKeyboardRef.current) {
+    if (!browsing) {
+      nameRef.current?.focus();
+    } else if (openFromKeyboardRef.current) {
       const selectedOption = root?.querySelector<HTMLButtonElement>('.claudian-model-option[aria-pressed="true"]');
       (selectedOption ?? root?.querySelector<HTMLButtonElement>('.claudian-model-option'))?.focus();
       openFromKeyboardRef.current = false;
@@ -161,7 +180,7 @@ export function ModelSelectorView({
       ownerDocument.removeEventListener('pointerdown', handlePointerDown, true);
       ownerDocument.removeEventListener('keydown', handleKeydown, true);
     };
-  }, [open]);
+  }, [open, browsing]);
 
   const moveModelFocus = (event: KeyboardEvent): void => {
     const navigationKeys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
@@ -180,7 +199,7 @@ export function ModelSelectorView({
 
   const updateReasoningPreview = (event: Event): void => {
     const index = Number((event.currentTarget as HTMLInputElement).value);
-    if (reasoningOptions[index]) {
+    if (stops[index]) {
       reasoningInteractionRef.current++;
       setReasoningPreviewIndex(index);
     }
@@ -204,6 +223,7 @@ export function ModelSelectorView({
           title={model.description ? `${model.value} — ${model.description}` : model.value}
           type="button"
           onClick={() => {
+            if (selected) setBrowseKey(null);
             onModelChange(model);
           }}
           onKeyDown={moveModelFocus}
@@ -245,8 +265,6 @@ export function ModelSelectorView({
     </button>
   );
 
-  const reasoningHasChoice = reasoningOptions.length > 1
-    || (reasoningOptions.length === 1 && reasoningOptions[0]?.value !== reasoningDefaultValue);
   const displayReasoning = selectedReasoning?.label
     ?? (reasoningValue || t('chat.modelPicker.defaultReasoning'));
 
@@ -277,13 +295,17 @@ export function ModelSelectorView({
         type="button"
         onClick={() => {
           openFromKeyboardRef.current = false;
-          if (!open) resetBrowsing();
+          if (!open) {
+            resetBrowsing();
+            setBrowseKey(null);
+          }
           setOpen(value => !value);
         }}
         onKeyDown={(event) => {
           if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
           event.preventDefault();
           openFromKeyboardRef.current = true;
+          setBrowseKey(selectionKey);
           if (!open) resetBrowsing();
           setOpen(true);
         }}
@@ -300,13 +322,14 @@ export function ModelSelectorView({
       <div
         aria-label={t('chat.modelPicker.options')}
         className="claudian-model-dropdown"
+        data-view={browsing ? 'list' : 'controls'}
         hidden={!open}
         id={id}
         role="dialog"
         tabIndex={-1}
       >
         <div className="claudian-model-browser">
-          <nav aria-label={t('chat.modelPicker.filter')} className="claudian-model-provider-rail">
+          <nav hidden={!browsing} aria-label={t('chat.modelPicker.filter')} className="claudian-model-provider-rail">
             {renderFilter('favorites', t('chat.modelPicker.favorites'), undefined, 'star')}
             {renderFilter('all', t('chat.modelPicker.all'))}
             <div className="claudian-model-provider-divider" />
@@ -315,7 +338,7 @@ export function ModelSelectorView({
             </div>
           </nav>
           <div className="claudian-model-browser-main">
-            <div className="claudian-model-search">
+            <div hidden={!browsing} className="claudian-model-search">
               <ObsidianIcon icon="search" />
               <input
                 aria-label={t('chat.modelPicker.search')}
@@ -345,7 +368,7 @@ export function ModelSelectorView({
                 </button>
               )}
             </div>
-            <div className="claudian-model-options" ref={optionsRef}>
+            <div hidden={!browsing} className="claudian-model-options" ref={optionsRef}>
               {visibleModels.length > 0
                 ? <div aria-label={t('chat.modelPicker.model')} className="claudian-model-list" role="list">{visibleModels.map(renderModelOption)}</div>
                 : <div className="claudian-model-empty" role="status">{
@@ -356,10 +379,23 @@ export function ModelSelectorView({
                       : t('chat.modelPicker.noFavorites')
                 }</div>}
             </div>
-            {hasCurrentModel && (reasoningHasChoice || serviceTier) && (
+            {hasControls && (
               <section aria-label={t('chat.modelPicker.currentSettings')} className="claudian-model-menu-footer">
                 <div className="claudian-model-settings-heading">
-                  <span className="claudian-model-settings-name" title={displayModelLabel}>{displayModelLabel}</span>
+                  <button
+                    ref={nameRef}
+                    type="button"
+                    className="claudian-model-settings-name"
+                    aria-expanded={browsing}
+                    aria-label={`${t('chat.modelPicker.chooseModel')}: ${displayModelLabel}`}
+                    onClick={() => {
+                      if (!browsing) resetBrowsing();
+                      setBrowseKey(browsing ? null : selectionKey);
+                    }}
+                  >
+                    <span>{displayModelLabel}</span>
+                    <ObsidianIcon icon={browsing ? 'chevron-down' : 'chevron-up'} />
+                  </button>
                   {serviceTier && standardTier && (
                     serviceTierOptions.length === 2 && serviceTierOptions[1]?.value === serviceTier.fastValue
                       ? (
@@ -420,58 +456,79 @@ export function ModelSelectorView({
                       <div className="claudian-model-slider-heading">
                         <span className="claudian-model-slider-label">{reasoningLabel}</span>
                         <span className="claudian-model-slider-value">{displayReasoning}</span>
+                        {toggle && (
+                          <button
+                            type="button"
+                            className="claudian-model-effort-toggle"
+                            aria-label={toggle.label}
+                            aria-pressed={Boolean(activeToggle)}
+                            title={toggle.description || toggle.label}
+                            disabled={!resume}
+                            onClick={() => {
+                              if (!resume) return;
+                              reasoningInteractionRef.current++;
+                              setReasoningPreviewIndex(null);
+                              if (!activeToggle) reasoningReturnPoints?.set(returnKey, reasoningValue);
+                              void onReasoningChange(activeToggle ? resume.value : toggle.value);
+                            }}
+                          >
+                            <ObsidianIcon icon="infinity" />
+                          </button>
+                        )}
                       </div>
-                      <div className="claudian-model-slider-endpoints" aria-hidden="true">
-                        <span>{t('chat.modelPicker.faster')}</span>
-                        <span>{t('chat.modelPicker.smarter')}</span>
-                      </div>
-                      <div className="claudian-model-slider">
-                        <div aria-hidden="true" className="claudian-model-slider-track">
+                      {stops.length > 1 && (<>
+                        <div className="claudian-model-slider-endpoints" aria-hidden="true">
+                          <span>{t('chat.modelPicker.faster')}</span>
+                          <span>{t('chat.modelPicker.smarter')}</span>
+                        </div>
+                        <div className="claudian-model-slider">
+                          <div aria-hidden="true" className="claudian-model-slider-track">
+                            <span
+                              className="claudian-model-slider-fill"
+                              style={{ width: `calc(${sliderProgress * 100}% + ${(0.5 - sliderProgress) * 28}px)` }}
+                            />
+                          </div>
+                          <div aria-hidden="true" className="claudian-model-slider-stops">
+                            {stops.map((option, index) => (
+                              <span
+                                className={`claudian-model-slider-tick${index <= selectedIndex ? ' is-filled' : ''}${option.value === reasoningDefaultValue ? ' is-recommended' : ''}`}
+                                key={option.value}
+                              />
+                            ))}
+                          </div>
                           <span
-                            className="claudian-model-slider-fill"
-                            style={{ width: `calc(${sliderProgress * 100}% + ${(0.5 - sliderProgress) * 28}px)` }}
+                            aria-hidden="true"
+                            className="claudian-model-slider-thumb"
+                            style={{ insetInlineStart: `calc(${sliderProgress * 100}% - ${sliderProgress * 28}px)` }}
+                          />
+                          <input
+                            aria-label={reasoningLabel}
+                            aria-description={stops[selectedIndex]?.description}
+                            aria-valuetext={stops[selectedIndex]?.label}
+                            className="claudian-model-slider-input"
+                            max={String(stops.length - 1)}
+                            min="0"
+                            step="1"
+                            type="range"
+                            value={String(selectedIndex)}
+                            onInput={updateReasoningPreview}
+                            onChange={(event) => {
+                              const index = Number(event.currentTarget.value);
+                              const option = stops[index];
+                              if (!option) return;
+                              const interaction = ++reasoningInteractionRef.current;
+                              setReasoningPreviewIndex(index);
+                              void (async () => {
+                                try {
+                                  await onReasoningChange(option.value);
+                                } finally {
+                                  if (reasoningInteractionRef.current === interaction) setReasoningPreviewIndex(null);
+                                }
+                              })();
+                            }}
                           />
                         </div>
-                        <div aria-hidden="true" className="claudian-model-slider-stops">
-                          {reasoningOptions.map((option, index) => (
-                            <span
-                              className={`claudian-model-slider-tick${index <= selectedIndex ? ' is-filled' : ''}${option.value === reasoningDefaultValue ? ' is-recommended' : ''}`}
-                              key={option.value}
-                            />
-                          ))}
-                        </div>
-                        <span
-                          aria-hidden="true"
-                          className="claudian-model-slider-thumb"
-                          style={{ insetInlineStart: `calc(${sliderProgress * 100}% - ${sliderProgress * 28}px)` }}
-                        />
-                        <input
-                          aria-label={reasoningLabel}
-                          aria-description={selectedReasoning?.description}
-                          aria-valuetext={displayReasoning}
-                          className="claudian-model-slider-input"
-                          max={String(reasoningOptions.length - 1)}
-                          min="0"
-                          step="1"
-                          type="range"
-                          value={String(selectedIndex)}
-                          onInput={updateReasoningPreview}
-                          onChange={(event) => {
-                            const index = Number(event.currentTarget.value);
-                            const option = reasoningOptions[index];
-                            if (!option) return;
-                            const interaction = ++reasoningInteractionRef.current;
-                            setReasoningPreviewIndex(index);
-                            void (async () => {
-                              try {
-                                await onReasoningChange(option.value);
-                              } finally {
-                                if (reasoningInteractionRef.current === interaction) setReasoningPreviewIndex(null);
-                              }
-                            })();
-                          }}
-                        />
-                      </div>
+                      </>)}
                     </section>
                   )}
 
