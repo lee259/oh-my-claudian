@@ -9,8 +9,10 @@ import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import type { ProviderId } from '@/core/providers/types';
 import { projectTranscript } from '@/core/transcript/TranscriptProjection';
 import type { ChatMessage, ContentBlock, ToolCallInfo } from '@/core/types';
+import { StreamController, type StreamControllerDeps } from '@/features/chat/controllers/StreamController';
 import { MessageRenderer } from '@/features/chat/rendering/MessageRenderer';
 import { renderToolCall, updateToolCallResult } from '@/features/chat/rendering/ToolCallRenderer';
+import { ChatState } from '@/features/chat/state/ChatState';
 import type { FeatureHost } from '@/features/FeatureHost';
 import { setLocale } from '@/i18n/i18n';
 
@@ -57,6 +59,44 @@ function createTurn(
 }
 
 describe('MessageRenderer streaming Markdown', () => {
+  it('submits a completed heading and prose to Markdown only once while the tail grows', async () => {
+    jest.useFakeTimers();
+    const { renderer, component, messagesEl, content } = createTurn();
+    const state = new ChatState();
+    state.currentContentEl = content;
+    const stream = new StreamController({
+      state, renderer, plugin: { settings: { enableAutoScroll: false } },
+    } as unknown as StreamControllerDeps);
+    const sources: string[] = [];
+    const render = jest.mocked(MarkdownRenderer.render);
+    const previous = render.getMockImplementation();
+    render.mockImplementation(async (_app, source, target) => {
+      sources.push(source);
+      target.createEl('p', { text: source });
+    });
+    const prefix = '## 分析结果\n\n' + ('A finished paragraph. '.repeat(9) + '\n\n').repeat(6);
+    try {
+      await stream.appendText(prefix + 'x');
+      await jest.advanceTimersByTimeAsync(200);
+      const first = content.querySelector('p');
+      for (let index = 1; index < 40; index++) {
+        await stream.appendText('x');
+        await jest.advanceTimersByTimeAsync(200);
+      }
+      expect(sources.reduce((sum, source) => sum + source.length, 0)).toBe(prefix.length + 820);
+      expect(content.querySelector('p')).toBe(first);
+      await stream.finalizeCurrentTextBlock();
+      expect(sources.at(-1)).toBe(prefix + 'x'.repeat(40));
+    } finally {
+      render.mockReset();
+      if (previous) render.mockImplementation(previous);
+      renderer.dispose();
+      component.unload();
+      messagesEl.remove();
+      jest.useRealTimers();
+    }
+  });
+
   it('keeps settled paragraph nodes while re-rendering only the growing tail', async () => {
     const { renderer, component, messagesEl, content } = createTurn();
     const textEl = content.createDiv({ cls: 'claudian-text-block' });
@@ -149,6 +189,50 @@ describe('MessageRenderer streaming Markdown', () => {
 
 describe('MessageRenderer live turn disclosure in a real DOM', () => {
   afterEach(() => { setLocale('en'); document.body.replaceChildren(); });
+
+  it('keeps a long output path intact and scopes its treatment to transcript results', async () => {
+    const { renderer, component, messagesEl } = createTurn();
+    const transcript = messagesEl.createDiv({ cls: 'claudian-subagent-transcript-messages' });
+    const output = transcript.createDiv({ cls: 'claudian-message-assistant' });
+    const path = '/Users/demo/images/2026/12/12/very-long-output-file-name.png';
+    try {
+      for (const host of [messagesEl, output]) {
+        const block = host.createDiv({ cls: 'claudian-text-block' });
+        jest.mocked(MarkdownRenderer.render).mockImplementationOnce(async (_app, _text, el) => {
+          el.createEl('p').createEl('code', { text: path });
+          el.createEl('p').createEl('code', { text: 'generate_image' });
+        });
+        await renderer.renderContent(block, 'Output: `' + path + '`');
+        const [file, command] = block.querySelectorAll('code');
+        expect(file.textContent).toBe(path);
+        expect(file.classList.contains('claudian-subagent-path')).toBe(host === output);
+        expect(command.classList.contains('claudian-subagent-path')).toBe(false);
+      }
+    } finally {
+      renderer.dispose();
+      component.unload();
+      messagesEl.remove();
+    }
+  });
+
+  it('labels the task only in a subagent transcript and retains the original copy and expand actions', () => {
+    const { renderer, component, messagesEl, user } = createTurn();
+    const transcript = document.body.createDiv({ cls: 'claudian-subagent-transcript-messages' });
+    try {
+      renderer.renderMessagesInto(transcript, [user]);
+      const task = transcript.querySelector('.claudian-message-user')!;
+      expect(task.querySelector('.claudian-subagent-task-label')?.textContent).toBe('Task');
+      expect(task.querySelector('.claudian-user-message-toggle')).toBeTruthy();
+      expect(task.querySelector('.claudian-user-msg-copy-btn')).toBeTruthy();
+      renderer.renderStoredMessage(user);
+      expect(messagesEl.querySelector('.claudian-subagent-task-label')).toBeNull();
+    } finally {
+      renderer.dispose();
+      component.unload();
+      transcript.remove();
+      messagesEl.remove();
+    }
+  });
 
   it.each(['live', 'stored'] as const)('folds overflowing %s prompts and toggles the same rendered Markdown', (mode) => {
     setLocale('zh-CN');

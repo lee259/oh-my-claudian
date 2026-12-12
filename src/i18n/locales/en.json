@@ -147,6 +147,7 @@
       "copyFailed": "Failed to copy to clipboard"
     },
     "subagentTranscript": {
+      "task": "Task",
       "runningLabel": "Running in background",
       "completedLabel": "Completed",
       "errorLabel": "Error",

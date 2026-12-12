@@ -23,6 +23,7 @@ export class NavigationSidebar {
   private nextBtn: HTMLButtonElement;
   private bottomBtn: HTMLButtonElement;
   private tocPopover: HTMLElement | null = null;
+  private readonly directoryItems = new Map<HTMLElement, HTMLButtonElement>();
   private scrollHandler: () => void = () => {};
   private outsideClickHandler: ((event: MouseEvent) => void) | null = null;
   private mutationObserver: MutationObserver | null = null;
@@ -264,7 +265,7 @@ export class NavigationSidebar {
     this.openDirectory();
   }
 
-  private openDirectory(focusFirst = true): void {
+  private openDirectory(): void {
     this.revealAllMessages?.();
     const entries = this.getDirectoryEntries();
     this.closeDirectory();
@@ -283,39 +284,61 @@ export class NavigationSidebar {
     this.tocPopover.createDiv({ cls: 'claudian-nav-toc-title', text: t('chat.navigation.directory') });
     const listEl = this.tocPopover.createDiv({ cls: 'claudian-nav-toc-list' });
 
-    if (entries.length === 0) {
-      listEl.createDiv({
-        cls: 'claudian-nav-toc-empty',
-        text: t('chat.navigation.emptyDirectory'),
-      });
+    this.updateDirectoryItems(listEl, entries);
+    listEl.querySelector<HTMLButtonElement>('.claudian-nav-toc-item')?.focus?.({ preventScroll: true });
+  }
+
+  private updateDirectoryItems(
+    list: HTMLElement,
+    entries: Array<{ el: HTMLElement; title: string }>,
+  ): void {
+    const visible = new Set(entries.map(entry => entry.el));
+    for (const [message, button] of this.directoryItems) {
+      if (visible.has(message)) continue;
+      button.remove();
+      this.directoryItems.delete(message);
+    }
+    const empty = list.querySelector('.claudian-nav-toc-empty');
+    if (!entries.length) {
+      if (!empty) list.createDiv({ cls: 'claudian-nav-toc-empty', text: t('chat.navigation.emptyDirectory') });
       return;
     }
+    empty?.remove();
 
-    entries.forEach((entry, index) => {
-      const itemEl = listEl.createEl('button', {
-        cls: 'claudian-nav-toc-item',
-        text: `${index + 1}. ${entry.title}`,
-        attr: { type: 'button', title: entry.title },
-      });
-      itemEl.addEventListener('click', () => {
-        this.onScrollIntent?.('away');
-        this.scrollToElement(entry.el);
-        this.closeDirectory(true);
-      });
+    entries.forEach(({ el, title }, index) => {
+      let button = this.directoryItems.get(el);
+      if (!button) {
+        button = list.createEl('button', { cls: 'claudian-nav-toc-item', attr: { type: 'button' } });
+        button.addEventListener('click', () => {
+          this.onScrollIntent?.('away');
+          this.scrollToElement(el);
+          this.closeDirectory(true);
+        });
+        this.directoryItems.set(el, button);
+      }
+      const label = `${index + 1}. ${title}`;
+      if (button.textContent !== label) button.textContent = label;
+      if (button.getAttribute('title') !== title) button.setAttribute('title', title);
+      if (list.children[index] !== button) list.insertBefore(button, list.children[index]);
     });
-    if (focusFirst) listEl.querySelector<HTMLButtonElement>('.claudian-nav-toc-item')?.focus?.({ preventScroll: true });
   }
 
   private refreshOpenDirectory(): void {
-    if (!this.tocPopover) return;
-    const entries = Array.from(this.tocPopover.querySelectorAll<HTMLButtonElement>('.claudian-nav-toc-item'));
-    const focusedIndex = entries.indexOf(this.parentEl.ownerDocument.activeElement as HTMLButtonElement);
-    this.openDirectory(false);
-    if (focusedIndex >= 0) {
-      const updated = this.tocPopover?.querySelectorAll<HTMLButtonElement>('.claudian-nav-toc-item');
-      const target = updated?.[Math.min(focusedIndex, updated.length - 1)] ?? this.tocBtn;
-      target.focus?.({ preventScroll: true });
+    const list = this.tocPopover?.querySelector<HTMLElement>('.claudian-nav-toc-list');
+    if (!list) return;
+    const active = this.parentEl.ownerDocument.activeElement;
+    const previous = Array.from(list.querySelectorAll<HTMLButtonElement>('.claudian-nav-toc-item'));
+    const focusedIndex = previous.indexOf(active as HTMLButtonElement);
+    const top = list.scrollTop;
+    this.revealAllMessages?.();
+    const entries = this.getDirectoryEntries();
+    this.updateDirectoryItems(list, entries);
+    if (focusedIndex >= 0 && active !== this.parentEl.ownerDocument.activeElement) {
+      const target = list.contains(active) ? active as HTMLButtonElement
+        : this.directoryItems.get(entries[Math.min(focusedIndex, entries.length - 1)]?.el) ?? this.tocBtn;
+      target.focus({ preventScroll: true });
     }
+    list.scrollTop = top;
   }
 
   private closeDirectory(restoreFocus = false): void {
@@ -325,6 +348,7 @@ export class NavigationSidebar {
     }
     this.tocPopover?.remove();
     this.tocPopover = null;
+    this.directoryItems.clear();
     this.tocBtn?.setAttribute('aria-expanded', 'false');
     if (restoreFocus) this.tocBtn.focus?.({ preventScroll: true });
   }

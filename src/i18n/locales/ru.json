@@ -147,6 +147,7 @@
       "copyFailed": "Не удалось скопировать в буфер обмена"
     },
     "subagentTranscript": {
+      "task": "Задание",
       "runningLabel": "Выполняется в фоне",
       "completedLabel": "Завершено",
       "errorLabel": "Ошибка",

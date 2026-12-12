@@ -184,6 +184,20 @@ describe('SubagentTranscriptPanel', () => {
       expect(backBar.getAttribute('tabindex')).toBe('0');
     });
 
+    it('names the dialog from its visible heading without a full-panel tooltip', () => {
+      panel.open({ description: 'Illustrator', status: 'completed' });
+      const root = hostEl.children[0];
+      const title = getByClass(root, 'claudian-subagent-transcript-title');
+      expect(root.getAttribute('aria-label')).toBeNull();
+      expect(root.getAttribute('aria-labelledby')).toBeTruthy();
+      expect(root.getAttribute('aria-labelledby')).toBe(title.getAttribute('id'));
+      expect(root.getAttribute('aria-description')).toBe('Read-only transcript');
+      expect(getByClass(root, 'claudian-subagent-transcript-subtitle')).toBeNull();
+      panel.open({ description: 'Nested task', status: 'running' });
+      expect(title.textContent).toBe('Nested task');
+      expect(root.getAttribute('aria-label')).toBeNull();
+    });
+
     it('hides overlay again on close()', () => {
       panel.open({ description: 'task', status: 'completed' });
       expect(panel.isOpen()).toBe(true);

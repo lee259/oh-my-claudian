@@ -16,8 +16,8 @@
 .claudian-subagent-transcript-backbar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: 6px;
+  padding: 9px 14px 9px 10px;
   position: relative;
   z-index: 1;
   background: var(--background-primary);
@@ -41,7 +41,7 @@
 .claudian-subagent-transcript-back {
   display: flex;
   align-items: center;
-  color: var(--interactive-accent);
+  color: var(--text-muted);
   flex-shrink: 0;
 }
 
@@ -58,24 +58,23 @@
 }
 
 .claudian-subagent-transcript-title {
-  font-family: var(--font-monospace);
-  font-size: 13px;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  line-height: 1.4;
   font-weight: 600;
   color: var(--text-normal);
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.claudian-subagent-transcript-subtitle {
-  font-size: 11px;
-  color: var(--text-muted);
+  white-space: normal;
 }
 
 .claudian-subagent-transcript-status-wrap {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
   color: var(--text-muted);
   font-size: 12px;
@@ -111,6 +110,8 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  padding-block-start: 12px;
+  gap: 12px;
 }
 
 .claudian-subagent-transcript-empty,
@@ -133,4 +134,93 @@
   font-family: var(--font-monospace);
   font-size: 12px;
   color: var(--text-muted);
+}
+
+/* Keep the original prompt, copy toolbar and expansion control in the reading pane. */
+.claudian-subagent-transcript-messages .claudian-message-user {
+  align-self: center;
+  box-sizing: border-box;
+  width: min(calc(100% - 28px), 932px);
+  max-width: none;
+  flex-shrink: 0;
+  padding: 10px 12px;
+  margin-block-end: 12px;
+  border-radius: 10px;
+  background: var(--background-secondary);
+}
+
+.claudian-subagent-transcript-messages .claudian-message-user > .claudian-message-content {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.claudian-subagent-task-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-block-end: 5px;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-medium);
+  color: var(--text-normal);
+}
+
+.claudian-subagent-task-label > span:first-child {
+  display: flex;
+}
+
+.claudian-subagent-task-label svg {
+  width: 14px;
+  height: 14px;
+  color: var(--text-muted);
+}
+
+.claudian-subagent-transcript-messages .claudian-user-message-preview:not(.is-expanded) {
+  max-block-size: 2lh;
+}
+
+.claudian-subagent-transcript-messages .claudian-user-message-preview.is-clipped {
+  mask: linear-gradient(to right, black 80%, transparent) bottom / 100% 1lh no-repeat,
+    linear-gradient(black, black) top / 100% calc(100% - 1lh) no-repeat;
+}
+
+.claudian-subagent-transcript-messages .claudian-message-content > button.claudian-user-message-toggle {
+  margin-block-start: 6px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-accent);
+}
+
+.claudian-subagent-transcript-messages .claudian-message-user > .claudian-message-actions {
+  inset-block-start: 4px;
+  inset-inline-end: 8px;
+  background: var(--background-secondary);
+}
+
+.claudian-subagent-transcript-messages .claudian-message-assistant > .claudian-message-content {
+  font-size: calc(0.9375 * var(--font-text-size));
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+
+.claudian-subagent-transcript-messages .claudian-message-content :not(pre) > code {
+  font-size: 0.88em;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.claudian-subagent-transcript-messages .claudian-message-content p > code.claudian-subagent-path {
+  display: block;
+  margin-block-start: 5px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: var(--background-secondary);
+  font-size: 0.84em;
+  line-height: 1.5;
+  word-break: break-all;
 }

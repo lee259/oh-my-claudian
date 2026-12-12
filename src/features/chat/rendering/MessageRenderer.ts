@@ -358,6 +358,12 @@ export class MessageRenderer {
   private renderUserMessageBody(contentEl: HTMLElement, markdown: string): void {
     if (!markdown) return;
 
+    if (this.messagesEl.classList.contains('claudian-subagent-transcript-messages')) {
+      const label = contentEl.createDiv({ cls: 'claudian-subagent-task-label' });
+      setIcon(label.createSpan({ attr: { 'aria-hidden': 'true' } }), 'clipboard-list');
+      label.createSpan({ text: t('chat.subagentTranscript.task') });
+    }
+
     const previewId = `claudian-user-message-preview-${MessageRenderer.nextUserMessagePreviewId++}`;
     const previewEl = contentEl.createDiv({
       cls: 'claudian-user-message-preview',
@@ -2700,8 +2706,16 @@ export class MessageRenderer {
         ? getSupersededInitialThinkingIndexes(msg.contentBlocks)
         : new Set<number>();
       const renderedToolIds = new Set<string>();
+      // This index lasts one synchronous message render. Match Array.find's
+      // first result when a provider repeats an id within the same message.
+      const toolsById = new Map<string, ToolCallInfo>();
+      for (const tool of msg.toolCalls ?? []) {
+        const id = tool.id;
+        if (!toolsById.has(id)) toolsById.set(id, tool);
+      }
       for (const [blockIndex, block] of msg.contentBlocks.entries()) {
-        const existingChildren = new Set(Array.from(contentEl.children));
+        // Stored block renderers append their top-level elements synchronously.
+        const firstNewChild = contentEl.children.length;
         if (block.type === 'thinking') {
           if (ProviderRegistry.getChatUIConfig(this.getCapabilities().providerId).thinkingPresentation === 'status'
             || !block.content.trim() || supersededInitialThinking.has(blockIndex)) continue;
@@ -2717,7 +2731,7 @@ export class MessageRenderer {
           hadLegacyInterruptIndicator ||= normalized.interrupted;
           // Skip empty text and lone tool-progress periods without changing history.
           if (!normalized.content.trim()
-            || this.isToolProgressPlaceholder(block, msg.contentBlocks.slice(blockIndex + 1))) {
+            || (block.content.trim() === '.' && this.isToolProgressPlaceholder(block, msg.contentBlocks.slice(blockIndex + 1)))) {
             continue;
           }
           const textEl = contentEl.createDiv({ cls: 'claudian-text-block' });
@@ -2730,7 +2744,7 @@ export class MessageRenderer {
         } else if (block.type === 'stop_hook') {
           this.renderStopHook(contentEl, block.content);
         } else if (block.type === 'tool_use') {
-          const toolCall = msg.toolCalls?.find(tc => tc.id === block.toolId);
+          const toolCall = toolsById.get(block.toolId);
           if (toolCall) {
             this.renderToolCall(contentEl, toolCall, msg);
             renderedToolIds.add(toolCall.id);
@@ -2750,8 +2764,7 @@ export class MessageRenderer {
           renderedToolIds.add(taskToolCall.id);
         }
 
-        const renderedBlock = Array.from(contentEl.children)
-          .find((element) => !existingChildren.has(element)) as HTMLElement | undefined;
+        const renderedBlock = contentEl.children[firstNewChild] as HTMLElement | undefined;
         if (renderedBlock) {
           renderedBlock.dataset.transcriptItemId = getTranscriptBlockId(msg.id, block, blockIndex);
         }
@@ -3321,6 +3334,15 @@ export class MessageRenderer {
         )
       ) {
         processFileLinks(this.app, el);
+      }
+
+      if (processedMarkdown.includes('`') && el.closest?.('.claudian-subagent-transcript-messages .claudian-message-assistant')) {
+        for (const code of el.querySelectorAll('p > code:last-child')) {
+          const path = code.textContent ?? '';
+          if (path.length > 40 && /^(?:\/|[A-Za-z]:[\\/])/.test(path) && !code.nextSibling?.textContent?.trim()) {
+            code.addClass('claudian-subagent-path');
+          }
+        }
       }
 
       if (!isCurrent()) return;

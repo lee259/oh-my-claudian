@@ -147,6 +147,7 @@
       "copyFailed": "クリップボードへのコピーに失敗しました"
     },
     "subagentTranscript": {
+      "task": "タスク",
       "runningLabel": "バックグラウンドで実行中",
       "completedLabel": "完了",
       "errorLabel": "エラー",
