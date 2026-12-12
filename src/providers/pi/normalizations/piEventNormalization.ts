@@ -228,9 +228,8 @@ function normalizeToolResult(
   }
 
   const result = event.result ?? event.output ?? event.content;
-  const content = extractPiToolTextContent(result)
-    || state.toolOutputs.get(id)
-    || '';
+  // Pi can explicitly clear a progress preview with an empty final result.
+  const content = result === undefined ? state.toolOutputs.get(id) ?? '' : extractPiToolTextContent(result);
   state.toolOutputs.delete(id);
   state.divergedToolOutputIds.delete(id);
   const toolUseResult = normalizePiToolUseResult(getPiToolName(event), result);
