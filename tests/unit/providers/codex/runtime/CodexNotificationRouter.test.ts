@@ -806,7 +806,12 @@ describe('CodexNotificationRouter', () => {
       });
     });
 
-    it('maps commandExecution item/completed to tool_result chunk', () => {
+    it.each([
+      'test\n',
+      'Summary\nOutput:\n42\n',
+      '{"output":"keep me","count":2}',
+      'Exit code: 1\nOutput:\nExample only\n',
+    ])('keeps canonical command output literal: %j', output => {
       router.handleNotification('item/completed', {
         item: {
           type: 'commandExecution',
@@ -817,7 +822,7 @@ describe('CodexNotificationRouter', () => {
           source: 'unifiedExecStartup',
           status: 'completed',
           commandActions: [{ type: 'unknown', command: 'echo test' }],
-          aggregatedOutput: 'test\n',
+          aggregatedOutput: output,
           exitCode: 0,
           durationMs: 100,
         },
@@ -829,7 +834,7 @@ describe('CodexNotificationRouter', () => {
       expect(chunks[1]).toMatchObject({
         type: 'tool_result',
         id: 'call_abc',
-        content: 'test\n',
+        content: output,
         isError: false,
       });
     });
