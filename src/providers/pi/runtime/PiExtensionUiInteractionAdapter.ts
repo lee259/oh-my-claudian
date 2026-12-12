@@ -172,8 +172,7 @@ function getOptions(request: Record<string, unknown>): AskUserQuestionOption[] {
   const rawOptions = Array.isArray(request.options) ? request.options : [];
   return rawOptions.flatMap((option): AskUserQuestionOption[] => {
     if (typeof option === 'string' && option.trim()) {
-      const value = option.trim();
-      return [{ description: '', label: value, value }];
+      return [{ description: '', label: option.trim(), value: option }];
     }
     if (!option || typeof option !== 'object' || Array.isArray(option)) {
       return [];
