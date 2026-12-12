@@ -1,4 +1,8 @@
-import { parseAntigravityTranscript } from '@/providers/antigravity/history/AntigravityHistoryStore';
+import * as fs from 'node:fs/promises';
+import * as os from 'node:os';
+import * as path from 'node:path';
+
+import { loadAntigravityHistory, parseAntigravityTranscript } from '@/providers/antigravity/history/AntigravityHistoryStore';
 
 function report(sender: string, content: string) {
   return { type: 'SYSTEM_MESSAGE', content: `<SYSTEM_MESSAGE>\n[Message] sender=${sender} content=${content}\n</SYSTEM_MESSAGE>` };
@@ -29,4 +33,42 @@ it('ignores launch-shaped output from other tools and reports preceding a launch
   const calls = messages.flatMap(message => message.toolCalls ?? []);
   expect(calls[0].result).toBeUndefined();
   expect(calls[1].result).toContain('Created the following subagent');
+});
+
+it('recovers only a finished child with a matching parent and report outside fork history', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'agy-child-'));
+  const write = async (id: string, steps: object[]) => {
+    const dir = path.join(root, 'brain', id, '.system_generated', 'logs');
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(path.join(dir, 'transcript_full.jsonl'),
+      steps.map((step, step_index) => JSON.stringify({ step_index, ...step })).join('\n'));
+  };
+  const plan = { type: 'PLANNER_RESPONSE', tool_calls: [
+    { name: 'invoke_subagent', args: { Role: 'Reviewer', Prompt: 'Read note' } },
+  ] };
+  const child = [
+    report('parent', 'Start'),
+    { type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'run_command', args: { CommandLine: 'check' } }] },
+    { type: 'GENERIC', status: 'DONE', content: 'verified' },
+    { type: 'PLANNER_RESPONSE', status: 'DONE', content: 'Finished' },
+  ];
+  const read = async (end?: number) => (await loadAntigravityHistory(root, 'parent', end))[0].toolCalls![0];
+  try {
+    await write('parent', [plan, launch('child'), report('child', 'Progress'), report('child', 'Final')]);
+    expect((await read()).subagent).toBeUndefined();
+    await write('child', [report('unrelated', 'Start'), ...child.slice(1)]);
+    expect((await read()).subagent).toBeUndefined();
+    await write('child', child.slice(0, -1));
+    expect((await read()).subagent).toBeUndefined();
+    await write('child', child);
+    expect((await read(4)).subagent).toBeUndefined();
+    expect((await read()).subagent).toMatchObject({
+      agentId: 'child', description: 'Reviewer', prompt: 'Read note', result: 'Final', status: 'completed',
+      toolCalls: [{ status: 'completed', result: 'verified' }],
+    });
+    await write('parent', [plan, launch('child'), report('other', 'Unrelated')]);
+    expect((await read()).subagent).toBeUndefined();
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
 });
