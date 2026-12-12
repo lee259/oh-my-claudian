@@ -155,6 +155,22 @@ describe('buildCodexLaunchSpec', () => {
     expect(spec.target.distroName).toBe('Ubuntu-24.04');
   });
 
+  it('infers the distro from wsl.localhost and maps the workspace and attachments', () => {
+    const spec = buildCodexLaunchSpec({
+      settings: { providerConfigs: { codex: { installationMethod: 'wsl' } } },
+      resolvedCliCommand: 'codex',
+      hostVaultPath: '\\\\wsl.localhost\\Ubuntu\\home\\user\\my vault',
+      env: {},
+      hostPlatform: 'win32',
+      resolveDefaultWslDistro: () => 'Debian',
+    });
+    expect(spec.target.distroName).toBe('Ubuntu');
+    expect(spec.targetCwd).toBe('/home/user/my vault');
+    expect(spec.pathMapper.toTargetPath('\\\\WSL.LOCALHOST\\Ubuntu\\home\\image.png')).toBe('/home/image.png');
+    expect(spec.pathMapper.toTargetPath('\\\\wsl.localhost\\Debian\\home\\image.png')).toBeNull();
+    expect(spec.pathMapper.toTargetPath('\\\\wslXlocalhost\\Ubuntu\\home\\image.png')).toBeNull();
+  });
+
   it('fails fast when the workspace path cannot be represented inside WSL', () => {
     expect(() => buildCodexLaunchSpec({
       settings: {
@@ -169,7 +185,7 @@ describe('buildCodexLaunchSpec', () => {
       hostVaultPath: '\\\\server\\share\\repo',
       env: {},
       hostPlatform: 'win32',
-    })).toThrow('WSL mode only supports Windows drive paths and \\\\wsl$ workspace paths');
+    })).toThrow('WSL mode only supports Windows drive paths and \\\\wsl$ or \\\\wsl.localhost workspace paths');
   });
 
   it('fails fast when the selected distro does not match a \\\\wsl$ workspace path', () => {

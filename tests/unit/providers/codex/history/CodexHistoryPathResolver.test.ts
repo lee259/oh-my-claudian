@@ -28,6 +28,18 @@ describe('CodexHistoryPathResolver', () => {
     })).resolves.toBe(sessionPath);
   });
 
+  it('accepts wsl.localhost session roots only for the selected distro and trusted home', () => {
+    const context = createWslContext('Ubuntu');
+    const root = '\\\\wsl.localhost\\Ubuntu\\home\\user\\.codex\\sessions';
+    expect(resolveCodexTranscriptRootHint(root, context)).toBe(root);
+    expect(resolveCodexTranscriptRootHint(root, createWslContext('Debian'))).toBeNull();
+    const custom = '\\\\wsl.localhost\\Ubuntu\\srv\\codex-data\\sessions';
+    expect(resolveCodexTranscriptRootHint(custom, context)).toBeNull();
+    expect(resolveCodexTranscriptRootHint(custom, {
+      ...context, environment: { ...context.environment, CODEX_HOME: '/srv/codex-data' },
+    })).toBe(custom);
+  });
+
   it('accepts a standard host-readable WSL transcript root for WSL installs', () => {
     const root = '\\\\wsl$\\Ubuntu\\home\\user\\.codex\\sessions';
 

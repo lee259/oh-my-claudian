@@ -33,7 +33,7 @@ function joinSessionsRoot(home: string): string {
 function parseStandardWslSessionsRoot(value: string): WslSessionsRoot | null {
   const normalized = path.win32.normalize(value);
   const match = normalized.match(
-    /^(\\\\wsl\$\\([^\\]+)\\home\\[^\\]+\\\.codex\\sessions)(?:\\|$)/i,
+    /^(\\\\(?:wsl\$|wsl\.localhost)\\([^\\]+)\\home\\[^\\]+\\\.codex\\sessions)(?:\\|$)/i,
   );
   return match ? { distroName: match[2], root: match[1] } : null;
 }
@@ -96,6 +96,10 @@ function getTrustedSessionRoots(
       );
       if (hostSessionsRoot) {
         roots.push(hostSessionsRoot);
+        // Only add the alternate UNC spelling for a mapped WSL root, never a drive path.
+        if (hostSessionsRoot.startsWith('\\\\wsl$\\')) {
+          roots.push(hostSessionsRoot.replace('\\\\wsl$\\', '\\\\wsl.localhost\\'));
+        }
       }
     }
   }
