@@ -714,11 +714,11 @@ describe('StreamController - Text Content', () => {
       deps.state.currentTextEl = createMockEl();
 
       await controller.handleStreamChunk(
-        { type: 'notice', content: 'Tool was blocked', level: 'warning' },
+        { type: 'notice', content: 'Retrying request', level: 'warning' },
         msg
       );
 
-      expect(deps.state.currentTextContent).toContain('Blocked');
+      expect(deps.state.currentTextContent).toContain('**Warning:** Retrying request');
     });
 
     it('records and renders a Stop hook reply as its own block', async () => {
