@@ -73,6 +73,18 @@ describe('PiExtensionUiInteractionAdapter', () => {
     }, expect.any(AbortSignal));
   });
 
+  it('keeps native whitespace on option values in shared questions', async () => {
+    const interactionPort = createInteractionPort();
+    interactionPort.askUserQuestion.mockResolvedValue({ answers: null, interactionId: 'select' });
+    const adapter = new PiExtensionUiInteractionAdapter(createFallback(), {
+      interactionPort, sessionInstanceId: 'session', getTurnId: () => 'turn',
+    });
+    await adapter.select({ id: 'select', options: ['  item  '] }, new AbortController().signal);
+    expect(interactionPort.askUserQuestion.mock.calls[0][0]).toMatchObject({
+      input: { questions: [{ options: [{ label: 'item', value: '  item  ', description: '' }] }] },
+    });
+  });
+
   it('preserves cancellation when the shared question is dismissed', async () => {
     const interactionPort = createInteractionPort();
     interactionPort.askUserQuestion.mockResolvedValue({
