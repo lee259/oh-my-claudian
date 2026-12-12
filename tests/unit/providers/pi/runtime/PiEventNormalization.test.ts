@@ -152,6 +152,25 @@ describe('Pi event normalization', () => {
     expect(update('one\ntwo')).toEqual([]);
   });
 
+  it.each([
+    [{ result: { content: [] } }, ''],
+    [{ result: { content: [{ type: 'text', text: '' }] } }, ''],
+    [{ output: '' }, ''],
+    [{ content: [] }, ''],
+    [{}, 'preview'],
+  ] as const)('honors final Pi output %j after progress', (final, expected) => {
+    const state = createPiEventNormalizationState();
+    const toolCallId = 'call';
+    normalizePiRpcEvent({
+      type: 'tool_execution_update', toolCallId, partialResult: { content: 'preview' },
+    }, state);
+    const end = { type: 'tool_execution_end', toolCallId };
+    expect(normalizePiRpcEvent({ ...end, ...final }, state)).toEqual([
+      expect.objectContaining({ type: 'tool_result', content: expected }),
+    ]);
+    expect(normalizePiRpcEvent(end, state)).toEqual([expect.objectContaining({ content: '' })]);
+  });
+
   it('stops appending after a rolling snapshot changes and accepts the authoritative result', () => {
     const state = createPiEventNormalizationState();
     const update = (partialResult: string) => normalizePiRpcEvent({
