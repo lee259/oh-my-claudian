@@ -65,6 +65,37 @@ describe('BrowserSelectionController', () => {
     jest.useRealTimers();
   });
 
+  it.each(['navigate', 'replace', 'switch', 'stop', 'handoff', 'unchanged'])(
+    'checks the source of a delayed webview selection after %s',
+    async action => {
+      selectionText = '';
+      let finish!: (value: string) => void;
+      const pending = new Promise<string>(resolve => { finish = resolve; });
+      let url = 'https://example.com/first';
+      const frame = Object.assign(document.createElement('webview'), {
+        getURL: () => url,
+        executeJavaScript: jest.fn(() => pending),
+      });
+      containerEl.appendChild(frame);
+      controller.start();
+      jest.advanceTimersByTime(250);
+      expect(frame.executeJavaScript).toHaveBeenCalledTimes(1);
+      if (action === 'navigate') url = 'https://example.com/second';
+      if (action === 'replace') frame.remove();
+      if (action === 'switch') app.workspace.getMostRecentLeaf.mockReturnValue({ view: { containerEl: document.createElement('div') } });
+      if (action === 'stop') controller.stop();
+      if (action === 'handoff') {
+        inputEl.focus();
+        app.workspace.getMostRecentLeaf.mockReturnValue({ view: { containerEl: document.body } });
+        app.workspace.getLeavesOfType = () => [{ view: browserView }];
+      }
+      finish('text from first');
+      await jest.advanceTimersByTimeAsync(0);
+      const original = expect.objectContaining({ selectedText: 'text from first', url: 'https://example.com/first' });
+      expect(controller.getContext()).toEqual(action === 'handoff' || action === 'unchanged' ? original : null);
+    },
+  );
+
   it('captures browser selection and updates indicator', async () => {
     controller.start();
     jest.advanceTimersByTime(250);

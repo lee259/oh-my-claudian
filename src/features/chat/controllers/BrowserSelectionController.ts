@@ -28,7 +28,7 @@ export class BrowserSelectionController {
   private onUserSelectionChanged: (() => void) | null;
   private storedSelection: BrowserSelectionContext | null = null;
   private readonly poller: VisibilityGatedPoller;
-  private pollInFlight = false;
+  private pendingRead: symbol | null = null;
   private started = false;
   private workspaceEventRefs: EventRef[] = [];
 
@@ -101,8 +101,9 @@ export class BrowserSelectionController {
   }
 
   private async poll(): Promise<void> {
-    if (this.pollInFlight) return;
-    this.pollInFlight = true;
+    if (this.pendingRead || !this.started) return;
+    const read = Symbol();
+    this.pendingRead = read;
     try {
       const browserView = this.getActiveBrowserView();
       if (!browserView) {
@@ -110,7 +111,9 @@ export class BrowserSelectionController {
         return;
       }
 
+      const url = this.extractViewUrl(browserView.view, browserView.containerEl);
       const selection = await this.extractSelectedText(browserView);
+      if (this.pendingRead !== read || !this.isCurrentSource(browserView, url)) return;
       if (selection) {
         const nextContext = this.buildContext(browserView, selection);
         if (!this.isSameSelection(nextContext, this.storedSelection)) {
@@ -124,8 +127,19 @@ export class BrowserSelectionController {
     } catch {
       // Ignore transient polling errors to keep selection tracking resilient.
     } finally {
-      this.pollInFlight = false;
+      if (this.pendingRead === read) this.pendingRead = null;
     }
+  }
+
+  private isCurrentSource(source: BrowserView, url: string | undefined): boolean {
+    const { view, containerEl, viewType } = source;
+    if (view.containerEl !== containerEl || this.extractViewUrl(view, containerEl) !== url) return false;
+    const current = this.app.workspace.getMostRecentLeaf?.()?.view as ItemView | undefined;
+    if (current === view) return true;
+    // The user may have focused this composer while the browser was replying.
+    return this.inputEl.contains(this.inputEl.ownerDocument.activeElement)
+      && !!current?.containerEl?.contains(this.inputEl)
+      && this.app.workspace.getLeavesOfType(viewType).some(leaf => leaf.view === view);
   }
 
   private getActiveBrowserView(): BrowserView | null {
@@ -205,14 +219,17 @@ export class BrowserSelectionController {
     for (const webview of webviews) {
       if (typeof webview.executeJavaScript !== 'function') continue;
       try {
+        const readUrl = () => webview.getURL?.().trim() || webview.getAttribute('src')?.trim() || undefined;
+        const url = readUrl();
         const result = await webview.executeJavaScript(
           'window.getSelection ? window.getSelection().toString() : ""',
           true
         );
+        if (!containerEl.contains(webview) || readUrl() !== url) continue;
         if (typeof result === 'string' && result.trim()) {
           return {
             text: result.trim(),
-            url: webview.getURL?.().trim() || webview.getAttribute('src')?.trim() || undefined,
+            url,
           };
         }
       } catch {
@@ -322,6 +339,7 @@ export class BrowserSelectionController {
   }
 
   clear(): void {
+    this.pendingRead = null;
     this.storedSelection = null;
     this.updateIndicator();
   }
