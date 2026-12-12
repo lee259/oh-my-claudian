@@ -679,7 +679,7 @@ describe('MentionDropdownController', () => {
 
       // Type @Agents/ to navigate into the agent submenu and populate items
       testInput.value = '@Agents/';
-      testInput.selectionStart = 8;
+      testInput.selectionStart = testInput.selectionEnd = 8;
       testController.handleInputChange();
       jest.advanceTimersByTime(200);
 
