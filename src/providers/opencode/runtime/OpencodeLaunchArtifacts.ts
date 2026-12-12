@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 
@@ -8,6 +9,7 @@ import {
   computeSystemPromptKey,
   type SystemPromptSettings,
 } from '../../../core/prompt/mainAgent';
+import { replaceFile } from '../../../utils/fileReplace';
 import { expandHomePath } from '../../../utils/path';
 import {
   OPENCODE_BUILD_MODE_ID,
@@ -215,16 +217,37 @@ export function buildOpencodeManagedConfig(
 }
 
 async function writeIfChanged(filePath: string, content: string): Promise<void> {
-  try {
-    const existing = await fs.readFile(filePath, 'utf-8');
-    if (existing === content) {
+  const stat = await fs.lstat(filePath).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'ENOENT') throw error;
+    return undefined;
+  });
+  if (stat) {
+    if (await fs.readFile(filePath, 'utf8') === content) return;
+    // Preserve the existing write-through behavior for linked files.
+    if (!stat.isFile() || stat.nlink !== 1) {
+      await fs.writeFile(filePath, content, 'utf8');
       return;
     }
-  } catch {
-    // Missing file; write below.
   }
 
-  await fs.writeFile(filePath, content, 'utf-8');
+  const temporary = path.join(path.dirname(filePath), `.claudian-${randomUUID()}.tmp`);
+  const handle = await fs.open(temporary, 'wx', 0o600);
+  try {
+    try {
+      await handle.writeFile(content, 'utf8');
+      if (stat) await handle.chmod(stat.mode);
+    } finally {
+      await handle.close();
+    }
+    try {
+      await replaceFile(temporary, filePath);
+    } catch (error) {
+      // A concurrent launch may already have published the exact same artifact.
+      if (await fs.readFile(filePath, 'utf8').catch(() => undefined) !== content) throw error;
+    }
+  } finally {
+    await fs.rm(temporary, { force: true });
+  }
 }
 
 async function loadOpencodeBaseConfig(
