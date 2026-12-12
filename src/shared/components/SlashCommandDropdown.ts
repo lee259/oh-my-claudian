@@ -675,7 +675,9 @@ export class SlashCommandDropdown {
     const token = text.slice(from).match(/^\S+/)?.[0] ?? '';
     const to = from + token.length;
     const cursor = this.getCursorPosition();
-    if (!token.startsWith(this.activeTriggerChar) || cursor <= from || cursor > to) {
+    // A caret move or selection can leave the old menu visible without firing input.
+    if (from < 0 || cursor !== this.inputEl.selectionEnd || cursor > to
+      || text.slice(from, cursor) !== this.activeTriggerChar + this.lastSearchText) {
       this.providerRefreshEnabled = false;
       this.hide();
       return;
