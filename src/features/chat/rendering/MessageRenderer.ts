@@ -3214,7 +3214,7 @@ export class MessageRenderer {
       await restoreDisplayOnlyCodeFences(el, displayOnlyCodeFences.fences);
       if (!isCurrent()) return;
 
-      const diagramBlocks: Array<{ code: HTMLElement; host: HTMLElement }> = [];
+      const diagramBlocks: Array<{ code: HTMLElement; host: HTMLElement; pre: HTMLElement; header: HTMLElement }> = [];
       // Wrap pre elements and move buttons outside scroll area
       el.querySelectorAll('pre').forEach((pre) => {
         // Skip if already wrapped
@@ -3235,9 +3235,12 @@ export class MessageRenderer {
           wrapper.classList.add('has-language');
           header.createSpan({ cls: 'claudian-code-language', text: language });
         }
+        const copyLabel = code?.classList.contains(DIAGRAM_SOURCE_CLASS)
+          ? t('chat.rendering.copyDiagramSource')
+          : language ? `Copy ${language} code` : 'Copy code';
         const copyButton = header.createEl('button', {
           cls: 'claudian-code-copy-btn',
-          attr: { type: 'button', 'aria-label': language ? `Copy ${language} code` : 'Copy code' },
+          attr: { type: 'button', 'aria-label': copyLabel },
         });
         setIcon(copyButton, 'copy');
         let feedbackTimeout: { owner: Window; id: number } | null = null;
@@ -3253,7 +3256,7 @@ export class MessageRenderer {
               copyButton.setAttribute('aria-label', t('chat.rendering.copied'));
               feedbackTimeout = { owner, id: owner.setTimeout(() => {
                 setIcon(copyButton, 'copy');
-                copyButton.setAttribute('aria-label', language ? `Copy ${language} code` : 'Copy code');
+                copyButton.setAttribute('aria-label', copyLabel);
                 feedbackTimeout = null;
               }, 1500) };
             } catch {
@@ -3267,7 +3270,7 @@ export class MessageRenderer {
           .find((candidate) => candidate.classList.contains(DIAGRAM_SOURCE_CLASS));
         if (diagramCode && pre.parentElement) {
           const host = pre.parentElement.createDiv({ cls: 'claudian-diagram-block' });
-          diagramBlocks.push({ code: diagramCode, host });
+          diagramBlocks.push({ code: diagramCode, host, pre, header });
         }
       });
 
@@ -3276,8 +3279,22 @@ export class MessageRenderer {
         try {
           await renderMermaidDiagram(block.code.textContent ?? '', block.host);
           if (!isCurrent()) return;
-          block.code.closest('pre')?.classList.add('claudian-diagram-source-hidden');
           block.host.parentElement?.classList.add('claudian-diagram-wrapper');
+          const toggle = block.header.createEl('button', {
+            cls: 'claudian-diagram-toggle',
+            attr: { type: 'button', 'data-tooltip-position': 'top' },
+          });
+          const showSource = (visible: boolean) => {
+            block.pre.hidden = !visible;
+            block.host.hidden = visible;
+            toggle.setAttribute('aria-label', visible ? t('chat.rendering.showDiagram') : t('chat.rendering.showDiagramSource'));
+            setIcon(toggle, visible ? 'chart-no-axes-combined' : 'code-xml');
+          };
+          showSource(false);
+          toggle.addEventListener('click', (event) => {
+            event.stopPropagation();
+            showSource(block.pre.hidden === true);
+          });
         } catch {
           block.host.remove();
         }

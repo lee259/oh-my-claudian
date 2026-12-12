@@ -3,7 +3,7 @@
 import '@/providers';
 
 import { getByRole, queryByRole } from '@testing-library/dom';
-import { Component, MarkdownPreviewRenderer, MarkdownRenderer } from 'obsidian';
+import { Component, loadMermaid, MarkdownPreviewRenderer, MarkdownRenderer } from 'obsidian';
 
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import type { ProviderId } from '@/core/providers/types';
@@ -1168,6 +1168,40 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       if (clipboardDescriptor) Object.defineProperty(navigator, 'clipboard', clipboardDescriptor);
       else Reflect.deleteProperty(navigator, 'clipboard');
       jest.useRealTimers();
+    }
+  });
+
+  it('toggles Mermaid source without re-rendering and keeps the copy action available', async () => {
+    const { renderer, component, content, messagesEl } = createTurn();
+    const source = 'flowchart LR\nA --> B';
+    const render = jest.fn().mockResolvedValue({ svg: '<svg></svg>' });
+    jest.mocked(loadMermaid).mockResolvedValueOnce({ render } as never);
+    jest.mocked(MarkdownRenderer.render).mockImplementationOnce(async (_app, _markdown, target) => {
+      target.createEl('pre').createEl('code', { cls: 'language-claudian-display-only-fence-0', text: source });
+    });
+    try {
+      await renderer.renderContent(content, `\`\`\`mermaid\n${source}\n\`\`\``);
+      expect(content.querySelector('.claudian-diagram-block svg')).not.toBeNull();
+      const toggle = content.querySelector<HTMLButtonElement>('.claudian-diagram-toggle')!;
+      expect(toggle?.getAttribute('aria-label')).toBe('Show diagram source');
+      const diagram = content.querySelector<HTMLElement>('.claudian-diagram-block')!;
+      const pre = content.querySelector('pre')!;
+      expect(pre.hidden).toBe(true);
+      expect(diagram.hidden).toBe(false);
+      toggle.click();
+      expect(pre.hidden).toBe(false);
+      expect(pre.textContent).toBe(source);
+      expect(diagram.hidden).toBe(true);
+      expect(toggle.getAttribute('aria-label')).toBe('Show diagram');
+      expect(getByRole(content, 'button', { name: 'Copy diagram source' })).toBeTruthy();
+      toggle.click();
+      expect(pre.hidden).toBe(true);
+      expect(diagram.hidden).toBe(false);
+      expect(render).toHaveBeenCalledTimes(1);
+    } finally {
+      renderer.dispose();
+      component.unload();
+      messagesEl.remove();
     }
   });
 
