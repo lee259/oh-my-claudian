@@ -46,8 +46,13 @@ export function normalizePiRpcEvent(
     case 'message_end':
     case 'turn_end':
       return normalizeTerminalError(event);
-    case 'compaction_end':
-      return [{ type: 'context_compacted' }];
+    case 'compaction_end': {
+      if (event.aborted === true) return [];
+      const error = getString(event.errorMessage)?.trim();
+      return error
+        ? [{ type: 'notice', level: 'warning', content: error }]
+        : [{ type: 'context_compacted' }];
+    }
     case 'compaction_start':
       // A manual compaction is the user's own request; automatic ones can take minutes.
       return event.reason === 'threshold' || event.reason === 'overflow'
