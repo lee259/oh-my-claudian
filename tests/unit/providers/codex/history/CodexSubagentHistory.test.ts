@@ -101,3 +101,33 @@ it('reuses dated directory listings within one hydration and refreshes them on t
     await fs.rm(root, { recursive: true, force: true });
   }
 });
+
+it('isolates tool calls and final results for continued child runs at each parent cutoff', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'codex-child-runs-'));
+  const start = Date.parse(timestamp);
+  const rows: object[] = [{ timestamp, type: 'session_meta', payload: { id: 'child' } }];
+  for (const [index, name] of ['first', 'second', 'future'].entries()) {
+    const at = new Date(start + index * 1000).toISOString();
+    rows.push(
+      { timestamp: at, type: 'event_msg', payload: { type: 'task_started', turn_id: name } },
+      { timestamp: at, type: 'response_item', payload: {
+        type: 'function_call', name: 'view_image', call_id: name, arguments: '{"path":"note.png"}',
+      } },
+      { timestamp: at, type: 'event_msg', payload: { type: 'task_complete', last_agent_message: name } },
+    );
+  }
+  const first = parentTool('one', 'child');
+  const second = parentTool('two', 'child');
+  second.subagent!.completedAt = start + 1000;
+  try {
+    await fs.writeFile(path.join(root, 'child.jsonl'), rows.map(row => JSON.stringify(row)).join('\n'));
+    await hydrateCodexSubagentHistory([{
+      id: 'parent', role: 'assistant', content: '', timestamp: start, toolCalls: [first, second],
+    }], [root], Date.now() + 10_000);
+    expect(first.subagent?.toolCalls.map(tool => tool.id)).toEqual(['first']);
+    expect(second.subagent?.toolCalls.map(tool => tool.id)).toEqual(['second']);
+    expect(second.subagent?.result).toBe('second');
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});

@@ -142,7 +142,37 @@ export async function loadAntigravityHistory(
   const times = readAntigravityCompletionTimes(storeRoot, sessionId, created);
   // Inherited transcripts are frozen at the fork. A later result must not cross that boundary.
   const outputs = endStep === undefined ? readCommandOutputs(storeRoot, sessionId, steps) : undefined;
-  const messages = parseAntigravityTranscript(steps, sessionId, transcript.argumentsEncoded, times, outputs);
+  const reported = new Map<string, ToolCallInfo>();
+  const messages = parseSteps(steps, sessionId, transcript.argumentsEncoded, times, outputs, reported);
+  // Child transcripts have no inherited step cutoff. Never follow them from a fork prefix.
+  if (endStep === undefined) {
+    for (const [childId, call] of reported) {
+      if (childId === sessionId) continue;
+      try {
+        const child = await readAntigravityTranscript(storeRoot, childId);
+        const first = child?.steps[0];
+        const last = child?.steps.at(-1);
+        if (!child || first?.type !== 'SYSTEM_MESSAGE'
+          || SYSTEM_REPORT_PATTERN.exec(first.content ?? '')?.[1] !== sessionId
+          || last?.type !== 'PLANNER_RESPONSE' || last.status !== 'DONE' || last.tool_calls?.length) continue;
+        const childSteps = alignParallelResults(child.steps);
+        const commands = readCommandOutputs(storeRoot, childId, childSteps);
+        const records = parseAntigravityTranscript(childSteps, childId, child.argumentsEncoded, undefined, commands);
+        call.subagent = {
+          id: call.id,
+          agentId: childId,
+          status: 'completed',
+          description: typeof call.input.target === 'string' ? call.input.target : call.name,
+          prompt: typeof call.input.message === 'string' ? call.input.message : undefined,
+          isExpanded: false,
+          result: call.result,
+          toolCalls: records.flatMap(record => record.toolCalls ?? []),
+        };
+      } catch {
+        // A missing or malformed child must leave the original parent report usable.
+      }
+    }
+  }
   await attachUploadedImages(messages, steps, storeRoot, sessionId);
   return messages;
 }
@@ -178,6 +208,17 @@ export function parseAntigravityTranscript(
   argumentsEncoded = false,
   completionTimes?: ReadonlyMap<number, number>,
   commandOutputs?: ReadonlyMap<number, string>,
+): ChatMessage[] {
+  return parseSteps(steps, sessionId, argumentsEncoded, completionTimes, commandOutputs);
+}
+
+function parseSteps(
+  steps: readonly TranscriptStep[],
+  sessionId: string,
+  argumentsEncoded: boolean,
+  completionTimes?: ReadonlyMap<number, number>,
+  commandOutputs?: ReadonlyMap<number, string>,
+  reported?: Map<string, ToolCallInfo>,
 ): ChatMessage[] {
   const messages: ChatMessage[] = [];
   const launches = new Map<string, ToolCallInfo>();
@@ -267,7 +308,10 @@ export function parseAntigravityTranscript(
           target.blocks.push({ content: result, type: 'task_notification' });
           // A child can report more than once. Keep the latest report on its launch.
           const launch = launches.get(report[1]);
-          if (launch) launch.result = result;
+          if (launch) {
+            launch.result = result;
+            reported?.set(report[1], launch);
+          }
         }
         break;
       }
