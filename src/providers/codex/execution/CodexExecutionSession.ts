@@ -2599,7 +2599,13 @@ function toAttachmentFilename(
   const sourceName = attachment.name.trim();
   const base = sourceName.replace(/[^A-Za-z0-9._-]/g, '_')
     || `image-${index + 1}`;
-  if (base.includes('.')) return base;
   const subtype = attachment.mediaType.split('/')[1] ?? 'img';
-  return `${base}.${subtype === 'jpeg' ? 'jpg' : subtype}`;
+  const fallback = subtype === 'jpeg' ? '.jpg' : `.${subtype}`;
+  const filename = base.includes('.') ? base : base + fallback;
+  // Sanitized names are ASCII. Reserve space for the per-turn index prefix.
+  const limit = 200;
+  if (filename.length <= limit) return filename;
+  const suffix = path.extname(filename);
+  const extension = suffix.length > 1 && suffix.length <= 16 ? suffix : fallback;
+  return base.slice(0, limit - extension.length) + extension;
 }
