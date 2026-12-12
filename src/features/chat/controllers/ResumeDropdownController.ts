@@ -97,7 +97,7 @@ export class ResumeDropdownController {
         },
       });
     };
-    const saved = this.deps.plugin.getConversationList();
+    const saved = this.deps.plugin.getConversationList().filter(item => !item.isArchived);
     if (saved.length || services?.listNativeSessions || needsInitialization) {
       showDropdown(saved);
       if (!saved.length && (services?.listNativeSessions || needsInitialization)) this.activeDropdown?.updateConversations(saved, true);
@@ -128,9 +128,11 @@ export class ResumeDropdownController {
       this.destroy();
       return;
     }
-    const conversations = this.deps.plugin.getConversationList();
+    // Archived conversations still own their native IDs and must block re-import.
+    const all = this.deps.plugin.getConversationList();
+    const conversations = all.filter(item => !item.isArchived);
     if (providerId && native.length) {
-      const existingSessions = new Set(conversations.filter(item => item.providerId === providerId).map(item => {
+      const existingSessions = new Set(all.filter(item => item.providerId === providerId).map(item => {
         const conversation = this.deps.plugin.getConversationSync(item.id);
         return conversation ? ProviderRegistry.getConversationHistoryService(providerId).resolveSessionIdForConversation(conversation) : null;
       }));
@@ -148,7 +150,7 @@ export class ResumeDropdownController {
       if (providerId !== this.deps.getProviderId?.() || conversationId !== this.deps.getCurrentConversationId()) { this.destroy(); return; }
       for (const [index, item] of native.entries()) {
         if (deletionStates[index]) continue;
-        if (existingSessions.has(item.sessionId) || conversations.some(conversation => conversation.id === item.sessionId)) continue;
+        if (existingSessions.has(item.sessionId) || all.some(conversation => conversation.id === item.sessionId)) continue;
         const id = `native:${providerId}:${item.sessionId}`;
         const date = item.updatedAt ? Date.parse(item.updatedAt) : 0;
         nativeById.set(id, item);
