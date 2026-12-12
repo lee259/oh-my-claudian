@@ -964,7 +964,7 @@ describe('NavigationSidebar', () => {
 
       const updatedPopover = parentEl.querySelector('.claudian-nav-toc-popover');
       const items = parentEl.querySelectorAll('.claudian-nav-toc-item');
-      expect(updatedPopover).not.toBe(originalPopover);
+      expect(updatedPopover).toBe(originalPopover);
       expect(items).toHaveLength(1);
       expect(items[0].textContent).toBe('1. Updated prompt');
     });
