@@ -706,12 +706,6 @@ export class ClaudianSettingTab extends PluginSettingTab {
           value: this.plugin.settings.enableAutoScroll ?? true,
         },
         {
-          id: 'show-tab-titles-by-default',
-          name: t('settings.showTabTitlesByDefault.name'),
-          description: t('settings.showTabTitlesByDefault.desc'),
-          value: this.plugin.settings.showTabTitlesByDefault ?? false,
-        },
-        {
           id: 'defer-math-rendering',
           name: t('settings.deferMathRenderingDuringStreaming.name'),
           description: t('settings.deferMathRenderingDuringStreaming.desc'),
@@ -733,14 +727,6 @@ export class ClaudianSettingTab extends PluginSettingTab {
             await this.plugin.mutateSettings((settings) => {
               settings.enableAutoScroll = value;
             });
-            return;
-          case 'show-tab-titles-by-default':
-            await this.plugin.mutateSettings((settings) => {
-              settings.showTabTitlesByDefault = value;
-            });
-            for (const view of this.plugin.getAllViews()) {
-              view.refreshTabControls();
-            }
             return;
           case 'defer-math-rendering':
             await this.plugin.mutateSettings((settings) => {

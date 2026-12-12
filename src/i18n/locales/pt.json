@@ -298,10 +298,6 @@
       "notes": "Notas relacionadas"
     },
     "history": {
-      "labelTab": "Nomear aba",
-      "resetTab": "Restaurar nome da aba",
-      "moveTabLeft": "Mover para a esquerda",
-      "moveTabRight": "Mover para a direita",
       "newTab": "Nova aba",
       "new": "Novo",
       "search": "Pesquisar",

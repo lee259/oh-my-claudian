@@ -363,26 +363,6 @@ describe('TabManager provider execution orchestration', () => {
     expect(mockCreateTab.mock.calls[1]?.[0]).not.toHaveProperty('defaultProviderId');
   });
 
-  it('moves and labels open tabs without rebinding the active turn or renaming its conversation', async () => {
-    const { manager } = createManager();
-    const first = (await manager.createTab())!;
-    const second = (await manager.createTab())!;
-    const third = (await manager.createTab())!;
-    first.state.isStreaming = true;
-    manager.setTabLabel(first.id, '  Research  ');
-    manager.moveTab(first.id, third.id);
-    expect(manager.getAllTabs()).toEqual([second, third, first]);
-    expect(manager.getActiveTab()).toBe(third);
-    expect(manager.getTabBarItems().map(item => [item.index, item.title])).toEqual([
-      [1, 'Tab'], [2, 'Tab'], [3, 'Research'],
-    ]);
-    expect(first.state.isStreaming).toBe(true);
-    manager.moveTab(first.id, second.id);
-    manager.setTabLabel(first.id, '');
-    expect(manager.getAllTabs()).toEqual([first, second, third]);
-    expect(manager.getTabBarItems()[0].title).toBe('Tab');
-  });
-
   it('acknowledges review attention when a tab becomes active', async () => {
     const { manager } = createManager();
     await manager.createTab();
