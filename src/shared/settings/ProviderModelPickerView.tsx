@@ -10,7 +10,7 @@ import type {
   ProviderModelPickerState,
 } from './ProviderModelPicker';
 
-const ALL_PROVIDERS_KEY = 'all';
+const ALL_PROVIDERS_KEY = '';
 
 function ModelAliasInput({
   savedValue, defaultLabel, onCommit,

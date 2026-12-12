@@ -245,6 +245,30 @@ describe('ProviderModelPicker public renderer', () => {
     picker.dispose();
   });
 
+  it('distinguishes the provider named all from the unfiltered catalog', async () => {
+    const container = document.createElement('div');
+    const state = createPickerState();
+    state.models = [...state.models, { id: 'all/local', name: 'Local', providerKey: 'all', providerLabel: 'Local provider' }];
+    const picker = renderProviderModelPicker({
+      container, emptyCatalogText: 'empty', failedCatalogText: 'failed', getState: () => state,
+      loadCatalog: async () => 'loaded', loadingCatalogText: 'loading', modifier: 'test',
+      onAliasesChange: async () => {}, onSelectedIdsChange: async () => {}, providerName: 'Test',
+    });
+    try {
+      const filter = container.querySelector<HTMLSelectElement>('.claudian-provider-model-picker-provider')!;
+      const names = () => [...container.querySelectorAll('.claudian-provider-model-picker-row-name')]
+        .map(row => row.textContent);
+      filter.value = 'all';
+      filter.dispatchEvent(new Event('change', { bubbles: true }));
+      await Promise.resolve();
+      expect(names()).toEqual(['Local']);
+      filter.selectedIndex = 0;
+      filter.dispatchEvent(new Event('change', { bubbles: true }));
+      await Promise.resolve();
+      expect(names()).toHaveLength(state.models.length);
+    } finally { picker.dispose(); }
+  });
+
   it('persists selection, removal, clearing, and keyboard reordering through callbacks', async () => {
     const container = document.createElement('div');
     const state = createPickerState();
