@@ -528,13 +528,13 @@ describe('OpencodeHttpSessionKernel', () => {
     emitEvent?.({ type: 'session.tool.progress', data: { ...tool, metadata: { output: 'line 1\nline 2\n' } } });
     emitEvent?.({ type: 'session.tool.progress', data: { ...tool, metadata: { output: 'line 2\nline 3\n' } } });
     emitEvent?.({ type: 'session.tool.progress', data: { ...tool, metadata: { output: 'line 2\nline 3\nline 4\n' } } });
-    emitEvent?.({ type: 'session.tool.success', data: { ...tool, content: [{ text: 'line 3\nline 4\n' }] } });
+    emitEvent?.({ type: 'session.tool.success', data: { ...tool, metadata: { exit: 2 }, content: [{ text: 'line 3\nline 4\n' }] } });
 
     expect(outputs.filter(event => event.type === 'tool_output')).toEqual([
       expect.objectContaining({ content: 'line 1\nline 2\n', toolCallId: 'tool_rolling' }),
     ]);
     expect(outputs.find(event => event.type === 'tool_completed')).toMatchObject({
-      content: 'line 3\nline 4\n', toolCallId: 'tool_rolling',
+      content: 'line 3\nline 4\n', toolCallId: 'tool_rolling', isError: true,
     });
     await kernel.dispose();
   });

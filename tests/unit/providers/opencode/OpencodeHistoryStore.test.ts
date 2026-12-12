@@ -15,6 +15,21 @@ import {
 } from '../../../../src/providers/opencode/history/OpencodeHistoryStore';
 
 describe('mapOpencodeMessages', () => {
+  it.each([
+    ['bash', 2, 'completed', 'error'],
+    ['bash', 0, 'completed', 'completed'],
+    ['bash', 0, 'error', 'error'],
+    ['custom', 2, 'completed', 'completed'],
+  ])('replays %s exit %s with status %s as %s', (tool, exit, status, expected) => {
+    const [message] = mapOpencodeMessages([{
+      info: { id: 'a', role: 'assistant', time: { created: 1000 } },
+      parts: [{ type: 'tool', tool, callID: 'call', state: {
+        status, input: { command: 'check' }, metadata: { exit }, output: 'check output',
+      } }],
+    }]);
+    expect(message.toolCalls?.[0]).toMatchObject({ status: expected, result: 'check output' });
+  });
+
   it('restores throughput across assistant tool steps using native usage', () => {
     const messages = mapOpencodeMessages([
       { info: { id: 'u', role: 'user', time: { created: 1_000 } }, parts: [{ type: 'text', text: 'Work' }] },

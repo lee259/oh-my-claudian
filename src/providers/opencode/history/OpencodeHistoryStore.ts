@@ -12,6 +12,7 @@ import {
 } from '../../../utils/imageAttachment';
 import { encodeOpencodeModelId } from '../models';
 import {
+  isOpencodeBashFailure,
   normalizeOpencodeToolInput,
   normalizeOpencodeToolName,
   normalizeOpencodeToolUseResult,
@@ -533,7 +534,7 @@ function buildAssistantToolCalls(parts: StoredRow[]): ToolCallInfo[] {
       input,
       name,
       result,
-      status,
+      status: status === 'completed' && isOpencodeBashFailure(rawName, state) ? 'error' : status,
       ...(toolUseResult?.resultFormat === 'plain' ? { resultFormat: 'plain' as const } : {}),
     };
 

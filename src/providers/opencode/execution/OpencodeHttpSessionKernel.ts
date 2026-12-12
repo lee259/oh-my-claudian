@@ -10,7 +10,7 @@ import { isRecord, OpencodeHttpClient, OpencodeHttpError, type OpencodeHttpEvent
 import { projectOpencodeFormQuestions } from '../http/OpencodeHttpForms';
 import { OpencodeShellOutput } from '../http/OpencodeShellOutput';
 import { normalizeOpencodeAgentModes, type OpencodeMode } from '../modes';
-import { normalizeOpencodeToolInput, normalizeOpencodeToolName, normalizeOpencodeToolUseResult } from '../normalization/opencodeToolNormalization';
+import { isOpencodeBashFailure, normalizeOpencodeToolInput, normalizeOpencodeToolName, normalizeOpencodeToolUseResult } from '../normalization/opencodeToolNormalization';
 import type { OpencodeTextRange } from '../runtime/buildOpencodePrompt';
 import { AUX_AGENT_IDS, buildAgentConfig, getSystemPromptSettings } from '../runtime/OpencodeExecutionAgents';
 import { prepareOpencodeLaunchArtifacts } from '../runtime/OpencodeLaunchArtifacts';
@@ -496,7 +496,13 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
         const tool = this.tools.get(key);
         tool?.shell?.stop();
         const content = Array.isArray(data.content) ? data.content.filter(isRecord).flatMap(item => typeof item.text === 'string' ? [item.text] : []).join('\n') : '';
-        this.emit({ type: 'tool_completed', ...identity, content: content || (data.error ? errorText(data.error) : ''), isError: event.type.endsWith('.failed'), providerPayload: { rawName: tool?.name, rawInput: tool?.input, rawOutput: { ...data, metadata: data.metadata } }, toolUseResult: tool ? normalizeOpencodeToolUseResult(tool.name, tool.input, { metadata: data.metadata }) : undefined }, child?.outputSessionId);
+        this.emit({
+          type: 'tool_completed', ...identity,
+          content: content || (data.error ? errorText(data.error) : ''),
+          isError: event.type.endsWith('.failed') || isOpencodeBashFailure(tool?.name, data),
+          providerPayload: { rawName: tool?.name, rawInput: tool?.input, rawOutput: { ...data, metadata: data.metadata } },
+          toolUseResult: tool ? normalizeOpencodeToolUseResult(tool.name, tool.input, { metadata: data.metadata }) : undefined,
+        }, child?.outputSessionId);
         this.tools.delete(key);
         break;
       }
