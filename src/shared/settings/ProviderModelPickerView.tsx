@@ -2,6 +2,7 @@ import { Notice } from 'obsidian';
 import { useState } from 'preact/hooks';
 
 import { t } from '@/i18n/i18n';
+import { isImeKeyEvent } from '@/utils/keyboard';
 
 import type {
   ProviderModelPickerModel,
@@ -35,6 +36,7 @@ function ModelAliasInput({
         });
       }}
       onKeyDown={event => {
+        if (isImeKeyEvent(event)) return;
         if (event.key === 'Enter') {
           event.preventDefault();
           event.currentTarget.blur();
