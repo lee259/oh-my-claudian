@@ -1,103 +1,142 @@
 # Oh My Claudian
 
-**让 Agent 在 Obsidian 里整理笔记，把零散信息变成可以开始的下一步。**
+[![Latest release](https://img.shields.io/github/v/release/lee259/oh-my-claudian)](https://github.com/lee259/oh-my-claudian/releases/latest)
+[![Obsidian downloads](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fobsidianmd%2Fobsidian-releases%2Fmaster%2Fcommunity-plugin-stats.json&query=%24.oh-my-claudian.downloads&label=downloads)](https://community.obsidian.md/plugins/oh-my-claudian)
+[![GitHub stars](https://img.shields.io/github/stars/lee259/oh-my-claudian)](https://github.com/lee259/oh-my-claudian/stargazers)
+[![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![RSS](https://img.shields.io/badge/RSS-releases-orange)](https://community.obsidian.md/plugins/oh-my-claudian/feed.xml)
 
-接入你已有的 Claude Code、Codex 或其他受支持的 Agent：对照来源笔记、起草带链接的总结、查看文件修改差异，并把结果保留为 Markdown。
+**在 Obsidian 里，用你熟悉的 AI Agent 整理笔记、修改草稿、追溯来源。**
 
-[安装插件](https://community.obsidian.md/plugins/oh-my-claudian) · [快速开始](#快速开始) · [试一个完整工作流](#试一个完整工作流) · [English](README.md) · [版本更新](https://github.com/lee259/oh-my-claudian/releases) · [RSS 订阅更新](https://community.obsidian.md/plugins/oh-my-claudian/feed.xml) · [反馈问题](https://github.com/lee259/oh-my-claudian/issues)
+用 `@` 选几篇笔记，让 Agent 对照原文写一份带双链的行动清单。选中满意的回答，保存为 Markdown 笔记。插件沿用你的 CLI 和模型账号，在本地运行，并将请求发给你选择的提供商。
+
+**10 种内置 Agent 集成**
+
+Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCode · Oh My Pi (OMP) · Pi · DeepSeek Harness · Hermes Agent
+
+[安装插件](https://community.obsidian.md/plugins/oh-my-claudian) · [快速开始](#快速开始) · [能力对照](#支持的提供商) · [English](README.md) · [版本更新](https://github.com/lee259/oh-my-claudian/releases) · [RSS 订阅更新](https://community.obsidian.md/plugins/oh-my-claudian/feed.xml) · [反馈问题](https://github.com/lee259/oh-my-claudian/issues)
 
 ![Codex 在 Obsidian 中的会话动效，展示工具调用、审批请求和流式回复](assets/CodexRuntimeDemo.gif)
 
 [15 秒有声版（MP4）](assets/CodexRuntimeDemo.mp4) · [查看插件静态截图](assets/PreviewCurrent.png)
 
-## 从一个结果开始
+## 功能亮点
 
-- **整理零散笔记。** 附上项目简介和研究笔记，让 Agent 比较来源，生成带笔记链接的总结。
-- **直接改进草稿。** 选中文本，提出修改要求，查看逐词差异后应用内联编辑结果。
-- **阅读长任务。** 完成的工具过程折叠成可展开摘要，方便看最新回答，也方便回看过程。
-- **沿用已有 Agent。** 在侧栏中使用提供商自己的认证、模型、权限，以及它支持的命令和技能。
+### 把几篇笔记整理成带双链的计划
+
+输入 `@` 选择笔记，也可以把文件或文件夹直接拖进输入框。点击回答中的双链核对原文，选中有用的段落，点「保存到笔记」，预览和编辑后新建笔记或追加到已有笔记。想继续追问，选中段落后点「引用」。
+
+<details>
+<summary>把回答保存为笔记</summary>
+
+保存时会把标题、链接、列表、表格和代码块还原为 Markdown。目标文件夹需要已存在。保存成功后可以打开笔记，或在弹窗中撤销本次写入。撤销会保留后来追加的内容，遇到冲突则停止。新建的笔记文件会保留。
+
+</details>
+
+![在 Project Atlas 笔记旁对照三篇资料，生成带来源链接的行动清单](assets/screenshots/sidebar.png)
+
+*截图来自 Obsidian 中实际运行的插件，使用虚构的 Project Atlas 笔记和示例回答。上方 GIF 展示的是 Codex 会话。*
+
+### 在笔记里反复改稿
+
+选中原文，在命令面板运行 **Oh My Claudian: 行内编辑**。对照差异预览，可以询问修改原因，也可以要求再改一版。点击「接受」才会写入笔记，点击「拒绝」保留原文。
+
+<img src="assets/screenshots/inline-edit.png" width="744" alt="行内编辑展示原文、修改建议和继续追问的输入框">
+
+### 选模型，调推理强度
+
+先在提供商设置里启用需要的模型。点击输入框下方的当前模型，可以调整它支持的推理强度或速度。再点弹窗里的模型名，就能搜索、按提供商筛选或收藏模型。需要切换提供商时，请新建会话。
+
+<img src="assets/screenshots/models.png" width="360" alt="模型选择器中的收藏、提供商筛选、搜索和推理滑杆">
+
+### 找回会话，查看子代理结果
+
+- **会话历史。** 按标题或关联笔记搜索，置顶常用会话，或把稍后要看的内容标为未读。有分支时，在历史记录里右键选择「查看会话分支树」，可在原会话和分支间跳转。
+- **子代理。** 在任务列表中回看已结束的任务。提供商支持时，也可以单独停止运行中的任务。部分提供商支持完整对话回放，其他情况下显示会话中已记录的任务、工具调用和结果。按 Esc 逐级返回。清除列表不会删除原始消息。
+- **长回答。** 展开已完成的工作摘要查看工具调用。向上滚动暂停自动跟随，回到底部继续跟随。复制或引用公式时可以保留 TeX 源码。
+
+<img src="assets/screenshots/tasks.png" width="406" alt="任务列表中显示两个已完成的子代理">
+
+<img src="assets/screenshots/subagent.png" width="406" alt="子代理详情中展示任务说明、回答和读取的笔记">
+
+### 收起侧栏后继续聊天
+
+收起插件所在侧栏，输入框会悬浮在当前笔记上。可以展开消息、切换会话，或将面板缩到右下角。重新打开侧栏，聊天会回到原位。
+
+<img src="assets/screenshots/zen.png" width="820" alt="禅模式下在项目笔记上方继续输入，保留已附加的笔记">
+
+<details>
+<summary>禅模式操作与快捷键</summary>
+
+拖动面板底部的手柄调整位置，也可以聚焦手柄后用方向键移动，按住 Shift 加大步长。按 Home 或双击手柄回到底部中央。插件会记住面板位置。在通用设置里关闭「启用禅模式」即可停用悬浮面板。主区域标签页和弹出窗口不受影响。
+
+在「设置 → 快捷键」中可绑定「显示或隐藏禅模式面板」「展开或收起禅模式对话」和切换聊天输入框焦点的命令。焦点切换只在当前窗口已有的可见聊天框与之前的控件之间进行。
+
+</details>
+
+### 使用 Obsidian 原生操作和已有工具
+
+输入 `/` 查看当前 Agent 可用的命令和技能。MCP 的配置方式取决于提供商。Claude Code、Codex、DeepSeek Harness、OpenCode 和 Pi 支持查看反向链接、编辑笔记属性、移动文件并更新链接，以及将文件移入 Obsidian 回收站。[查看 DeepSeek 预设限制](docs/deepseek-obsidian-tools.md)
 
 ## 快速开始
 
-需要 **Obsidian 桌面版 1.7.2 或更高版本**，以及至少一个受支持的 Agent。插件采用 MIT 协议，免费使用；模型服务的订阅、API 费用和使用额度由所选提供商决定。安装插件不包含模型订阅。
+你需要 **Obsidian 桌面版 1.7.2 或更高版本**，以及一个受支持的 Agent。插件开源免费，支持简体中文等 10 种界面语言。模型服务的订阅、API 费用和额度由提供商决定。
 
-### 1. 安装插件
-
-在 Obsidian 打开 **设置 → 第三方插件 → 浏览**，搜索 **Oh My Claudian**，安装并启用。也可以打开[插件目录页](https://community.obsidian.md/plugins/oh-my-claudian)。
-
-### 2. 先接好一个 Agent
-
-选你已经在用的 CLI，在终端确认它能启动和完成认证，再配置插件中的同一提供商。
-
-| | Claude Code | Codex |
-| --- | --- | --- |
-| 安装与认证 | 按 [Claude Code 官方快速开始](https://code.claude.com/docs/en/quickstart)安装；在终端运行 `claude`，按提示登录。 | 按 [Codex 官方指南](https://developers.openai.com/codex/cli/)安装；在终端运行 `codex`，按提示登录。 |
-| 已有账号 | 沿用 Claude Code 支持的账号或 API 配置。 | 沿用 Codex 支持的账号或 API 配置。 |
-| 插件设置 | 打开 **设置 → Oh My Claudian → 提供商 → Claude Code**，启用提供商。 | 打开 **设置 → Oh My Claudian → 提供商 → Codex**，启用提供商。 |
-| 就绪检查 | 检查 **就绪状态**，必要时设置 CLI 路径，并启用一个聊天模型。 | 检查 **就绪状态**，加载模型目录，并启用一个聊天模型。 |
-
-就绪状态会检查提供商是否启用、CLI 是否可用、模型目录是否可用，以及是否选择了聊天模型。受支持的 CLI 可以提供安装或更新操作，执行前展示命令供确认，执行后检查结果。认证由提供商自己的 CLI 完成。
-
-CLI 在终端可用、插件却找不到时，在对应提供商设置中填写 **CLI 可执行文件的绝对路径**。从桌面启动的 Obsidian 与终端的 `PATH` 可能不同。
-
-### 3. 得到第一条回答
-
-从命令面板打开 **Oh My Claudian: Open chat view**，或点击功能区图标。选择已启用的模型，输入 `@` 选择一篇笔记，发送：
+1. 在「设置 → 第三方插件 → 浏览」搜索、安装并启用 [Oh My Claudian](https://community.obsidian.md/plugins/oh-my-claudian)。
+2. 先在终端配置一个 Agent。可以参考 [Claude Code 快速开始](https://code.claude.com/docs/en/quickstart)、[Codex 指南](https://developers.openai.com/codex/cli/)或[提供商接入指南](docs/providers/README.zh-CN.md)。使用 Antigravity 前请先看[账号限制](docs/providers/README.zh-CN.md#antigravity-cli)。
+3. 打开「设置 → Oh My Claudian → 提供商」，启用对应的 Agent，检查就绪状态，按需刷新模型目录，再启用一个聊天模型。
+4. 在命令面板运行 **Oh My Claudian: 打开聊天视图**。选择模型，用 `@` 选一篇笔记。确认输入框上方出现笔记标签后，发送下面的提示词。
 
 > 请用三个要点概括这篇笔记，附上来源笔记链接，并建议一个下一步。先不要修改任何文件。
 
-发送前，确认输入框中已出现笔记附件标签；发送后，检查聊天中的回答。先确认这一步能完成，再尝试下面的写入工作流。没有可选模型或收不到回答时，先看[常见问题](#常见问题)。
-
 ## 试一个完整工作流
 
-将 [`docs/demo-vault`](docs/demo-vault) 中三篇示例笔记复制到 **测试仓库**，在该仓库安装并配置插件，使用 `@` 附上三篇笔记。
+将 [Project Atlas 的三篇示例笔记](docs/demo-vault)复制到测试仓库，保留原文件名。在这个仓库中配置好插件，用 `@` 附上三篇笔记。
 
-1. 让 Agent 比较来源，提出三个可执行的下一步，暂不改文件。
-2. 看过计划后，请它向 `Project Brief.md` 添加 `Next steps` 小节，每条行动链接到来源笔记。
-3. 提供商返回受支持的编辑数据时，展开文件编辑卡片查看 diff，再打开笔记确认结果。聊天工具的写入可能已按提供商权限执行；内联编辑另有预览后应用的流程。
+> 对照这三篇笔记，给明天的复盘列出三个具体行动。每个行动都用双链标出依据。先不要修改文件。
 
-[示例操作指南](docs/demo.md) 提供可复制的提示词、检查结果的方法和演示录制方案。不同模型的输出和速度会有差异。
+核对来源后，再发送第二条请求。
 
-如果它帮助你处理了笔记，欢迎给[仓库点一个 Star](https://github.com/lee259/oh-my-claudian)，帮助其他人发现项目。具体的使用反馈和问题报告也很有价值。
+> 在 Project Brief.md 末尾增加一个 “Next steps” 小节，写入刚才的三个行动及其来源双链。保留原文，不改其他笔记。
 
-## 与 Claudian 的关系
+**发送前先检查权限。** 聊天中的工具可能直接写入文件，只有提供商请求审批时才会弹出确认。编辑卡片能否显示差异取决于提供商，看到差异时修改可能已经执行。请打开笔记核对结果。[完整示例步骤](docs/demo.md)
 
-Oh My Claudian 基于 [Yishen Tu 的 Claudian](https://github.com/YishenTu/claudian) 分叉而来，保留原项目的 MIT 协议和基础工作流，包括聊天、`@` 引用、slash commands 和内联编辑。目前独立维护，并非 Claudian 官方版本。
-
-| 你的需要 | 可以在这个版本中尝试 |
-| --- | --- |
-| 在仓库中使用 Cursor Agent 或 Oh My Pi | 与 Claude Code、Codex、Grok Build、OpenCode 和 Pi 一起提供内置集成。 |
-| 配置本地 Agent 时需要指引 | 提供商专属的就绪状态，以及受支持的 CLI 安装／更新入口。 |
-| 长对话中方便查看过程和修改 | 展开已完成工作摘要、文件 diff，并保留阅读位置。 |
-| 操作 Obsidian 的笔记结构 | Claude、Codex、DeepSeek Harness、OpenCode 和 Pi 可以检查反向链接、管理属性，以及通过 Obsidian 移动文件并更新链接。 |
-
-这些是本项目的维护重点。上游独立演进，对比时请查看 [Claudian 当前 README](https://github.com/YishenTu/claudian#readme)。已有配置满足需要时，可以继续使用原来的版本。
-
-## 把回答保存为笔记
-
-在聊天消息中选中内容，点击浮层里与「引用」并列的「保存到笔记」，可编辑、预览选中内容，再新建笔记或追加到已有笔记。选区中的标题、强调、链接、列表、表格和代码块会从渲染内容还原为 Markdown；路径中的文件夹须已存在。保存成功后可打开笔记，或在弹窗内撤销本次正文。撤销会保留后来追加的内容，遇到冲突则停止；新建的笔记文件会保留。
+<img src="assets/screenshots/approval.png" width="406" alt="编辑请求展示目标笔记，并提供拒绝、允许一次和始终允许的选项">
 
 ## 支持的提供商
 
-内置 Claude Code、Antigravity CLI、Codex、Cursor Agent、Grok Build、Oh My Pi（OMP）、OpenCode、Pi、DeepSeek Harness 和 Hermes Agent。具体认证、权限、规划、历史、模型目录、命令、技能及 MCP 能力由各提供商决定；界面仅展示所选提供商支持的功能。[官方文档入口](README.md#supported-providers)
+点击名称打开官方资料。[接入指南](docs/providers/README.zh-CN.md)覆盖全部 10 种集成，可直接跳到 [Hermes](docs/providers/README.zh-CN.md#hermes-agent) 和 [DeepSeek](docs/providers/README.zh-CN.md#deepseek-harness)。想使用 Gemini，可以查看 [Antigravity](docs/providers/README.zh-CN.md#antigravity-cli) 账号可用的模型目录。
 
-Antigravity 需安装 `agy` 1.5.1 或更高版本，并先在终端执行 `agy acp --login`，再在 **提供商 → Antigravity** 中启用。账号和所在地区必须通过 agy 的 eligibility 检查；Claudian 不能绕过地区或账号限制。Google FAQ 还明确说明，使用消费级 Antigravity 登录驱动第三方软件会违反 Terms of Service，可能导致账号被暂停；第三方 Agent 应改用 Gemini Enterprise 或 Google AI Studio API key。请将该 provider 视为实验功能，不要配合消费级 Antigravity 账号启用。集成使用 Antigravity 原生认证和 `agy acp`，支持流式输出、图片、steering、审批、问题卡片、模型／思考等级和原生历史。Antigravity 自身限制仍然存在：不支持 fork、rewind、临时会话、side chat、plan mode、WSL 和 fast mode；Ask／Accept edits 下需要审批的子代理可能卡住；只保留近期会话。标题生成和 Inline Edit 会在仓库写入 `.agents/agents/claudian-*` 文件。Inline Edit 通过提示词和工具集保持只读，但 Antigravity 没有原生只读沙箱。
+| Agent | 规划模式 | 分叉 | 回退 | 运行中追加指令 |
+| --- | :---: | :---: | :---: | :---: |
+| [Claude Code](https://code.claude.com/docs/en/overview) | ✓ | ✓ | ✓ | ✓ |
+| [Antigravity CLI](https://antigravity.google/product/antigravity-cli) | — | 整会话 (1.5.23+) | — | ✓ |
+| [Codex](https://github.com/openai/codex) | ✓ | ✓ | ✓ | ✓ |
+| [Cursor Agent](https://cursor.com/docs/cli/overview) | ✓ | — | — | — |
+| [Grok Build](https://github.com/xai-org/grok-build) | ✓ | ✓ | ✓ | ✓ |
+| [Oh My Pi (OMP)](https://github.com/can1357/oh-my-pi) | — | ✓ | — | — |
+| [OpenCode](https://github.com/anomalyco/opencode) | ✓ | v1 整会话 · v2 检查点 | v2 | v2 |
+| [Pi](https://github.com/earendil-works/pi) | — | ✓ | — | ✓ |
+| [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | — | ✓ | — | ✓ |
+| [Hermes Agent](https://github.com/NousResearch/hermes-agent) | — | 整会话 | — | — |
 
-DeepSeek Harness 需先配置好 `dsh web`，或打开一次 DeepSeek Harness Desktop 完成设置，再在 **提供商 → DeepSeek Harness** 中启用、发现模型并手动选择聊天模型。自动发现优先使用 `dsh`；要使用 Desktop，请填写 `.app` 路径或 Windows 安装目录。集成复用原生配置、凭证和 MCP，支持历史恢复、图片、权限、停止、可选代码模式及附加预设插件；聊天预设通过会话隔离的本地桥接提供 Obsidian 原生笔记工具，辅助预设保持原有策略；目前不提供规划模式。
+✓ 表示插件支持该操作，— 表示该集成未提供此操作。具体可用性还取决于 CLI 版本、模型、权限和会话状态。「回退会话」会改变对话历史，请勿依赖它撤销文件修改。
 
-使用 Hermes Agent 前，先配置本地 CLI 和模型服务，再在 **提供商 → Hermes** 中启用、刷新模型目录并选择聊天模型。侧栏通过 `hermes acp` 提供图片附件、编辑审批、原生历史、`/resume` 恢复会话和 `/fork` 分叉整个会话。Hermes 原生技能和 MCP 服务在 Hermes 中管理，MCP 服务配置在它的 `config.yaml` 中。
+## 与 Claudian 的关系
+
+Oh My Claudian 是基于 Yishen Tu 的 [Claudian](https://github.com/YishenTu/claudian) 独立维护的分支，沿用 MIT 协议，延续了侧栏聊天、笔记引用、斜杠命令和行内编辑等工作流。
 
 ## 常见问题
 
 | 问题 | 先检查什么 |
 | --- | --- |
 | 找不到 CLI | 对应提供商的就绪状态、可执行文件绝对路径，以及 Obsidian 的 `PATH`。 |
-| 没有可选模型 | 先确认 CLI 登录成功，重新检查／加载模型目录，再启用聊天模型。 |
+| 没有可选模型 | 先确认 CLI 登录成功，刷新模型目录，再启用聊天模型。 |
 | Claude 订阅能用，插件却认证失败 | 检查是否继承了冲突的 `ANTHROPIC_API_KEY` 或 `ANTHROPIC_AUTH_TOKEN`。见[凭证冲突指引](README.md#claude-authentication-fails-while-the-cli-subscription-works)。 |
 | 某个按钮或命令没有出现 | 核对所选提供商是否支持该能力。 |
 | 工具成功，但文件卡片没有 diff | 提供商需要返回受支持的编辑数据；成功状态本身不包含修改行。 |
 
-报告问题时，请提供插件版本、Obsidian 版本、系统、提供商、CLI 版本和复现步骤。日志和截图中请移除密钥和私人笔记内容。
+[报告问题](https://github.com/lee259/oh-my-claudian/issues)时，请提供插件版本、Obsidian 版本、系统、提供商、CLI 版本和复现步骤。日志和截图中请移除密钥和私人笔记内容。
 
 ## 数据与权限
 
@@ -105,22 +144,14 @@ DeepSeek Harness 需先配置好 `dsh web`，或打开一次 DeepSeek Harness De
 
 插件采用本地优先设计，不发送插件遥测。提示词、附件和工具结果会发送到你所选的提供商及其配置的模型服务；选择 Antigravity 时，数据会发送到 Google。CLI 版本检查和配置的 MCP 服务也可能访问网络。
 
-仓库是 Agent 的工作目录，不是操作系统级隔离环境。CLI、shell、MCP 或子进程可能访问当前系统账号允许访问的文件和服务。使用前检查提供商权限，尤其是自动批准、浏览器、MCP 和外部路径相关设置。
+Agent 从当前仓库开始工作，访问范围可能超出这个目录。CLI、shell、MCP 或子进程可能访问当前系统账号允许访问的文件和服务。使用前检查提供商权限，尤其是自动批准、浏览器、MCP 和外部路径相关设置。
 
 显式附上外部文件并不意味着授予写入权限；受支持的提供商会对仓库外直接编辑采用审批流程。[完整说明](README.md#safety-and-privacy)
 
 ## 开发与协议
 
+使用 Node.js 24 和 `package.json` 指定的 pnpm 版本。运行 `pnpm install --frozen-lockfile` 安装依赖，再运行 `pnpm run build` 构建。
+
 [开发及构建](README.md#development) · [贡献指南](CONTRIBUTING.md) · [MIT 协议](LICENSE)
 
 内置 Hermes Agent 桌面图标按 MIT 许可分发。[Nous Research 版权与许可](src/shared/assets/hermes-brand-LICENSE.txt)
-
-### 收起侧栏后继续聊天
-
-桌面端收起 Oh My Claudian 所在侧栏后，聊天视图会移到笔记上方的悬浮面板。点击会话标题可搜索和切换会话，点击“缩小禅模式面板”旁的按钮可展开或收起当前消息记录。收起记录后仍可输入，任务运行时会显示已处理用时。
-
-点击“缩小禅模式面板”可将面板缩成工作区右下角的按钮。再点一次即可恢复面板并聚焦输入框。草稿、运行中的回答和待审批请求都保留在各自的会话中。重新展开侧栏即可将聊天移回原位。
-
-拖动面板底部的手柄可调整位置；聚焦手柄后也可用方向键移动，按住 Shift 加大步长。Home 键或双击手柄会归位到底部中央，位置会保存。可在插件通用设置中关闭「启用禅模式」。主区域标签页和弹出窗口不进入悬浮模式。
-
-可在快捷键设置中为“显示或隐藏禅模式面板”和“展开或收起禅模式对话”绑定按键。重新打开所属侧栏会重置临时隐藏状态。模型、权限和会话菜单会朝工作区空间更充足的方向展开。
