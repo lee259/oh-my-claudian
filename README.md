@@ -4,7 +4,7 @@
 
 Bring your existing Claude Code, Codex, or another supported coding agent into your vault. Compare source notes, draft a linked summary, inspect file-edit diffs, and keep the result in Markdown.
 
-[Install](https://community.obsidian.md/plugins/oh-my-claudian) · [Quick start](#quick-start) · [Try the sample workflow](#try-the-sample-workflow) · [简体中文](README.zh-CN.md) · [Releases](https://github.com/lee259/oh-my-claudian/releases) · [Report a bug](https://github.com/lee259/oh-my-claudian/issues)
+[Install](https://community.obsidian.md/plugins/oh-my-claudian) · [Quick start](#quick-start) · [Try the sample workflow](#try-the-sample-workflow) · [简体中文](README.zh-CN.md) · [Releases](https://github.com/lee259/oh-my-claudian/releases) · [Subscribe via RSS](https://community.obsidian.md/plugins/oh-my-claudian/feed.xml) · [Report a bug](https://github.com/lee259/oh-my-claudian/issues)
 
 ![An animated Codex session in Obsidian showing tool activity, an approval prompt, and a streaming reply](assets/CodexRuntimeDemo.gif)
 

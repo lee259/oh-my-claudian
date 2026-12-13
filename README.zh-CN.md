@@ -4,7 +4,7 @@
 
 接入你已有的 Claude Code、Codex 或其他受支持的 Agent：对照来源笔记、起草带链接的总结、查看文件修改差异，并把结果保留为 Markdown。
 
-[安装插件](https://community.obsidian.md/plugins/oh-my-claudian) · [快速开始](#快速开始) · [试一个完整工作流](#试一个完整工作流) · [English](README.md) · [版本更新](https://github.com/lee259/oh-my-claudian/releases) · [反馈问题](https://github.com/lee259/oh-my-claudian/issues)
+[安装插件](https://community.obsidian.md/plugins/oh-my-claudian) · [快速开始](#快速开始) · [试一个完整工作流](#试一个完整工作流) · [English](README.md) · [版本更新](https://github.com/lee259/oh-my-claudian/releases) · [RSS 订阅更新](https://community.obsidian.md/plugins/oh-my-claudian/feed.xml) · [反馈问题](https://github.com/lee259/oh-my-claudian/issues)
 
 ![Codex 在 Obsidian 中的会话动效，展示工具调用、审批请求和流式回复](assets/CodexRuntimeDemo.gif)
 
