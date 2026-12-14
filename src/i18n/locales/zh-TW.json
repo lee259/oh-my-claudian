@@ -1435,6 +1435,10 @@
     "officialSkills": {
       "title": "Obsidian 官方技能",
       "provider": "供應商",
+      "verifyCli": "驗證目前檔案庫",
+      "ready": "桌面 CLI 已連線至目前檔案庫。",
+      "unavailable": "無法驗證桌面 CLI。請檢查「一般 → 進階」的命令列設定與安裝程式。",
+      "mismatch": "CLI 指向其他檔案庫，請先核對名稱。",
       "bundled": "內建版本",
       "check": "檢查更新",
       "checked": "已檢查 GitHub，可更新的技能會顯示更新按鈕。",

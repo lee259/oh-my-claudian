@@ -1435,6 +1435,10 @@
     "officialSkills": {
       "title": "Obsidian 공식 스킬",
       "provider": "제공자",
+      "verifyCli": "보관함 확인",
+      "ready": "데스크톱 CLI가 현재 보관함에 연결되었습니다.",
+      "unavailable": "CLI를 확인할 수 없습니다. 일반 설정의 고급 옵션과 설치 프로그램을 확인하세요.",
+      "mismatch": "다른 보관함입니다. 변경 전에 이름을 확인하세요.",
       "bundled": "내장 버전",
       "check": "업데이트 확인",
       "checked": "GitHub 확인 완료. 업데이트 가능한 항목에 버튼이 표시됩니다.",

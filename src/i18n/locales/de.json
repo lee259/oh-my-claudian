@@ -1435,6 +1435,10 @@
     "officialSkills": {
       "title": "Offizielle Obsidian-Skills",
       "provider": "Anbieter",
+      "verifyCli": "CLI prüfen",
+      "ready": "Die Desktop-CLI erreicht diesen Vault.",
+      "unavailable": "CLI nicht verifiziert. Erweiterte Einstellungen und Installer prüfen.",
+      "mismatch": "Anderer Vault. Vor Änderungen Namen prüfen.",
       "bundled": "Mitgeliefert",
       "check": "Updates suchen",
       "checked": "GitHub geprüft. Verfügbare Updates stehen neben dem Skill.",

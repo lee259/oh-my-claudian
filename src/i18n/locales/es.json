@@ -1435,6 +1435,10 @@
     "officialSkills": {
       "title": "Habilidades oficiales de Obsidian",
       "provider": "Proveedor",
+      "verifyCli": "Verificar CLI",
+      "ready": "La CLI está conectada a esta bóveda.",
+      "unavailable": "Revisa los ajustes avanzados y el instalador de Obsidian.",
+      "mismatch": "Otra bóveda. Comprueba el nombre antes de editar.",
       "bundled": "Incluidas",
       "check": "Buscar actualizaciones",
       "checked": "GitHub comprobado. Las actualizaciones aparecen junto a cada habilidad.",

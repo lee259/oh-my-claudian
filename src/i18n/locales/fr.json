@@ -1435,6 +1435,10 @@
     "officialSkills": {
       "title": "Compétences officielles Obsidian",
       "provider": "Fournisseur",
+      "verifyCli": "Vérifier la CLI",
+      "ready": "La CLI accède à ce coffre.",
+      "unavailable": "Vérifiez les paramètres avancés et le programme d’installation.",
+      "mismatch": "Autre coffre. Vérifiez le nom avant toute modification.",
       "bundled": "Version incluse",
       "check": "Vérifier les mises à jour",
       "checked": "GitHub vérifié. Les mises à jour disponibles sont indiquées par compétence.",

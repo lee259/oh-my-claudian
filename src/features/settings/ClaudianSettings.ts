@@ -2,6 +2,7 @@ import type { App, Plugin, SettingDefinitionItem } from 'obsidian';
 import { Notice, Platform, PluginSettingTab, Setting } from 'obsidian';
 import { type ComponentChild,h } from 'preact';
 
+import { checkObsidianCli, getBundledObsidianCli } from '../../core/obsidian/ObsidianCliCheck';
 import {
   getHiddenProviderCommands,
   normalizeHiddenCommandList,
@@ -61,6 +62,7 @@ import { SkillMigrationView } from '../../shared/settings/SkillMigrationView';
 import { createPreactRoot, type PreactRoot } from '../../shared/ui/PreactRoot';
 import { parseEnvironmentVariables } from '../../utils/env';
 import { getObsidianLanguage } from '../../utils/obsidianCompat';
+import { getVaultPath } from '../../utils/path';
 import {
   MAX_WARM_AGENT_PROCESSES,
   MIN_WARM_AGENT_PROCESSES,
@@ -307,6 +309,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
       const shared = new AgentSkillSettings(content, this.agentSkillCoordinator, this.app);
       this.officialSkillsRoot.render(h(OfficialSkillsView, {
         manager: new OfficialSkillManager(this.plugin),
+        checkCli: signal => checkObsidianCli(getBundledObsidianCli(), getVaultPath(this.app), signal),
         onChanged: async (id) => {
           await Promise.all([this.plugin.notifyAgentSkillsChanged(), shared.refresh()]);
           const generation = this.plugin.getAgentSkillResourceGeneration();
