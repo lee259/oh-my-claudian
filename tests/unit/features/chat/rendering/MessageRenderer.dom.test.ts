@@ -1601,3 +1601,57 @@ describe('MessageRenderer message copy ownership', () => {
     }
   });
 });
+
+describe('thinking and tool hierarchy', () => {
+  it('preserves order and independent disclosures when replaying two tool batches around a thought', () => {
+    const { renderer, component, messagesEl, user, assistant } = createTurn('antigravity');
+    try {
+      assistant.toolCalls = ['a', 'b', 'c'].map(id => ({
+        id, name: 'Read', input: { file_path: id + '.md' }, status: 'completed',
+      }));
+      assistant.contentBlocks = [
+        { type: 'tool_use', toolId: 'a' },
+        { type: 'tool_use', toolId: 'b' },
+        { type: 'thinking', content: 'Evaluate the draft.' },
+        { type: 'tool_use', toolId: 'c' },
+        { type: 'text', content: assistant.content },
+      ];
+      renderer.renderMessages([user, assistant], () => 'Welcome');
+      const history = messagesEl.querySelector('.claudian-completed-work-history')!;
+      const [tools, thought, last] = Array.from(history.children);
+      expect(tools.querySelectorAll('.claudian-tool-call')).toHaveLength(2);
+      expect(thought.querySelector('.claudian-thinking-block')).toBeTruthy();
+      expect(last.getAttribute('data-tool-id')).toBe('c');
+      getByRole(thought as HTMLElement, 'button', { name: 'Reasoning' }).click();
+      expect(thought.querySelector('.claudian-activity-phase-header')?.getAttribute('aria-expanded')).toBe('true');
+      expect(tools.querySelector('.claudian-activity-phase-header')?.getAttribute('aria-expanded')).toBe('false');
+    } finally { renderer.dispose(); component.unload(); }
+  });
+
+  it('keeps a single read outside the following thought during streaming and after completion', () => {
+    const { renderer, component, content, assistant, text, sync } = createTurn('antigravity');
+    try {
+      const read = content.createDiv({ cls: 'claudian-tool-call', attr: { 'data-tool-id': 'read' } });
+      read.createSpan({ cls: 'claudian-tool-name', text: 'Read' });
+      assistant.toolCalls!.push({ id: 'read', name: 'Read', input: { file_path: 'Draft.md' }, status: 'completed' });
+      assistant.contentBlocks!.push({ type: 'tool_use', toolId: 'read' });
+      sync();
+      const thought = content.createDiv({ cls: 'claudian-thinking-block', text: 'Evaluating the draft' });
+      const block = { type: 'thinking', content: 'Evaluating the draft' } as const;
+      sync(block);
+      const check = () => {
+        const phase = thought.closest<HTMLElement>('.claudian-activity-phase')!;
+        expect(phase.dataset.kind).toBe('think');
+        expect(read.parentElement).toBe(phase.parentElement);
+        expect(read.nextElementSibling).toBe(phase);
+        expect(content.querySelectorAll('.claudian-tool-call')).toHaveLength(1);
+        expect(content.querySelectorAll('.claudian-thinking-block')).toHaveLength(1);
+      };
+      check();
+      assistant.contentBlocks!.push(block);
+      text(assistant.content);
+      renderer.finalizeCompletedWork(assistant);
+      check();
+    } finally { renderer.dispose(); component.unload(); }
+  });
+});

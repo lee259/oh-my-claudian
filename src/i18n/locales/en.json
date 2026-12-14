@@ -593,6 +593,7 @@
     "activity": {
       "explored": "Explored the project",
       "searched": "Searched the project",
+      "reasoning": "Reasoning",
       "readOne": "Read {count} file",
       "readMany": "Read {count} files",
       "ranOne": "Ran {count} command",

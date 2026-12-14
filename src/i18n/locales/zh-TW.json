@@ -593,6 +593,7 @@
     "activity": {
       "explored": "探索了專案",
       "searched": "搜尋了專案",
+      "reasoning": "思考過程",
       "readOne": "讀取了 {count} 個檔案",
       "readMany": "讀取了 {count} 個檔案",
       "ranOne": "執行了 {count} 條命令",

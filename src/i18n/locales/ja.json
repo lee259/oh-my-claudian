@@ -593,6 +593,7 @@
     "activity": {
       "explored": "プロジェクトを調査しました",
       "searched": "プロジェクトを検索しました",
+      "reasoning": "思考過程",
       "readOne": "{count} 個のファイルを読み取りました",
       "readMany": "{count} 個のファイルを読み取りました",
       "ranOne": "{count} 個のコマンドを実行しました",
