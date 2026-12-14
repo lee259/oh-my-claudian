@@ -1,32 +1,61 @@
-/* ── Settings tab navigation ── */
-
-.claudian-settings-tabs {
-  display: flex;
-  gap: 2px;
-  border-bottom: 1px solid var(--background-modifier-border);
-  margin-bottom: 16px;
+/* Obsidian offsets sticky children by the scroll container's top padding.
+   Put the breathing room inside the opaque bar so rows cannot show above it. */
+.vertical-tab-content.claudian-settings {
+  padding-top: 0;
+  scroll-padding-block-start: calc(var(--size-4-6) + 2.25em);
 }
 
-.claudian-settings-tab {
-  padding: 8px 16px;
-  border: none;
+.claudian-settings > .claudian-settings-tabs {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-4-1);
+  padding-block: var(--size-4-3) var(--size-4-2);
+  margin-block-end: var(--size-4-4);
+  border-bottom: 1px solid var(--background-modifier-border);
+  background: var(--modal-background, var(--background-primary));
+}
+
+.claudian-settings button.claudian-settings-tab,
+.claudian-settings button.claudian-settings-tab:is(:hover, :focus, :active, :disabled) {
+  min-height: 32px;
+  height: auto;
+  max-width: 100%;
+  padding: var(--size-4-1) var(--size-4-3);
+  border: 0;
+  border-radius: var(--radius-m);
   background: transparent;
+  box-shadow: none;
   color: var(--text-muted);
   font-size: var(--font-ui-small);
   font-weight: var(--font-medium);
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
   cursor: pointer;
-  border-bottom: 2px solid transparent;
-  transition: color var(--claudian-motion-standard, 180ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1)), border-color var(--claudian-motion-standard, 180ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
-  margin-bottom: -1px;
 }
 
-.claudian-settings-tab:hover {
+.claudian-settings button.claudian-settings-tab:enabled:is(:hover, :focus-visible) {
   color: var(--text-normal);
 }
 
-.claudian-settings-tab--active {
+.claudian-settings button.claudian-settings-tab--active:enabled {
+  background: var(--background-modifier-hover);
   color: var(--text-normal);
-  border-bottom-color: var(--interactive-accent);
+  font-weight: var(--font-semibold);
+}
+
+.claudian-settings button.claudian-settings-tab:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.claudian-settings button.claudian-settings-tab:disabled {
+  color: var(--text-faint);
+  cursor: default;
 }
 
 .oh-my-claudian-settings .claudian-settings-tab-content {
