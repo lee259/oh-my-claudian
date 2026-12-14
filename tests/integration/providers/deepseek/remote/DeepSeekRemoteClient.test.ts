@@ -9,10 +9,12 @@ let server: Server;
 let sockets: WebSocketServer;
 let client: DeepSeekRemoteClient | undefined;
 let url: string;
+let catalogStatus: number;
 const requests: Array<{ method: string; payload: unknown }> = [];
 const held: Array<() => void> = [];
 
 beforeEach(async () => {
+  catalogStatus = 200;
   requests.length = 0; held.length = 0;
   server = createServer((req, res) => {
     if (req.url === '/?token=private-token') {
@@ -25,6 +27,10 @@ beforeEach(async () => {
     req.on('end', () => {
       const frame = JSON.parse(body);
       requests.push(frame);
+      if (frame.method === 'models/catalog' && catalogStatus !== 200) {
+        res.writeHead(catalogStatus).end();
+        return;
+      }
       if (frame.method === 'fixture/stall') return;
       if (frame.method === 'fixture/held') {
         held.push(() => res.end(JSON.stringify({ type: 'server-response', rpcId: frame.rpcId, result: { ok: true, value: 'released' } })));
@@ -155,4 +161,20 @@ it('keeps the ordinary RPC deadline but waits without one only when asked, still
   } finally {
     jest.useRealTimers();
   }
+});
+
+it('reads the current model catalog and falls back only for a missing route', async () => {
+  client = await DeepSeekRemoteClient.open(url);
+  const args = { profile: 'selected' };
+  await expect(client.call('models/catalog', args)).resolves.toEqual(args);
+  catalogStatus = 404;
+  await expect(client.call('models/catalog', args)).resolves.toEqual(args);
+  expect(requests.map(request => request.method)).toEqual(['models/catalog', 'models/catalog', 'session/modelCatalog']);
+});
+
+it.each([401, 403, 500, 503])('preserves HTTP %i without retrying the old catalog', async status => {
+  client = await DeepSeekRemoteClient.open(url);
+  catalogStatus = status;
+  await expect(client.call('models/catalog')).rejects.toThrow('HTTP ' + status);
+  expect(requests.map(request => request.method)).toEqual(['models/catalog']);
 });

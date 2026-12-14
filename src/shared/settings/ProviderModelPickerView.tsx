@@ -108,9 +108,6 @@ export function ProviderModelPickerView({
       .some(value => value.toLowerCase().includes(query));
   });
   const selectedIds = new Set(state.selectedIds);
-  const defaultModelId = state.defaultModelId === undefined
-    ? state.selectedIds[0]
-    : state.defaultModelId;
   const catalogStatus = catalogLoadFailed ? 'failed' : state.catalogStatus ?? 'empty';
 
   const persistAlias = async (modelId: string, value: string): Promise<void> => {
@@ -199,9 +196,6 @@ export function ProviderModelPickerView({
               <span className="claudian-provider-model-picker-selected-badge">{model.providerLabel}</span>
             )}
             <span className="claudian-provider-model-picker-selected-name">{model.name}</span>
-            {modelId === defaultModelId && (
-              <span className="claudian-provider-model-picker-selected-default">{t('settings.modelPicker.default')}</span>
-            )}
           </div>
           {model.isAvailable === false && model.unavailableMessage && (
             <div className="claudian-provider-model-picker-selected-unavailable">{model.unavailableMessage}</div>

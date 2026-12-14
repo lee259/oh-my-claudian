@@ -1584,7 +1584,7 @@
     },
     "modelPicker": {
       "name": "可见模型",
-      "desc": "选择在聊天选择器中可用的模型。拖动可调整顺序；提供商会将第一个当前可用的模型作为默认模型。至少选择一个模型才能使用此提供商。",
+      "desc": "至少启用一个模型，拖动可调整显示顺序。新会话优先使用上次选择的模型。若该模型不可用，则优先使用此提供商的首个可用模型。",
       "browse": "浏览模型",
       "filterLabel": "筛选 {provider} 模型",
       "searchPlaceholder": "按模型、提供商或 ID 筛选...",
@@ -1602,7 +1602,6 @@
       "selected": "已选择（{count}）",
       "clearAllLabel": "清除所有已选择的 {provider} 模型",
       "reorderLabel": "调整 {model} 的顺序；拖动或使用上下方向键",
-      "default": "默认",
       "unavailable": "不可用",
       "unavailableTitle": "{provider} 当前未报告此已配置的模型",
       "aliasLabel": "别名（可选）",

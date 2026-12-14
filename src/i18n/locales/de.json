@@ -1584,7 +1584,7 @@
     },
     "modelPicker": {
       "name": "Sichtbare Modelle",
-      "desc": "Wählen Sie, welche Modelle in der Chat-Auswahl verfügbar sind. Ziehen Sie sie, um die Reihenfolge zu ändern; der Anbieter verwendet das erste derzeit nutzbare Modell als Standard. Wählen Sie mindestens ein Modell aus, um diesen Anbieter zu verwenden.",
+      "desc": "Wähle mindestens ein Modell aus, um diesen Anbieter zu verwenden. Ziehe die Modelle, um ihre Reihenfolge in der Chat-Auswahl zu ändern. Neue Chats verwenden das zuletzt gewählte Modell, sofern es verfügbar ist. Andernfalls verwendet dieser Anbieter das erste verfügbare Modell.",
       "browse": "Modelle durchsuchen",
       "filterLabel": "{provider}-Modelle filtern",
       "searchPlaceholder": "Nach Modell, Anbieter oder ID filtern...",
@@ -1602,7 +1602,6 @@
       "selected": "Ausgewählt ({count})",
       "clearAllLabel": "Alle ausgewählten {provider}-Modelle entfernen",
       "reorderLabel": "{model} neu anordnen; ziehen oder die Pfeiltasten nach oben und unten verwenden",
-      "default": "Standard",
       "unavailable": "Nicht verfügbar",
       "unavailableTitle": "Konfiguriertes Modell wird derzeit nicht von {provider} gemeldet",
       "aliasLabel": "Alias (optional)",

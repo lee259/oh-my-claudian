@@ -1251,7 +1251,7 @@ it.each([
   config.preferredReasoningByModel = saved ? { 'deepseek:native/model': saved } : {};
   const ordinary = peer.onCall;
   peer.onCall = (method, args) => {
-    if (method === 'session/modelCatalog') return { groups: [{ id: 'native', models: [{ id: 'model', reasoning: { efforts: [{ id: 'low' }, { id: 'high' }] } }] }] };
+    if (method === 'models/catalog') return { groups: [{ id: 'native', models: [{ id: 'model', reasoning: { efforts: [{ id: 'low' }, { id: 'high' }] } }] }] };
     if (method === 'session/selectModel') return { selected: { provider: 'native', model: 'model', ...(args.request.reasoningEffort ? { reasoningEffort: args.request.reasoningEffort } : {}) } };
     return ordinary(method, args);
   };
@@ -1532,7 +1532,7 @@ it.each<AdmissionCase>([
   { name: 'reasoning without a model', input: withConfiguration({ reasoning: 'high' }),
     error: { category: 'configuration', message: expect.stringContaining('Select a DeepSeek model') }, sends: 0, status: 'idle' },
   { name: 'a model selection native did not honor', input: withConfiguration({ model: 'deepseek:native/model', reasoning: 'high' }),
-    native: { 'session/modelCatalog': () => ({ groups: [{ id: 'native', models: [{ id: 'model', reasoning: { efforts: [{ id: 'high' }] } }] }] }), 'session/selectModel': () => ({ selected: { provider: 'native', model: 'fallback', reasoningEffort: 'high' } }) },
+    native: { 'models/catalog': () => ({ groups: [{ id: 'native', models: [{ id: 'model', reasoning: { efforts: [{ id: 'high' }] } }] }] }), 'session/selectModel': () => ({ selected: { provider: 'native', model: 'fallback', reasoningEffort: 'high' } }) },
     error: { category: 'configuration', message: expect.stringContaining('could not honor') }, sends: 0, status: 'idle' },
   { name: 'a tool policy change within the session', prepare: () => completeRequest(), input: input => ({ ...input, toolPolicy: { kind: 'read-only' } }),
     error: { category: 'configuration', message: expect.stringContaining('cannot change within a session') }, sends: 0, status: 'idle' },
@@ -1748,7 +1748,7 @@ it('honors an explicit no-system-instructions request instead of injecting the s
 it('omits a stale shared reasoning value for a native model without reasoning controls', async () => {
   const ordinary = peer.onCall;
   peer.onCall = (method, args) => {
-    if (method === 'session/modelCatalog') return { groups: [{ id: 'native', models: [{ id: 'model' }] }] };
+    if (method === 'models/catalog') return { groups: [{ id: 'native', models: [{ id: 'model' }] }] };
     if (method === 'session/selectModel') {
       if (args.request.reasoningEffort) throw new Error('This model has no reasoning controls.');
       return { selected: { provider: 'native', model: 'model' } };
