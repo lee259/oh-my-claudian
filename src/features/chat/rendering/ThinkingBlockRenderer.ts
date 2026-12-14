@@ -49,18 +49,20 @@ export interface ThinkingBlockOptions {
 }
 
 // A block can temporarily leave its phase when the transcript is regrouped or interrupted.
-const phaseBindings = new WeakMap<HTMLElement, (expanded: boolean | null) => void>();
+const phaseBindings = new WeakMap<HTMLElement, (expanded: boolean | null, preview?: HTMLElement) => void>();
 
 function bindThinkingBlock(
   wrapper: HTMLElement,
   header: HTMLElement,
   body: HTMLElement,
-  state: { isExpanded: boolean },
+  state: { isExpanded: boolean; labelEl: HTMLElement; content?: string },
   onToggle?: (expanded: boolean) => void,
 ): void {
-  phaseBindings.set(wrapper, expanded => {
+  const { labelEl } = state;
+  phaseBindings.set(wrapper, (expanded, preview) => {
     if (expanded === null) {
       if (header.parentElement === wrapper) return;
+      header.appendChild(labelEl);
       wrapper.insertBefore(header, body);
       collapseElement(wrapper, header, body, state);
       onToggle?.(false);
@@ -70,14 +72,21 @@ function bindThinkingBlock(
       header.remove();
       body.removeClass('claudian-hidden');
     }
+    // Reuse the first block's live summary as the sole group control.
+    if (preview && expanded) {
+      preview.setText(t('chat.composer.showLess'));
+    } else if (preview && labelEl.parentElement !== preview) {
+      if (state.content) labelEl.setText(summarizeThinking(state.content) || t('chat.rendering.thinkingSummary'));
+      preview.replaceChildren(labelEl);
+    }
     if (state.isExpanded === expanded) return;
     state.isExpanded = expanded;
     onToggle?.(expanded);
   });
 }
 
-export function syncThinkingPhase(block: HTMLElement, expanded: boolean | null): void {
-  phaseBindings.get(block)?.(expanded);
+export function syncThinkingPhase(block: HTMLElement, expanded: boolean | null, preview?: HTMLElement): void {
+  phaseBindings.get(block)?.(expanded, preview);
 }
 
 function summarizeThinking(content: string): string {
@@ -135,7 +144,7 @@ export function createThinkingBlock(
   };
 
   state.timerInterval = window.setInterval(() => {
-    if (!header.parentElement) return;
+    if (!header.parentElement && (!labelEl.parentElement || labelEl.parentElement === header)) return;
     const summary = summarizeThinking(state.content);
     const elapsed = Math.floor((Date.now() - startTime) / 1000);
     labelEl.setText(summary || t('chat.rendering.thinking', { seconds: elapsed }));
@@ -227,7 +236,7 @@ export function renderStoredThinkingBlock(
     rendered = true;
     void renderContent(contentEl, content).catch(() => { contentEl.setText(content); });
   };
-  const state = { isExpanded: false };
+  const state = { isExpanded: false, labelEl };
   const onToggle = (expanded: boolean) => {
     if (expanded) prepare();
   };

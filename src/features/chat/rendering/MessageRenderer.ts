@@ -2065,7 +2065,7 @@ export class MessageRenderer {
     for (const element of elements) {
       if (streaming) this.rememberStreamingActivityOrigin(element);
       detailsEl.appendChild(element);
-      if (hasThinking) syncThinkingPhase(element, isExpanded);
+      if (hasThinking) syncThinkingPhase(element, isExpanded, element === elements[0] ? labelEl : undefined);
     }
     if (streaming) {
       const previous = this.streamingPhaseViewports.get(elements[0]);
@@ -2082,8 +2082,10 @@ export class MessageRenderer {
           if (active) phaseEl.setAttribute('data-active', 'true');
           else phaseEl.removeAttribute('data-active');
           const nextSummary = this.getCompletedWorkSummary(nextElements, nextMessage);
-          const label = this.getActivityPhaseLabel(nextElements, nextMessage, nextSummary, nextKind, active);
-          if (labelEl.textContent !== label) labelEl.setText(label);
+          if (!hasThinking) {
+            const label = this.getActivityPhaseLabel(nextElements, nextMessage, nextSummary, nextKind, active);
+            if (labelEl.textContent !== label) labelEl.setText(label);
+          }
           headerEl.querySelector('.claudian-activity-phase-error')?.remove();
           this.renderWorkErrorIndicator(headerEl, 'claudian-activity-phase-error', nextSummary.errorCount);
           if (headerEl.getAttribute('aria-expanded') !== String(isExpanded)) {
@@ -2097,7 +2099,7 @@ export class MessageRenderer {
           for (const element of nextElements) {
             this.rememberStreamingActivityOrigin(element);
             if (element.parentElement !== detailsEl) this.moveActivityElement(detailsEl, element);
-            if (hasThinking) syncThinkingPhase(element, isExpanded);
+            if (hasThinking) syncThinkingPhase(element, isExpanded, element === nextElements[0] ? labelEl : undefined);
           }
           const viewport = this.streamingPhaseViewports.get(nextElements[0]);
           this.streamingPhaseViewports.set(nextElements[0], this.createActivityViewport(detailsEl, viewport));
@@ -2109,7 +2111,9 @@ export class MessageRenderer {
       isExpanded = !isExpanded;
       if (stateKey) this.activityPhaseOverrides.set(stateKey, isExpanded);
       if (hasThinking) {
-        for (const child of Array.from(detailsEl.children)) syncThinkingPhase(child as HTMLElement, isExpanded);
+        for (const child of Array.from(detailsEl.children)) {
+          syncThinkingPhase(child as HTMLElement, isExpanded, child === detailsEl.firstElementChild ? labelEl : undefined);
+        }
       }
       this.setActivityPhaseExpanded(detailsEl, isExpanded);
       headerEl.setAttribute('aria-expanded', String(isExpanded));

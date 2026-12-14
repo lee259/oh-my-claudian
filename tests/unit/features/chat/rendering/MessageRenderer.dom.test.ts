@@ -1625,7 +1625,7 @@ describe('thinking and tool hierarchy', () => {
       expect(tools.querySelectorAll('.claudian-tool-call')).toHaveLength(2);
       expect(thought.querySelector('.claudian-thinking-block')).toBeTruthy();
       expect(last.getAttribute('data-tool-id')).toBe('c');
-      getByRole(thought as HTMLElement, 'button', { name: 'Reasoning' }).click();
+      getByRole(thought as HTMLElement, 'button', { name: 'Evaluate the draft.' }).click();
       expect(thought.querySelector('.claudian-activity-phase-header')?.getAttribute('aria-expanded')).toBe('true');
       expect(tools.querySelector('.claudian-activity-phase-header')?.getAttribute('aria-expanded')).toBe('false');
     } finally { renderer.dispose(); component.unload(); }
@@ -1671,6 +1671,7 @@ describe('single reasoning disclosure', () => {
       sync({ type: 'thinking', content: first.content });
       const header = content.querySelector<HTMLButtonElement>('.claudian-activity-phase-header')!;
       expect(header.getAttribute('aria-expanded')).toBe('false');
+      expect(header.textContent).toBe('First');
       header.click();
       expect(first.isExpanded).toBe(true);
       finalizeThinkingBlock(first);
@@ -1681,11 +1682,13 @@ describe('single reasoning disclosure', () => {
         second.contentEl.setText(second.content);
         sync({ type: 'thinking', content: second.content });
         expect(toggled).toHaveBeenLastCalledWith(true);
+        expect(header.textContent).toBe('Show less');
         expect(content.querySelectorAll('.claudian-activity-phase-header')).toHaveLength(1);
         expect(content.querySelector('.claudian-thinking-header')).toBeNull();
         expect(first.contentEl.closest('.claudian-activity-phase')).toBe(second.contentEl.closest('.claudian-activity-phase'));
         header.click();
         expect(toggled).toHaveBeenLastCalledWith(false);
+        expect(header.textContent).toBe('First');
       } finally { finalizeThinkingBlock(second); }
     } finally { finalizeThinkingBlock(first); renderer.dispose(); component.unload(); }
   });
@@ -1725,9 +1728,10 @@ describe('single reasoning disclosure', () => {
       const phases = messagesEl.querySelectorAll<HTMLElement>('.claudian-activity-phase[data-kind="think"]');
       expect(phases).toHaveLength(2);
       const first = phases[0];
-      const button = getByRole(first, 'button', { name: '思考过程' });
+      const button = getByRole(first, 'button', { name: 'First paragraph.' });
       expect(button.getAttribute('aria-expanded')).toBe('false');
       button.click();
+      expect(button.textContent).toBe('收起');
       const body = first.querySelector<HTMLElement>('.claudian-activity-phase-details')!;
       expect(body.hidden).toBe(false);
       expect(body.querySelector('.claudian-thinking-header, .claudian-thinking-label, [role=button]')).toBeNull();
@@ -1735,6 +1739,7 @@ describe('single reasoning disclosure', () => {
         .toEqual(['First paragraph.', 'Second paragraph.']);
       expect(body.querySelector('.claudian-hidden')).toBeNull();
       expect(phases[1].querySelector('button')?.getAttribute('aria-expanded')).toBe('false');
+      expect(phases[1].querySelector('button')?.textContent).toBe('After the tool.');
       button.click();
       button.click();
       expect(render.mock.calls.filter(([, value]) => value === 'Second paragraph.')).toHaveLength(1);
