@@ -2083,6 +2083,13 @@ describe('ClaudianView Escape handling', () => {
     const keydownHandler = view.registerDomEvent.mock.calls.find(
       ([target, event]: [unknown, string]) => target === view.containerEl && event === 'keydown',
     )?.[2] as (event: KeyboardEvent) => void;
+    view.historyDropdown.addClass('visible');
+    const search = view.historyDropdown.createEl('input');
+    keydownHandler({ key: 'Tab', shiftKey: true, target: search, preventDefault } as unknown as KeyboardEvent);
+    expect(activeTab.lifecycleState).toBe('provisional');
+    expect(cycleMode).not.toHaveBeenCalled();
+    expect(preventDefault).not.toHaveBeenCalled();
+    view.historyDropdown.removeClass('visible');
     for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
       keydownHandler({ key: 'Tab', shiftKey: true, [modifier]: true, preventDefault } as unknown as KeyboardEvent);
     }

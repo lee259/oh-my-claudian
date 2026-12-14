@@ -1289,7 +1289,8 @@ export class ClaudianView extends ItemView {
     // View-level Shift+Tab cycles the active provider's permission modes.
     this.registerDomEvent(this.viewContainerEl ?? this.containerEl, 'keydown', (e: KeyboardEvent) => {
       if (e.key === 'Tab' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing
-        && !(e.target && this.backgroundTasksControl?.contains(e.target as Node))) {
+        && !(e.target && this.backgroundTasksControl?.contains(e.target as Node))
+        && !(e.target && this.historyDropdown?.contains(e.target as Node))) {
         const activeTab = this.tabManager?.getActiveTab();
         if (!activeTab) return;
         const permissionToggle = activeTab.ui.permissionToggle;
