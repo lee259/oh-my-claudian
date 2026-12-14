@@ -221,7 +221,8 @@ describe('ProviderModelPicker public renderer', () => {
     });
     expect(container.querySelector('.claudian-provider-model-picker-setting')).not.toBeNull();
     expect(container.querySelector('.claudian-provider-model-picker-summary-value')?.textContent).toBe('1');
-    expect(container.querySelector('.claudian-provider-model-picker-selected-default')?.textContent).toBe('Default');
+    expect(container.querySelector('.claudian-provider-model-picker-selected-default')).toBeNull();
+    expect(container.querySelector('.claudian-provider-model-picker-selected-name')?.textContent).toBe('Claude Sonnet');
     expect(container.querySelector('.claudian-provider-model-picker-selected-alias-field')).not.toBeNull();
 
     const search = container.querySelector<HTMLInputElement>('.claudian-provider-model-picker-search');
