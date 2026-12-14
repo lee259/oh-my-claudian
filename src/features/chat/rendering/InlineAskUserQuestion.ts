@@ -1,6 +1,7 @@
 import { t } from '@/i18n/i18n';
 
 import type { AskUserQuestionItem, AskUserQuestionOption } from '../../../core/types/tools';
+import { scheduleInlinePromptFocus } from './inlinePromptFocus';
 
 const CHECK_GLYPH = '\u2713';
 
@@ -32,6 +33,7 @@ export class InlineAskUserQuestion {
   private isInputFocused = false;
 
   private rootEl!: HTMLElement;
+  private cancelFocus?: () => void;
   private tabBar!: HTMLElement;
   private contentArea!: HTMLElement;
   private tabElements: HTMLElement[] = [];
@@ -98,11 +100,8 @@ export class InlineAskUserQuestion {
     this.rootEl.setAttribute('tabindex', '0');
     this.rootEl.addEventListener('keydown', this.boundKeyDown);
 
-    // Defer focus to after the element is in the DOM and laid out
-    window.requestAnimationFrame(() => {
-      this.rootEl.focus();
-      this.rootEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    });
+    this.cancelFocus?.();
+    this.cancelFocus = scheduleInlinePromptFocus(this.rootEl);
 
     if (this.signal) {
       this.abortHandler = () => this.handleResolve(null);
@@ -725,6 +724,8 @@ export class InlineAskUserQuestion {
   private handleResolve(result: Record<string, string | string[]> | null): void {
     if (!this.resolved) {
       this.resolved = true;
+      this.cancelFocus?.();
+      this.cancelFocus = undefined;
       this.rootEl?.removeEventListener('keydown', this.boundKeyDown);
       if (this.signal && this.abortHandler) {
         this.signal.removeEventListener('abort', this.abortHandler);
