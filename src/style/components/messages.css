@@ -1192,12 +1192,26 @@ button.claudian-activity-phase-header:focus-visible {
   white-space: nowrap;
 }
 
-.claudian-activity-phase[data-active='true'] > .claudian-activity-phase-header > .claudian-activity-phase-label {
+.claudian-activity-phase:not([data-kind='think'])[data-active='true'] > .claudian-activity-phase-header > .claudian-activity-phase-label {
   color: var(--text-normal);
 }
 
-.claudian-activity-phase[data-active='true'] > .claudian-activity-phase-header > .claudian-activity-phase-indicator {
+.claudian-activity-phase:not([data-kind='think'])[data-active='true'] > .claudian-activity-phase-header > .claudian-activity-phase-indicator {
   color: var(--interactive-accent);
+}
+
+/* Reasoning uses the first paragraph as a quiet, single-line disclosure. */
+.claudian-activity-phase[data-kind='think'] > button.claudian-activity-phase-header {
+  font-size: calc(14 * var(--claudian-font-px));
+  font-weight: 400;
+}
+
+.claudian-activity-phase[data-kind='think'] .claudian-activity-phase-label {
+  font-weight: inherit;
+}
+
+.claudian-activity-phase[data-kind='think'] .claudian-activity-phase-indicator {
+  color: var(--text-faint);
 }
 
 .claudian-activity-phase-error {
