@@ -10,6 +10,7 @@ import { SettingsCoordinator } from '@/app/settings/SettingsCoordinator';
 import type { ProviderHost } from '@/core/providers/ProviderHost';
 import type { EnvSnippet } from '@/core/types';
 import { setLocale, t } from '@/i18n/i18n';
+import { renderEnvironmentSettingsSection } from '@/shared/settings/EnvironmentSettingsSection';
 import { EnvSnippetManager } from '@/shared/settings/EnvSnippetManager';
 
 jest.mock('obsidian', () => {
@@ -393,4 +394,36 @@ it.each(['save', 'update'] as const)('reports committed %s without offering a du
   expect(settings.envSnippets).toHaveLength(1);
   expect(settings.envSnippets[0].name).toBe('Draft');
   expect(container.textContent).toContain('Draft');
+});
+
+it.each(['DEMO_KEY=new', ''])('starts a snippet with the current field while saving %j', async draft => {
+  const container = document.body.createDiv();
+  const other = document.body.createEl('textarea', { cls: 'claudian-settings-env-textarea' });
+  other.dataset.envScope = 'shared';
+  other.value = 'OTHER=private';
+  document.body.prepend(other);
+  let finish!: () => void;
+  const pending = new Promise<void>(resolve => { finish = resolve; });
+  const apply = jest.fn(() => pending);
+  const plugin = {
+    app: {}, settings: { envSnippets: [] },
+    getEnvironmentVariablesForScope: () => 'DEMO_KEY=old',
+    applyEnvironmentVariables: apply,
+  } as unknown as ProviderHost;
+  const section = renderEnvironmentSettingsSection({
+    container, plugin, scope: 'shared', name: 'Environment', desc: '', placeholder: '',
+  });
+  try {
+    const field = within(container).getByRole('textbox', { name: 'Environment' });
+    fireEvent.input(field, { target: { value: draft } });
+    await Promise.resolve();
+    fireEvent.blur(field);
+    expect(apply).toHaveBeenCalledWith('shared', draft);
+    fireEvent.click(within(container).getByRole('button', { name: t('settings.envSnippets.addBtn') }));
+    const dialog = within(document.body).getByRole('dialog');
+    expect(dialog.querySelector('textarea')?.value).toBe(draft);
+  } finally {
+    finish();
+    section.destroy();
+  }
 });
