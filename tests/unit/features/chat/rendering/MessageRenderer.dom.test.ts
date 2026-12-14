@@ -215,6 +215,38 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
     }
   });
 
+  it('announces Pi branch positions, disabled boundaries and busy state in Chinese', () => {
+    setLocale('zh-CN');
+    const host = document.body.createDiv();
+    const component = new Component();
+    let busy = false;
+    const renderer = new MessageRenderer(
+      { app: {}, settings: {} } as FeatureHost, component, host, undefined, undefined,
+      () => ProviderRegistry.getCapabilities('pi'), undefined, { navigate: jest.fn(), isBusy: () => busy },
+    );
+    try {
+      renderer.renderMessages([
+        { id: 'start', role: 'user', content: 'Start', timestamp: 1 },
+        { id: 'reply', role: 'assistant', content: 'Reply', timestamp: 2 },
+        { id: 'fork', role: 'user', content: 'Continue', timestamp: 3, userMessageId: 'one', treeBranches: ['one', 'two'] },
+      ], () => '');
+      const previous = getByRole(host, 'button', { name: '上一个分支' }) as HTMLButtonElement;
+      expect(previous.disabled).toBe(true);
+      expect(previous.getAttribute('aria-description')).toBe('没有上一个分支。');
+      const next = getByRole(host, 'button', { name: '下一个分支' }) as HTMLButtonElement;
+      expect(next.disabled).toBe(false);
+      expect(host.querySelector('.claudian-branch-position')?.getAttribute('aria-label')).toBe('第 1 个分支，共 2 个');
+      busy = true;
+      renderer.refreshBranchButtonState();
+      expect(next.disabled).toBe(true);
+      expect(next.getAttribute('aria-description')).toBe('请等待当前回复完成。');
+    } finally {
+      renderer.dispose();
+      component.unload();
+      host.remove();
+    }
+  });
+
   it('labels the task only in a subagent transcript and retains the original copy and expand actions', () => {
     const { renderer, component, messagesEl, user } = createTurn();
     const transcript = document.body.createDiv({ cls: 'claudian-subagent-transcript-messages' });

@@ -300,6 +300,15 @@
       "lastUncertain": "Latest request (delivery uncertain)",
       "notes": "Related notes"
     },
+    "branching": {
+      "previous": "Previous branch",
+      "next": "Next branch",
+      "fromPrompt": "Branch from this prompt",
+      "position": "Branch {index} of {count}",
+      "busy": "Wait for the current response to finish.",
+      "noPrevious": "No previous branch.",
+      "noNext": "No next branch."
+    },
     "history": {
       "newTab": "New tab",
       "new": "New",

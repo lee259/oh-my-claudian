@@ -300,6 +300,15 @@
       "lastUncertain": "Dernière demande (envoi incertain)",
       "notes": "Notes associées"
     },
+    "branching": {
+      "previous": "Branche précédente",
+      "next": "Branche suivante",
+      "fromPrompt": "Créer une branche à partir de ce message",
+      "position": "Branche {index} sur {count}",
+      "busy": "Attendez la fin de la réponse en cours.",
+      "noPrevious": "Il n’y a pas de branche précédente.",
+      "noNext": "Il n’y a pas de branche suivante."
+    },
     "history": {
       "newTab": "Nouvel onglet",
       "new": "Nouveau",

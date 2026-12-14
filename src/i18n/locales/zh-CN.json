@@ -300,6 +300,15 @@
       "lastUncertain": "最近请求（发送结果不确定）",
       "notes": "相关笔记"
     },
+    "branching": {
+      "previous": "上一个分支",
+      "next": "下一个分支",
+      "fromPrompt": "从此提示创建分支",
+      "position": "第 {index} 个分支，共 {count} 个",
+      "busy": "请等待当前回复完成。",
+      "noPrevious": "没有上一个分支。",
+      "noNext": "没有下一个分支。"
+    },
     "history": {
       "newTab": "新标签页",
       "new": "新建",
