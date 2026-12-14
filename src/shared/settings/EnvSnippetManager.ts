@@ -18,6 +18,8 @@ import { confirmDelete } from '../modals/ConfirmModal';
 import { createPreactRoot, type PreactRoot } from '../ui/PreactRoot';
 import { EnvSnippetListView } from './EnvSnippetListView';
 
+const snippetInputs = new WeakSet<Event>();
+
 function defineOwnEntry<T>(record: Record<string, T>, key: string, value: T): void {
   Object.defineProperty(record, key, {
     value,
@@ -274,7 +276,7 @@ export class EnvSnippetManager {
     plugin: ProviderHost,
     scope: EnvironmentScope,
     onContextLimitsChange?: () => void,
-    private readonly readDraft?: () => string | undefined,
+    private readonly getField?: () => HTMLTextAreaElement | null,
   ) {
     this.containerEl = containerEl;
     this.plugin = plugin;
@@ -358,7 +360,7 @@ export class EnvSnippetManager {
         await this.commitSnippet((settings) => { settings.envSnippets.push(snippet); });
         new Notice(t('settings.envSnippets.savedNotice', { name: snippet.name }));
       },
-      this.readDraft?.(),
+      this.getField?.()?.value,
     );
     modal.open();
   }
@@ -370,15 +372,36 @@ export class EnvSnippetManager {
       snippet.scope ?? this.scope,
     );
 
-    if (updates.length === 1) {
-      const [update] = updates;
-      this.syncTextareaValue(update.scope, update.envText);
-      await this.plugin.applyEnvironmentVariables(update.scope, update.envText);
-    } else if (updates.length > 1) {
-      for (const update of updates) {
-        this.syncTextareaValue(update.scope, update.envText);
+    // Keep drafts visible until persistence succeeds. An intervening edit owns the field.
+    const fields = updates.map(({ scope, envText }) => {
+      const field = this.getTextarea(scope);
+      const previous = field && this.plugin.getEnvironmentVariablesForScope(scope);
+      let edited = false;
+      const onInput = (event: Event) => {
+        if (!snippetInputs.has(event)) edited = true;
+      };
+      field?.addEventListener('input', onInput);
+      return (applied: boolean) => {
+        field?.removeEventListener('input', onInput);
+        if (!field || edited || !field.isConnected) return;
+        // Publication can fail after the environment was already committed.
+        if (!applied && (previous === envText || this.plugin.getEnvironmentVariablesForScope(scope) !== envText)) return;
+        field.value = envText;
+        const event = new Event('input', { bubbles: true });
+        snippetInputs.add(event);
+        field.dispatchEvent(event);
+      };
+    });
+    let applied = false;
+    try {
+      if (updates.length === 1) {
+        await this.plugin.applyEnvironmentVariables(updates[0].scope, updates[0].envText);
+      } else if (updates.length > 1) {
+        await this.plugin.applyEnvironmentVariablesBatch(updates);
       }
-      await this.plugin.applyEnvironmentVariablesBatch(updates);
+      applied = true;
+    } finally {
+      for (const finish of fields) finish(applied);
     }
 
     // Legacy snippets without contextLimits don't modify limits
@@ -470,12 +493,9 @@ export class EnvSnippetManager {
     return snippet.scope === this.scope;
   }
 
-  private syncTextareaValue(scope: EnvironmentScope, value: string): void {
+  private getTextarea(scope: EnvironmentScope): HTMLTextAreaElement | null {
+    if (scope === this.scope && this.getField) return this.getField();
     const selector = `.claudian-settings-env-textarea[data-env-scope="${scope}"]`;
-    const envTextarea = (this.containerEl.ownerDocument ?? window.document).querySelector<HTMLTextAreaElement>(selector);
-    if (envTextarea) {
-      envTextarea.value = value;
-      envTextarea.dispatchEvent(new Event('input', { bubbles: true }));
-    }
+    return this.containerEl.ownerDocument.querySelector<HTMLTextAreaElement>(selector);
   }
 }

@@ -233,3 +233,58 @@ describe('renderEnvironmentSettingsSection', () => {
     container.remove();
   });
 });
+
+describe('environment snippet insertion', () => {
+  it.each(['failed', 'newer draft', 'committed', 'overlap'] as const)(
+    'preserves the correct field during a delayed insert (%s)', async outcome => {
+      const container = document.body.createDiv();
+      let finish!: () => void;
+      const pending = new Promise<void>(resolve => { finish = resolve; });
+      let saved = 'PATH=/old';
+      const apply = jest.fn(async (_scope: string, value: string) => {
+        await pending;
+        if (outcome === 'failed') throw new Error('Rejected');
+        saved = value;
+        if (outcome === 'committed') throw new Error('Publication failed');
+      });
+      const plugin = {
+        settings: { envSnippets: ['first', 'second'].map(name => ({
+          id: name, name, scope: 'shared', envVars: `PATH=/${name}`,
+        })) },
+        getEnvironmentVariablesForScope: () => saved,
+        applyEnvironmentVariables: apply,
+        mutateSettings: jest.fn(async () => {}),
+      } as unknown as ProviderHost;
+      const handle = renderEnvironmentSettingsSection({
+        container, plugin, scope: 'shared', name: 'Environment', desc: '', placeholder: '',
+      });
+      try {
+        const field = container.querySelector('textarea')!;
+        const edit = (value: string) => {
+          field.value = value;
+          field.dispatchEvent(new Event('input', { bubbles: true }));
+        };
+        edit('PATH=/draft');
+        await Promise.resolve();
+        const insert = (name: string) => container.querySelector<HTMLButtonElement>(
+          `button[aria-label="Insert: ${name}"]`,
+        )!.click();
+        insert('first');
+        if (outcome === 'newer draft') edit('PATH=/newer');
+        if (outcome === 'overlap') insert('second');
+        finish();
+        await new Promise(resolve => setTimeout(resolve, 0));
+        expect(apply).toHaveBeenCalledWith('shared', 'PATH=/first');
+        const expected = {
+          failed: 'PATH=/draft', 'newer draft': 'PATH=/newer',
+          committed: 'PATH=/first', overlap: 'PATH=/second',
+        };
+        expect(field.value).toBe(expected[outcome]);
+      } finally {
+        finish();
+        handle.destroy();
+        container.remove();
+      }
+    },
+  );
+});
