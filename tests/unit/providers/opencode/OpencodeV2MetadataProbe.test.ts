@@ -179,3 +179,59 @@ describe('OpencodeV2MetadataProbe', () => {
     });
   });
 });
+
+describe('cold start skill discovery', () => {
+  beforeEach(() => { jest.useFakeTimers(); });
+  afterEach(() => { jest.useRealTimers(); });
+
+  it('waits past empty and partial skill lists for an explicit command lookup', async () => {
+    const client = createClient();
+    const request = jest.mocked(client.request);
+    const original = request.getMockImplementation()!;
+    let reads = 0;
+    request.mockImplementation(async route => {
+      if (route !== '/api/skill') return original(route);
+      reads++;
+      const ids = reads === 1 ? [] : reads === 2 ? ['report'] : ['report', 'knap'];
+      return { data: ids.map(id => ({ id })) };
+    });
+    const result = new OpencodeV2MetadataProbe(client).loadCatalog(undefined, undefined, 'commands');
+    await jest.advanceTimersByTimeAsync(3000);
+    expect((await result).commands.map(item => item.name)).toEqual(['review', 'report', 'knap']);
+    expect(request.mock.calls.filter(([route]) => route === '/api/model')).toHaveLength(1);
+    expect(reads).toBeLessThanOrEqual(6);
+  });
+
+  it('keeps a legacy 404 response immediate even for command discovery', async () => {
+    const client = createClient();
+    const request = jest.mocked(client.request);
+    const original = request.getMockImplementation()!;
+    request.mockImplementation(async route => {
+      if (route === '/api/skill') throw new OpencodeHttpError(404, 'not found');
+      return original(route);
+    });
+    const result = await new OpencodeV2MetadataProbe(client).loadCatalog(undefined, undefined, 'commands');
+    expect(result.commands.map(item => item.name)).toEqual(['review']);
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('bounds genuine empty catalogs and stops immediately on cancellation', async () => {
+    const client = createClient();
+    const request = jest.mocked(client.request);
+    request.mockResolvedValue({ data: [] });
+    const probe = new OpencodeV2MetadataProbe(client);
+    const result = probe.loadCatalog(undefined, undefined, 'commands');
+    await jest.advanceTimersByTimeAsync(3000);
+    expect((await result).commands).toEqual([]);
+    const reads = request.mock.calls.filter(([route]) => route === '/api/skill').length;
+    expect(reads).toBeGreaterThan(1);
+    expect(reads).toBeLessThanOrEqual(6);
+
+    const controller = new AbortController();
+    const pending = probe.loadCatalog(controller.signal, undefined, 'commands');
+    await jest.advanceTimersByTimeAsync(1);
+    controller.abort();
+    await expect(pending).rejects.toThrow();
+    expect(jest.getTimerCount()).toBe(0);
+  });
+});

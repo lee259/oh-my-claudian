@@ -162,6 +162,7 @@ describe('OpencodeMetadataService', () => {
       { label: 'Claude', rawId: 'anthropic/claude' },
     ]);
     expect(commandCatalog.setCommandSnapshot).toHaveBeenCalled();
+    expect(probe.loadCatalog).toHaveBeenLastCalledWith(expect.anything(), expect.any(Function), 'commands');
     expect(probe.dispose).toHaveBeenCalledTimes(2);
   });
 

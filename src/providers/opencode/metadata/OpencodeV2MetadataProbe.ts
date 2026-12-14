@@ -29,15 +29,20 @@ export interface OpencodeV2MetadataClient {
 /** Reads OpenCode v2 catalogs through its native API without creating a session. */
 export class OpencodeV2MetadataProbe implements OpencodeMetadataProbe {
   private models: NativeModel[] | null = null;
+  private skillsUnsupported = false;
 
   constructor(private readonly client: OpencodeV2MetadataClient) {}
 
-  async loadCatalog(signal?: AbortSignal): Promise<OpencodeMetadataCatalogResult> {
+  async loadCatalog(
+    signal?: AbortSignal,
+    _onMetadata?: Parameters<OpencodeMetadataProbe['loadCatalog']>[1],
+    purpose?: 'commands',
+  ): Promise<OpencodeMetadataCatalogResult> {
     const ownedSignal = this.client.signal(signal);
     await this.client.waitForActivation(ownedSignal);
     const [models, commands, agents] = await Promise.all([
       this.loadModels(ownedSignal),
-      this.readCommands(ownedSignal),
+      purpose === 'commands' ? this.readStartupCommands(ownedSignal) : this.readCommands(ownedSignal),
       this.read('agent', ownedSignal),
     ]);
     this.models = models;
@@ -131,11 +136,39 @@ export class OpencodeV2MetadataProbe implements OpencodeMetadataProbe {
     }
   }
 
+  // /api/integration can respond before either catalog, then only built-ins appear.
+  // Only the initial command lookup waits. Model-only requests and the live watcher stay immediate.
+  private async readStartupCommands(signal: AbortSignal): Promise<SlashCommand[]> {
+    let commands = await this.readCommands(signal);
+    if (this.skillsUnsupported) return commands;
+    const deadline = new AbortController();
+    const timer = window.setTimeout(() => deadline.abort(), 2500);
+    const startup = AbortSignal.any([signal, deadline.signal]);
+    try {
+      for (const delay of [150, 300, 500, 750]) {
+        await wait(delay, startup);
+        const next = await this.readCommands(startup);
+        if (delay >= 500 && next.length && next.length === commands.length
+          && next.every((item, index) => item.id === commands[index].id)) return next;
+        commands = next;
+      }
+    } catch (error) {
+      signal.throwIfAborted();
+      if (!deadline.signal.aborted) throw error;
+    } finally {
+      window.clearTimeout(timer);
+    }
+    return commands;
+  }
+
   private async readCommands(signal: AbortSignal): Promise<SlashCommand[]> {
     const [commands, skills] = await Promise.all([
       this.readCommandsWhenReady(signal),
       this.read('skill', signal).catch((error: unknown): unknown[] => {
-        if (error instanceof OpencodeHttpError && error.status === 404) return [];
+        if (error instanceof OpencodeHttpError && error.status === 404) {
+          this.skillsUnsupported = true;
+          return [];
+        }
         throw error;
       }),
     ]);
