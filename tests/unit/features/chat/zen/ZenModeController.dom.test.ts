@@ -560,3 +560,48 @@ it('opens the retained task list after the foreground reply and gives pending in
   dispose();
   f.controller.dispose();
 });
+
+it.each(['focusin', 'pointerdown'])('dismisses Zen history on outside %s but respects its overlays', event => {
+  const f = fixture();
+  try {
+    f.sidebar.collapsed = true;
+    f.controller.refresh();
+    const trigger = getByRole(f.center, 'button', { name: /switch conversation/i });
+    const search = f.picker.appendChild(document.createElement('input'));
+    const overlay = f.parent.appendChild(document.createElement('div'));
+    overlay.className = 'modal-container';
+    const dispatch = (target: Element) => target.dispatchEvent(new Event(event, { bubbles: true }));
+    trigger.click();
+    dispatch(search);
+    dispatch(overlay);
+    dispatch(trigger);
+    expect(f.picker.classList.contains('visible')).toBe(true);
+    f.input.addEventListener(event, e => e.stopPropagation());
+    dispatch(f.input);
+    expect(f.picker.classList.contains('visible')).toBe(false);
+    expect(f.input.value).toBe('Keep my draft');
+    f.sidebar.collapsed = false;
+    f.controller.refresh();
+    f.picker.classList.add('visible');
+    dispatch(f.input);
+    expect(f.picker.classList.contains('visible')).toBe(true);
+  } finally { f.controller.dispose(); }
+});
+
+it('uncovers a new action request without preventing a deliberate return to history', () => {
+  const f = fixture();
+  try {
+    f.sidebar.collapsed = true;
+    f.controller.refresh();
+    const trigger = getByRole(f.center, 'button', { name: /switch conversation/i });
+    trigger.click();
+    const preview = f.source.getPreview();
+    f.source.getPreview = () => ({ ...preview, requiresAction: true });
+    f.controller.refresh();
+    expect(f.picker.classList.contains('visible')).toBe(false);
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    trigger.click();
+    f.controller.refresh();
+    expect(f.picker.classList.contains('visible')).toBe(true);
+  } finally { f.controller.dispose(); }
+});
