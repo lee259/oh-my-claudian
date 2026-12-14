@@ -593,6 +593,7 @@
     "activity": {
       "explored": "Проект изучен",
       "searched": "Поиск по проекту выполнен",
+      "reasoning": "Рассуждения",
       "readOne": "Прочитан {count} файл",
       "readMany": "Прочитано файлов: {count}",
       "ranOne": "Выполнена {count} команда",

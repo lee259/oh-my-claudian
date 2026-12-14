@@ -134,6 +134,31 @@ type RenderedActivityTimelineSegment =
   }
   | { type: 'subagents'; elements: HTMLElement[] };
 
+// A timeline phase can span several kinds of work. Its tool summary must only
+// control tool rows, including when legacy history supplies unprojected nodes.
+function separateThinking(segment: RenderedActivityTimelineSegment): RenderedActivityTimelineSegment[] {
+  if (segment.type !== 'phase' || segment.elements.length < 2) return [segment];
+  const groups: typeof segment[] = [];
+  let start = 0;
+  let thinking = segment.elements[0].hasClass('claudian-thinking-block');
+  for (let i = 1; i <= segment.elements.length; i++) {
+    const next = segment.elements[i]?.hasClass('claudian-thinking-block');
+    if (next === thinking) continue;
+    if (start === 0 && i === segment.elements.length) return [segment];
+    const first = segment.elements[start];
+    groups.push({
+      ...segment,
+      id: start === 0 ? segment.id : first.dataset.transcriptItemId ?? `${segment.id}:${start}`,
+      active: segment.active && i === segment.elements.length,
+      kind: thinking ? 'think' : segment.kind,
+      elements: segment.elements.slice(start, i),
+    });
+    start = i;
+    thinking = next;
+  }
+  return groups;
+}
+
 type RenderedActivityTimeline = {
   items: RenderedActivityTimelineSegment[][];
   fold?: { start: number; end: number };
@@ -1903,7 +1928,7 @@ export class MessageRenderer {
     });
     historyEl.hidden = !isExpanded;
     if (timeline) {
-      for (const segment of timeline) {
+      for (const segment of timeline.flatMap(separateThinking)) {
         if (segment.type === 'narration') {
           for (const element of segment.elements) {
             element.addClass('claudian-activity-narration');
@@ -1998,7 +2023,7 @@ export class MessageRenderer {
     });
     const labelEl = headerEl.createSpan({
       cls: 'claudian-activity-phase-label',
-      text: this.getActivityPhaseLabel(elements, msg, summary, kind),
+      text: this.getActivityPhaseLabel(elements, msg, summary, kind, initiallyExpanded),
     });
     this.renderWorkErrorIndicator(headerEl, 'claudian-activity-phase-error', summary.errorCount);
     const indicatorEl = headerEl.createSpan({ cls: 'claudian-activity-phase-indicator' });
@@ -2031,7 +2056,7 @@ export class MessageRenderer {
           if (active) phaseEl.setAttribute('data-active', 'true');
           else phaseEl.removeAttribute('data-active');
           const nextSummary = this.getCompletedWorkSummary(nextElements, nextMessage);
-          const label = this.getActivityPhaseLabel(nextElements, nextMessage, nextSummary, nextKind);
+          const label = this.getActivityPhaseLabel(nextElements, nextMessage, nextSummary, nextKind, active);
           if (labelEl.textContent !== label) labelEl.setText(label);
           headerEl.querySelector('.claudian-activity-phase-error')?.remove();
           this.renderWorkErrorIndicator(headerEl, 'claudian-activity-phase-error', nextSummary.errorCount);
@@ -2118,6 +2143,7 @@ export class MessageRenderer {
     msg: ChatMessage,
     summary: { actionCount: number; errorCount: number },
     kind: ActivityWorkKind,
+    active: boolean,
   ): string {
     const names: string[] = [];
     const toolLabels: string[] = [];
@@ -2199,7 +2225,7 @@ export class MessageRenderer {
       elements.length > 0
       && elements.every((element) => element.hasClass('claudian-thinking-block'))
     )) {
-      return t('chat.rendering.thinkingSummary');
+      return t(active ? 'chat.rendering.thinkingSummary' : 'chat.activity.reasoning');
     }
     if (elements.some((element) => element.hasClass('claudian-compact-boundary'))) {
       return elements.find((element) => element.hasClass('claudian-compact-boundary'))
@@ -2461,7 +2487,8 @@ export class MessageRenderer {
       }
     }
 
-    return { items: renderedItems, fold: timeline.fold };
+    const items = live ? renderedItems.map(item => item.flatMap(separateThinking)) : renderedItems;
+    return { items, fold: timeline.fold };
   }
 
   private unwrapCompletedWork(

@@ -400,7 +400,7 @@ describe('MessageRenderer', () => {
       expect(history?.contains(failedTool)).toBe(true);
     });
 
-    it('keeps thought text inside the phase and titles it with the tool summary', () => {
+    it('keeps thought text separate from the following tool summary', () => {
       const messagesEl = createMockEl();
       const { renderer } = createRenderer(messagesEl);
       const messageEl = messagesEl.createDiv({
@@ -434,17 +434,20 @@ describe('MessageRenderer', () => {
         ],
       } as ChatMessage);
 
-      const phase = contentEl.querySelector('.claudian-activity-phase');
-      expect(phase?.querySelector('.claudian-activity-phase-label')?.textContent)
+      const [thought, phase] = contentEl.querySelectorAll('.claudian-activity-phase');
+      expect(thought.contains(thinking)).toBe(true);
+      expect(phase.contains(thinking)).toBe(false);
+      expect(phase.contains(execTool)).toBe(true);
+      expect(phase.contains(tool)).toBe(true);
+      expect(phase.querySelector('.claudian-activity-phase-label')?.textContent)
         .toBe('Ran 1 command and 1 action');
-      expect(phase?.querySelector('.claudian-activity-phase-details')?.contains(thinking)).toBe(true);
       const details = phase?.querySelector('.claudian-activity-phase-details') as HTMLElement | null;
       expect(details?.hidden).toBe(true);
       (phase?.querySelector('.claudian-activity-phase-header') as HTMLButtonElement | null)?.click();
       expect(details?.hidden).toBe(false);
     });
 
-    it('groups reasoning summaries inside the folded tool phase', () => {
+    it('groups consecutive reasoning summaries separately from the preceding read', () => {
       const messagesEl = createMockEl();
       const { renderer } = createRenderer(messagesEl);
       const messageEl = messagesEl.createDiv({
@@ -491,6 +494,8 @@ describe('MessageRenderer', () => {
         [firstThought, secondThought].map((thought) => phases.find((candidate) => candidate.contains(thought)))
           .filter((phase): phase is MockElement => phase !== undefined),
       )];
+      expect(thoughtPhases).toHaveLength(1);
+      expect(thoughtPhases[0].contains(readTool)).toBe(false);
       for (const phase of thoughtPhases) {
         const details = phase?.querySelector('.claudian-activity-phase-details') as HTMLElement | null;
         expect(details?.hidden).toBe(true);
@@ -1292,7 +1297,7 @@ describe('MessageRenderer', () => {
       expect(contentEl.children).toContain(tool);
     });
 
-    it('keeps the live thought summary inside its expanded activity phase', () => {
+    it('keeps the preceding thought separate from a live tool across refreshes', () => {
       const { renderer } = createRenderer();
       const contentEl = createMockEl();
       const thinking = contentEl.createDiv({ cls: 'claudian-thinking-block' });
@@ -1322,8 +1327,9 @@ describe('MessageRenderer', () => {
 
       const phase = contentEl.querySelector('.claudian-streaming-activity-phase');
       expect(phase?.querySelector('.claudian-activity-phase-details')?.contains(thinking)).toBe(true);
-      expect(phase?.querySelector('.claudian-activity-phase-details')?.hidden).toBe(false);
-      expect(phase?.querySelector('.claudian-activity-phase-label')?.textContent).toBe('Read 1 file');
+      expect(phase?.querySelector('.claudian-activity-phase-details')?.hidden).toBe(true);
+      expect(phase?.querySelector('.claudian-activity-phase-label')?.textContent).toBe('Reasoning');
+      expect(phase?.contains(tool)).toBe(false);
       expect(thinking.dataset.transcriptItemId).toBe(`${msg.id}:block:0`);
 
       thinking.querySelector('.claudian-thinking-label')?.setText('Reviewing workflow guidance and related cases');
@@ -1343,7 +1349,8 @@ describe('MessageRenderer', () => {
 
       const updatedPhase = contentEl.querySelector('.claudian-streaming-activity-phase');
       expect(updatedPhase?.querySelector('.claudian-activity-phase-details')?.contains(thinking)).toBe(true);
-      expect(updatedPhase?.querySelector('.claudian-activity-phase-details')?.contains(tool)).toBe(true);
+      expect(updatedPhase?.contains(tool)).toBe(false);
+      expect(contentEl.contains(tool)).toBe(true);
     });
 
     it('keeps phase narration when its tool row has not been rendered yet', () => {
@@ -2159,8 +2166,10 @@ describe('MessageRenderer', () => {
     expect(history?.contains(current.tool)).toBe(false);
     const activePhase = (currentContent.querySelectorAll('.claudian-streaming-activity-phase') as MockElement[])
       .find(phase => phase.getAttribute('data-transcript-run-id') === 'omp-live-run-3');
-    expect(activePhase?.getAttribute('data-active')).toBe('true');
-    expect(activePhase?.querySelector('.claudian-activity-phase-details')?.hidden).toBe(false);
+    expect(activePhase?.contains(current.thinking)).toBe(true);
+    expect(activePhase?.contains(current.tool)).toBe(false);
+    expect(activePhase?.getAttribute('data-active')).toBeNull();
+    expect(currentContent.contains(current.tool)).toBe(true);
   });
 
   it('folds narrated work across assistant runs while the current turn is live', () => {

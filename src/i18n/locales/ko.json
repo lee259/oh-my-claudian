@@ -593,6 +593,7 @@
     "activity": {
       "explored": "프로젝트 탐색 완료",
       "searched": "프로젝트 검색 완료",
+      "reasoning": "사고 과정",
       "readOne": "파일 {count}개 읽음",
       "readMany": "파일 {count}개 읽음",
       "ranOne": "명령 {count}개 실행함",

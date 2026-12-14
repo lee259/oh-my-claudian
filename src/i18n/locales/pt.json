@@ -593,6 +593,7 @@
     "activity": {
       "explored": "Projeto explorado",
       "searched": "Pesquisa no projeto concluída",
+      "reasoning": "Raciocínio",
       "readOne": "{count} arquivo lido",
       "readMany": "{count} arquivos lidos",
       "ranOne": "{count} comando executado",
