@@ -39,6 +39,7 @@ export interface OpencodeMetadataProbe {
   loadCatalog(
     signal?: AbortSignal,
     onMetadata?: (metadata: OpencodeMetadataProjectionInput) => Promise<void>,
+    purpose?: 'commands',
   ): Promise<OpencodeMetadataCatalogResult>;
   warmModel(
     rawModelId: string,
@@ -122,7 +123,7 @@ export class OpencodeMetadataService {
   ): Promise<{ commands: SlashCommand[]; loaded: boolean }> {
     const result = await this.runProbe(
       async (probe, ownedSignal) => {
-        const catalog = await this.loadCatalogWithMetadata(probe, ownedSignal);
+        const catalog = await this.loadCatalogWithMetadata(probe, ownedSignal, 'commands');
         ownedSignal.throwIfAborted();
         const commands = catalog.commands.map((command) => ({ ...command }));
         this.options.commandCatalog?.setCommandSnapshot(commands);
@@ -217,13 +218,14 @@ export class OpencodeMetadataService {
   private async loadCatalogWithMetadata(
     probe: OpencodeMetadataProbe,
     signal: AbortSignal,
+    purpose?: 'commands',
   ): Promise<OpencodeMetadataCatalogResult> {
     let projectedEarly = false;
     const catalog = await probe.loadCatalog(signal, async metadata => {
       signal.throwIfAborted();
       await projectOpencodeMetadata(this.plugin, metadata, signal);
       projectedEarly = true;
-    });
+    }, purpose);
     signal.throwIfAborted();
     if (!projectedEarly) {
       await projectOpencodeMetadata(this.plugin, catalog, signal);
