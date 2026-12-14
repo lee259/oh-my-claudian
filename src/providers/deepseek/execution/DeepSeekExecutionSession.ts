@@ -554,7 +554,7 @@ export class DeepSeekExecutionSession implements ProviderExecutionSession {
     try { assertDeepSeekModelAvailable(this.host.settings, model); } catch (error) { throw new AdmissionError(error instanceof Error ? error.message : 'DeepSeek model is unavailable.'); }
     const selection = decodeDeepSeekModelId(model);
     if (!selection) throw new AdmissionError('The selected model does not belong to DeepSeek Harness.');
-    const catalog = await this.lease!.client.call('session/modelCatalog');
+    const catalog = await this.lease!.client.call('models/catalog');
     const groups = isRecord(catalog) && Array.isArray(catalog.groups) ? catalog.groups.filter(isRecord) : [];
     const group = groups.find(group => group.id === selection.provider);
     const native = Array.isArray(group?.models) ? group.models.filter(isRecord).find(item => item.id === selection.model) : undefined;
