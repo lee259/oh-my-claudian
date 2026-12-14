@@ -1,5 +1,6 @@
 import { t } from '../../../i18n/i18n';
 import type { PlanApprovalDecision } from '../state/PendingChatInteractions';
+import { scheduleInlinePromptFocus } from './inlinePromptFocus';
 
 export type { PlanApprovalDecision } from '../state/PendingChatInteractions';
 
@@ -9,6 +10,7 @@ export class InlinePlanApproval {
   private resolved = false;
 
   private rootEl!: HTMLElement;
+  private cancelFocus?: () => void;
   private focusedIndex = 0;
   private items: HTMLElement[] = [];
   private feedbackInput!: HTMLInputElement;
@@ -78,10 +80,8 @@ export class InlinePlanApproval {
     this.rootEl.setAttribute('tabindex', '0');
     this.rootEl.addEventListener('keydown', this.boundKeyDown);
 
-    window.requestAnimationFrame(() => {
-      this.rootEl.focus();
-      this.rootEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    });
+    this.cancelFocus?.();
+    this.cancelFocus = scheduleInlinePromptFocus(this.rootEl);
   }
 
   destroy(): void {
@@ -175,6 +175,8 @@ export class InlinePlanApproval {
   private handleResolve(decision: PlanApprovalDecision | null): void {
     if (!this.resolved) {
       this.resolved = true;
+      this.cancelFocus?.();
+      this.cancelFocus = undefined;
       this.rootEl?.removeEventListener('keydown', this.boundKeyDown);
       this.rootEl?.remove();
       this.resolveCallback(decision);
