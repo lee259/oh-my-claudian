@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 
 import type { ObsidianCliStatus } from '@/core/obsidian/ObsidianCliCheck';
-import { bundledCatalog, catalogDigest, checkOfficialCatalog, type OfficialCatalog, officialNames, type SkillName } from '@/core/skills/OfficialSkills';
+import { bundledCatalog, catalogDigest, checkOfficialCatalog, type OfficialCatalog, officialNames, OfficialSkillRecoveryError, type SkillName } from '@/core/skills/OfficialSkills';
 import { t } from '@/i18n/i18n';
 import { type TranslationKey } from '@/i18n/types';
 import { SkillSourceHeader } from '@/shared/settings/SkillSourceHeader';
@@ -53,8 +53,10 @@ function SkillPanel({ manager, onChanged, checkCli, provider, remember }: Props 
     const timer = window.setTimeout(() => setProgress(label('working')), 250);
     try {
       await operation();
-    } catch {
-      setMessage(label('failed'));
+    } catch (error) {
+      setMessage(error instanceof OfficialSkillRecoveryError
+        ? t('settings.officialSkills.recovery', { path: error.backupPath })
+        : label('failed'));
     } finally {
       window.clearTimeout(timer);
       setProgress('');

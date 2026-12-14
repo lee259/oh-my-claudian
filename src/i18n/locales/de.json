@@ -1468,6 +1468,7 @@
       "runtime": "Sichtbarkeit prüfen",
       "working": "In Arbeit…",
       "saved": "Gespeichert. Bei Bedarf neue Sitzung starten.",
+      "recovery": "Die vorherige Skill-Version konnte nicht wiederhergestellt werden. Prüfe die Sicherung unter {path}",
       "failed": "Verbindung und Dateirechte prüfen und erneut versuchen.",
       "hint": "Empfohlen sind Markdown, Bases, Canvas und CLI. Kompatible Agenten teilen den Ordner. Nur ausführbare Dateien im PATH werden geprüft.",
       "active": "Öffne einen Chat mit diesem Anbieter zur Prüfung."
