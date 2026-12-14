@@ -90,7 +90,7 @@ import {
   renderStoredSubagent,
   type SubagentState,
 } from './SubagentRenderer';
-import { renderStoredThinkingBlock } from './ThinkingBlockRenderer';
+import { renderStoredThinkingBlock, syncThinkingPhase } from './ThinkingBlockRenderer';
 import { renderStoredToolCall } from './ToolCallRenderer';
 import {
   createWelcomeElement,
@@ -918,6 +918,8 @@ export class MessageRenderer {
       } else {
         this.finalizeCompletedWork(msg, isLatestReply);
       }
+    } else if (msg.role === 'assistant') {
+      this.groupLooseThinking(contentEl, msg);
     }
   }
 
@@ -1070,7 +1072,14 @@ export class MessageRenderer {
         && !this.isPendingInteraction(element, turnMessage)
         && !this.isRunningTool(element, turnMessage)
       ));
-      if (legacyWork.length === 0 || !turnMessage.content.trim()) return;
+      if (!turnMessage.content.trim()) {
+        for (const message of assistantElements) {
+          const content = message.querySelector<HTMLElement>('.claudian-message-content');
+          if (content) this.groupLooseThinking(content, turnMessage);
+        }
+        return;
+      }
+      if (legacyWork.length === 0) return;
       const fallbackTimeline: RenderedActivityTimelineSegment[] = [{
         type: 'phase',
         id: 'legacy-turn-work',
@@ -1211,6 +1220,7 @@ export class MessageRenderer {
     contentEl.querySelectorAll('.claudian-response-footer').forEach((footer) => footer.remove());
     const existingWork = contentEl.querySelectorAll<HTMLElement>('.claudian-completed-work');
     if (msg.isInterrupt) {
+      this.groupLooseThinking(contentEl, msg);
       this.removeCompletedWorkStatuses(activeStatuses);
       this.transcriptExecutionScopes.delete(msg.id);
       return;
@@ -1316,6 +1326,7 @@ export class MessageRenderer {
       this.removeCompletedWorkStatuses([activeStatuses[0]]);
     }
     this.removeCompletedWorkStatuses(activeStatuses.slice(1));
+    if (!msg.content.trim()) this.groupLooseThinking(contentEl, msg);
     this.syncAssistantMessageActions(msg, msgEl, contentEl, allowFork);
     this.transcriptExecutionScopes.delete(msg.id);
   }
@@ -1970,6 +1981,20 @@ export class MessageRenderer {
     return workEl;
   }
 
+  /** Unanswered turns and flat transcript previews do not have a work fold. */
+  private groupLooseThinking(parent: HTMLElement, msg: ChatMessage): void {
+    const children = Array.from(parent.children) as HTMLElement[];
+    for (let i = 0; i < children.length;) {
+      if (!children[i].hasClass('claudian-thinking-block')) {
+        i++;
+        continue;
+      }
+      const start = i++;
+      while (children[i]?.hasClass('claudian-thinking-block')) i++;
+      this.createActivityPhase(parent, children.slice(start, i), msg, 'think');
+    }
+  }
+
   private createActivityPhase(
     parentEl: HTMLElement,
     elements: HTMLElement[],
@@ -2011,7 +2036,7 @@ export class MessageRenderer {
     if (executionTurnId) phaseEl.setAttribute('data-transcript-execution-turn-id', executionTurnId);
     let requiresAttention = elements.some((element) => this.isPendingInteraction(element, msg));
     let isExpanded = requiresAttention || (
-      this.activityPhaseOverrides.get(stateKey ?? '') ?? initiallyExpanded
+      this.activityPhaseOverrides.get(stateKey ?? '') ?? (initiallyExpanded && !hasThinking)
     );
     const headerEl = phaseEl.createEl('button', {
       cls: 'claudian-activity-phase-header',
@@ -2040,6 +2065,7 @@ export class MessageRenderer {
     for (const element of elements) {
       if (streaming) this.rememberStreamingActivityOrigin(element);
       detailsEl.appendChild(element);
+      if (hasThinking) syncThinkingPhase(element, isExpanded);
     }
     if (streaming) {
       const previous = this.streamingPhaseViewports.get(elements[0]);
@@ -2071,6 +2097,7 @@ export class MessageRenderer {
           for (const element of nextElements) {
             this.rememberStreamingActivityOrigin(element);
             if (element.parentElement !== detailsEl) this.moveActivityElement(detailsEl, element);
+            if (hasThinking) syncThinkingPhase(element, isExpanded);
           }
           const viewport = this.streamingPhaseViewports.get(nextElements[0]);
           this.streamingPhaseViewports.set(nextElements[0], this.createActivityViewport(detailsEl, viewport));
@@ -2081,6 +2108,9 @@ export class MessageRenderer {
       if (requiresAttention) return;
       isExpanded = !isExpanded;
       if (stateKey) this.activityPhaseOverrides.set(stateKey, isExpanded);
+      if (hasThinking) {
+        for (const child of Array.from(detailsEl.children)) syncThinkingPhase(child as HTMLElement, isExpanded);
+      }
       this.setActivityPhaseExpanded(detailsEl, isExpanded);
       headerEl.setAttribute('aria-expanded', String(isExpanded));
       setIcon(indicatorEl, isExpanded ? 'chevron-down' : 'chevron-right');
@@ -2127,6 +2157,7 @@ export class MessageRenderer {
     fallbackParent: HTMLElement,
     fallbackReference: HTMLElement | null,
   ): void {
+    syncThinkingPhase(element, null);
     const origin = this.streamingActivityOrigins.get(element);
     if (origin) {
       const reference = origin.nextSibling?.parentElement === origin.parent

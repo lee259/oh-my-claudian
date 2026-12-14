@@ -62,6 +62,14 @@
   margin-inline-start: 7px;
 }
 
+/* The phase supplies the only rail and viewport for consecutive thoughts. */
+.claudian-activity-phase-details > .claudian-thinking-block > .claudian-thinking-content {
+  border-inline-start: 0;
+  margin-inline-start: 0;
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
 .claudian-thinking-content p {
   margin: 0 0 8px 0;
 }

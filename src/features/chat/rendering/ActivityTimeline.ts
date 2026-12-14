@@ -104,7 +104,11 @@ export function buildActivityTimeline(
     // provider boundary between tool batches. Keep invisible, but preserve the
     // batch boundary so adjacent command rounds do not merge into one phase.
     if ((block.type === 'text' || block.type === 'thinking') && !block.content.trim()) {
-      if (block.type === 'thinking') flushActivity();
+      // A blank chunk inside consecutive thoughts should not create another disclosure.
+      const previous = activityIndexes.at(-1);
+      if (block.type === 'thinking' && previous !== undefined && blocks[previous].type !== 'thinking') {
+        flushActivity();
+      }
       continue;
     }
     if (isFailedSubagent(block, failedSubagentIds)) {
