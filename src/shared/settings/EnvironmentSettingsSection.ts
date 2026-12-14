@@ -87,7 +87,7 @@ export function renderEnvironmentSettingsSection(
   const envSnippetsContainer = container.createDiv({ cls: 'claudian-env-snippets-container' });
   const snippetManager = new EnvSnippetManager(envSnippetsContainer, plugin, scope, () => {
     renderCustomContextLimits?.(contextLimitsContainer);
-  });
+  }, () => environmentHost.querySelector('textarea')?.value);
 
   const destroy = (): void => {
     if (destroyed) return;
