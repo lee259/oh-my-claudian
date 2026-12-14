@@ -300,6 +300,15 @@
       "lastUncertain": "최근 요청 (전송 여부 불확실)",
       "notes": "관련 노트"
     },
+    "branching": {
+      "previous": "이전 분기",
+      "next": "다음 분기",
+      "fromPrompt": "이 프롬프트에서 분기",
+      "position": "분기 {count}개 중 {index}번째",
+      "busy": "현재 응답이 끝날 때까지 기다려 주세요.",
+      "noPrevious": "이전 분기가 없습니다.",
+      "noNext": "다음 분기가 없습니다."
+    },
     "history": {
       "newTab": "새 탭",
       "new": "새로 만들기",

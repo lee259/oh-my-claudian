@@ -300,6 +300,15 @@
       "lastUncertain": "最近請求（傳送結果不確定）",
       "notes": "相關筆記"
     },
+    "branching": {
+      "previous": "上一個分支",
+      "next": "下一個分支",
+      "fromPrompt": "從此提示建立分支",
+      "position": "第 {index} 個分支，共 {count} 個",
+      "busy": "請等待目前的回覆完成。",
+      "noPrevious": "沒有上一個分支。",
+      "noNext": "沒有下一個分支。"
+    },
     "history": {
       "newTab": "新分頁",
       "new": "新增",

@@ -300,6 +300,15 @@
       "lastUncertain": "Última solicitud (entrega incierta)",
       "notes": "Notas relacionadas"
     },
+    "branching": {
+      "previous": "Rama anterior",
+      "next": "Rama siguiente",
+      "fromPrompt": "Crear una rama a partir de este mensaje",
+      "position": "Rama {index} de {count}",
+      "busy": "Espera a que termine la respuesta actual.",
+      "noPrevious": "No hay una rama anterior.",
+      "noNext": "No hay una rama siguiente."
+    },
     "history": {
       "newTab": "Nueva pestaña",
       "new": "Nuevo",

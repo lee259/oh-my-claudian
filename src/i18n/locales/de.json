@@ -300,6 +300,15 @@
       "lastUncertain": "Letzte Anfrage (Zustellung unklar)",
       "notes": "Zugehörige Notizen"
     },
+    "branching": {
+      "previous": "Vorheriger Zweig",
+      "next": "Nächster Zweig",
+      "fromPrompt": "Von dieser Eingabe abzweigen",
+      "position": "Zweig {index} von {count}",
+      "busy": "Warte, bis die aktuelle Antwort abgeschlossen ist.",
+      "noPrevious": "Kein vorheriger Zweig.",
+      "noNext": "Kein nächster Zweig."
+    },
     "history": {
       "newTab": "Neuer Tab",
       "new": "Neu",

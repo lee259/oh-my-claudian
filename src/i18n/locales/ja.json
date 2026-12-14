@@ -300,6 +300,15 @@
       "lastUncertain": "最後のリクエスト（送信結果不明）",
       "notes": "関連ノート"
     },
+    "branching": {
+      "previous": "前の分岐",
+      "next": "次の分岐",
+      "fromPrompt": "このプロンプトから分岐",
+      "position": "全 {count} 件中 {index} 番目の分岐",
+      "busy": "現在の応答が完了するまでお待ちください。",
+      "noPrevious": "前の分岐はありません。",
+      "noNext": "次の分岐はありません。"
+    },
     "history": {
       "newTab": "新しいタブ",
       "new": "新規",

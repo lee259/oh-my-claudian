@@ -3501,12 +3501,14 @@ export class MessageRenderer {
 
   refreshBranchButtonState(): void {
     this.messagesEl.querySelectorAll<HTMLButtonElement>('[data-branch-action]').forEach(button => {
-      const busy = !!this.branchActions?.isBusy();
-      const unavailable = button.dataset.branchUnavailable === 'true';
-      button.disabled = busy || unavailable;
-      button.setAttribute('aria-description', busy ? 'Wait for the current response to finish.'
-        : unavailable ? button.dataset.branchUnavailableReason ?? '' : '');
+      this.updateBranchButton(button, button.dataset.branchUnavailable === 'true', button.dataset.branchUnavailableReason ?? '');
     });
+  }
+
+  private updateBranchButton(button: HTMLButtonElement, unavailable: boolean, reason: string): void {
+    const busy = !!this.branchActions?.isBusy();
+    button.disabled = busy || unavailable;
+    button.setAttribute('aria-description', busy ? t('chat.branching.busy') : unavailable ? reason : '');
   }
 
   private addBranchButtons(
@@ -3531,7 +3533,7 @@ export class MessageRenderer {
         type: 'button', 'aria-label': label, 'data-branch-action': 'true',
         'data-branch-unavailable': String(unavailable), 'data-branch-unavailable-reason': reason,
       } });
-      button.disabled = unavailable || !!this.branchActions?.isBusy();
+      this.updateBranchButton(button, unavailable, reason);
       toolbar.insertBefore(button, anchor);
       setIcon(button, icon);
       button.addEventListener('click', event => {
@@ -3548,13 +3550,15 @@ export class MessageRenderer {
         cls: 'claudian-branch-marker', attr: { 'aria-hidden': 'true' },
       });
       if (marker) setIcon(marker, 'git-branch');
-      addButton('Previous branch', 'chevron-left', branches[branchIndex - 1], branchIndex === 0, 'No previous branch.');
+      addButton(t('chat.branching.previous'), 'chevron-left', branches[branchIndex - 1], branchIndex === 0, t('chat.branching.noPrevious'));
       const position = toolbar.createSpan({ cls: 'claudian-branch-position', text: `${branchIndex + 1}/${branches.length}` });
+      position.setAttribute('role', 'status');
+      position.setAttribute('aria-label', t('chat.branching.position', { index: branchIndex + 1, count: branches.length }));
       toolbar.insertBefore(position, anchor);
-      addButton('Next branch', 'chevron-right', branches[branchIndex + 1], branchIndex === branches.length - 1, 'No next branch.');
+      addButton(t('chat.branching.next'), 'chevron-right', branches[branchIndex + 1], branchIndex === branches.length - 1, t('chat.branching.noNext'));
     }
-    addButton('Branch from this prompt', 'git-branch', undefined, !message.userMessageId,
-      'Branching is available after this prompt is saved.');
+    addButton(t('chat.branching.fromPrompt'), 'git-branch', undefined, !message.userMessageId,
+      t('chat.errors.branchAfterSave'));
   }
 
   private cleanupLiveMessageEl(
