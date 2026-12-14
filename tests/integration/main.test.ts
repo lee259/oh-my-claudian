@@ -2882,6 +2882,43 @@ describe('ClaudianPlugin', () => {
       expect(command.checkCallback(true)).toBe(true);
     });
 
+    it('targets the focused chat for current-tab commands and revealing the view', async () => {
+      await plugin.onload();
+      const createLeaf = () => {
+        const manager = {
+          getActiveTab: () => ({ state: { isStreaming: false } }),
+          closeActiveTab: jest.fn().mockResolvedValue(true),
+          createNewConversation: jest.fn().mockResolvedValue(undefined),
+          canReopenClosedTab: () => true,
+          reopenClosedTab: jest.fn().mockResolvedValue(undefined),
+        };
+        return { view: {
+          getTabManager: () => manager,
+          handleNewConversationCommand: jest.fn().mockResolvedValue(true),
+          focusActiveInput: jest.fn(),
+        } };
+      };
+      const sidebar = createLeaf();
+      const focused = createLeaf();
+      mockApp.workspace.getLeavesOfType.mockReturnValue([sidebar, focused]);
+      mockApp.workspace.getActiveViewOfType = jest.fn().mockReturnValue(focused.view);
+
+      for (const id of ['new-tab', 'new-session', 'close-current-tab', 'reopen-closed-tab']) {
+        expect(getRegisteredCommand(id).checkCallback(false)).toBe(true);
+      }
+      await plugin.activateView();
+      expect(focused.view.handleNewConversationCommand).toHaveBeenCalledTimes(1);
+      expect(focused.view.focusActiveInput).toHaveBeenCalledTimes(1);
+      for (const key of ['closeActiveTab', 'createNewConversation', 'reopenClosedTab'] as const) {
+        expect(focused.view.getTabManager()[key]).toHaveBeenCalledTimes(1);
+        expect(sidebar.view.getTabManager()[key]).not.toHaveBeenCalled();
+      }
+      mockApp.workspace.getActiveViewOfType.mockReturnValue(null);
+      expect(plugin.getView()).toBe(sidebar.view);
+      mockApp.workspace.getActiveViewOfType.mockReturnValue(createLeaf().view);
+      expect(plugin.getView()).toBe(sidebar.view);
+    });
+
     it('reopens the most recently closed chat from the command palette', async () => {
       await plugin.onload();
 

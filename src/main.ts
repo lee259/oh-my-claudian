@@ -483,7 +483,8 @@ export default class ClaudianPlugin extends Plugin {
 
   async activateView() {
     const { workspace } = this.app;
-    const existingLeaf = workspace.getLeavesOfType(VIEW_TYPE_CLAUDIAN)[0];
+    const leaves = workspace.getLeavesOfType(VIEW_TYPE_CLAUDIAN);
+    const existingLeaf = this.focusedChatLeaf(leaves) ?? leaves[0];
     const leaf = existingLeaf ?? this.getLeafForPlacement(this.settings.chatViewPlacement);
     if (!leaf) return;
 
@@ -1369,8 +1370,15 @@ export default class ClaudianPlugin extends Plugin {
     return this.conversationRepository.listDeletedNativeSessionIds(providerId);
   }
 
+  private focusedChatLeaf(leaves: WorkspaceLeaf[]): WorkspaceLeaf | undefined {
+    const active = this.app.workspace.getActiveViewOfType?.(ClaudianView);
+    return active ? leaves.find(leaf => leaf.view === active) : undefined;
+  }
+
   getView(): ClaudianView | null {
     const leaves = this.app.workspace.getLeavesOfType(VIEW_TYPE_CLAUDIAN);
+    const focused = this.focusedChatLeaf(leaves);
+    if (focused && isClaudianView(focused.view)) return focused.view;
     return leaves.map(leaf => leaf.view).find(isClaudianView) ?? null;
   }
 
