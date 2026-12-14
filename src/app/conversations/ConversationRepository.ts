@@ -193,7 +193,7 @@ export class ConversationRepository {
   >();
   private readonly historicalModelRecoverySources = new Map<string, Conversation>();
   private readonly selectedModelMutationVersions = new WeakMap<Conversation, number>();
-  private readonly archiveMutations = new WeakMap<Conversation, symbol>();
+  private readonly placementMutations = new WeakMap<Conversation, symbol>();
   private readonly notePathRenames: NotePathRename[] = [];
   private readonly pendingNotePathCorrectionIds = new Set<string>();
   private readonly persistence: ConversationPersistence;
@@ -529,6 +529,9 @@ export class ConversationRepository {
 
     const safeUpdates = { ...updates };
     delete safeUpdates.providerId;
+    // Only the dedicated pin and archive operations own placement and undo state.
+    delete safeUpdates.isPinned;
+    delete safeUpdates.isArchived;
     const selectedModel = 'selectedModel' in safeUpdates
       ? normalizeProviderModelSelection(conversation.providerId, this.deps.getSettings(), safeUpdates.selectedModel)
       : null;
@@ -569,8 +572,7 @@ export class ConversationRepository {
       || conversation.isPinned === isPinned
     ) return;
 
-    conversation.isPinned = isPinned;
-    await this.save(conversation);
+    await this.persistPlacement(conversation, conversation.isArchived, isPinned);
   }
 
   async setArchived(id: string, isArchived: boolean): Promise<{ undo?: () => Promise<boolean> } | undefined> {
@@ -583,32 +585,32 @@ export class ConversationRepository {
 
     const changed = conversation.isArchived !== isArchived;
     const previousPin = conversation.isPinned;
-    const mutation = await this.persistArchiveState(conversation, isArchived, isArchived ? false : previousPin);
+    const mutation = await this.persistPlacement(conversation, isArchived, isArchived ? false : previousPin);
     if (!mutation || !changed) return;
     if (!isArchived) return {};
 
     return {
       undo: async () => {
-        if (this.getSync(id) !== conversation || this.archiveMutations.get(conversation) !== mutation) return false;
-        return !!await this.persistArchiveState(conversation, false, previousPin);
+        if (this.getSync(id) !== conversation || this.placementMutations.get(conversation) !== mutation) return false;
+        return !!await this.persistPlacement(conversation, false, previousPin);
       },
     };
   }
 
-  private async persistArchiveState(
+  private async persistPlacement(
     conversation: Conversation,
-    isArchived: boolean,
+    isArchived: boolean | undefined,
     isPinned: boolean | undefined,
   ): Promise<symbol | undefined> {
     const previousArchive = conversation.isArchived;
     const previousPin = conversation.isPinned;
-    const previousMutation = this.archiveMutations.get(conversation);
+    const previousMutation = this.placementMutations.get(conversation);
     const mutation = Symbol();
-    this.archiveMutations.set(conversation, mutation);
+    this.placementMutations.set(conversation, mutation);
     conversation.isArchived = isArchived;
     conversation.isPinned = isPinned;
     const isCurrent = () => (
-      this.getSync(conversation.id) === conversation && this.archiveMutations.get(conversation) === mutation
+      this.getSync(conversation.id) === conversation && this.placementMutations.get(conversation) === mutation
     );
     try {
       await this.save(conversation);
@@ -616,8 +618,8 @@ export class ConversationRepository {
       if (isCurrent() && conversation.isPinned === isPinned) {
         conversation.isArchived = previousArchive;
         conversation.isPinned = previousPin;
-        if (previousMutation) this.archiveMutations.set(conversation, previousMutation);
-        else this.archiveMutations.delete(conversation);
+        if (previousMutation) this.placementMutations.set(conversation, previousMutation);
+        else this.placementMutations.delete(conversation);
       }
       throw error;
     }
@@ -636,7 +638,7 @@ export class ConversationRepository {
       const metadata = this.getMetadata(id);
       if (!metadata || !isEligible(metadata)) continue;
 
-      if (await this.persistArchiveState(conversation, true, false)) archivedIds.push(id);
+      if (await this.persistPlacement(conversation, true, false)) archivedIds.push(id);
     }
     return archivedIds;
   }

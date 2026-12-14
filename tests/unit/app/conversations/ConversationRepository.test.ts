@@ -1312,3 +1312,40 @@ it('retains the last durable choice when a follow-up pick fails', async () => {
   await expect(second).rejects.toThrow('disk full');
   expect(repository.getMetadata(conversation.id)?.selectedModel).toBe('opus');
 });
+
+describe('conversation placement writes', () => {
+  it.each([true, false])('restores a failed pin change to %s and allows a retry', async pinned => {
+    const conversation = createConversation();
+    conversation.isPinned = !pinned;
+    const { repository, persistence } = createRepository(conversation);
+    persistence.saveMetadata.mockRejectedValueOnce(new Error('Storage unavailable'));
+
+    await expect(repository.setPinned(conversation.id, pinned)).rejects.toThrow('Storage unavailable');
+    expect(repository.getMetadata(conversation.id)?.isPinned).toBe(!pinned);
+    await repository.setPinned(conversation.id, pinned);
+    expect(persistence.saveMetadata).toHaveBeenCalledTimes(2);
+    expect(repository.getMetadata(conversation.id)?.isPinned).toBe(pinned);
+  });
+
+  it('keeps a newer archive when an earlier unpin fails', async () => {
+    const conversation = createConversation();
+    conversation.isPinned = true;
+    const { repository, persistence } = createRepository(conversation);
+    persistence.saveMetadata.mockRejectedValueOnce(new Error('Unpin failed'));
+    const unpin = repository.setPinned(conversation.id, false);
+    const archive = repository.setArchived(conversation.id, true);
+    await expect(unpin).rejects.toThrow('Unpin failed');
+    await archive;
+    expect(repository.getMetadata(conversation.id)).toMatchObject({ isArchived: true, isPinned: false });
+  });
+
+  it('keeps archive and pin changes when a stale generic patch arrives', async () => {
+    const conversation = createConversation();
+    const { repository, persistence } = createRepository(conversation);
+    await repository.setArchived(conversation.id, true);
+    await repository.update(conversation.id, { title: 'Updated', isArchived: false, isPinned: true });
+    expect(persistence.saveMetadata).toHaveBeenLastCalledWith(expect.objectContaining({
+      title: 'Updated', isArchived: true, isPinned: false,
+    }));
+  });
+});
