@@ -12,21 +12,48 @@ import type {
 
 const ALL_PROVIDERS_KEY = '';
 
+interface AliasEdits {
+  drafts: Map<string, string>;
+  queue: Promise<void>;
+}
+
+// Keep edits local to one settings panel, including when its provider page is rebuilt.
+const panelEdits = new WeakMap<Element, Map<string, AliasEdits>>();
+
+function getAliasEdits({ container, modifier }: ProviderModelPickerOptions): AliasEdits {
+  const panel = container.closest?.('.claudian-settings') ?? container;
+  const providers = panelEdits.get(panel) ?? new Map<string, AliasEdits>();
+  panelEdits.set(panel, providers);
+  let edits = providers.get(modifier);
+  if (!edits) {
+    edits = { drafts: new Map(), queue: Promise.resolve() };
+    providers.set(modifier, edits);
+  }
+  return edits;
+}
+
 function ModelAliasInput({
-  savedValue, defaultLabel, onCommit,
+  modelId, drafts, savedValue, defaultLabel, onCommit,
 }: {
+  modelId: string;
+  drafts: Map<string, string>;
   savedValue: string;
   defaultLabel: string;
   onCommit(this: void, value: string): Promise<void>;
 }) {
   const cancelled = useRef(false);
-  const [draft, setDraft] = useState<string | null>(null);
+  const [, refresh] = useState(0);
+  const setDraft = (value: string | null) => {
+    if (value === null) drafts.delete(modelId);
+    else drafts.set(modelId, value);
+    refresh(version => version + 1);
+  };
   return (
     <input
       className="claudian-provider-model-picker-selected-alias"
       type="text"
       placeholder={defaultLabel}
-      value={draft ?? savedValue}
+      value={drafts.get(modelId) ?? savedValue}
       aria-label={t('settings.customModelAliases.ariaLabel', { model: defaultLabel })}
       title={t('settings.customModelAliases.ariaDescription')}
       onInput={event => setDraft(event.currentTarget.value)}
@@ -35,7 +62,7 @@ function ModelAliasInput({
         if (cancelled.current) return;
         const submitted = event.currentTarget.value;
         void onCommit(submitted).then(() => {
-          setDraft(current => current === submitted ? null : current);
+          if (drafts.get(modelId) === submitted) setDraft(null);
         }).catch(() => {
           new Notice(t('settings.modelPicker.aliasSaveFailed'));
         });
@@ -117,9 +144,9 @@ export function ProviderModelPickerView({
   const catalogStatus = catalogLoadFailed ? 'failed' : state.catalogStatus ?? 'empty';
 
   // Provider callbacks replace the alias map. Rebase each edit after earlier saves settle.
-  const aliasQueue = useRef(Promise.resolve());
+  const [edits] = useState(() => getAliasEdits(options));
   const persistAlias = (modelId: string, value: string): Promise<void> => {
-    const save = aliasQueue.current.then(async () => {
+    const save = edits.queue.then(async () => {
       const aliases = Object.fromEntries(Object.entries(options.getState().aliases));
       const existing = Object.hasOwn(aliases, modelId) ? aliases[modelId] : '';
       const next = value.trim();
@@ -133,7 +160,7 @@ export function ProviderModelPickerView({
       }
       await onAliasesChange(aliases);
     });
-    aliasQueue.current = save.catch(() => undefined);
+    edits.queue = save.catch(() => undefined);
     return save;
   };
 
@@ -220,6 +247,8 @@ export function ProviderModelPickerView({
             <label className="claudian-provider-model-picker-selected-alias-field">
               <span className="claudian-provider-model-picker-selected-alias-label">{t('settings.modelPicker.aliasLabel')}</span>
               <ModelAliasInput
+                modelId={model.id}
+                drafts={edits.drafts}
                 savedValue={Object.hasOwn(state.aliases, model.id) ? state.aliases[model.id] : ''}
                 defaultLabel={defaultLabel}
                 onCommit={value => persistAlias(model.id, value)}
