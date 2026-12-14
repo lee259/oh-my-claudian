@@ -1433,6 +1433,7 @@
       }
     },
     "officialSkills": {
+      "session": "Ouvrez une session existante ou envoyez un message avant de réessayer.",
       "title": "Compétences officielles Obsidian",
       "provider": "Fournisseur",
       "verifyCli": "Vérifier la CLI",

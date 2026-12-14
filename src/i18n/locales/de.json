@@ -1433,6 +1433,7 @@
       }
     },
     "officialSkills": {
+      "session": "Bestehende Sitzung öffnen oder eine Nachricht senden und erneut prüfen.",
       "title": "Offizielle Obsidian-Skills",
       "provider": "Anbieter",
       "verifyCli": "CLI prüfen",

@@ -1,3 +1,6 @@
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+
 import { NOOP_TASK_RESULT_INTERPRETER } from '@/core/providers/NoopTaskResultInterpreter';
 import { getProviderConfig } from '@/core/providers/providerConfig';
 import { hasStoredConfigNormalization } from '@/core/providers/settings/storedSettings';
@@ -11,10 +14,19 @@ import { DeepSeekExecutionBackend } from './execution/DeepSeekExecutionBackend';
 import { DeepSeekConversationHistoryService } from './history/DeepSeekConversationHistoryService';
 import { deepseekSubagentAdapter } from './normalization/DeepSeekSubagents';
 import { deepseekCliLifecycle } from './runtime/DeepSeekCliLifecycle';
+import { getDeepSeekHome } from './runtime/DeepSeekHome';
 import { getDeepSeekProviderSettings, updateDeepSeekProviderSettings } from './settings';
 import { deepseekChatUIConfig } from './ui/DeepSeekChatUIConfig';
 
 export const deepseekProviderRegistration: ProviderModule = {
+  async officialSkillLocation(environment, cwd = process.cwd()) {
+    const home = environment.HOME || environment.USERPROFILE || homedir();
+    const native = getDeepSeekHome(environment, cwd);
+    return { root: '.agents/skills', userRoots: [
+      resolve(cwd, native, 'skills'),
+      resolve(cwd, environment.DSH_AGENTS_HOME || join(home, '.agents'), 'skills'),
+    ] };
+  },
   cliLifecycle: deepseekCliLifecycle,
   id: 'deepseek', displayName: 'DeepSeek Harness', blankTabOrder: 13,
   isEnabled: settings => getDeepSeekProviderSettings(settings).enabled,

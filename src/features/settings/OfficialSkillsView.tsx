@@ -156,7 +156,9 @@ function SkillPanel({ manager, onChanged, checkCli }: Props) {
         </button>
         <button type="button" disabled={busy || !active} onClick={() => void run(async () => {
           setCommands(undefined);
-          setCommands(await manager.discover(id, controller.signal));
+          const visible = await manager.discover(id, controller.signal);
+          if (visible === null) setMessage(label('session'));
+          else setCommands(visible);
           setRows(await manager.list(id));
         })}>{label('runtime')}</button>
       </div>

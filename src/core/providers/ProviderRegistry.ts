@@ -83,6 +83,10 @@ export class ProviderRegistry {
     return factory?.(plugin) ?? null;
   }
 
+  static getOfficialSkillCommands(providerId: ProviderId, name: string): string[] {
+    return this.getProviderRegistration(providerId).officialSkillCommands?.(name) ?? [name];
+  }
+
   static getOfficialSkillLocation(providerId: ProviderId): ProviderRegistration['officialSkillLocation'] {
     return this.getProviderRegistration(providerId).officialSkillLocation;
   }

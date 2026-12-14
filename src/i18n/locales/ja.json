@@ -1433,6 +1433,7 @@
       }
     },
     "officialSkills": {
+      "session": "既存のセッションを開くかメッセージを送信してから再確認してください。",
       "title": "Obsidian 公式スキル",
       "provider": "プロバイダー",
       "verifyCli": "保管庫を確認",

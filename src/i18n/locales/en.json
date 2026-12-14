@@ -1433,6 +1433,7 @@
       }
     },
     "officialSkills": {
+      "session": "Open an existing provider session or send a message before checking again.",
       "title": "Official Obsidian skills",
       "provider": "Provider",
       "verifyCli": "Verify vault CLI",

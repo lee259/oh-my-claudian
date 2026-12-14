@@ -1,3 +1,6 @@
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+
 import { getProviderConfig } from '../../core/providers/providerConfig';
 import { hasStoredConfigNormalization } from '../../core/providers/settings/storedSettings';
 import type { ProviderModule } from '../../core/providers/types';
@@ -17,6 +20,14 @@ import { opencodeSubagentAdapter } from './subagentAdapter';
 import { opencodeChatUIConfig } from './ui/OpencodeChatUIConfig';
 
 export const opencodeProviderRegistration: ProviderModule = {
+  async officialSkillLocation(environment, cwd = process.cwd()) {
+    const home = environment.HOME || environment.USERPROFILE || homedir();
+    const native = join(environment.XDG_CONFIG_HOME || join(home, '.config'), 'opencode');
+    return { root: '.agents/skills', userRoots: [
+      resolve(cwd, native, 'skills'),
+      resolve(cwd, join(home, '.agents'), 'skills'),
+    ] };
+  },
   cliLifecycle: opencodeCliLifecycle,
   id: 'opencode',
   blankTabOrder: 10,
