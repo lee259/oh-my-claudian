@@ -15,7 +15,13 @@ import { extractFirstParagraph, parseSlashCommandContent } from '@/utils/slashCo
 export class ClaudeSkillMigration implements SkillMigrationService {
   constructor(private readonly files: VaultFileAdapter) {}
 
-  async preview(): Promise<SkillMigrationCandidate[]> {
+  preview(): Promise<SkillMigrationCandidate[]> {
+    return this.scan();
+  }
+
+  // Confirmation still walks both namespaces to catch newly colliding commands,
+  // but only packages mapping to the selected destination need content checks.
+  private async scan(destination?: string): Promise<SkillMigrationCandidate[]> {
     const result: SkillMigrationCandidate[] = [];
     for (const root of ['.claude/skills', '.claude/commands']) {
       if (!await this.files.verifyManagedPath(root, { expectedType: 'folder', allowMissing: true })) continue;
@@ -40,14 +46,17 @@ export class ClaudeSkillMigration implements SkillMigrationService {
           result.push(this.inspectSymlink(link, root));
         }
         if (root.endsWith('skills') && folder !== root) {
+          const name = path.posix.basename(folder);
+          if (destination !== undefined && name !== destination) return;
           const skill = `${folder}/SKILL.md`;
           const extras = [...listing.files.filter(file => file !== skill), ...listing.folders].sort();
-          result.push(await this.inspect(skill, path.posix.basename(folder), extras));
+          result.push(await this.inspect(skill, name, extras));
           return;
         }
         for (const file of listing.files.filter(f => f.endsWith('.md'))) {
           const relative = path.posix.relative(root, file).slice(0, -'.md'.length);
           const name = relative.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '');
+          if (destination !== undefined && name !== destination) continue;
           result.push(await this.inspect(
             file,
             name,
@@ -198,7 +207,7 @@ export class ClaudeSkillMigration implements SkillMigrationService {
   }
 
   async prepare(candidate: SkillMigrationCandidate): Promise<{ name: string; markdown: string; files: SkillMigrationFile[]; directories: SkillMigrationDirectory[]; rootMode?: number }> {
-    const current = (await this.preview()).find(item => item.source === candidate.source);
+    const current = (await this.scan(candidate.name)).find(item => item.source === candidate.source);
     if (!current || current.blocked || current.revision !== candidate.revision || candidate.blocked) throw new Error('Migration preview is stale or blocked');
     const snapshot = await this.snapshot(current.source);
     if (snapshot.revision !== current.revision) throw new Error('Migration source changed');
