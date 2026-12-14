@@ -229,3 +229,20 @@ it('keeps a scrolled directory on the same prompt through title changes and inse
   await Promise.resolve();
   expect(document.activeElement).toBe(items[66]);
 });
+
+it('highlights new output below the reading position until the reader reaches the bottom', async () => {
+  const { parentEl, messagesEl, sidebar } = mount(false);
+  const button = parentEl.querySelector('.claudian-nav-btn-bottom')!;
+  const update = async () => {
+    sidebar.updateVisibility();
+    await new Promise<void>(resolve => { window.requestAnimationFrame(() => resolve()); });
+  };
+  expect(button.classList.contains('claudian-nav-new-content')).toBe(false);
+  Object.defineProperty(messagesEl, 'scrollHeight', { configurable: true, value: 430 });
+  await update();
+  expect(button.classList.contains('claudian-nav-new-content')).toBe(true);
+  expect(parentEl.querySelector('.claudian-nav-sidebar')?.classList.contains('visible')).toBe(true);
+  messagesEl.scrollTop = 30;
+  await update();
+  expect(button.classList.contains('claudian-nav-new-content')).toBe(false);
+});

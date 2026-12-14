@@ -270,12 +270,13 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
     setLocale('zh-CN');
     const { renderer, component, messagesEl, user } = createTurn();
     const originalResizeObserver = Object.getOwnPropertyDescriptor(window, 'ResizeObserver');
-    let resize = () => {};
+    const observers: Array<() => void> = [];
+    const resize = () => observers.forEach(notify => notify());
     const disconnect = jest.fn();
     Object.defineProperty(window, 'ResizeObserver', {
       configurable: true,
       value: class {
-        constructor(callback: () => void) { resize = callback; }
+        constructor(callback: () => void) { observers.push(callback); }
         observe() {}
         disconnect = disconnect;
       },
@@ -311,7 +312,7 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       expect(queryByRole(message, 'button', { name: '展开全文' })).toBeNull();
 
       renderer.removeMessage(prompt.id);
-      expect(disconnect).toHaveBeenCalledTimes(1);
+      expect(disconnect).toHaveBeenCalledTimes(observers.length);
     } finally {
       renderer.dispose();
       component.unload();

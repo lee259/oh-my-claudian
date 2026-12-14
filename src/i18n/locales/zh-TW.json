@@ -1323,7 +1323,7 @@
     },
     "enableAutoScroll": {
       "name": "串流傳輸時自動捲動",
-      "desc": "在 Claude Code 串流傳輸回應時自動捲動到底部。停用後將停留在頂部，從頭開始閱讀。"
+      "desc": "跟隨回覆捲動，直到你的訊息到達頂端。向上捲動可暫停，回到底部或傳送新訊息可恢復。"
     },
     "showTabTitlesByDefault": {
       "name": "預設顯示分頁標題",

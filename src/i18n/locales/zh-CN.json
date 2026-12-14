@@ -1323,7 +1323,7 @@
     },
     "enableAutoScroll": {
       "name": "流式传输时自动滚动",
-      "desc": "在 Claude Code 流式传输响应时自动滚动到底部。禁用后将停留在顶部，从头开始阅读。"
+      "desc": "跟随回复滚动，直到你的消息到达顶部。向上滚动可暂停，回到底部或发送新消息可恢复。"
     },
     "showTabTitlesByDefault": {
       "name": "默认显示标签页标题",

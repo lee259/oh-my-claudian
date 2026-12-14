@@ -3797,7 +3797,6 @@ describe('MessageRenderer', () => {
     const messagesEl = createMockEl();
     const { renderer } = createRenderer(messagesEl);
     jest.spyOn(renderer, 'renderMessageImages').mockImplementation(() => {});
-    const scrollSpy = jest.spyOn(renderer, 'scrollToBottom').mockImplementation(() => {});
 
     const msg: ChatMessage = {
       id: 'u1',
@@ -3811,7 +3810,7 @@ describe('MessageRenderer', () => {
 
     // Should still return an element (last child or messagesEl)
     expect(result).toBeDefined();
-    expect(scrollSpy).toHaveBeenCalled();
+    expect(result.querySelector('.claudian-message-content')?.textContent).toBeFalsy();
   });
 
   it('addMessage creates assistant message element without user-specific rendering', () => {

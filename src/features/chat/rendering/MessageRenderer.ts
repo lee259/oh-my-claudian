@@ -81,6 +81,7 @@ import {
 import { MarkdownRenderScope } from './MarkdownRenderScope';
 import { renderMermaidDiagram } from './MermaidRenderer';
 import { getOrCreateMessageActionRow } from './MessageActionRow';
+import { beginPromptScroll, clearPromptScroll, followTranscript, observeReply } from './promptScroll';
 import { ScrollFollowController } from './ScrollFollowController';
 import { resolveSubagentAdapter } from './subagentAdapterResolution';
 import {
@@ -260,6 +261,8 @@ export class MessageRenderer {
   /** Sets the messages container element. */
   setMessagesEl(el: HTMLElement): void {
     if (this.messagesEl === el) return;
+    clearPromptScroll(this.messagesEl);
+    this.#cancelLayoutScroll();
     this.releaseContentRenders();
     for (const viewport of this.activityViewports) viewport.dispose();
     this.activityViewports.clear();
@@ -291,6 +294,7 @@ export class MessageRenderer {
   dispose(): void {
     if (this.isDisposed) return;
     this.isDisposed = true;
+    clearPromptScroll(this.messagesEl);
     this.#cancelLayoutScroll();
     this.contentRemovalObserver?.disconnect();
     this.contentRemovalObserver = undefined;
@@ -512,6 +516,8 @@ export class MessageRenderer {
     // Skip empty bubbles while retaining image-only and quote-only messages.
     if (msg.role === 'user') {
       if (!userPresentation?.body.trim() && !userPresentation?.quote && !msg.images?.length) {
+        this.#cancelLayoutScroll();
+        beginPromptScroll(this.messagesEl, null, () => this.canAutoFollow());
         if (this.canAutoFollow()) this.scrollToBottom();
         const lastChild = this.messagesEl.lastElementChild as HTMLElement;
         return lastChild ?? this.messagesEl;
@@ -550,8 +556,12 @@ export class MessageRenderer {
 
     if (msg.role === 'user') {
       this.renderMessageTimestamp(msgEl, msg.timestamp);
+      this.#cancelLayoutScroll();
+      beginPromptScroll(this.messagesEl, msgEl, () => this.canAutoFollow());
+    } else if (!msg.isAutomaticResponse) {
+      observeReply(this.messagesEl, msgEl);
     }
-    if (this.canAutoFollow()) this.scrollToBottom();
+    if (this.canAutoFollow()) followTranscript(this.messagesEl);
     return msgEl;
   }
 
@@ -605,6 +615,7 @@ export class MessageRenderer {
       return;
     }
 
+    clearPromptScroll(this.messagesEl, msgEl);
     this.releaseContentRenders(msgEl);
     msgEl.remove();
     this.transcriptMessages = this.transcriptMessages.filter(message => message.id !== messageId);
@@ -631,6 +642,8 @@ export class MessageRenderer {
     getGreeting: () => string,
     options?: { windowed?: boolean; scrollToBottom?: boolean },
   ): HTMLElement {
+    clearPromptScroll(this.messagesEl);
+    this.#cancelLayoutScroll();
     unmountWelcomeContent(this.messagesEl);
     this.releaseContentRenders();
     this.messagesEl.empty();
@@ -3742,7 +3755,7 @@ export class MessageRenderer {
     if (isNearBottom) {
       window.requestAnimationFrame(() => {
         if (!this.canAutoFollow()) return;
-        this.messagesEl.scrollTop = this.messagesEl.scrollHeight;
+        followTranscript(this.messagesEl);
       });
     }
   }

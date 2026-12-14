@@ -60,6 +60,10 @@
     box-shadow: 0 2px 4px rgb(0 0 0 / 10%);
 }
 
+.claudian-nav-sidebar button.claudian-nav-btn.claudian-nav-new-content {
+    color: var(--text-accent);
+}
+
 .claudian-nav-sidebar button.claudian-nav-btn:hover {
     background: var(--background-secondary);
     color: var(--text-normal);
