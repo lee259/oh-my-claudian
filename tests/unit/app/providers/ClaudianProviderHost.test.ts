@@ -1,4 +1,5 @@
 import { ClaudianProviderHost } from '@/app/providers/ClaudianProviderHost';
+import { SettingsCoordinator } from '@/app/settings/SettingsCoordinator';
 import type { ProviderExecutionTransitionScope } from '@/core/execution';
 import type ClaudianPlugin from '@/main';
 
@@ -116,4 +117,54 @@ describe('ClaudianProviderHost', () => {
     );
   });
 
+});
+
+describe('runtime config isolation', () => {
+  function setup() {
+    const settings = {
+      providerConfigs: { codex: { modelAliases: { model: 'Original' } } },
+      userName: '',
+    };
+    const persist = jest.fn(async () => {});
+    const coordinator = new SettingsCoordinator(settings, persist);
+    const host = new ClaudianProviderHost(createPlugin({
+      settings,
+      mutateSettings: coordinator.mutate.bind(coordinator),
+      mutateSettingsConditionally: coordinator.mutateConditionally.bind(coordinator),
+    }));
+    return { settings, persist, host, runtime: host.getRuntimeHost('codex') };
+  }
+
+  it('keeps nested runtime reads out of unrelated settings saves', async () => {
+    const { settings, host, runtime } = setup();
+    const aliases = runtime.config.modelAliases as Record<string, string>;
+    aliases.model = 'Changed outside the transaction';
+    await host.mutateSettings(current => { current.userName = 'New'; });
+    expect(settings.providerConfigs.codex.modelAliases.model).toBe('Original');
+  });
+
+  it('waits for an asynchronous decision and discards declined nested changes', async () => {
+    const { settings, persist, runtime } = setup();
+    const changed = await runtime.updateConfig(async config => {
+      await Promise.resolve();
+      (config.modelAliases as Record<string, string>).model = 'Declined';
+      return false;
+    });
+    expect(changed).toBe(false);
+    expect(persist).not.toHaveBeenCalled();
+    expect(settings.providerConfigs.codex.modelAliases.model).toBe('Original');
+  });
+
+  it('commits accepted updates once without retaining caller-owned nested values', async () => {
+    const { settings, persist, runtime } = setup();
+    const aliases = { model: 'Saved' };
+    expect(await runtime.updateConfig(async config => {
+      await Promise.resolve();
+      config.modelAliases = aliases;
+      return true;
+    })).toBe(true);
+    aliases.model = 'Later';
+    expect(persist).toHaveBeenCalledTimes(1);
+    expect(settings.providerConfigs.codex.modelAliases.model).toBe('Saved');
+  });
 });
