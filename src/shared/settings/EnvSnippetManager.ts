@@ -48,6 +48,7 @@ export class EnvSnippetModal extends Modal {
     snippet: EnvSnippet | null,
     scope: EnvironmentScope,
     onSave: (snippet: EnvSnippet) => void | Promise<void>,
+    private readonly initialEnvironment?: string,
   ) {
     super(app);
     this.plugin = plugin;
@@ -223,7 +224,8 @@ export class EnvSnippetModal extends Modal {
       .addTextArea((text) => {
         envVarsEl = text.inputEl;
         envVarsEl.setAttribute('aria-label', t('settings.envSnippets.modal.envVars'));
-        const envVarsToShow = this.snippet?.envVars ?? this.plugin.getEnvironmentVariablesForScope(this.snippetScope);
+        const envVarsToShow = this.snippet?.envVars ?? this.initialEnvironment
+          ?? this.plugin.getEnvironmentVariablesForScope(this.snippetScope);
         text.setValue(envVarsToShow);
         text.inputEl.rows = 8;
         text.inputEl.addEventListener('blur', () => renderContextLimitFields());
@@ -272,6 +274,7 @@ export class EnvSnippetManager {
     plugin: ProviderHost,
     scope: EnvironmentScope,
     onContextLimitsChange?: () => void,
+    private readonly readDraft?: () => string | undefined,
   ) {
     this.containerEl = containerEl;
     this.plugin = plugin;
@@ -354,7 +357,8 @@ export class EnvSnippetManager {
       async (snippet) => {
         await this.commitSnippet((settings) => { settings.envSnippets.push(snippet); });
         new Notice(t('settings.envSnippets.savedNotice', { name: snippet.name }));
-      }
+      },
+      this.readDraft?.(),
     );
     modal.open();
   }
