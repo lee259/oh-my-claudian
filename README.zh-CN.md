@@ -80,6 +80,8 @@ Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCod
 
 手动检查更新时会连接 GitHub。更新仅下载所示提交的 Markdown 和许可证，校验文件哈希，只替换由此入口安装且未被修改的包。旧版保留在 `.claudian/official-skills`。不会自动安装外部工具。
 
+点击 `obsidian-cli` 旁的「验证当前库」，检查桌面 CLI 返回的路径是否与当前库一致。检查不读取笔记正文，也不修改 CLI 设置。结果仅适用于桌面宿主。提供原生库工具的会话会收到优先使用该工具的指引，避免通过 CLI 重试被拒绝的操作。
+
 输入 `/` 查看当前 Agent 可用的命令和技能。MCP 的配置方式取决于提供商。Claude Code、Codex、DeepSeek Harness、OpenCode 和 Pi 支持查看反向链接、编辑笔记属性、移动文件并更新链接，以及将文件移入 Obsidian 回收站。[查看 DeepSeek 预设限制](docs/deepseek-obsidian-tools.md)
 
 ## 快速开始

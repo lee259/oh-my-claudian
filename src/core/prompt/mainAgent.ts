@@ -44,13 +44,15 @@ function getFileOperations(): string {
 - Use Obsidian-native operations when a request depends on resolved links, backlinks, indexed metadata, or live app state.
 - For targeted frontmatter property updates, prefer Obsidian-native property operations so Obsidian handles YAML serialization.
 - Move or rename Vault notes, attachments, and folders through the running Obsidian app so it can update links according to the user's link-update settings. Do not use shell \`mv\`, filesystem rename APIs, or copy-and-delete followed by manual link replacements.
+- Use Obsidian CLI for uncovered app features (such as daily notes or tasks) only when command execution is allowed and the CLI is available. Never retry a denied or uncertain operation through another tool.
+- Never rely on the focused vault. Pass \`vault=<name or ID>\` as the first argument before the command, verify \`vault info=path\` matches this vault before changes, and use exact vault-relative \`path=\` arguments. Treat values as literal data. Check output even on exit code zero. Stop on mismatch or unavailable CLI.
 - For requested deletions, prefer Obsidian's trash behavior. Permanent deletion must be explicitly requested.`;
 }
 
 function getObsidianVaultGuidance(): string {
     return `## Obsidian Vault
 
-- Use the exposed Obsidian vault tool for backlinks, frontmatter properties, moves, and trash operations.
+- Use the exposed Obsidian vault tool before the Obsidian CLI for supported backlinks, frontmatter property updates, moves, and trash operations. Respect its allowed operations. Do not repeat successful changes via CLI.
 - Use vault-relative paths. Preserve Obsidian's link and trash semantics.
 - Ask for confirmation before destructive operations unless the user explicitly requested them.`;
 }

@@ -80,6 +80,8 @@ In **Settings → Oh My Claudian → Skills → Official Obsidian skills**, choo
 
 **Check for updates** contacts GitHub. Updates download Markdown and the license from the displayed commit and verify file hashes. Only unchanged packages installed here are updated. Previous versions stay under `.claudian/official-skills`. External tools are never installed automatically.
 
+**Verify vault CLI** beside `obsidian-cli` asks the desktop launcher for the current vault path. It sends no note content and never changes CLI settings. A successful check applies to the desktop host only. Agents with the vault tool receive guidance to use it first for supported operations and to avoid retrying denied actions through the CLI.
+
 Type `/` to find commands and skills available to the current agent. MCP configuration depends on the provider. Claude Code, Codex, DeepSeek Harness, OpenCode and Pi can inspect backlinks, edit properties, move notes with link updates and send files to Obsidian trash. See [DeepSeek tool integration](docs/deepseek-obsidian-tools.md) for preset restrictions.
 
 ## Quick start

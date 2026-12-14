@@ -10,7 +10,7 @@ export const OBSIDIAN_VAULT_TOOL_NAMESPACE = 'obsidian';
 export const OBSIDIAN_VAULT_TOOL_NAME = 'vault';
 export const OBSIDIAN_WORKSPACE_MCP_SERVER_NAME = 'claudian_obsidian';
 export const OBSIDIAN_WORKSPACE_MCP_TOOL_NAME = `mcp__${OBSIDIAN_WORKSPACE_MCP_SERVER_NAME}__${OBSIDIAN_VAULT_TOOL_NAME}`;
-export const OBSIDIAN_WORKSPACE_TOOL_DESCRIPTION = 'Inspect backlinks, update properties, move, or trash files in the currently open Obsidian vault. Use vault-relative paths. Ask for confirmation before destructive operations when the user has not explicitly requested them.';
+export const OBSIDIAN_WORKSPACE_TOOL_DESCRIPTION = 'Inspect backlinks, update properties, move, or trash files in the currently open Obsidian vault. Prefer this tool over CLI for its allowed operations. Never repeat changes or bypass a refusal through CLI. Use vault-relative paths. Ask for confirmation before destructive operations when the user has not explicitly requested them.';
 export const OBSIDIAN_WORKSPACE_OPERATIONS = [
   'backlinks',
   'move',

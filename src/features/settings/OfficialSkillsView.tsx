@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'preact/hooks';
 
+import type { ObsidianCliStatus } from '@/core/obsidian/ObsidianCliCheck';
 import { bundledCatalog, catalogDigest, checkOfficialCatalog, type OfficialCatalog, officialNames } from '@/core/skills/OfficialSkills';
 import { t } from '@/i18n/i18n';
 import { type TranslationKey } from '@/i18n/types';
@@ -8,6 +9,7 @@ import { actionFor, type OfficialSkillManager, type SkillRow } from './OfficialS
 
 interface Props {
   manager: OfficialSkillManager;
+  checkCli?: (signal: AbortSignal) => Promise<ObsidianCliStatus>;
   onChanged: (id: string) => Promise<void>;
 }
 
@@ -24,7 +26,8 @@ export function OfficialSkillsView(props: Props) {
   );
 }
 
-function SkillPanel({ manager, onChanged }: Props) {
+function SkillPanel({ manager, onChanged, checkCli }: Props) {
+  const [cli, setCli] = useState<ObsidianCliStatus>();
   const providers = manager.providers();
   const [id, setId] = useState(() => manager.initialProvider());
   const [rows, setRows] = useState<SkillRow[]>([]);
@@ -131,7 +134,16 @@ function SkillPanel({ manager, onChanged }: Props) {
                   ))}
                 </details>
               ) : <div className="claudian-official-detail">{detail}</div>}
+              {row.name === 'obsidian-cli' && cli && (
+                <div className="claudian-official-detail" role="status">{label(cli)}</div>
+              )}
             </div>
+            {row.name === 'obsidian-cli' && checkCli && (
+              <button type="button" disabled={busy} onClick={() => void run(async () => {
+                setCli(undefined);
+                setCli(await checkCli(controller.signal));
+              })}>{label('verifyCli')}</button>
+            )}
             {action && <button type="button" disabled={busy} aria-label={label(action) + ' ' + row.name}
               onClick={() => void run(() => install([row]))}>{label(action)}</button>}
             {!action && current && !row.disabled && <span className="claudian-official-ok">✓</span>}
