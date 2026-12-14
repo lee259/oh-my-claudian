@@ -1,5 +1,6 @@
 /** @jest-environment jsdom */
 
+import { getByRole } from '@testing-library/dom';
 import { setIcon } from 'obsidian';
 import { act } from 'preact/test-utils';
 
@@ -396,6 +397,10 @@ describe('createInputToolbar', () => {
     expect(manualOption?.querySelector('.claudian-permission-mode-option-icon'))
       .not.toBeNull();
     expect(manualOption?.getAttribute('aria-checked')).toBe('true');
+    expect(getByRole(toolbarEl, 'radio', {
+      name: 'Manual',
+      description: 'Ask before making changes.',
+    })).toBe(manualOption);
     expect(toolbarEl.querySelector('[data-mode-value="plan"]')).toBeNull();
   });
 
