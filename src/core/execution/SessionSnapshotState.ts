@@ -35,7 +35,7 @@ export interface SessionSnapshotStateOptions {
  * immutable copies; listener failures never reach the provider lifecycle.
  */
 export class SessionSnapshotState {
-  readonly #options: SessionSnapshotStateOptions;
+  readonly #options: Omit<SessionSnapshotStateOptions, 'providerState'>;
   readonly #providerState: ProviderStateRecord;
   readonly #providerStateDeletes = new Set<string>();
   readonly #listeners = new Set<(event: ProviderSessionEvent) => void>();
@@ -44,9 +44,9 @@ export class SessionSnapshotState {
   #revision = 0;
   #sequence = 0;
 
-  constructor(options: SessionSnapshotStateOptions) {
+  constructor({ providerState, ...options }: SessionSnapshotStateOptions) {
     this.#options = options;
-    this.#providerState = { ...(options.providerState ?? {}) };
+    this.#providerState = structuredClone(providerState ?? {});
   }
 
   get status(): ProviderSessionStatus {
@@ -87,7 +87,7 @@ export class SessionSnapshotState {
   }
 
   setProviderStateValue(key: string, value: unknown): void {
-    this.#providerState[key] = value;
+    this.#providerState[key] = value !== null && typeof value === 'object' ? structuredClone(value) : value;
     this.#providerStateDeletes.delete(key);
   }
 
