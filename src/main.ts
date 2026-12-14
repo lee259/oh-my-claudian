@@ -894,19 +894,30 @@ export default class ClaudianPlugin extends Plugin {
     return this.agentSkillResourceGeneration;
   }
 
-  async notifyAgentSkillsChanged(): Promise<void> {
-    const providerIds: ProviderId[] = ['codex', 'grok', 'pi', 'opencode', 'hermes'];
+  async notifyAgentSkillsChanged(source?: ProviderId): Promise<void> {
+    const providerIds = ProviderRegistry.getSkillConsumers(source);
     const generation = ++this.agentSkillResourceGeneration;
+    const errors: unknown[] = [];
+    const attempt = (action: () => void) => {
+      try { action(); } catch (error) { errors.push(error); }
+    };
 
-    for (const providerId of providerIds) {
-      ProviderWorkspaceRegistry.getCommandCatalog(providerId)?.setCommandSnapshot([]);
+    // Invalidate synchronously so a newly opened menu cannot reuse the previous generation.
+    for (const id of providerIds) {
+      attempt(() => ProviderWorkspaceRegistry.getCommandLoader(id)?.invalidate?.());
+      attempt(() => ProviderWorkspaceRegistry.getCommandCatalog(id)?.setCommandSnapshot([]));
     }
-
     for (const view of this.getAllViews()) {
-      view.invalidateProviderResources(providerIds, generation);
+      attempt(() => view.invalidateProviderResources(providerIds, generation));
     }
 
-    await ProviderWorkspaceRegistry.getIfInitialized('codex')?.commandCatalog?.refresh();
+    const results = await Promise.allSettled(providerIds.map(async id => {
+      await ProviderWorkspaceRegistry.getCommandCatalog(id)?.refresh();
+    }));
+    for (const result of results) {
+      if (result.status === 'rejected') errors.push(result.reason);
+    }
+    if (errors.length) throw new AggregateError(errors, 'Skill refresh failed.');
   }
 
   async mutateSettingsConditionally(

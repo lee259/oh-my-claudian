@@ -32,7 +32,8 @@ import { claudeChatUIConfig } from './ui/ClaudeChatUIConfig';
 const LEGACY_CLAUDE_1M_SETTINGS = ['enableOpus1M', 'enableSonnet1M'] as const;
 
 export const claudeProviderRegistration: ProviderModule = {
-  async officialSkillLocation(environment) {
+  officialSkillRoot: '.claude/skills',
+  async getUserSkillLocations(environment) {
     const home = resolveClaudeConfigDir({ environment });
     const disabled: string[] = [];
     try {
@@ -43,7 +44,7 @@ export const claudeProviderRegistration: ProviderModule = {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
-    return { root: '.claude/skills', userRoots: [join(home, 'skills')], disabled };
+    return { userRoots: [join(home, 'skills')], disabled };
   },
   cliLifecycle: claudeCliLifecycle,
   id: 'claude',
