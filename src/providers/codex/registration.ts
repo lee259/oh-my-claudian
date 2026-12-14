@@ -24,9 +24,10 @@ import {
 import { codexChatUIConfig } from './ui/CodexChatUIConfig';
 
 export const codexProviderRegistration: ProviderModule = {
-  async officialSkillLocation(environment) {
+  officialSkillRoot: '.agents/skills',
+  async getUserSkillLocations(environment) {
     const home = environment.HOME || environment.USERPROFILE || homedir();
-    return { root: '.agents/skills', userRoots: [
+    return { userRoots: [
       join(home, '.agents', 'skills'), join(environment.CODEX_HOME || join(home, '.codex'), 'skills'),
     ] };
   },

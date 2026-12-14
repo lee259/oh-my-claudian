@@ -16,10 +16,11 @@ import { ompChatUIConfig } from './ui/OmpChatUIConfig';
 
 export const ompProviderRegistration: ProviderModule = {
   officialSkillCommands: name => [`skill:${name}`, `skill:agents/${name}`],
-  async officialSkillLocation(environment, cwd = process.cwd()) {
+  officialSkillRoot: '.agents/skills',
+  async getUserSkillLocations(environment, cwd = process.cwd()) {
     const home = environment.HOME || environment.USERPROFILE || homedir();
     const native = join(home, '.omp', 'agent');
-    return { root: '.agents/skills', userRoots: [
+    return { userRoots: [
       resolve(cwd, native, 'skills'),
       resolve(cwd, join(home, '.agents'), 'skills'),
     ] };

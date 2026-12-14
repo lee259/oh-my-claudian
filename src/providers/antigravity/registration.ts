@@ -24,9 +24,10 @@ import {
 import { antigravityChatUIConfig } from './ui/AntigravityChatUIConfig';
 
 export const antigravityProviderRegistration: ProviderModule = {
-  async officialSkillLocation(environment) {
+  officialSkillRoot: '.agents/skills',
+  async getUserSkillLocations(environment) {
     const home = environment.HOME || environment.USERPROFILE || homedir();
-    return { root: '.agents/skills', userRoots: [join(home, '.gemini', 'antigravity', 'skills')] };
+    return { userRoots: [join(home, '.gemini', 'antigravity', 'skills')] };
   },
   id: ANTIGRAVITY_PROVIDER_ID,
   blankTabOrder: 14,

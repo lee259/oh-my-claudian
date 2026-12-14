@@ -73,7 +73,7 @@ export interface FeatureHost {
   openProviderDiagnosticLogDirectory(): Promise<void>;
   getActiveEnvironmentVariables(providerId?: ProviderId): string;
   getAgentSkillResourceGeneration(): number;
-  notifyAgentSkillsChanged(): Promise<void>;
+  notifyAgentSkillsChanged(source?: ProviderId): Promise<void>;
   runInactiveSessionArchive(): Promise<void>;
   notifyProviderChatOptionsChanged(providerId: ProviderId): void;
 

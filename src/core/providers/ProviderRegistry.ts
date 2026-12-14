@@ -87,8 +87,18 @@ export class ProviderRegistry {
     return this.getProviderRegistration(providerId).officialSkillCommands?.(name) ?? [name];
   }
 
-  static getOfficialSkillLocation(providerId: ProviderId): ProviderRegistration['officialSkillLocation'] {
-    return this.getProviderRegistration(providerId).officialSkillLocation;
+  static getOfficialSkillLocation(providerId: ProviderId) {
+    const { officialSkillRoot: root, getUserSkillLocations } = this.getProviderRegistration(providerId);
+    if (!root || !getUserSkillLocations) return undefined;
+    return async (environment: NodeJS.ProcessEnv, cwd?: string) => ({
+      root, ...await getUserSkillLocations(environment, cwd),
+    });
+  }
+
+  static getSkillConsumers(source?: ProviderId): ProviderId[] {
+    const root = source ? this.getProviderRegistration(source).officialSkillRoot : '.agents/skills';
+    if (!root) return [];
+    return this.getRegisteredProviderIds().filter(id => this.getProviderRegistration(id).officialSkillRoot === root);
   }
 
   static createSkillMigrationService(

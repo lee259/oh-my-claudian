@@ -311,10 +311,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
         manager: new OfficialSkillManager(this.plugin),
         checkCli: signal => checkObsidianCli(getBundledObsidianCli(), getVaultPath(this.app), signal),
         onChanged: async (id) => {
-          await Promise.all([this.plugin.notifyAgentSkillsChanged(), shared.refresh()]);
-          const generation = this.plugin.getAgentSkillResourceGeneration();
-          for (const view of this.plugin.getAllViews()) view.invalidateProviderResources([id], generation);
-          await ProviderWorkspaceRegistry.getCommandCatalog(id)?.refresh();
+          await Promise.all([this.plugin.notifyAgentSkillsChanged(id), shared.refresh()]);
         },
       }));
       this.skillMigrationRoot = createPreactRoot(content.createDiv());

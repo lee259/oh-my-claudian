@@ -25,10 +25,11 @@ import { grokChatUIConfig } from './ui/GrokChatUIConfig';
 const cliBuild = new GrokCliBuildDetector();
 
 export const grokProviderRegistration: ProviderModule = {
-  async officialSkillLocation(environment, cwd = process.cwd()) {
+  officialSkillRoot: '.agents/skills',
+  async getUserSkillLocations(environment, cwd = process.cwd()) {
     const home = environment.HOME || environment.USERPROFILE || homedir();
     const native = environment.GROK_HOME || join(home, '.grok');
-    return { root: '.agents/skills', userRoots: [
+    return { userRoots: [
       resolve(cwd, native, 'skills'),
       resolve(cwd, join(home, '.agents'), 'skills'),
     ] };
