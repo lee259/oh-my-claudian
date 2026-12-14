@@ -3,12 +3,14 @@ import * as os from 'os';
 import * as path from 'path';
 
 import { getLoginShellPath } from '@/core/process/LoginShellPath';
+import { runProcessProbe } from '@/core/process/ProcessProbe';
 
 import { findCliBinaryPath, isRunnableCliCandidate, resolveConfiguredCliPath } from '../../../utils/cliBinaryLocator';
 import { parseEnvironmentVariables } from '../../../utils/env';
 import { expandHomePath, stripSurroundingQuotes } from '../../../utils/path';
 import type { CodexInstallationMethod } from '../settings';
 import type { CodexExecutionTarget } from './codexLaunchTypes';
+import { getCodexPackageLocations } from './codexWindowsPackages';
 
 export function isWindowsStyleCliReference(value: string | null | undefined): boolean {
   const trimmed = (value ?? '').trim();
@@ -25,6 +27,10 @@ export function findCodexBinaryPath(
   additionalPath?: string,
   platform: NodeJS.Platform = process.platform,
 ): string | null {
+  return findPathOverride(additionalPath, platform) ?? findAutomaticBinary(additionalPath, platform);
+}
+
+function findPathOverride(additionalPath: string | undefined, platform: NodeJS.Platform): string | null {
   const explicitPathBinary = findCodexBinaryInDirs(
     parsePathEntriesForPlatform(additionalPath, platform),
     platform,
@@ -62,6 +68,10 @@ export function findCodexBinaryPath(
     if (shellBinary) return shellBinary;
   }
 
+  return null;
+}
+
+function findAutomaticBinary(additionalPath: string | undefined, platform: NodeJS.Platform): string | null {
   const preferredBinary = findCodexBinaryInDirs(
     getPreferredCodexBinaryDirs(platform),
     platform,
@@ -263,4 +273,27 @@ export function resolveCodexCliPath(
 
   const customEnv = parseEnvironmentVariables(envText || '');
   return findCodexBinaryPath(customEnv.PATH, hostPlatform);
+}
+
+/** Native Windows registrations can move across drives without a settings change. */
+export async function resolveWindowsCodexCliPath(
+  hostnamePath: string,
+  legacyPath: string,
+  envText: string,
+): Promise<string | null> {
+  const configured = resolveConfiguredCliPath(hostnamePath) ?? resolveConfiguredCliPath(legacyPath);
+  if (configured) return configured;
+  const additionalPath = parseEnvironmentVariables(envText).PATH;
+  const override = findPathOverride(additionalPath, 'win32');
+  if (override) return override;
+
+  for (const location of await getCodexPackageLocations('desktop')) {
+    const dir = path.join(location, 'app', 'resources');
+    if (!isCompleteWindowsCodexRuntimeDir(dir)) continue;
+    // A package can be visible even when Windows denies launch.
+    const command = path.join(dir, 'codex.exe');
+    const version = await runProcessProbe({ command, args: ['--version'], cwd: dir, env: process.env });
+    if (/^codex(?:-cli)?\s+\d+\.\d+\.\d+\b/iu.test(version?.trim() ?? '')) return command;
+  }
+  return findAutomaticBinary(additionalPath, 'win32');
 }

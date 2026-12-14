@@ -4,6 +4,8 @@ import * as path from 'path';
 
 import { CodexCliResolver } from '@/providers/codex/runtime/CodexCliResolver';
 
+jest.mock('@/core/process/ProcessProbe', () => ({ runProcessProbe: async () => null }));
+
 it('discovers an updated desktop runtime when the previous runtime is retained', async () => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'codex-desktop-update-'));
   const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!;
