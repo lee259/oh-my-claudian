@@ -992,15 +992,11 @@ button.claudian-work-header:focus-visible {
 .claudian-completed-work-status {
   display: flex;
   align-items: center;
-  min-height: 20px;
+  gap: 6px;
+  min-height: 32px;
   margin-bottom: 8px;
-  padding: 2px 0;
+  padding: 4px 0 8px;
   border-bottom: 1px solid var(--background-modifier-border);
-}
-
-.claudian-completed-work-status > .claudian-completed-work-label {
-  color: var(--text-muted);
-  font-size: calc(12 * var(--claudian-font-px));
 }
 
 .claudian-completed-work-status.claudian-streaming-work-fold {
@@ -1035,6 +1031,15 @@ button.claudian-completed-work-header,
   cursor: default;
 }
 
+/* The live label moves into a header when earlier activity is folded. */
+.claudian-completed-work-status > .claudian-completed-work-label,
+.claudian-streaming-work-header {
+  color: var(--text-muted);
+  font-size: calc(15 * var(--claudian-font-px));
+  font-weight: var(--font-medium);
+  line-height: 1.5;
+}
+
 .claudian-completed-work-indicator {
   display: flex;
   flex: 0 0 auto;
@@ -1055,6 +1060,11 @@ button.claudian-completed-work-header,
 .claudian-completed-work-error svg {
   width: 12px;
   height: 12px;
+}
+
+.claudian-completed-work-status > .claudian-completed-work-error svg {
+  width: calc(15 * var(--claudian-font-px));
+  height: calc(15 * var(--claudian-font-px));
 }
 
 button.claudian-completed-work-header[aria-expanded='true'] > .claudian-completed-work-error,
