@@ -192,7 +192,7 @@ export class ClaudianProviderHost implements ProviderHost {
     const plugin = this.plugin;
     return {
       get config() {
-        return getProviderConfig(plugin.settings, providerId);
+        return structuredClone(getProviderConfig(plugin.settings, providerId));
       },
       get selection() {
         return getProviderSelectionInputs(plugin.settings, providerId);
@@ -209,10 +209,11 @@ export class ClaudianProviderHost implements ProviderHost {
       resolveCliPath: context => plugin.getResolvedProviderCliPath(providerId, context),
       async updateConfig(mutation) {
         let changed = false;
-        await plugin.mutateSettings((settings) => {
-          const config = getProviderConfig(settings, providerId);
-          changed = Boolean(mutation(config, getProviderSelectionInputs(settings, providerId)));
-          if (changed) setProviderConfig(settings, providerId, config);
+        await plugin.mutateSettingsConditionally(async (settings) => {
+          const config = structuredClone(getProviderConfig(settings, providerId));
+          changed = await mutation(config, getProviderSelectionInputs(settings, providerId));
+          if (changed) setProviderConfig(settings, providerId, structuredClone(config));
+          return changed;
         });
         return changed;
       },
