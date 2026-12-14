@@ -9,13 +9,14 @@ describe('Model selector popover styles', () => {
 
   it('uses a fixed preferred width that shrinks to the composer', () => {
     expect(css).toMatch(
-      /\.claudian-model-dropdown\s*\{[\s\S]*?width:\s*min\(360px, calc\(100cqi - 16px\)\);[\s\S]*?max-width:\s*min\(360px, calc\(100cqi - 16px\)\);/,
+      /\.claudian-model-dropdown\s*\{[\s\S]*?width:\s*min\(300px, calc\(100cqi - 16px\)\);[\s\S]*?max-width:\s*min\(300px, calc\(100cqi - 16px\)\);/,
     );
   });
 
-  it('caps only the current model controls at 255px', () => {
+  it('keeps the same width when switching between controls and the model list', () => {
     const controls = css.match(/\.claudian-model-dropdown\[data-view="controls"\]\s*\{([^}]*)\}/)?.[1];
-    expect(controls).toContain('max-width: 255px;');
+    expect(controls).toBeDefined();
+    expect(controls).not.toMatch(/width: /);
   });
 
   it('highlights the current model target only during pointer interaction', () => {
@@ -45,7 +46,7 @@ describe('Model selector popover styles', () => {
 
   it('anchors the popover to the composer when the composer is narrow', () => {
     expect(css).toMatch(
-      /@container \(max-width: 480px\)\s*\{[\s\S]*?\.claudian-model-selector\s*\{\s*position:\s*static;[\s\S]*?\.claudian-model-dropdown\s*\{[\s\S]*?inset-inline-start:\s*8px;[\s\S]*?width:\s*min\(360px, calc\(100cqi - 16px\)\);/,
+      /@container \(max-width: 480px\)\s*\{[\s\S]*?\.claudian-model-selector\s*\{\s*position:\s*static;[\s\S]*?\.claudian-model-dropdown\s*\{[\s\S]*?inset-inline-start:\s*8px;[\s\S]*?width:\s*min\(300px, calc\(100cqi - 16px\)\);/,
     );
   });
 });
