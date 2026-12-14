@@ -90,3 +90,22 @@ describe('SessionSnapshotState', () => {
     })));
   });
 });
+
+it('isolates nested session metadata from the caller between revisions', () => {
+  const cursor = { leafId: 'original' };
+  const history = [{ sessionId: 'kept' }];
+  const state = new SessionSnapshotState({
+    providerId: 'pi', sessionInstanceId: 'session', providerState: { cursor },
+    readProviderSessionId: () => null,
+  });
+  state.setProviderStateValue('history', history);
+  state.bumpRevision();
+  cursor.leafId = 'uncommitted';
+  history[0].sessionId = 'changed';
+  history.push({ sessionId: 'unexpected' });
+
+  expect(state.getSnapshot()).toMatchObject({
+    revision: 1,
+    providerState: { cursor: { leafId: 'original' }, history: [{ sessionId: 'kept' }] },
+  });
+});
