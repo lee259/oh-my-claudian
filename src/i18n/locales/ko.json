@@ -1433,6 +1433,7 @@
       }
     },
     "officialSkills": {
+      "session": "기존 세션을 열거나 메시지를 보낸 뒤 다시 확인하세요.",
       "title": "Obsidian 공식 스킬",
       "provider": "제공자",
       "bundled": "내장 버전",

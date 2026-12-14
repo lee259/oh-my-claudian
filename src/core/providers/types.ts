@@ -75,7 +75,9 @@ export interface ProviderQuestionReply {
  * workspace belong here so they cannot disrupt live provider sessions.
  */
 export interface ProviderRegistration {
-  officialSkillLocation?: (environment: NodeJS.ProcessEnv) => Promise<{
+  /** Runtime names in preference order, including provider-specific namespaces. */
+  officialSkillCommands?: (name: string) => string[];
+  officialSkillLocation?: (environment: NodeJS.ProcessEnv, cwd?: string) => Promise<{
     root: '.agents/skills' | '.claude/skills';
     userRoots: string[];
     disabled?: string[];

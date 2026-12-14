@@ -1,3 +1,6 @@
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+
 import { NOOP_TASK_RESULT_INTERPRETER } from '../../core/providers/NoopTaskResultInterpreter';
 import { getProviderConfig } from '../../core/providers/providerConfig';
 import { ProviderWorkspaceRegistry } from '../../core/providers/ProviderWorkspaceRegistry';
@@ -22,6 +25,14 @@ import { grokChatUIConfig } from './ui/GrokChatUIConfig';
 const cliBuild = new GrokCliBuildDetector();
 
 export const grokProviderRegistration: ProviderModule = {
+  async officialSkillLocation(environment, cwd = process.cwd()) {
+    const home = environment.HOME || environment.USERPROFILE || homedir();
+    const native = environment.GROK_HOME || join(home, '.grok');
+    return { root: '.agents/skills', userRoots: [
+      resolve(cwd, native, 'skills'),
+      resolve(cwd, join(home, '.agents'), 'skills'),
+    ] };
+  },
   cliLifecycle: grokCliLifecycle,
   id: 'grok',
   blankTabOrder: 12,

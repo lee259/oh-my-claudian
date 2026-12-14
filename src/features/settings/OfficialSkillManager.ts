@@ -10,6 +10,7 @@ import {
 } from '@/core/skills/OfficialSkills';
 import { findCliBinaryPath } from '@/utils/cliBinaryLocator';
 import { parseEnvironmentVariables } from '@/utils/env';
+import { getVaultPath } from '@/utils/path';
 
 import type { FeatureHost } from '../FeatureHost';
 
@@ -58,7 +59,7 @@ export class OfficialSkillManager {
     const resolve = ProviderRegistry.getOfficialSkillLocation(id);
     if (!resolve) throw new Error('Unsupported provider');
     const env = { ...process.env, ...parseEnvironmentVariables(this.host.getActiveEnvironmentVariables(id)) };
-    const { root, userRoots, disabled } = await resolve(env);
+    const { root, userRoots, disabled } = await resolve(env, getVaultPath(this.host.app) ?? undefined);
     const hidden = getHiddenProviderCommandSet(this.host.settings, id);
     const files = this.host.storage.getAdapter();
     return Promise.all(officialNames.map(async name => {
@@ -80,23 +81,37 @@ export class OfficialSkillManager {
       const command = dependencies[name];
       return {
         ...local, name, root, users, userHashes, command,
-        disabled: hidden.has(name) || !!disabled?.includes(name),
+        disabled: hidden.has(name) || !!disabled?.includes(name)
+          || ProviderRegistry.getOfficialSkillCommands(id, name).some(key => hidden.has(key.toLowerCase())),
         found: command ? !!findCliBinaryPath(command, env.PATH) : undefined,
       };
     }));
   }
 
-  async discover(id: ProviderId, signal: AbortSignal): Promise<Map<string, string>> {
+  async discover(id: ProviderId, signal: AbortSignal): Promise<Map<string, string> | null> {
     const view = this.host.getView();
     const tab = view?.getActiveTab();
     const manager = view?.getTabManager();
     if (!tab || tab.providerId !== id || !manager?.getProviderCommandDiscovery) throw new Error('No active tab');
     const result = await manager.getProviderCommandDiscovery(tab.id, signal);
     if (view?.getActiveTab() !== tab || tab.providerId !== id) throw new Error('Tab changed');
+    if (result.status === 'requires-session') return null;
     if (result.status === 'empty') return new Map();
     if (result.status !== 'ready') throw new Error('Discovery unavailable');
-    return new Map(result.items.filter(item => item.providerId === id && item.userInvocable !== false)
-      .map(item => [item.name, item.insertPrefix + item.name]));
+    const hidden = getHiddenProviderCommandSet(this.host.settings, id);
+    const visible = new Map<string, string>();
+    for (const name of officialNames) {
+      if (hidden.has(name)) continue;
+      for (const key of ProviderRegistry.getOfficialSkillCommands(id, name)) {
+        if (hidden.has(key.toLowerCase())) continue;
+        const entry = result.items.find(item => item.providerId === id && item.name === key
+          && item.userInvocable !== false && item.scope !== 'builtin');
+        if (!entry) continue;
+        visible.set(name, entry.insertPrefix + entry.name);
+        break;
+      }
+    }
+    return visible;
   }
 
   async install(id: ProviderId, row: SkillRow, catalog: OfficialCatalog): Promise<void> {

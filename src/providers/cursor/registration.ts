@@ -1,3 +1,6 @@
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+
 import { NOOP_TASK_RESULT_INTERPRETER } from '../../core/providers/NoopTaskResultInterpreter';
 import { getProviderConfig } from '../../core/providers/providerConfig';
 import { hasStoredConfigNormalization } from '../../core/providers/settings/storedSettings';
@@ -12,6 +15,14 @@ import { getCursorProviderSettings, updateCursorProviderSettings } from './setti
 import { cursorChatUIConfig } from './ui/CursorChatUIConfig';
 
 export const cursorProviderRegistration: ProviderModule = {
+  async officialSkillLocation(environment, cwd = process.cwd()) {
+    const home = environment.HOME || environment.USERPROFILE || homedir();
+    const native = join(home, '.cursor');
+    return { root: '.agents/skills', userRoots: [
+      resolve(cwd, native, 'skills'),
+      resolve(cwd, join(home, '.agents'), 'skills'),
+    ] };
+  },
   cliLifecycle: cursorCliLifecycle,
   id: 'cursor',
   blankTabOrder: 12,
