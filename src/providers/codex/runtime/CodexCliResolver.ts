@@ -4,7 +4,7 @@ import type { HostnameCliPaths } from '../../../core/types/settings';
 import { getHostnameKey } from '../../../utils/env';
 import type { CodexInstallationMethod } from '../settings';
 import { getCodexProviderSettings } from '../settings';
-import { resolveCodexCliPath } from './CodexBinaryLocator';
+import { resolveCodexCliPath, resolveWindowsCodexCliPath } from './CodexBinaryLocator';
 import { resolveCodexExecutionTargetAsync } from './CodexExecutionTargetResolver';
 import type { CodexExecutionTarget } from './codexLaunchTypes';
 
@@ -62,12 +62,13 @@ export class CodexCliResolver {
     legacyPath: string,
     envText: string,
     executionTarget: CodexExecutionTarget,
-  ): string | null {
+  ): string | null | Promise<string | null> {
+    if (executionTarget.method === 'native-windows') {
+      return resolveWindowsCodexCliPath(hostnamePath, legacyPath, envText);
+    }
     const executionTargetKey = getCodexExecutionTargetCacheKey(executionTarget);
 
-    // Native Windows desktop runtimes can change directories without a settings change.
     if (
-      executionTarget.method !== 'native-windows' &&
       this.resolvedPath &&
       hostnamePath === this.lastHostnamePath &&
       legacyPath === this.lastLegacyPath &&
