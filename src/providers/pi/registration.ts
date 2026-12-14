@@ -1,3 +1,6 @@
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+
 import { NOOP_TASK_RESULT_INTERPRETER } from '../../core/providers/NoopTaskResultInterpreter';
 import { getProviderConfig } from '../../core/providers/providerConfig';
 import { hasStoredConfigNormalization } from '../../core/providers/settings/storedSettings';
@@ -16,6 +19,15 @@ import { ObsidianPiExtensionUiRenderer } from './ui/ObsidianPiExtensionUiRendere
 import { piChatUIConfig } from './ui/PiChatUIConfig';
 
 export const piProviderRegistration: ProviderModule = {
+  officialSkillCommands: name => [`skill:${name}`],
+  async officialSkillLocation(environment, cwd = process.cwd()) {
+    const home = environment.HOME || environment.USERPROFILE || homedir();
+    const native = environment.PI_CODING_AGENT_DIR || join(home, '.pi', 'agent');
+    return { root: '.agents/skills', userRoots: [
+      resolve(cwd, native, 'skills'),
+      resolve(cwd, join(home, '.agents'), 'skills'),
+    ] };
+  },
   cliLifecycle: piCliLifecycle,
   id: 'pi',
   blankTabOrder: 11,

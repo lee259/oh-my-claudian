@@ -19,6 +19,21 @@ it('keeps disabled Claude skills protected and distinguishes shared workspace lo
       expect(location.root).toBe('.agents/skills');
       expect(location.userRoots.some(dir => dir.startsWith(home))).toBe(true);
     }
-    expect(ProviderRegistry.getOfficialSkillLocation('pi')).toBeUndefined();
+    expect(ProviderRegistry.getOfficialSkillLocation('pi')).toBeDefined();
   } finally { await rm(home, { recursive: true, force: true }); }
+});
+
+it.each([
+  ['cursor', '.cursor/skills'],
+  ['grok', '.grok/skills'],
+  ['pi', '.pi/agent/skills'],
+  ['omp', '.omp/agent/skills'],
+  ['opencode', '.config/opencode/skills'],
+  ['deepseek', '.dsh/skills'],
+])('uses shared vault packages and checks native %s user roots', async (id, dir) => {
+  const home = tmpdir();
+  const location = await ProviderRegistry.getOfficialSkillLocation(id)!({ HOME: home, USERPROFILE: home });
+  expect(location.root).toBe('.agents/skills');
+  expect(location.userRoots).toContain(join(home, dir));
+  expect(location.userRoots).toContain(join(home, '.agents/skills'));
 });

@@ -1433,6 +1433,7 @@
       }
     },
     "officialSkills": {
+      "session": "Abre una sesión existente o envía un mensaje antes de volver a comprobar.",
       "title": "Habilidades oficiales de Obsidian",
       "provider": "Proveedor",
       "bundled": "Incluidas",

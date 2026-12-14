@@ -1433,6 +1433,7 @@
       }
     },
     "officialSkills": {
+      "session": "请打开已有的服务商会话或发送一条消息，再检测技能。",
       "title": "Obsidian 官方技能",
       "provider": "服务商",
       "bundled": "内置版本",
