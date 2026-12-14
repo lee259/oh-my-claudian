@@ -133,7 +133,7 @@ export class ProviderInitializationBoundary {
           .then(() => services.dispose?.())
           .catch(() => undefined);
       }
-      return;
+      throw new Error(`Provider workspace "${providerId}" initialization was superseded.`);
     }
 
     this.services[providerId] = services;
