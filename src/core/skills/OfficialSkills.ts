@@ -165,6 +165,12 @@ export async function inspectOfficialSkill(files: VaultFileAdapter, root: SkillR
   }
 }
 
+export class OfficialSkillRecoveryError extends Error {
+  constructor(readonly backupPath: string, cause: unknown, readonly rollbackError: unknown) {
+    super('Could not restore the previous official skill', { cause });
+  }
+}
+
 export async function installOfficialSkill(
   files: VaultFileAdapter, root: SkillRoot, pkg: OfficialPackage, expected: string | null,
 ): Promise<void> {
@@ -209,7 +215,14 @@ export async function installOfficialSkill(
     }
     await files.relocateManagedPackageNoReplace(temp, target);
   } catch (error) {
-    if (moved) await files.relocateManagedPackageNoReplace(backup, target);
+    let failure = error;
+    if (moved) {
+      try {
+        await files.relocateManagedPackageNoReplace(backup, target);
+      } catch (rollbackError) {
+        failure = new OfficialSkillRecoveryError(backup, error, rollbackError);
+      }
+    }
     // Leave any unexpected files intact, including concurrent edits during rollback.
     for (const file of [...Object.keys(hashes), receipt]) {
       const path = temp + '/' + file;
@@ -222,6 +235,6 @@ export async function installOfficialSkill(
     }
     await files.removeManagedFolderIfEmpty(temp + '/references').catch(() => undefined);
     await files.removeManagedFolderIfEmpty(temp).catch(() => undefined);
-    throw error;
+    throw failure;
   }
 }

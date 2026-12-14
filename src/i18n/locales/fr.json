@@ -1468,6 +1468,7 @@
       "runtime": "Vérifier la visibilité",
       "working": "En cours…",
       "saved": "Enregistré. Ouvrez une nouvelle session si nécessaire.",
+      "recovery": "Restauration impossible. Vérifiez la sauvegarde dans {path}",
       "failed": "Vérifiez la connexion et les droits d’accès, puis réessayez.",
       "hint": "Markdown, Bases, Canvas et CLI sont recommandés. Les agents compatibles partagent le dossier. Seuls les exécutables du PATH sont vérifiés.",
       "active": "Ouvrez une discussion avec ce fournisseur pour vérifier la visibilité."

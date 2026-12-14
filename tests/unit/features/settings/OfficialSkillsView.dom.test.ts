@@ -3,7 +3,7 @@
 import { fireEvent, waitFor, within } from '@testing-library/dom';
 import { h, render } from 'preact';
 
-import { bundledCatalog, catalogDigest, officialNames } from '@/core/skills/OfficialSkills';
+import { bundledCatalog, catalogDigest, officialNames, OfficialSkillRecoveryError } from '@/core/skills/OfficialSkills';
 import { actionFor, type OfficialSkillManager, type SkillRow } from '@/features/settings/OfficialSkillManager';
 import { OfficialSkillsView } from '@/features/settings/OfficialSkillsView';
 
@@ -52,5 +52,14 @@ it('opens lazily and recommends only missing, enabled skills outside user and ru
     await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1));
     expect(install).toHaveBeenCalledTimes(1);
     expect(install).toHaveBeenCalledWith('codex', rows[0], bundledCatalog);
+
+    const backup = '.claudian/official-skills/obsidian-markdown-backup';
+    install.mockRejectedValueOnce(new OfficialSkillRecoveryError(backup, new Error('private'), new Error('busy')));
+    const retry = await ui.findByText<HTMLButtonElement>('Install recommended (2)');
+    await waitFor(() => expect(retry.disabled).toBe(false));
+    fireEvent.click(retry);
+    await waitFor(() => expect(install).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(ui.getByRole('status').textContent).toContain(backup));
+    expect(ui.getByRole('status').textContent).not.toContain('private');
   } finally { render(null, container); container.remove(); }
 });

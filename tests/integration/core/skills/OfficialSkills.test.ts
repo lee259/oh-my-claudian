@@ -91,3 +91,26 @@ it('installs each bundled package offline, including its license and references'
     }
   } finally { await close(); }
 });
+
+it('preserves a concurrent installation and identifies the backup when rollback is blocked', async () => {
+  const { files, resolve, close } = await fixture();
+  try {
+    await installOfficialSkill(files, root, pkg('a'), null);
+    const prior = await inspectOfficialSkill(files, root, name);
+    const relocate = files.relocateManagedPackageNoReplace.bind(files);
+    const target = root + '/' + name;
+    jest.spyOn(files, 'relocateManagedPackageNoReplace')
+      .mockImplementationOnce(relocate)
+      .mockImplementationOnce(async () => {
+        await fs.mkdir(resolve(target));
+        await fs.writeFile(resolve(target + '/SKILL.md'), 'Local edit');
+        throw new Error('Publish failed');
+      });
+    const error = await installOfficialSkill(files, root, pkg('b'), prior.digest).catch(reason => reason);
+    const staging = '.claudian/official-skills';
+    expect(error).toMatchObject({ backupPath: expect.stringContaining(staging + '/' + name), cause: new Error('Publish failed') });
+    expect(await fs.readFile(resolve(target + '/SKILL.md'), 'utf8')).toBe('Local edit');
+    expect(await fs.readFile(resolve(error.backupPath + '/references/TAGS.md'), 'utf8')).toBe('a');
+    expect(await fs.readdir(resolve(staging))).toEqual([path.basename(error.backupPath)]);
+  } finally { await close(); }
+});

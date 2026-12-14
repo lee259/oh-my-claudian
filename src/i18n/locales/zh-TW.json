@@ -1468,6 +1468,7 @@
       "runtime": "檢查可見性",
       "working": "處理中…",
       "saved": "已儲存，必要時請開啟新對話。",
+      "recovery": "舊版技能還原失敗，請檢查備份目錄 {path}",
       "failed": "無法完成，請檢查網路與檔案權限後重試。",
       "hint": "推薦 Markdown、Bases、Canvas 和 CLI。共用目錄適用於相容的代理程式。工具僅檢查 PATH 中的執行檔。",
       "active": "請開啟該供應商的聊天再檢查可見性。"

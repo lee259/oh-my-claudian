@@ -1468,6 +1468,7 @@
       "runtime": "Verificar visibilidade",
       "working": "Processando…",
       "saved": "Salvo. Inicie outra sessão se necessário.",
+      "recovery": "Não foi possível restaurar a versão anterior. Verifique o backup em {path}",
       "failed": "Verifique a conexão e as permissões e tente novamente.",
       "hint": "Recomendamos Markdown, Bases, Canvas e CLI. Agentes compatíveis compartilham a pasta. Apenas executáveis no PATH são verificados.",
       "active": "Abra um chat com este provedor para verificar a visibilidade."

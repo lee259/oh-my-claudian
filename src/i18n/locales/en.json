@@ -1468,6 +1468,7 @@
       "runtime": "Check visibility",
       "working": "Working…",
       "saved": "Saved. Start a new session if needed.",
+      "recovery": "Could not restore the previous skill. Check the backup at {path}",
       "failed": "Could not finish. Check the connection and file permissions, then retry.",
       "hint": "Recommended skills include Markdown, Bases, Canvas and CLI. Shared skills apply to compatible agents. Tool checks only look for executables on PATH.",
       "active": "Open a chat with this provider to check visibility."
