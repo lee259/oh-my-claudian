@@ -53,7 +53,7 @@ Enable the models you want in provider settings. Click the current model to adju
 
 - **History.** Search by title or linked note, pin a conversation, or mark it unread. Right-click a related conversation and choose **View branch tree** to switch between forks.
 - **Subagents.** Open the task list to stop supported running tasks or revisit recorded results. A provider may supply a full transcript or only the recorded prompt, tools, and result. Escape goes back one level. Clearing finished entries keeps the original conversation.
-- **Long replies.** Expand completed work to inspect tool calls. Scroll up to pause automatic following and return to the bottom to resume. Copy or quote rendered formulas as TeX.
+- **Long replies.** Expand completed work to inspect tool calls. Auto-scroll stops when your question reaches the top. Scroll up to pause earlier, or return to the bottom to keep following the reply. Copy or quote rendered formulas as TeX.
 
 <img src="assets/screenshots/tasks.png" width="406" alt="Two completed subagents in the task list">
 

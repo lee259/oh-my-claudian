@@ -1,0 +1,84 @@
+/** A live send owns a reading limit in its mounted transcript, never in provider state. */
+interface PromptTarget {
+  start: HTMLElement | null;
+  enabled: () => boolean;
+  resize?: ResizeObserver;
+  stopped: boolean;
+}
+
+const targets = new WeakMap<HTMLElement, PromptTarget>();
+
+export function clearPromptScroll(viewport: HTMLElement, removedMessage?: HTMLElement): void {
+  const target = targets.get(viewport);
+  if (!target || (removedMessage && target.start !== removedMessage)) return;
+  target.resize?.disconnect();
+  targets.delete(viewport);
+}
+
+export function beginPromptScroll(
+  viewport: HTMLElement,
+  prompt: HTMLElement | null,
+  enabled: () => boolean,
+): void {
+  clearPromptScroll(viewport);
+  const target: PromptTarget = { start: prompt, enabled, stopped: false };
+  targets.set(viewport, target);
+  const Resize = viewport.ownerDocument?.defaultView?.ResizeObserver;
+  if (Resize) {
+    target.resize = new Resize(() => {
+      if (targets.get(viewport) === target && enabled()) followTranscript(viewport);
+    });
+    target.resize.observe(viewport);
+    if (prompt) target.resize.observe(prompt);
+  }
+}
+
+/** A hidden answer to an agent question has no prompt bubble. Anchor its first foreground reply. */
+export function observeReply(viewport: HTMLElement, reply: HTMLElement): void {
+  const target = targets.get(viewport);
+  if (!target || target.stopped) return;
+  target.start ??= reply;
+  target.resize?.observe(reply);
+}
+
+/** Only automatic movement is bounded. Explicit history and navigation jumps remain unrestricted. */
+export function followTranscript(viewport: HTMLElement): void {
+  const target = targets.get(viewport);
+  if (!target) {
+    viewport.scrollTop = viewport.scrollHeight;
+    return;
+  }
+  const start = target.start;
+  if (target.stopped || !start || !target.enabled() || !viewport.clientHeight) return;
+  if (!viewport.contains(start)) {
+    clearPromptScroll(viewport);
+    return;
+  }
+
+  const view = viewport.ownerDocument.defaultView;
+  const style = view?.getComputedStyle(viewport);
+  const padding = parseFloat(style?.paddingTop || '0');
+  const height = viewport.clientHeight - padding - parseFloat(style?.paddingBottom || '0');
+  const rect = start.getBoundingClientRect();
+  if (!rect.height || height <= 0) return;
+  const origin = viewport.scrollTop - viewport.getBoundingClientRect().top - viewport.clientTop - padding;
+  let limit = rect.top + origin;
+  if (rect.height >= height && start.dataset.role === 'user') {
+    // Keep the last few lines and leave at least half the viewport for the answer.
+    const text = start.querySelector<HTMLElement>('.claudian-message-content');
+    const box = text?.getBoundingClientRect();
+    const textStyle = text && view?.getComputedStyle(text);
+    const line = parseFloat(textStyle?.lineHeight || '') || 20;
+    const end = box?.height ? box.bottom - parseFloat(textStyle?.paddingBottom || '0') : rect.bottom;
+    limit = origin + Math.max(rect.bottom - height / 2, end - 3 * line);
+  }
+  const bottom = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+  if (bottom > limit) {
+    target.stopped = true;
+    target.resize?.disconnect();
+    target.resize = undefined;
+    viewport.scrollTop = Math.max(viewport.scrollTop, limit);
+  } else {
+    viewport.scrollTop = bottom;
+  }
+}

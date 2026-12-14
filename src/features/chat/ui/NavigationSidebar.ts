@@ -30,6 +30,7 @@ export class NavigationSidebar {
   private titleObserver: MutationObserver | null = null;
   private contentResizeObserver: ResizeObserver | null = null;
   private pendingVisibilityFrame: ScheduledAnimationFrame | null = null;
+  private lastLayout?: { height: number; below: number; unread: boolean };
   private isVisible: boolean | null = null;
   private directoryScope: Scope | null = null;
   private readonly directoryKeyDown = (event: KeyboardEvent): void => {
@@ -199,8 +200,16 @@ export class NavigationSidebar {
   }
 
   private applyVisibility(): void {
-    const { scrollHeight, clientHeight } = this.messagesEl;
-    const isScrollable = scrollHeight > clientHeight + 50; // Small buffer
+    const { scrollHeight, clientHeight, scrollTop } = this.messagesEl;
+    if (clientHeight <= 0) return;
+    const below = scrollHeight - clientHeight - scrollTop;
+    const previous = this.lastLayout;
+    const unread = below > 1 && !!previous && (
+      previous.unread || (scrollHeight > previous.height && below > previous.below + 1)
+    );
+    this.lastLayout = { height: scrollHeight, below, unread };
+    this.bottomBtn.classList.toggle('claudian-nav-new-content', unread);
+    const isScrollable = unread || scrollHeight > clientHeight + 50;
     this.tocBtn.classList.remove('claudian-hidden');
     if (this.isVisible === isScrollable) return;
     this.isVisible = isScrollable;

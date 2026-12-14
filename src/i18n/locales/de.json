@@ -1323,7 +1323,7 @@
     },
     "enableAutoScroll": {
       "name": "Automatisches Scrollen während Streaming",
-      "desc": "Automatisch nach unten scrollen, während Claude Code Antworten streamt. Deaktivieren, um oben zu bleiben und von Anfang an zu lesen."
+      "desc": "Die Antwort wird automatisch verfolgt, bis deine Nachricht den oberen Rand erreicht. Scrolle zum Pausieren nach oben. Kehre zum Ende zurück oder sende eine neue Nachricht, um fortzufahren."
     },
     "showTabTitlesByDefault": {
       "name": "Tab-Titel standardmäßig anzeigen",

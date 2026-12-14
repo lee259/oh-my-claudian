@@ -1323,7 +1323,7 @@
     },
     "enableAutoScroll": {
       "name": "Desplazamiento automático durante streaming",
-      "desc": "Desplazarse automáticamente hacia abajo mientras Claude Code transmite respuestas. Desactivar para quedarse arriba y leer desde el principio."
+      "desc": "La respuesta se desplaza hasta que tu mensaje llega arriba. Desplázate hacia arriba para pausar. Vuelve al final o envía otro mensaje para reanudar."
     },
     "showTabTitlesByDefault": {
       "name": "Mostrar títulos de pestañas de forma predeterminada",

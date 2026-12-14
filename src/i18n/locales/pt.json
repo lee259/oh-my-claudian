@@ -1323,7 +1323,7 @@
     },
     "enableAutoScroll": {
       "name": "Rolagem automática durante streaming",
-      "desc": "Rolar automaticamente para baixo enquanto o Claude Code transmite respostas. Desativar para ficar no topo e ler desde o início."
+      "desc": "Acompanhe a resposta até sua mensagem chegar ao topo. Role para cima para pausar. Volte ao fim ou envie outra mensagem para retomar."
     },
     "showTabTitlesByDefault": {
       "name": "Mostrar títulos das abas por padrão",

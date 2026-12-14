@@ -1088,6 +1088,7 @@ export class InputController {
     state.cancelRequested = false;
     state.ignoreUsageUpdates = false;
     this.deps.getSubagentManager().resetSpawnedCount();
+    state.navigationScrollIntent = null;
     state.autoScrollEnabled = plugin.settings.enableAutoScroll ?? true;
     const streamGeneration = state.bumpStreamGeneration();
     this.deps.getWelcomeEl()?.addClass('claudian-hidden');

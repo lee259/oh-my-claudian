@@ -58,6 +58,7 @@ import type { FeatureHost } from '../../FeatureHost';
 import { renderCompactBoundary } from '../rendering/CompactBoundaryRenderer';
 import { hasDiagramFence } from '../rendering/DisplayOnlyCodeFences';
 import type { RenderContentOptions } from '../rendering/MessageRenderer';
+import { followTranscript } from '../rendering/promptScroll';
 import { ScrollFollowController } from '../rendering/ScrollFollowController';
 import { resolveSubagentAdapter } from '../rendering/subagentAdapterResolution';
 import {
@@ -2445,7 +2446,7 @@ export class StreamController {
     if (!state.autoScrollEnabled) return;
 
     const messagesEl = this.deps.getMessagesEl();
-    if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
+    if (messagesEl) followTranscript(messagesEl);
   }
 
   private cancelPendingScroll(): void {

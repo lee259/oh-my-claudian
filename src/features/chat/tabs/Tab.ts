@@ -67,6 +67,7 @@ import {
   ChatExecutionCoordinator,
   type ChatExecutionEventContext,
 } from '../execution/ChatExecutionCoordinator';
+import { clearPromptScroll, followTranscript } from '../rendering/promptScroll';
 import { isNestedScrollEvent } from '../rendering/ScrollFollowController';
 import { unmountWelcomeElement } from '../rendering/WelcomeRenderer';
 import { BangBashService } from '../services/BangBashService';
@@ -932,7 +933,7 @@ async function handleTabSessionEvent(
     if (event.nativeAssistantId) {
       turn.assistantMsg.assistantMessageId = event.nativeAssistantId;
     }
-    const hasVisibleOutput = await finalizeBackgroundTurn(tab, turn, isCurrent);
+    const hasVisibleOutput = await finalizeBackgroundTurn(tab, turn, isCurrent, plugin);
     if (!hasVisibleOutput) {
       reportBackgroundCompletionDrop(
         tab,
@@ -1739,6 +1740,7 @@ export function initializeTabUI(
       dom.messagesEl.parentElement,
       dom.messagesEl,
       (intent) => {
+        if (intent === 'bottom') clearPromptScroll(dom.messagesEl);
         state.navigationScrollIntent = intent;
         state.autoScrollEnabled = intent === 'bottom'
           && (plugin.settings.enableAutoScroll ?? true);
@@ -2512,6 +2514,7 @@ export function wireTabInputEvents(tab: TabData, plugin: FeatureHost): void {
         state.autoScrollEnabled = false;
       }
     } else if (!state.autoScrollEnabled && movedDown && !isPointerHeld) {
+      clearPromptScroll(dom.messagesEl);
       // Resume before the next stream update can move the bottom again.
       state.autoScrollEnabled = true;
     }
@@ -2992,6 +2995,7 @@ async function finalizeBackgroundTurn(
   tab: TabData,
   turn: BackgroundTurnRenderState,
   isCurrent: () => boolean,
+  plugin: FeatureHost,
 ): Promise<boolean> {
   if (!isCurrent() || !turn.hasVisibleContent) return false;
   const { assistantMsg } = turn;
@@ -3018,7 +3022,10 @@ async function finalizeBackgroundTurn(
   } finally {
     tab.controllers.streamController?.hideThinkingIndicator();
     tab.services.subagentManager.resetStreamingState?.(new Set(assistantMsg.toolCalls?.map(tool => tool.id)));
-    tab.renderer?.scrollToBottom();
+    const messagesEl = tab.session.presentation?.dom.messagesEl;
+    if (isCurrent() && messagesEl && tab.state.autoScrollEnabled && (plugin.settings.enableAutoScroll ?? true)) {
+      followTranscript(messagesEl);
+    }
   }
 }
 

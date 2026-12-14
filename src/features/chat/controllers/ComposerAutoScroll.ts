@@ -1,3 +1,5 @@
+import { followTranscript } from '../rendering/promptScroll';
+
 /** Schedules a guarded composer-driven scroll after render updates. */
 export function syncComposerAutoScroll(
   isEnabled: () => boolean,
@@ -8,6 +10,6 @@ export function syncComposerAutoScroll(
   window.requestAnimationFrame(() => {
     if (!isEnabled() || !isAutoScrollActive()) return;
     const messagesEl = getMessagesEl();
-    if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
+    if (messagesEl) followTranscript(messagesEl);
   });
 }
