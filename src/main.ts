@@ -1159,17 +1159,19 @@ export default class ClaudianPlugin extends Plugin {
     const errors: unknown[] = [];
     try { await this.conversationRuntimes.stop(id); } catch (error) { errors.push(error); }
     for (const view of this.getAllViews()) {
-      const tabManager = view.getTabManager();
-      if (!tabManager) continue;
-
-      for (const tab of tabManager.getAllTabs()) {
-        if (tab.conversationId === id) {
+      try {
+        const tabManager = view.getTabManager();
+        if (!tabManager) continue;
+        const tabs = tabManager.getAllTabs().filter(tab => tab.conversationId === id);
+        for (const tab of tabs) {
           try {
             await tabManager.closeTab(tab.id, true);
           } catch (error) {
             errors.push(error);
           }
         }
+      } catch (error) {
+        errors.push(error);
       }
     }
     for (const runtime of this.conversationRuntimes.getAll().filter(runtime => runtime.conversationId === id)) {
@@ -1276,7 +1278,11 @@ export default class ClaudianPlugin extends Plugin {
 
   private notifyConversationViewsChanged(): void {
     for (const view of this.getAllViews()) {
-      view.notifyConversationListChanged();
+      try {
+        view.notifyConversationListChanged();
+      } catch {
+        // A detached view must not turn a committed write into a failed operation.
+      }
     }
   }
 
