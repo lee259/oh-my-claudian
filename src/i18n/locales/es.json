@@ -1605,6 +1605,7 @@
       "unavailable": "No disponible",
       "unavailableTitle": "{provider} no informa actualmente del modelo configurado",
       "aliasLabel": "Alias (opcional)",
+      "aliasSaveFailed": "No se pudo guardar el alias del modelo. Inténtalo de nuevo.",
       "removeLabel": "Quitar {model}",
       "noMatch": "Ningún modelo coincide con tu filtro.",
       "emptyCatalog": "{provider} no ha informado de ningún modelo. Revisa tu configuración y haz clic en Descubrir.",

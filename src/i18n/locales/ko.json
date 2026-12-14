@@ -1605,6 +1605,7 @@
       "unavailable": "사용 불가",
       "unavailableTitle": "구성된 모델이 현재 {provider}에서 보고되지 않습니다",
       "aliasLabel": "별칭 (선택)",
+      "aliasSaveFailed": "모델 별칭을 저장하지 못했습니다. 다시 시도하세요.",
       "removeLabel": "{model} 제거",
       "noMatch": "필터와 일치하는 모델이 없습니다.",
       "emptyCatalog": "보고된 {provider} 모델이 없습니다. 구성을 확인하고 검색을 클릭하세요.",

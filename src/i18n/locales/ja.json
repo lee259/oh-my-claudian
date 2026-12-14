@@ -1605,6 +1605,7 @@
       "unavailable": "利用不可",
       "unavailableTitle": "設定済みのモデルは現在 {provider} から報告されていません",
       "aliasLabel": "エイリアス(任意)",
+      "aliasSaveFailed": "モデルの別名を保存できませんでした。もう一度お試しください。",
       "removeLabel": "{model} を削除",
       "noMatch": "フィルターに一致するモデルはありません。",
       "emptyCatalog": "{provider} からモデルが報告されていません。設定を確認して「検出」をクリックしてください。",

@@ -1605,6 +1605,7 @@
       "unavailable": "Unavailable",
       "unavailableTitle": "Configured model not currently reported by {provider}",
       "aliasLabel": "Alias (optional)",
+      "aliasSaveFailed": "Could not save model alias. Try again.",
       "removeLabel": "Remove {model}",
       "noMatch": "No models match your filter.",
       "emptyCatalog": "No {provider} models reported. Check your configuration and click Discover.",

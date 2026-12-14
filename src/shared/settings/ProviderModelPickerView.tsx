@@ -1,5 +1,5 @@
 import { Notice } from 'obsidian';
-import { useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 
 import { t } from '@/i18n/i18n';
 import { isImeKeyEvent } from '@/utils/keyboard';
@@ -19,6 +19,7 @@ function ModelAliasInput({
   defaultLabel: string;
   onCommit(this: void, value: string): Promise<void>;
 }) {
+  const cancelled = useRef(false);
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <input
@@ -29,10 +30,14 @@ function ModelAliasInput({
       aria-label={t('settings.customModelAliases.ariaLabel', { model: defaultLabel })}
       title={t('settings.customModelAliases.ariaDescription')}
       onInput={event => setDraft(event.currentTarget.value)}
+      onFocus={() => { cancelled.current = false; }}
       onBlur={event => {
+        if (cancelled.current) return;
         const submitted = event.currentTarget.value;
         void onCommit(submitted).then(() => {
           setDraft(current => current === submitted ? null : current);
+        }).catch(() => {
+          new Notice(t('settings.modelPicker.aliasSaveFailed'));
         });
       }}
       onKeyDown={event => {
@@ -42,6 +47,7 @@ function ModelAliasInput({
           event.currentTarget.blur();
         } else if (event.key === 'Escape') {
           event.preventDefault();
+          cancelled.current = true;
           setDraft(null);
           event.currentTarget.value = savedValue;
           event.currentTarget.blur();
@@ -110,18 +116,25 @@ export function ProviderModelPickerView({
   const selectedIds = new Set(state.selectedIds);
   const catalogStatus = catalogLoadFailed ? 'failed' : state.catalogStatus ?? 'empty';
 
-  const persistAlias = async (modelId: string, value: string): Promise<void> => {
-    const existing = Object.hasOwn(state.aliases, modelId) ? state.aliases[modelId] : '';
-    const next = value.trim();
-    if (next === existing) return;
-    const aliases = { ...state.aliases };
-    if (next) {
-      Object.defineProperty(aliases, modelId, {
-        value: next, enumerable: true, configurable: true, writable: true,
-      });
-    }
-    else delete aliases[modelId];
-    await onAliasesChange(aliases);
+  // Provider callbacks replace the alias map. Rebase each edit after earlier saves settle.
+  const aliasQueue = useRef(Promise.resolve());
+  const persistAlias = (modelId: string, value: string): Promise<void> => {
+    const save = aliasQueue.current.then(async () => {
+      const aliases = Object.fromEntries(Object.entries(options.getState().aliases));
+      const existing = Object.hasOwn(aliases, modelId) ? aliases[modelId] : '';
+      const next = value.trim();
+      if (next === existing) return;
+      if (next) {
+        Object.defineProperty(aliases, modelId, {
+          value: next, enumerable: true, configurable: true, writable: true,
+        });
+      } else {
+        delete aliases[modelId];
+      }
+      await onAliasesChange(aliases);
+    });
+    aliasQueue.current = save.catch(() => undefined);
+    return save;
   };
 
   const persistSelectedIds = async (nextIds: string[]): Promise<void> => {
