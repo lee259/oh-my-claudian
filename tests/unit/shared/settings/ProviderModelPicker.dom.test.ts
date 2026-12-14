@@ -412,13 +412,15 @@ it('keeps the failed alias for retry without blocking later saves', async () => 
   const state = createPickerState();
   const save = jest.fn(async (aliases: Record<string, string>) => { state.aliases = aliases; })
     .mockRejectedValueOnce(new Error('private write error'));
-  const picker = renderProviderModelPicker({
+  container.classList.add('claudian-settings');
+  const mount = (modifier = 'test') => renderProviderModelPicker({
     container, emptyCatalogText: 'empty', failedCatalogText: 'failed', getState: () => state,
-    loadCatalog: async () => 'loaded', loadingCatalogText: 'loading', modifier: 'test',
+    loadCatalog: async () => 'loaded', loadingCatalogText: 'loading', modifier,
     onAliasesChange: save, onSelectedIdsChange: async () => {}, providerName: 'Test',
   });
+  let picker = mount();
   try {
-    const input = container.querySelector<HTMLInputElement>('.claudian-provider-model-picker-selected-alias')!;
+    let input = container.querySelector<HTMLInputElement>('.claudian-provider-model-picker-selected-alias')!;
     await act(async () => {
       input.focus();
       input.value = 'Retry me';
@@ -428,7 +430,22 @@ it('keeps the failed alias for retry without blocking later saves', async () => 
     await waitFor(() => expect(Notice).toHaveBeenCalledWith('Could not save model alias. Try again.'));
     picker.refresh();
     expect(input.value).toBe('Retry me');
+    picker.dispose();
+    picker = mount('other');
+    expect(container.querySelector<HTMLInputElement>('.claudian-provider-model-picker-selected-alias')!.value).toBe('');
+    picker.dispose();
+    picker = mount();
+    input = container.querySelector<HTMLInputElement>('.claudian-provider-model-picker-selected-alias')!;
+    expect(input.value).toBe('Retry me');
     await act(async () => { input.focus(); input.blur(); });
     await waitFor(() => expect(state.aliases).toEqual({ 'claude-sonnet': 'Retry me' }));
+    state.aliases = { 'claude-sonnet': 'External update' };
+    await waitFor(() => {
+      picker.refresh();
+      expect(input.value).toBe('External update');
+    });
+    picker.dispose();
+    picker = mount();
+    expect(container.querySelector<HTMLInputElement>('.claudian-provider-model-picker-selected-alias')!.value).toBe('External update');
   } finally { picker.dispose(); container.remove(); }
 });

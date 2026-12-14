@@ -245,11 +245,15 @@ describe('ProviderWorkspaceRegistry', () => {
     await flushAsyncWork();
     expect(initialize).toHaveBeenCalledTimes(1);
     await ProviderWorkspaceRegistry.disposeInitialized();
+    const replacement = { dispose: jest.fn() };
+    ProviderWorkspaceRegistry.register('codex', { initialize: async () => replacement });
+    await ProviderWorkspaceRegistry.ensureInitialized(createProviderHost(), 'codex', 'restart');
     finishInitialization({ dispose });
-    await initialization;
+    await expect(initialization).rejects.toThrow(/superseded/);
 
     expect(dispose).toHaveBeenCalledTimes(1);
-    expect(ProviderWorkspaceRegistry.getIfInitialized('codex')).toBeNull();
+    expect(ProviderWorkspaceRegistry.getIfInitialized('codex')).toBe(replacement);
+    expect(replacement.dispose).not.toHaveBeenCalled();
   });
 
   it('prepares provider settings through initialized workspace services', async () => {
