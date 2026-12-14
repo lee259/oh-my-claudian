@@ -1434,6 +1434,13 @@
       }
     },
     "officialSkills": {
+      "obsidian-markdown": "Markdown notes and wikilinks",
+      "obsidian-bases": "Views, filters and formulas",
+      "json-canvas": "Canvas cards and connections",
+      "obsidian-cli": "Search and manage the open vault",
+      "defuddle": "Extract Markdown from web pages",
+      "knap": "Create notes from JSON or CSV",
+      "obsidian-headless": "Sync and publish vaults",
       "session": "Open an existing provider session or send a message before checking again.",
       "title": "Official Obsidian skills",
       "provider": "Provider",

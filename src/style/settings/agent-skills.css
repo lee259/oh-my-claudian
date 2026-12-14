@@ -4,7 +4,12 @@
 }
 
 .claudian-agent-skills-header {
-  margin-bottom: var(--size-4-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+  margin-bottom: var(--size-4-3);
 }
 
 .claudian-agent-skills-title-row {
@@ -22,8 +27,8 @@
 }
 
 .claudian-agent-skills-count {
-  color: var(--text-faint);
-  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
   font-variant-numeric: tabular-nums;
 }
 
@@ -34,22 +39,15 @@
   line-height: 1.5;
 }
 
-.claudian-agent-skills-toolbar,
 .claudian-agent-skills-toolbar-actions {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: var(--size-4-2);
 }
 
-.claudian-agent-skills-toolbar {
-  margin-bottom: var(--size-4-2);
-}
-
-.claudian-agent-skills-toolbar-actions {
-  flex-shrink: 0;
-}
-
 .claudian-agent-skills-search {
+  margin-bottom: var(--size-4-2);
   display: flex;
   flex: 1;
   align-items: center;
@@ -252,14 +250,6 @@
 }
 
 @container (max-width: 420px) {
-  .claudian-agent-skills-toolbar {
-    flex-wrap: wrap;
-  }
-
-  .claudian-agent-skills-search {
-    flex-basis: 100%;
-  }
-
   .claudian-agent-skills-toolbar-actions {
     margin-inline-start: auto;
   }
@@ -321,23 +311,6 @@
 .claudian-agent-skill-preview {
   max-height: min(72vh, 900px);
   overflow-y: auto;
-}
-
-.claudian-skill-migration {
-  margin-top: var(--size-4-4);
-  padding-top: var(--size-4-3);
-  border-top: 1px solid var(--background-modifier-border);
-  font-size: var(--font-ui-small);
-}
-
-.claudian-skill-migration > summary {
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.claudian-skill-migration > summary:hover,
-.claudian-skill-migration > summary:focus-visible {
-  color: var(--text-normal);
 }
 
 .claudian-skill-migration-header {
@@ -435,8 +408,21 @@
 }
 
 .claudian-settings button.claudian-skill-migration-button:not(:disabled) {
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  color: var(--text-accent);
+  font-weight: var(--font-medium);
+}
+
+.claudian-settings button.claudian-skill-migration-trigger:enabled {
+  padding-inline: var(--size-4-3);
+  border-radius: var(--radius-m);
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.claudian-settings button.claudian-skill-migration-trigger:enabled:is(:hover, :focus-visible) {
+  background: var(--interactive-accent-hover);
+  color: var(--text-on-accent);
+  text-decoration: none;
 }
 
 .claudian-settings button.claudian-skill-migration-button:hover:not(:disabled),

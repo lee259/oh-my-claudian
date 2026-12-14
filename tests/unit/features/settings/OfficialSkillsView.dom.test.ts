@@ -38,7 +38,12 @@ it('opens lazily and recommends only missing, enabled skills outside user and ru
     expect(list).not.toHaveBeenCalled();
     fireEvent.click(container.querySelector('summary')!);
     const ui = within(container);
-    await ui.findByText('Install recommended (2)');
+    const recommended = await ui.findByText('Install recommended (2)');
+    const first = ui.getByText('obsidian-markdown');
+    expect(recommended.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(ui.getByText('Markdown notes and wikilinks')).toBeTruthy();
+    expect(ui.getByText('obsidian-bases').closest('details')?.open).toBe(false);
+    expect(ui.getByRole('status').compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(discover).not.toHaveBeenCalled();
     fireEvent.click(ui.getByText('Check visibility'));
     const button = await ui.findByText<HTMLButtonElement>('Install recommended (1)');

@@ -7,6 +7,7 @@ import { SkillMigrationView } from '@/shared/settings/SkillMigrationView';
 
 const mockNotices: string[] = [];
 jest.mock('obsidian', () => ({
+  setIcon: jest.fn(),
   Notice: class {
     constructor(message: string) {
       mockNotices.push(message);

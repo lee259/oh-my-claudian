@@ -1434,6 +1434,13 @@
       }
     },
     "officialSkills": {
+      "obsidian-markdown": "Notas Markdown y enlaces internos",
+      "obsidian-bases": "Vistas, filtros y fórmulas",
+      "json-canvas": "Tarjetas y conexiones del lienzo",
+      "obsidian-cli": "Buscar y gestionar la bóveda abierta",
+      "defuddle": "Extraer Markdown de páginas web",
+      "knap": "Crear notas desde JSON o CSV",
+      "obsidian-headless": "Sincronizar y publicar bóvedas",
       "session": "Abre una sesión existente o envía un mensaje antes de volver a comprobar.",
       "title": "Habilidades oficiales de Obsidian",
       "provider": "Proveedor",

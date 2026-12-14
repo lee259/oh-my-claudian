@@ -1434,6 +1434,13 @@
       }
     },
     "officialSkills": {
+      "obsidian-markdown": "노트, 위키 링크, 콜아웃 작성",
+      "obsidian-bases": "보기, 필터 및 수식 만들기",
+      "json-canvas": "캔버스 카드와 연결 편집",
+      "obsidian-cli": "열린 보관함 검색 및 관리",
+      "defuddle": "웹 페이지를 Markdown으로 변환",
+      "knap": "JSON 또는 CSV로 노트 생성",
+      "obsidian-headless": "보관함 동기화 및 게시",
       "session": "기존 세션을 열거나 메시지를 보낸 뒤 다시 확인하세요.",
       "title": "Obsidian 공식 스킬",
       "provider": "제공자",

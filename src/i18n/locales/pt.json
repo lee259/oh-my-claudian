@@ -1434,6 +1434,13 @@
       }
     },
     "officialSkills": {
+      "obsidian-markdown": "Notas Markdown e links internos",
+      "obsidian-bases": "Visualizações, filtros e fórmulas",
+      "json-canvas": "Cartões e conexões da tela",
+      "obsidian-cli": "Buscar e gerenciar o cofre aberto",
+      "defuddle": "Extrair Markdown de páginas da web",
+      "knap": "Criar notas de JSON ou CSV",
+      "obsidian-headless": "Sincronizar e publicar cofres",
       "session": "Abra uma sessão existente ou envie uma mensagem antes de verificar novamente.",
       "title": "Habilidades oficiais do Obsidian",
       "provider": "Provedor",

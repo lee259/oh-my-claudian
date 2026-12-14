@@ -1434,6 +1434,13 @@
       }
     },
     "officialSkills": {
+      "obsidian-markdown": "ノート、内部リンク、コールアウト",
+      "obsidian-bases": "ビュー、フィルター、数式",
+      "json-canvas": "キャンバスのカードと接続",
+      "obsidian-cli": "開いている保管庫の検索と管理",
+      "defuddle": "ウェブページを Markdown に変換",
+      "knap": "JSON や CSV からノートを作成",
+      "obsidian-headless": "保管庫の同期と公開",
       "session": "既存のセッションを開くかメッセージを送信してから再確認してください。",
       "title": "Obsidian 公式スキル",
       "provider": "プロバイダー",

@@ -2,6 +2,7 @@ import { setIcon } from 'obsidian';
 import { useRef, useState } from 'preact/hooks';
 
 import type { AgentSkillDiagnostic, AgentSkillDocument } from '../../core/skills/AgentSkill';
+import { identifyBundledSkill } from '../../core/skills/OfficialSkills';
 import { t } from '../../i18n/i18n';
 
 export type AgentSkillSettingsStatus = 'loading' | 'ready' | 'error';
@@ -30,39 +31,21 @@ export function AgentSkillSettingsView({
   const [query, setQuery] = useState('');
   const searchInput = useRef<HTMLInputElement>(null);
   const filter = query.trim().toLocaleLowerCase();
-  const visibleSkills = skills.filter(skill => (
-    `${skill.name}\n${skill.description}`.toLocaleLowerCase().includes(filter)
-  ));
+  const visibleSkills = skills.flatMap(skill => {
+    const id = identifyBundledSkill(skill.name, skill.revision);
+    const description = id ? t(`settings.officialSkills.${id}`) : skill.description;
+    const searchable = `${skill.name}\n${skill.description}\n${description}`;
+    return !filter || searchable.toLocaleLowerCase().includes(filter) ? [{ skill, description }] : [];
+  });
   return (
     <div className="claudian-agent-skills-view" aria-busy={status === 'loading'}>
       <div className="claudian-agent-skills-header">
         <div className="claudian-agent-skills-help">
           <div className="claudian-agent-skills-title-row">
             <h3 className="claudian-agent-skills-title">{t('settings.agentSkills.sharedSkillsTitle')}</h3>
-            {status === 'ready' && <span className="claudian-agent-skills-count">{skills.length}</span>}
+            {status === 'ready' && <span className="claudian-agent-skills-count">{filter ? `${visibleSkills.length} / ${skills.length}` : skills.length}</span>}
           </div>
           <p>{t('settings.agentSkills.sharedExpectation')}</p>
-        </div>
-      </div>
-      <div className="claudian-agent-skills-toolbar">
-        <div className="claudian-agent-skills-search">
-          <SkillIcon icon="search" />
-          <input
-            ref={searchInput}
-            type="search"
-            value={query}
-            placeholder={t('settings.agentSkills.search')}
-            aria-label={t('settings.agentSkills.search')}
-            onInput={event => setQuery(event.currentTarget.value)}
-          />
-          {query && <IconButton
-            icon="x"
-            label={t('settings.agentSkills.clearSearch')}
-            onClick={() => {
-              setQuery('');
-              searchInput.current?.focus();
-            }}
-          />}
         </div>
         <div className="claudian-agent-skills-toolbar-actions">
           <IconButton
@@ -77,6 +60,33 @@ export function AgentSkillSettingsView({
           </button>
         </div>
       </div>
+      {(skills.length > 0 || query) && (
+        <div className="claudian-agent-skills-search">
+          <SkillIcon icon="search" />
+          <input
+            ref={searchInput}
+            type="search"
+            value={query}
+            placeholder={t('settings.agentSkills.search')}
+            aria-label={t('settings.agentSkills.search')}
+            onInput={event => setQuery(event.currentTarget.value)}
+            onKeyDown={event => {
+              if (event.key !== 'Escape' || !query || event.isComposing) return;
+              event.preventDefault();
+              event.stopPropagation();
+              setQuery('');
+            }}
+          />
+          {query && <IconButton
+            icon="x"
+            label={t('settings.agentSkills.clearSearch')}
+            onClick={() => {
+              setQuery('');
+              searchInput.current?.focus();
+            }}
+          />}
+        </div>
+      )}
 
       {status === 'loading' ? (
         <div className="claudian-sp-empty-state claudian-agent-skills-loading" role="status" aria-live="polite">
@@ -96,7 +106,7 @@ export function AgentSkillSettingsView({
             </div>
           ) : (
             <div className="claudian-agent-skills-list" role="list">
-              {visibleSkills.map(skill => (
+              {visibleSkills.map(({ skill, description }) => (
                 <div className="claudian-agent-skills-row" role="listitem" key={`${skill.name}:${skill.revision}`}>
                   <div className="claudian-agent-skills-info">
                     <div className="claudian-agent-skills-name-line">
@@ -112,7 +122,7 @@ export function AgentSkillSettingsView({
                         {skill.name}
                       </button>
                     </div>
-                    <div className="claudian-agent-skills-description" title={skill.description}>{skill.description}</div>
+                    <div className="claudian-agent-skills-description" title={skill.description}>{description}</div>
                   </div>
                   <div className="claudian-agent-skills-actions">
                     <IconButton
@@ -167,7 +177,7 @@ function IconButton({ icon, label, disabled, className, onClick }: IconButtonPro
       type="button"
       className={`claudian-settings-action-btn${className ? ` ${className}` : ''}`}
       aria-label={label}
-      title={label}
+      data-tooltip-position="top"
       disabled={disabled}
       onClick={onClick}
     >

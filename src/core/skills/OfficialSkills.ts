@@ -12,6 +12,19 @@ export const officialNames = [
 ] as const;
 export type SkillName = typeof officialNames[number];
 export type SkillRoot = '.agents/skills' | '.claude/skills';
+
+// Only label exact bundled documents. A local skill can reuse an official name.
+const revisions = new Map<string, SkillName>();
+export function identifyBundledSkill(name: string, revision: string): SkillName | undefined {
+  if (!revisions.size) {
+    for (const id of officialNames) {
+      revisions.set(createHash('sha256').update(bundled.skills[id]['SKILL.md']).digest('hex'), id);
+    }
+  }
+  const match = revisions.get(revision);
+  return match === name ? match : undefined;
+}
+
 export interface OfficialPackage {
   name: SkillName;
   revision: string;
