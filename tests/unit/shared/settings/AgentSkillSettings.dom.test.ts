@@ -192,3 +192,31 @@ describe('AgentSkillSettings Preact view', () => {
     settings.dispose();
   });
 });
+
+it('searches the short bundled description without replacing a custom skill of the same name', async () => {
+  const { createHash } = await import('node:crypto');
+  const { default: bundled } = await import('@/core/skills/obsidianSkills.json');
+  const markdown = bundled.skills['obsidian-markdown']['SKILL.md'];
+  const skills = [{
+    name: 'obsidian-markdown', description: 'Original package copy', instructions: '',
+    frontmatter: {}, directoryPath: '', filePath: '', revision: createHash('sha256').update(markdown).digest('hex'),
+  }, {
+    name: 'json-canvas', description: 'Custom diagram editor', instructions: '',
+    frontmatter: {}, directoryPath: '', filePath: '', revision: 'custom',
+  }];
+  const container = document.body.appendChild(document.createElement('div'));
+  const settings = new AgentSkillSettings(container, createCoordinator({ skills, diagnostics: [] }) as never, {} as never);
+  try {
+    await tick();
+    const input = container.querySelector<HTMLInputElement>('input[type=search]')!;
+    input.value = 'wikilinks';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+    expect(container.querySelector('.claudian-agent-skills-description')?.textContent).toBe('Markdown notes and wikilinks');
+    expect(container.querySelector('.claudian-agent-skills-count')?.textContent).toBe('1 / 2');
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await tick();
+    expect(input.value).toBe('');
+    expect(container.textContent).toContain('Custom diagram editor');
+  } finally { settings.dispose(); container.remove(); }
+});

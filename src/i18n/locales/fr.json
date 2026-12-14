@@ -1434,6 +1434,13 @@
       }
     },
     "officialSkills": {
+      "obsidian-markdown": "Notes Markdown et liens internes",
+      "obsidian-bases": "Vues, filtres et formules",
+      "json-canvas": "Cartes et liens du canevas",
+      "obsidian-cli": "Rechercher et gérer le coffre ouvert",
+      "defuddle": "Extraire du Markdown du Web",
+      "knap": "Créer des notes depuis JSON ou CSV",
+      "obsidian-headless": "Synchroniser et publier les coffres",
       "session": "Ouvrez une session existante ou envoyez un message avant de réessayer.",
       "title": "Compétences officielles Obsidian",
       "provider": "Fournisseur",

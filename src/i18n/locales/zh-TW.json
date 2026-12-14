@@ -1434,6 +1434,13 @@
       }
     },
     "officialSkills": {
+      "obsidian-markdown": "撰寫筆記、雙向連結與標註",
+      "obsidian-bases": "建立資料庫檢視、篩選與公式",
+      "json-canvas": "編輯白板卡片與連線",
+      "obsidian-cli": "搜尋及管理開啟的檔案庫",
+      "defuddle": "將網頁正文轉為 Markdown",
+      "knap": "使用 JSON 或 CSV 批次建立筆記",
+      "obsidian-headless": "同步與發佈檔案庫",
       "session": "請開啟既有對話或傳送一則訊息後再檢查。",
       "title": "Obsidian 官方技能",
       "provider": "供應商",

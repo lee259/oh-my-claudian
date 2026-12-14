@@ -1434,6 +1434,13 @@
       }
     },
     "officialSkills": {
+      "obsidian-markdown": "编写笔记、双链和标注",
+      "obsidian-bases": "创建数据库视图、筛选和公式",
+      "json-canvas": "编辑白板卡片与连线",
+      "obsidian-cli": "搜索和管理已打开的笔记库",
+      "defuddle": "提取网页正文为 Markdown",
+      "knap": "用 JSON 或 CSV 批量生成笔记",
+      "obsidian-headless": "同步和发布笔记库",
       "session": "请打开已有的服务商会话或发送一条消息，再检测技能。",
       "title": "Obsidian 官方技能",
       "provider": "服务商",
@@ -1444,7 +1451,7 @@
       "bundled": "内置版本",
       "check": "检查更新",
       "checked": "已检查 GitHub，可更新的技能会显示更新按钮。",
-      "scope": "仅安装到当前库的",
+      "scope": "安装目录",
       "missing": "未安装",
       "local": "本地已有，已保护",
       "managed": "已安装",
@@ -1462,14 +1469,14 @@
       "working": "处理中…",
       "saved": "已保存，必要时请新建会话。",
       "failed": "未能完成，请检查网络和文件权限后重试。",
-      "hint": "推荐 Markdown、Bases、Canvas 和 CLI。共享目录对兼容的智能体生效。工具检测仅检查 PATH 中的可执行文件。",
-      "active": "请打开该服务商的聊天，再检测技能可见性。"
+      "hint": "推荐前四项。工具检测仅检查 PATH，不会安装命令行工具。",
+      "active": "打开对应的聊天后可检测可见性。"
     },
     "agentSkills": {
       "sectionTitle": "技能",
       "fixedRoot": "在 .agents/skills 中管理",
-      "sharedExpectation": "在 .agents/skills/ 中管理共享技能，供兼容的提供商使用。",
-      "noSkills": "尚未配置共享技能。点击 + 创建一个。",
+      "sharedExpectation": "当前库 · .agents/skills/",
+      "noSkills": "暂无共享技能。可以从上方安装或导入，也可以手动添加。",
       "skillBadge": "技能",
       "diagnosticsTitle": "需要处理的技能问题",
       "loadFailed": "无法加载共享技能。",
@@ -1500,7 +1507,7 @@
         "description": "整个技能文件夹（包括脚本、参考资料和资源）将被移入回收站。",
         "confirm": "移入回收站"
       },
-      "sharedSkillsTitle": "共享 Skills",
+      "sharedSkillsTitle": "共享技能",
       "search": "搜索技能…",
       "clearSearch": "清除搜索",
       "noMatches": "没有匹配的技能，试试其他名称或描述。"
@@ -1848,11 +1855,11 @@
     "saveTabLayoutFailed": "保存标签页布局失败",
     "loadSubagentFailed": "加载子 Agent“{name}”失败：{message}",
     "skillMigration": {
-      "title": "导入 Claude Skills 和命令",
-      "desc": "复制到共享 Skills 之前先预览仓库内的 Claude 文件。原文件会保留。",
+      "title": "从 Claude 导入",
+      "desc": "先预览当前库的 Claude 技能和命令，确认后复制到共享目录，保留原文件。",
       "preview": "预览导入",
-      "empty": "未找到 Claude Skills 或命令。",
-      "copy": "复制到共享 Skills",
+      "empty": "未找到 Claude 技能或命令。",
+      "copy": "复制到共享技能",
       "confirmTitle": "确认复制 Skill",
       "confirmDesc": "将 {source} 复制到 .agents/skills/{name}？原文件会保留。",
       "warnings": {
@@ -1865,7 +1872,7 @@
         "generatedDescription": "上面的描述根据原指令自动生成。",
         "renamed": "已从 Claude 命令“{name}”重命名。",
         "duplicateName": "多个 Claude 文件会映射到同一个共享 Skill 名称。复制前请先处理重名。",
-        "symlink": "这个 Claude 条目链接到其他位置。请先将其目标手动复制到共享 Skills。",
+        "symlink": "这个 Claude 条目链接到其他位置。请先将其目标手动复制到共享技能。",
         "brokenSymlink": "这个 Claude 条目是失效链接。"
       },
       "previewContent": "预览复制后的内容",

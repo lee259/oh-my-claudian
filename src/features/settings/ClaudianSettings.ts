@@ -305,8 +305,30 @@ export class ClaudianSettingTab extends PluginSettingTab {
       const content = tabContents.get('skills');
       if (!content || skillsRendered) return;
       skillsRendered = true;
-      this.officialSkillsRoot = createPreactRoot(content.createDiv());
-      const shared = new AgentSkillSettings(content, this.agentSkillCoordinator, this.app);
+      const sources = content.createDiv({ cls: 'claudian-skill-sources' });
+      const official = sources.createDiv();
+      const migration = sources.createDiv();
+      const library = content.createDiv();
+      // Keep the library mounted so navigation preserves its search and selection.
+      for (const [host, sibling] of [[official, migration], [migration, official]]) {
+        host.addEventListener('toggle', event => {
+          const page = host.querySelector('details');
+          if (!page || event.target !== page) return;
+          sibling.hidden = library.hidden = page.open;
+          sources.toggleClass('is-open', page.open);
+        }, true);
+        host.addEventListener('keydown', event => {
+          if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return;
+          const page = host.querySelector('details');
+          if (!page?.open) return;
+          event.preventDefault();
+          event.stopPropagation();
+          page.open = false;
+          page.querySelector('summary')?.focus();
+        });
+      }
+      this.officialSkillsRoot = createPreactRoot(official);
+      const shared = new AgentSkillSettings(library, this.agentSkillCoordinator, this.app);
       this.officialSkillsRoot.render(h(OfficialSkillsView, {
         manager: new OfficialSkillManager(this.plugin),
         checkCli: signal => checkObsidianCli(getBundledObsidianCli(), getVaultPath(this.app), signal),
@@ -314,7 +336,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
           await Promise.all([this.plugin.notifyAgentSkillsChanged(id), shared.refresh()]);
         },
       }));
-      this.skillMigrationRoot = createPreactRoot(content.createDiv());
+      this.skillMigrationRoot = createPreactRoot(migration);
       this.skillMigrationRoot.render(h(SkillMigrationView, {
         getService: async () => {
           const service = ProviderRegistry.createSkillMigrationService(

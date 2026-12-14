@@ -53,3 +53,34 @@ it('provides a valid navigation example that can be pasted and saved', async () 
   expect(plugin.mutateSettings).toHaveBeenCalledTimes(1);
   expect(settings.keyboardNavigation).toEqual({ scrollUpKey: 'u', scrollDownKey: 'd', focusInputKey: 'f' });
 });
+
+it('keeps the library mounted while opening either source and restores focus on Escape', async () => {
+  const plugin = {
+    settings: { ...DEFAULT_CLAUDIAN_SETTINGS },
+    getActiveEnvironmentVariables: () => '',
+    getAllViews: () => [],
+    storage: { getAdapter: () => ({}) },
+    providerHost: { settings: { ...DEFAULT_CLAUDIAN_SETTINGS }, getEnvironmentVariablesForScope: () => '', applyEnvironmentVariables: jest.fn() },
+  };
+  const tab = new ClaudianSettingTab({} as any, plugin as any);
+  tab.containerEl = document.body.createDiv();
+  try {
+    tab.display();
+    tab.containerEl.querySelector<HTMLButtonElement>('#claudian-settings-tab-skills')!.click();
+    const sources = tab.containerEl.querySelectorAll<HTMLDetailsElement>('.claudian-skill-sources > div > details');
+    expect(sources).toHaveLength(2);
+    const library = tab.containerEl.querySelector<HTMLElement>('.claudian-agent-skills-manager')!;
+    for (const source of sources) {
+      const header = source.querySelector('summary')!;
+      header.click();
+      await new Promise(resolve => setTimeout(resolve, 20));
+      expect(library.closest('[hidden]')).not.toBeNull();
+      expect(library.isConnected).toBe(true);
+      source.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape', cancelable: true }));
+      await new Promise(resolve => setTimeout(resolve, 20));
+      expect(source.open).toBe(false);
+      expect(library.closest('[hidden]')).toBeNull();
+      expect(document.activeElement).toBe(header);
+    }
+  } finally { tab.hide(); tab.containerEl.remove(); }
+});

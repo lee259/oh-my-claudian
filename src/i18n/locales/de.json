@@ -1434,6 +1434,13 @@
       }
     },
     "officialSkills": {
+      "obsidian-markdown": "Markdown-Notizen und Wikilinks",
+      "obsidian-bases": "Ansichten, Filter und Formeln",
+      "json-canvas": "Canvas-Karten und Verbindungen",
+      "obsidian-cli": "Offenen Vault durchsuchen und verwalten",
+      "defuddle": "Webseiten als Markdown extrahieren",
+      "knap": "Notizen aus JSON oder CSV erstellen",
+      "obsidian-headless": "Vaults synchronisieren und veröffentlichen",
       "session": "Bestehende Sitzung öffnen oder eine Nachricht senden und erneut prüfen.",
       "title": "Offizielle Obsidian-Skills",
       "provider": "Anbieter",

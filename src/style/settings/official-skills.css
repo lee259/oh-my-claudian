@@ -1,74 +1,227 @@
-.claudian-official-skills {
-  margin-bottom: var(--size-4-5);
+.claudian-skill-sources {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--size-4-3);
+  margin-bottom: var(--size-4-6);
+  font-size: var(--font-ui-small);
+}
+
+.claudian-skill-sources.is-open {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.claudian-skill-source-header,
+.claudian-official-detail > summary {
+  display: flex;
+  align-items: center;
+  list-style: none;
+  gap: var(--size-4-2);
+  cursor: pointer;
+  color: var(--text-normal);
+}
+
+.claudian-skill-source-header {
+  padding: var(--size-4-3);
   border: 1px solid var(--background-modifier-border);
   border-radius: var(--radius-l);
-  overflow: hidden;
+  font-weight: var(--font-medium);
 }
 
-.claudian-official-skills > summary {
-  padding: var(--size-4-3) var(--size-4-4);
-  cursor: pointer;
+.claudian-skill-sources :is(summary, button):focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.claudian-skill-sources .claudian-obsidian-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+}
+
+.claudian-skill-sources .claudian-obsidian-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.claudian-skill-source-icon {
   background: var(--background-secondary);
-  font-size: var(--font-ui-small);
-  font-weight: var(--font-semibold);
+  color: var(--text-muted);
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-m);
 }
 
-.claudian-official-body {
-  padding: var(--size-4-3) var(--size-4-4);
+.claudian-official-skills .claudian-skill-source-icon {
+  background: color-mix(in srgb, var(--interactive-accent) 10%, transparent);
+  color: var(--text-accent);
+}
+
+.claudian-skill-source-chevron {
+  margin-inline-start: auto;
+  color: var(--text-faint);
+}
+
+.claudian-skill-source-back {
+  display: none;
+}
+
+details:not([open]) > .claudian-skill-source-header:hover {
+  background: var(--background-modifier-hover);
+}
+
+details[open] > .claudian-skill-source-header {
+  padding: var(--size-4-1) 0;
+  border: none;
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+  margin-bottom: var(--size-4-3);
+}
+
+details[open] > .claudian-skill-source-header .claudian-skill-source-back {
+  display: inline-flex;
+  gap: var(--size-4-1);
+  align-items: center;
   font-size: var(--font-ui-small);
+  font-weight: var(--font-normal);
+  color: var(--text-muted);
+  border-inline-end: 1px solid var(--background-modifier-border);
+  padding-inline-end: var(--size-4-3);
+  margin-inline-end: var(--size-4-1);
+}
+
+details[open] > .claudian-skill-source-header :is(.claudian-skill-source-icon, .claudian-skill-source-chevron) {
+  display: none;
 }
 
 .claudian-official-toolbar,
-.claudian-official-row {
+.claudian-official-row,
+.claudian-official-actions,
+.claudian-official-meta,
+.claudian-official-extra,
+.claudian-official-feedback:not(:empty) {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--size-4-2);
 }
 
-.claudian-official-row {
-  padding-block: var(--size-4-2);
-  border-top: 1px solid var(--background-modifier-border);
-}
-
 .claudian-official-toolbar select {
   max-width: 100%;
+  margin-inline-end: auto;
 }
 
-.claudian-official-row > div {
-  flex: 1 1 160px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.claudian-official-body p,
+.claudian-official-meta,
 .claudian-official-detail,
-.claudian-official-toolbar a,
-.claudian-official-body [role="status"] {
+.claudian-official-check,
+.claudian-official-feedback {
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
-.claudian-official-body p {
-  margin: var(--size-4-2) 0;
+.claudian-official-meta {
+  justify-content: space-between;
+  margin-block: var(--size-4-2) var(--size-4-3);
 }
 
-.claudian-official-row a {
+.claudian-official-meta a {
+  color: var(--text-muted);
+}
+
+.claudian-official-feedback:not(:empty) {
+  margin-bottom: var(--size-4-2);
+  padding: var(--size-4-2) var(--size-4-3);
+  background: var(--background-secondary);
+  border-radius: var(--radius-m);
+}
+
+.claudian-official-feedback .claudian-obsidian-icon {
+  animation: claudian-official-spin 1s linear infinite;
+}
+
+@keyframes claudian-official-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .claudian-official-feedback .claudian-obsidian-icon {
+    animation: none;
+  }
+}
+
+.claudian-official-list {
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+}
+
+.claudian-official-row {
+  padding: var(--size-4-2) var(--size-4-3);
+}
+
+.claudian-official-row + .claudian-official-row {
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.claudian-official-detail {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.claudian-official-detail > summary {
+  min-height: 40px;
+  color: var(--text-muted);
+}
+
+.claudian-official-detail[open] > summary > .claudian-obsidian-icon {
+  transform: rotate(90deg);
+}
+
+.claudian-official-info {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.claudian-official-info strong {
   color: var(--text-normal);
-  text-decoration: none;
   font-weight: var(--font-medium);
+  font-size: var(--font-ui-small);
 }
 
-.claudian-official-row a:hover {
-  text-decoration: underline;
+.claudian-official-extra {
+  padding: var(--size-4-2) 0 var(--size-4-1) 23px;
+}
+
+.claudian-official-detail code {
+  white-space: normal;
+}
+
+.claudian-official-warning {
+  color: var(--text-warning);
 }
 
 .claudian-official-ok {
+  display: inline-flex;
+  gap: var(--size-4-1);
   color: var(--text-success);
-  margin-inline-end: var(--size-4-2);
+}
+
+.claudian-official-actions {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+  margin-inline-start: auto;
+  gap: var(--size-4-1);
+}
+
+.claudian-official-actions:empty {
+  display: none;
+}
+
+.claudian-official-check {
+  flex-basis: 100%;
+  padding-inline-start: 23px;
 }
 
 .claudian-official-skills button,
@@ -82,6 +235,7 @@
   height: auto;
   min-height: 30px;
   padding: var(--size-4-1) var(--size-4-2);
+  gap: var(--size-4-1);
 }
 
 .claudian-official-skills button:enabled:is(:hover, :focus-visible) {
@@ -89,19 +243,32 @@
   background: var(--background-modifier-hover);
 }
 
+.claudian-official-skills button.claudian-official-install:enabled {
+  color: var(--text-accent);
+  font-weight: var(--font-medium);
+}
+
+.claudian-official-skills button.claudian-official-recommended:enabled {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.claudian-official-skills button.claudian-official-recommended:enabled:hover {
+  background: var(--interactive-accent-hover);
+}
+
 .claudian-official-skills button:disabled {
   color: var(--text-faint);
   cursor: default;
 }
 
-.claudian-official-skills button:focus-visible {
-  outline: 2px solid var(--interactive-accent);
-}
+@container (max-width: 450px) {
+  .claudian-skill-sources {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--size-4-2);
+  }
 
-.claudian-official-detail summary {
-  cursor: pointer;
-}
-
-.claudian-official-detail code {
-  white-space: normal;
+  .claudian-official-detail > summary {
+    flex-wrap: wrap;
+  }
 }

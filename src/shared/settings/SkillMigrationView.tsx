@@ -4,6 +4,8 @@ import { useState } from 'preact/hooks';
 import type { SkillMigrationCandidate, SkillMigrationDirectory, SkillMigrationFile, SkillMigrationService } from '@/core/skills/SkillMigration';
 import { t } from '@/i18n/i18n';
 
+import { SkillSourceHeader } from './SkillSourceHeader';
+
 interface Props {
   getService: () => Promise<SkillMigrationService>;
   onCopy: (name: string, markdown: string, files: SkillMigrationFile[], directories: SkillMigrationDirectory[], rootMode?: number) => Promise<void>;
@@ -53,20 +55,22 @@ export function SkillMigrationView({ getService, onCopy }: Props) {
     {item.syntaxMarkers?.length ? <p><code>{item.syntaxMarkers.join(', ')}</code></p> : null}
     {item.nonPortablePaths?.length ? <p><code>{item.nonPortablePaths.join(', ')}</code></p> : null}
     {item.extraFiles.length > 0 && <ul className="claudian-skill-migration-files">{item.extraFiles.map(file => <li key={file}><code>{file}</code></li>)}</ul>}
-    {!item.blocked && <button className="claudian-skill-migration-button" disabled={busy} onClick={() => setPending(item)}>{t('settings.skillMigration.copy')}</button>}
+    {!item.blocked && <button type="button" className="claudian-skill-migration-button" disabled={busy} onClick={() => setPending(item)}>{t('settings.skillMigration.copy')}</button>}
     {pending?.source === item.source && <div className="claudian-skill-migration-confirm" role="region" aria-label={t('settings.skillMigration.confirmTitle')}>
       <p>{t('settings.skillMigration.confirmDesc', { source: item.source, name: item.name })}</p>
-      <button className="claudian-skill-migration-button" disabled={busy} onClick={() => { void confirmCopy(item); }}>{t('common.confirm')}</button>
-      <button className="claudian-skill-migration-button" disabled={busy} onClick={() => setPending(null)}>{t('common.cancel')}</button>
+      <button type="button" className="claudian-skill-migration-button" disabled={busy} onClick={() => { void confirmCopy(item); }}>{t('common.confirm')}</button>
+      <button type="button" className="claudian-skill-migration-button" disabled={busy} onClick={() => setPending(null)}>{t('common.cancel')}</button>
     </div>}
   </div>;
   const actionable = items?.filter(item => !item.blocked) ?? [];
   const blocked = items?.filter(item => item.blocked) ?? [];
-  return <details className="claudian-skill-migration">
-    <summary>{t('settings.skillMigration.title')}</summary>
+  return <details className="claudian-skill-migration" onToggle={event => {
+    if (event.target === event.currentTarget && !event.currentTarget.open) setPending(null);
+  }}>
+    <SkillSourceHeader title={t('settings.skillMigration.title')} icon="folder-input" />
     <div className="claudian-skill-migration-header">
       <p className="claudian-skill-migration-description">{t('settings.skillMigration.desc')}</p>
-      <button className="claudian-skill-migration-button claudian-skill-migration-trigger" disabled={busy} onClick={() => { void refresh(); }}>{t('settings.skillMigration.preview')}</button>
+      <button type="button" className="claudian-skill-migration-button claudian-skill-migration-trigger" disabled={busy} onClick={() => { void refresh(); }}>{t('settings.skillMigration.preview')}</button>
     </div>
     {items && items.length === 0 && <p>{t('settings.skillMigration.empty')}</p>}
     {actionable.map(renderItem)}
