@@ -1723,6 +1723,29 @@ describe('ClaudianPlugin', () => {
   });
 
   describe('applyEnvironmentVariables', () => {
+    it('refreshes healthy windows before reporting a committed environment change', async () => {
+      await plugin.onload();
+      const events: string[] = [];
+      const stale = {
+        invalidateProviderCommandCaches: () => { throw new Error('Detached commands'); },
+        refreshModelSelector: () => { throw new Error('Detached picker'); },
+      };
+      const healthy = {
+        invalidateProviderCommandCaches: () => { events.push('commands'); },
+        refreshModelSelector: () => { events.push('models'); },
+      };
+      jest.spyOn(plugin, 'getAllViews').mockReturnValue([stale, healthy] as unknown as ReturnType<typeof plugin.getAllViews>);
+      jest.spyOn(plugin, 'reconcileConversationModels').mockImplementation(async () => {
+        events.push('reconciled');
+        return [];
+      });
+      const error = await plugin.applyEnvironmentVariables('provider:claude', 'ANTHROPIC_MODEL=updated')
+        .catch(reason => reason);
+      expect(plugin.getEnvironmentVariablesForScope('provider:claude')).toBe('ANTHROPIC_MODEL=updated');
+      expect(events).toEqual(['commands', 'reconciled', 'models']);
+      expect(error).toMatchObject({ committed: true, phase: 'post-commit' });
+    });
+
     it('holds the execution lifecycle transition across the environment settings commit', async () => {
       await plugin.onload();
       const events: string[] = [];
@@ -3155,6 +3178,25 @@ describe('ClaudianPlugin', () => {
       expect(closeTab).toHaveBeenCalledWith('tab-1', true);
     });
 
+    it('still closes other windows when a tab manager fails during deletion', async () => {
+      await plugin.onload();
+      const conversation = await plugin.createConversation();
+      const getTabManager = jest.fn().mockImplementationOnce(() => { throw new Error('Detached manager'); })
+        .mockReturnValue(null);
+      const tabs = [{ id: 'remaining', conversationId: conversation.id }];
+      const closeTab = jest.fn(async () => { tabs.pop(); return true; });
+      jest.spyOn(plugin, 'getAllViews').mockReturnValue([
+        { getTabManager, notifyConversationListChanged: jest.fn() },
+        { getTabManager: () => ({ getAllTabs: () => [...tabs], closeTab }), notifyConversationListChanged: jest.fn() },
+      ] as unknown as ReturnType<typeof plugin.getAllViews>);
+
+      await expect(plugin.deleteConversation(conversation.id)).rejects.toThrow('Detached manager');
+      expect(closeTab).toHaveBeenCalledWith('remaining', true);
+      expect(plugin.getConversationSync(conversation.id)).toBeNull();
+      await expect(plugin.deleteConversation(conversation.id)).resolves.toBeUndefined();
+      expect(closeTab).toHaveBeenCalledTimes(1);
+    });
+
     it('attempts every matching presentation and retries only failed deletion associations', async () => {
       await plugin.onload();
       const conv = await plugin.createConversation();
@@ -3270,6 +3312,27 @@ describe('ClaudianPlugin', () => {
 
       const updated = await plugin.getConversationById(conv.id);
       expect(updated?.title).toBeTruthy();
+    });
+
+    it('keeps saved conversations and archive undo available when a view detaches', async () => {
+      await plugin.onload();
+      const healthy = jest.fn();
+      const detached = jest.fn(() => { throw new Error('Detached history'); });
+      jest.spyOn(plugin, 'getAllViews').mockReturnValue([
+        { notifyConversationListChanged: detached },
+        { notifyConversationListChanged: healthy },
+      ] as unknown as ReturnType<typeof plugin.getAllViews>);
+
+      const conversation = await plugin.createConversation();
+      await plugin.renameConversation(conversation.id, 'Saved once');
+      expect(plugin.getConversationSync(conversation.id)?.title).toBe('Saved once');
+      const undo = await plugin.setConversationArchived(conversation.id, true);
+      expect(plugin.getConversationSync(conversation.id)?.isArchived).toBe(true);
+      if (!undo) throw new Error('Missing archive undo');
+      await expect(undo()).resolves.toBe(true);
+      expect(plugin.getConversationSync(conversation.id)?.isArchived).toBe(false);
+      expect(healthy).toHaveBeenCalledTimes(4);
+      expect(detached).toHaveBeenCalledTimes(4);
     });
 
     it('notifies every open view after conversation list mutations', async () => {

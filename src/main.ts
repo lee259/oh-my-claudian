@@ -35,6 +35,7 @@ import type {
 import {
   SettingsCoordinator,
   type SettingsMutation,
+  SettingsPostCommitError,
 } from './app/settings/SettingsCoordinator';
 import { SharedStorageService } from './app/storage/SharedStorageService';
 import type { SessionMetadataReadResult } from './core/bootstrap/SessionStorage';
@@ -894,19 +895,30 @@ export default class ClaudianPlugin extends Plugin {
     return this.agentSkillResourceGeneration;
   }
 
-  async notifyAgentSkillsChanged(): Promise<void> {
-    const providerIds: ProviderId[] = ['codex', 'grok', 'pi', 'opencode', 'hermes'];
+  async notifyAgentSkillsChanged(source?: ProviderId): Promise<void> {
+    const providerIds = ProviderRegistry.getSkillConsumers(source);
     const generation = ++this.agentSkillResourceGeneration;
+    const errors: unknown[] = [];
+    const attempt = (action: () => void) => {
+      try { action(); } catch (error) { errors.push(error); }
+    };
 
-    for (const providerId of providerIds) {
-      ProviderWorkspaceRegistry.getCommandCatalog(providerId)?.setCommandSnapshot([]);
+    // Invalidate synchronously so a newly opened menu cannot reuse the previous generation.
+    for (const id of providerIds) {
+      attempt(() => ProviderWorkspaceRegistry.getCommandLoader(id)?.invalidate?.());
+      attempt(() => ProviderWorkspaceRegistry.getCommandCatalog(id)?.setCommandSnapshot([]));
     }
-
     for (const view of this.getAllViews()) {
-      view.invalidateProviderResources(providerIds, generation);
+      attempt(() => view.invalidateProviderResources(providerIds, generation));
     }
 
-    await ProviderWorkspaceRegistry.getIfInitialized('codex')?.commandCatalog?.refresh();
+    const results = await Promise.allSettled(providerIds.map(async id => {
+      await ProviderWorkspaceRegistry.getCommandCatalog(id)?.refresh();
+    }));
+    for (const result of results) {
+      if (result.status === 'rejected') errors.push(result.reason);
+    }
+    if (errors.length) throw new AggregateError(errors, 'Skill refresh failed.');
   }
 
   async mutateSettingsConditionally(
@@ -1013,14 +1025,24 @@ export default class ClaudianPlugin extends Plugin {
             if (affectedProviderIds.length === 0) {
               return;
             }
+            const refreshErrors: unknown[] = [];
             for (const openView of this.getAllViews()) {
-              openView.invalidateProviderCommandCaches(affectedProviderIds);
+              try {
+                openView.invalidateProviderCommandCaches(affectedProviderIds);
+              } catch (error) {
+                refreshErrors.push(error);
+              }
             }
-            await Promise.all(
-              affectedProviderIds.map(providerId => (
-                this.notifyProviderChatOptionsChanged(providerId)
-              )),
+            // Hold the transition until every queued reconciliation has finished.
+            const refreshes = await Promise.allSettled(
+              affectedProviderIds.map(providerId => this.notifyProviderChatOptionsChanged(providerId)),
             );
+            for (const result of refreshes) {
+              if (result.status === 'rejected') refreshErrors.push(result.reason);
+            }
+            if (refreshErrors.length) {
+              throw new SettingsPostCommitError(new AggregateError(refreshErrors, 'Environment refresh failed.'));
+            }
 
             const noticeText = reconciliation.sessionInvalidationProviderIds.length > 0
               ? t('settings.environmentRebuild')
@@ -1148,17 +1170,19 @@ export default class ClaudianPlugin extends Plugin {
     const errors: unknown[] = [];
     try { await this.conversationRuntimes.stop(id); } catch (error) { errors.push(error); }
     for (const view of this.getAllViews()) {
-      const tabManager = view.getTabManager();
-      if (!tabManager) continue;
-
-      for (const tab of tabManager.getAllTabs()) {
-        if (tab.conversationId === id) {
+      try {
+        const tabManager = view.getTabManager();
+        if (!tabManager) continue;
+        const tabs = tabManager.getAllTabs().filter(tab => tab.conversationId === id);
+        for (const tab of tabs) {
           try {
             await tabManager.closeTab(tab.id, true);
           } catch (error) {
             errors.push(error);
           }
         }
+      } catch (error) {
+        errors.push(error);
       }
     }
     for (const runtime of this.conversationRuntimes.getAll().filter(runtime => runtime.conversationId === id)) {
@@ -1265,7 +1289,11 @@ export default class ClaudianPlugin extends Plugin {
 
   private notifyConversationViewsChanged(): void {
     for (const view of this.getAllViews()) {
-      view.notifyConversationListChanged();
+      try {
+        view.notifyConversationListChanged();
+      } catch {
+        // A detached view must not turn a committed write into a failed operation.
+      }
     }
   }
 
@@ -1286,9 +1314,15 @@ export default class ClaudianPlugin extends Plugin {
         );
       }
       if (didReconcile) {
+        const failures: unknown[] = [];
         for (const view of this.getAllViews()) {
-          view.refreshModelSelector(providerId);
+          try {
+            view.refreshModelSelector(providerId);
+          } catch (error) {
+            failures.push(error);
+          }
         }
+        if (failures.length) throw new AggregateError(failures, 'Model selector refresh failed.');
       }
     };
 

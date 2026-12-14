@@ -20,10 +20,11 @@ import { opencodeSubagentAdapter } from './subagentAdapter';
 import { opencodeChatUIConfig } from './ui/OpencodeChatUIConfig';
 
 export const opencodeProviderRegistration: ProviderModule = {
-  async officialSkillLocation(environment, cwd = process.cwd()) {
+  officialSkillRoot: '.agents/skills',
+  async getUserSkillLocations(environment, cwd = process.cwd()) {
     const home = environment.HOME || environment.USERPROFILE || homedir();
     const native = join(environment.XDG_CONFIG_HOME || join(home, '.config'), 'opencode');
-    return { root: '.agents/skills', userRoots: [
+    return { userRoots: [
       resolve(cwd, native, 'skills'),
       resolve(cwd, join(home, '.agents'), 'skills'),
     ] };

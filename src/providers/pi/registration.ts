@@ -20,10 +20,11 @@ import { piChatUIConfig } from './ui/PiChatUIConfig';
 
 export const piProviderRegistration: ProviderModule = {
   officialSkillCommands: name => [`skill:${name}`],
-  async officialSkillLocation(environment, cwd = process.cwd()) {
+  officialSkillRoot: '.agents/skills',
+  async getUserSkillLocations(environment, cwd = process.cwd()) {
     const home = environment.HOME || environment.USERPROFILE || homedir();
     const native = environment.PI_CODING_AGENT_DIR || join(home, '.pi', 'agent');
-    return { root: '.agents/skills', userRoots: [
+    return { userRoots: [
       resolve(cwd, native, 'skills'),
       resolve(cwd, join(home, '.agents'), 'skills'),
     ] };
