@@ -59,6 +59,10 @@ export class DeepSeekRemoteClient {
     const response = await requestHTTP(new URL(`/api/${method}`, this.origin), 'POST', {
       Cookie: this.cookie, 'Content-Type': 'application/json',
     }, JSON.stringify({ type: 'client-request', rpcId, method, payload: { args } }), signal, options.timeoutMs);
+    // Only the catalog read moved in DSH 0.3. Do not retry other failures or session mutations.
+    if (method === 'models/catalog' && response.status === 404) {
+      return this.call('session/modelCatalog', args, options);
+    }
     if (response.status !== 200) throw new DeepSeekRemoteError(`DeepSeek RPC failed (HTTP ${response.status}).`);
     let frame: unknown;
     try { frame = JSON.parse(response.body); } catch { throw new DeepSeekRemoteError('Malformed DeepSeek RPC response.'); }

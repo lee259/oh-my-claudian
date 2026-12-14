@@ -33,7 +33,7 @@ export function createDeepSeekWorkspaceServices(host: ProviderHost, start: DeepS
     const presetPlugins = parseDeepSeekPresetPlugins(getDeepSeekProviderSettings(host.settings).presetPlugins);
     return { cliPath, environment, cwd: getVaultPath(host.app) ?? process.cwd(), presetPlugins };
   }, start, undefined);
-  const modelCatalog = createDeepSeekModels(host, signal => deepseek.read(client => client.call('session/modelCatalog'), signal));
+  const modelCatalog = createDeepSeekModels(host, signal => deepseek.read(client => client.call('models/catalog'), signal));
   const sessionArchive = new DeepSeekSessionArchiveService(deepseek);
   // Execution leases are released before these hooks run; the Host then restarts lazily with the new settings.
   const offTransition = host.executionLifecycleRegistry.registerTransitionHook('deepseek', {
