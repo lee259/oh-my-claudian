@@ -50,6 +50,8 @@ export class ZenModePanel {
     source.surface.classList.add('claudian-zen-surface');
     this.keyScope = new Scope(source.scope ?? options.app.scope);
     this.root.addEventListener('focusin', this.onFocusIn);
+    this.root.ownerDocument.addEventListener('pointerdown', this.dismissPickerOutside, true);
+    this.root.ownerDocument.addEventListener('focusin', this.dismissPickerOutside, true);
     this.root.addEventListener('focusout', this.onFocusOut);
     this.observer = new MutationObserver(() => this.refresh());
     this.observer.observe(source.surface, { childList: true, characterData: true, subtree: true });
@@ -65,6 +67,10 @@ export class ZenModePanel {
     const hasHistory = activity.hasMessages || activity.requiresAction;
     this.root.classList.toggle('has-history', hasHistory);
     this.root.dataset.working = String(activity.working);
+    // Uncover a new prompt once. The user may still choose another conversation afterwards.
+    if (activity.requiresAction && this.root.dataset.attention !== 'true') {
+      this.source.conversationPicker.close();
+    }
     this.root.dataset.attention = String(activity.requiresAction);
     if (activity.requiresAction && !this.minimized && !this.expanded) this.setExpanded(true);
     else this.render();
@@ -125,6 +131,16 @@ export class ZenModePanel {
   private setGrip = (element: HTMLButtonElement | null): void => { this.grip = element; };
   private setMinimizeButton = (element: HTMLButtonElement | null): void => { this.minimizeButton = element; };
   private onToggleHistory = (): void => { this.toggleHistory(); };
+
+  private dismissPickerOutside = (event: Event): void => {
+    const picker = this.source.conversationPicker;
+    if (!picker.element.classList.contains('visible')) return;
+    const target = event.target;
+    if (!(target instanceof Element) || picker.element.contains(target)) return;
+    if (target.closest('.menu, .modal-container, .suggestion-container')) return;
+    if (this.root.contains(target) && target.closest('.claudian-zen-conversation-picker')) return;
+    picker.close();
+  };
 
   private onToggleConversationPicker = (trigger: HTMLButtonElement): void => {
     this.source.conversationPicker.toggle(trigger);
@@ -190,6 +206,8 @@ export class ZenModePanel {
     this.dock.destroy();
     this.view.unmount();
     this.popScope();
+    this.root.ownerDocument.removeEventListener('pointerdown', this.dismissPickerOutside, true);
+    this.root.ownerDocument.removeEventListener('focusin', this.dismissPickerOutside, true);
     this.root.removeEventListener('focusin', this.onFocusIn);
     this.root.removeEventListener('focusout', this.onFocusOut);
     this.source.surface.classList.remove('claudian-zen-surface');
