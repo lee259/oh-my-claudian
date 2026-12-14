@@ -1605,6 +1605,7 @@
       "unavailable": "Nicht verfügbar",
       "unavailableTitle": "Konfiguriertes Modell wird derzeit nicht von {provider} gemeldet",
       "aliasLabel": "Alias (optional)",
+      "aliasSaveFailed": "Modellalias konnte nicht gespeichert werden. Bitte erneut versuchen.",
       "removeLabel": "{model} entfernen",
       "noMatch": "Keine Modelle entsprechen Ihrem Filter.",
       "emptyCatalog": "Keine {provider}-Modelle gemeldet. Prüfen Sie Ihre Konfiguration und klicken Sie auf Erkennen.",

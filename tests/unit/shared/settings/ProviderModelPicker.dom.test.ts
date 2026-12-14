@@ -1,6 +1,7 @@
 /** @jest-environment jsdom */
 
 jest.mock('obsidian', () => ({
+  Notice: jest.fn(),
   Setting: class MockSetting {
     settingEl: HTMLElement;
 
@@ -20,6 +21,7 @@ jest.mock('obsidian', () => ({
 }));
 
 import { waitFor } from '@testing-library/dom';
+import { Notice } from 'obsidian';
 import { act } from 'preact/test-utils';
 
 import { type ProviderModelPickerState,renderProviderModelPicker } from '@/shared/settings/ProviderModelPicker';
@@ -360,4 +362,73 @@ describe('ProviderModelPicker public renderer', () => {
     expect(container.querySelector('.claudian-provider-model-picker')).toBeNull();
     expect(container.querySelector('.claudian-provider-model-picker-mount')).toBeNull();
   });
+});
+
+it('keeps both aliases when a second field blurs before the first save finishes', async () => {
+  const container = document.body.appendChild(document.createElement('div'));
+  const state = createPickerState();
+  state.selectedIds.push('gpt-5');
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  const picker = renderProviderModelPicker({
+    container, emptyCatalogText: 'empty', failedCatalogText: 'failed', getState: () => state,
+    loadCatalog: async () => 'loaded', loadingCatalogText: 'loading', modifier: 'test',
+    onAliasesChange: async aliases => {
+      await pending;
+      state.aliases = aliases;
+    },
+    onSelectedIdsChange: async () => {}, providerName: 'Test',
+  });
+  try {
+    const inputs = container.querySelectorAll<HTMLInputElement>('.claudian-provider-model-picker-selected-alias');
+    for (const [index, label] of ['First', 'Second'].entries()) {
+      await act(async () => {
+        const input = inputs[index];
+        input.focus();
+        input.value = label;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.blur();
+      });
+    }
+    // Cancelling another edit must not enqueue a rollback of the first pending save.
+    await act(async () => {
+      const input = inputs[0];
+      input.focus();
+      input.value = 'Discard';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    await act(async () => { release(); });
+    await waitFor(() => expect(state.aliases).toEqual({ 'claude-sonnet': 'First', 'gpt-5': 'Second' }));
+  } finally {
+    release();
+    picker.dispose();
+    container.remove();
+  }
+});
+
+it('keeps the failed alias for retry without blocking later saves', async () => {
+  const container = document.body.appendChild(document.createElement('div'));
+  const state = createPickerState();
+  const save = jest.fn(async (aliases: Record<string, string>) => { state.aliases = aliases; })
+    .mockRejectedValueOnce(new Error('private write error'));
+  const picker = renderProviderModelPicker({
+    container, emptyCatalogText: 'empty', failedCatalogText: 'failed', getState: () => state,
+    loadCatalog: async () => 'loaded', loadingCatalogText: 'loading', modifier: 'test',
+    onAliasesChange: save, onSelectedIdsChange: async () => {}, providerName: 'Test',
+  });
+  try {
+    const input = container.querySelector<HTMLInputElement>('.claudian-provider-model-picker-selected-alias')!;
+    await act(async () => {
+      input.focus();
+      input.value = 'Retry me';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.blur();
+    });
+    await waitFor(() => expect(Notice).toHaveBeenCalledWith('Could not save model alias. Try again.'));
+    picker.refresh();
+    expect(input.value).toBe('Retry me');
+    await act(async () => { input.focus(); input.blur(); });
+    await waitFor(() => expect(state.aliases).toEqual({ 'claude-sonnet': 'Retry me' }));
+  } finally { picker.dispose(); container.remove(); }
 });

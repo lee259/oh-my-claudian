@@ -1605,6 +1605,7 @@
       "unavailable": "不可用",
       "unavailableTitle": "{provider} 当前未报告此已配置的模型",
       "aliasLabel": "别名（可选）",
+      "aliasSaveFailed": "无法保存模型别名，请重试。",
       "removeLabel": "移除 {model}",
       "noMatch": "没有与筛选条件匹配的模型。",
       "emptyCatalog": "{provider} 未报告任何模型。请检查配置并点击“发现”。",
