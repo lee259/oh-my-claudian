@@ -663,7 +663,13 @@ export class VaultFileAdapter {
   async removeManagedFolderIfEmpty(folderPath: string): Promise<void> {
     if (!await this.verifyManagedPath(folderPath, { expectedType: 'folder', allowMissing: true })) return;
     try {
-      await this.adapter.rmdir(folderPath, false);
+      // Desktop Obsidian can implement rmdir(false) with rm, which rejects even empty directories.
+      const desktop = this.getDesktopAdapter();
+      if (desktop) {
+        await fs.rmdir(this.resolveManagedDesktopPath(path.resolve(desktop.getBasePath()), folderPath));
+      } else {
+        await this.adapter.rmdir(folderPath, false);
+      }
     } catch (error) {
       throw new ManagedResourcePathError(`Could not remove managed folder: ${folderPath}`, {
         cause: error,
@@ -701,7 +707,7 @@ export class VaultFileAdapter {
         await this.moveManagedEntryNoReplace(entry, destination);
         moved.push({ source: entry, target: destination });
       }
-      await this.adapter.rmdir(source, false);
+      await this.removeManagedFolderIfEmpty(source);
     } catch (error) {
       const rollbackErrors: Error[] = [];
       for (const entry of [...moved].reverse()) {
@@ -715,7 +721,7 @@ export class VaultFileAdapter {
       }
       if (targetClaimed) {
         try {
-          await this.adapter.rmdir(target, false);
+          await this.removeManagedFolderIfEmpty(target);
         } catch (rollbackError) {
           rollbackErrors.push(toError(rollbackError));
         }

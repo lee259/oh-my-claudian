@@ -1,0 +1,107 @@
+.claudian-official-skills {
+  margin-bottom: var(--size-4-5);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-l);
+  overflow: hidden;
+}
+
+.claudian-official-skills > summary {
+  padding: var(--size-4-3) var(--size-4-4);
+  cursor: pointer;
+  background: var(--background-secondary);
+  font-size: var(--font-ui-small);
+  font-weight: var(--font-semibold);
+}
+
+.claudian-official-body {
+  padding: var(--size-4-3) var(--size-4-4);
+  font-size: var(--font-ui-small);
+}
+
+.claudian-official-toolbar,
+.claudian-official-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.claudian-official-row {
+  padding-block: var(--size-4-2);
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.claudian-official-toolbar select {
+  max-width: 100%;
+}
+
+.claudian-official-row > div {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.claudian-official-body p,
+.claudian-official-detail,
+.claudian-official-toolbar a,
+.claudian-official-body [role="status"] {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.claudian-official-body p {
+  margin: var(--size-4-2) 0;
+}
+
+.claudian-official-row a {
+  color: var(--text-normal);
+  text-decoration: none;
+  font-weight: var(--font-medium);
+}
+
+.claudian-official-row a:hover {
+  text-decoration: underline;
+}
+
+.claudian-official-ok {
+  color: var(--text-success);
+  margin-inline-end: var(--size-4-2);
+}
+
+.claudian-official-skills button,
+.claudian-official-skills button:is(:hover, :focus-visible, :active, :disabled) {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  white-space: normal;
+  height: auto;
+  min-height: 30px;
+  padding: var(--size-4-1) var(--size-4-2);
+}
+
+.claudian-official-skills button:enabled:is(:hover, :focus-visible) {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.claudian-official-skills button:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.claudian-official-skills button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+}
+
+.claudian-official-detail summary {
+  cursor: pointer;
+}
+
+.claudian-official-detail code {
+  white-space: normal;
+}

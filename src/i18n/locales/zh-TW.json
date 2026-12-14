@@ -1432,6 +1432,33 @@
         "desc": "僅限 Codex 擁有的執行階段變數。用於 OPENAI_* 和 CODEX_* 設定。如果 Codex 自動偵測需要協助，請把安裝目錄新增到共享 PATH，而不是此提供者環境。"
       }
     },
+    "officialSkills": {
+      "title": "Obsidian 官方技能",
+      "provider": "供應商",
+      "bundled": "內建版本",
+      "check": "檢查更新",
+      "checked": "已檢查 GitHub，可更新的技能會顯示更新按鈕。",
+      "scope": "僅安裝至目前檔案庫的",
+      "missing": "未安裝",
+      "local": "本機已有，已保護",
+      "managed": "已安裝",
+      "modified": "本機已修改，已保護",
+      "blocked": "無法讀取，已保護",
+      "user": "使用者目錄",
+      "disabled": "已停用或隱藏",
+      "unlisted": "執行時未列出",
+      "absent": "找不到",
+      "install": "安裝",
+      "copy": "安裝官方版到庫",
+      "update": "更新",
+      "recommended": "安裝推薦技能",
+      "runtime": "檢查可見性",
+      "working": "處理中…",
+      "saved": "已儲存，必要時請開啟新對話。",
+      "failed": "無法完成，請檢查網路與檔案權限後重試。",
+      "hint": "推薦 Markdown、Bases、Canvas 和 CLI。共用目錄適用於相容的代理程式。工具僅檢查 PATH 中的執行檔。",
+      "active": "請開啟該供應商的聊天再檢查可見性。"
+    },
     "agentSkills": {
       "sectionTitle": "技能",
       "fixedRoot": "在 .agents/skills 中管理",

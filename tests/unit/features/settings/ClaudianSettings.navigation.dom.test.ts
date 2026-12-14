@@ -34,7 +34,9 @@ it('provides a valid navigation example that can be pasted and saved', async () 
   expect(skillsPanel?.hidden).toBe(false);
   expect(skillsPanel?.textContent).toContain('Manage shared skills in .agents/skills/');
   expect(skillsPanel?.querySelectorAll('.claudian-agent-skills-view')).toHaveLength(1);
-  expect(skillsPanel?.firstElementChild?.classList.contains('claudian-agent-skills-manager')).toBe(true);
+  expect(skillsPanel?.firstElementChild?.querySelector('summary')?.textContent).toContain('Official Obsidian skills');
+  expect(skillsPanel?.querySelectorAll('.claudian-agent-skills-manager')).toHaveLength(1);
+  expect(skillsPanel?.querySelector('.claudian-official-skills select')).toBeNull();
   tab.containerEl.querySelector<HTMLButtonElement>('#claudian-settings-tab-general')?.click();
   skillsTab?.click();
   expect(skillsPanel?.querySelectorAll('.claudian-agent-skills-view')).toHaveLength(1);

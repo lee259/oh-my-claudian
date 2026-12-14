@@ -1432,6 +1432,33 @@
         "desc": "Codex が所有するランタイム変数のみ。OPENAI_* と CODEX_* 設定に使用します。Codex の自動検出に補助が必要な場合は、このプロバイダー環境ではなく共有 PATH にインストールディレクトリを追加してください。"
       }
     },
+    "officialSkills": {
+      "title": "Obsidian 公式スキル",
+      "provider": "プロバイダー",
+      "bundled": "同梱版",
+      "check": "更新を確認",
+      "checked": "GitHub を確認しました。更新可能な項目にボタンを表示します。",
+      "scope": "現在の保管庫内にのみインストール",
+      "missing": "未導入",
+      "local": "既存・保護中",
+      "managed": "導入済み",
+      "modified": "変更済み・保護中",
+      "blocked": "読取不可・保護中",
+      "user": "ユーザーフォルダ",
+      "disabled": "無効または非表示",
+      "unlisted": "一覧になし",
+      "absent": "未検出",
+      "install": "インストール",
+      "copy": "公式版を導入",
+      "update": "更新",
+      "recommended": "おすすめを導入",
+      "runtime": "表示を確認",
+      "working": "処理中…",
+      "saved": "保存しました。必要なら新しい会話を開始してください。",
+      "failed": "接続とファイル権限を確認し、再試行してください。",
+      "hint": "推奨は Markdown、Bases、Canvas、CLI です。共有先は対応エージェントで有効です。ツールは PATH 内の実行ファイルのみ確認します。",
+      "active": "このプロバイダーのチャットを開いてください。"
+    },
     "agentSkills": {
       "sectionTitle": "スキル",
       "fixedRoot": ".agents/skills/ で管理",

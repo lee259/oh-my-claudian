@@ -1432,6 +1432,33 @@
         "desc": "Somente variáveis de runtime pertencentes ao Codex. Use isto para configurações OPENAI_* e CODEX_*. Se a autodetecção do Codex precisar de ajuda, adicione o diretório de instalação ao PATH compartilhado em vez desta seção do provedor."
       }
     },
+    "officialSkills": {
+      "title": "Habilidades oficiais do Obsidian",
+      "provider": "Provedor",
+      "bundled": "Incluídas",
+      "check": "Buscar atualizações",
+      "checked": "GitHub verificado. As atualizações aparecem ao lado de cada habilidade.",
+      "scope": "Instalar apenas neste cofre em",
+      "missing": "Não instalada",
+      "local": "Local · protegida",
+      "managed": "Instalada",
+      "modified": "Modificada · protegida",
+      "blocked": "Indisponível · protegida",
+      "user": "Pasta do usuário",
+      "disabled": "Desativada ou oculta",
+      "unlisted": "Não listada",
+      "absent": "não encontrado",
+      "install": "Instalar",
+      "copy": "Instalar versão oficial",
+      "update": "Atualizar",
+      "recommended": "Instalar recomendadas",
+      "runtime": "Verificar visibilidade",
+      "working": "Processando…",
+      "saved": "Salvo. Inicie outra sessão se necessário.",
+      "failed": "Verifique a conexão e as permissões e tente novamente.",
+      "hint": "Recomendamos Markdown, Bases, Canvas e CLI. Agentes compatíveis compartilham a pasta. Apenas executáveis no PATH são verificados.",
+      "active": "Abra um chat com este provedor para verificar a visibilidade."
+    },
     "agentSkills": {
       "sectionTitle": "Habilidades",
       "fixedRoot": "Gerenciado em .agents/skills",

@@ -1432,6 +1432,33 @@
         "desc": "Nur Codex-eigene Laufzeitvariablen. Verwende dies für OPENAI_*- und CODEX_*-Einstellungen. Wenn die Codex-Autoerkennung Hilfe braucht, füge das Installationsverzeichnis dem gemeinsamen PATH hinzu statt diesem Anbieterabschnitt."
       }
     },
+    "officialSkills": {
+      "title": "Offizielle Obsidian-Skills",
+      "provider": "Anbieter",
+      "bundled": "Mitgeliefert",
+      "check": "Updates suchen",
+      "checked": "GitHub geprüft. Verfügbare Updates stehen neben dem Skill.",
+      "scope": "Nur in diesem Vault installieren unter",
+      "missing": "Nicht installiert",
+      "local": "Lokal · geschützt",
+      "managed": "Installiert",
+      "modified": "Geändert · geschützt",
+      "blocked": "Nicht lesbar · geschützt",
+      "user": "Benutzerordner",
+      "disabled": "Deaktiviert oder verborgen",
+      "unlisted": "Nicht gelistet",
+      "absent": "nicht gefunden",
+      "install": "Installieren",
+      "copy": "Offizielle Version installieren",
+      "update": "Aktualisieren",
+      "recommended": "Empfohlene installieren",
+      "runtime": "Sichtbarkeit prüfen",
+      "working": "In Arbeit…",
+      "saved": "Gespeichert. Bei Bedarf neue Sitzung starten.",
+      "failed": "Verbindung und Dateirechte prüfen und erneut versuchen.",
+      "hint": "Empfohlen sind Markdown, Bases, Canvas und CLI. Kompatible Agenten teilen den Ordner. Nur ausführbare Dateien im PATH werden geprüft.",
+      "active": "Öffne einen Chat mit diesem Anbieter zur Prüfung."
+    },
     "agentSkills": {
       "sectionTitle": "Fähigkeiten",
       "fixedRoot": "Verwaltet in .agents/skills",

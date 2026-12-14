@@ -70,6 +70,7 @@
 @import "./settings/plugin-settings.css";
 @import "./settings/agent-settings.css";
 @import "./settings/agent-skills.css";
+@import "./settings/official-skills.css";
 @import "./settings/provider-model-picker.css";
 @import "./settings/provider-readiness.css";
 @import "./settings/cli-lifecycle.css";

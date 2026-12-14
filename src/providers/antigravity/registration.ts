@@ -1,3 +1,6 @@
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
 import { reportBackgroundTurnCompletionDrop } from '../../core/execution/BackgroundTurnCompletionDrop';
 import { buildSystemPrompt } from '../../core/prompt/mainAgent';
 import { NOOP_TASK_RESULT_INTERPRETER } from '../../core/providers/NoopTaskResultInterpreter';
@@ -21,6 +24,10 @@ import {
 import { antigravityChatUIConfig } from './ui/AntigravityChatUIConfig';
 
 export const antigravityProviderRegistration: ProviderModule = {
+  async officialSkillLocation(environment) {
+    const home = environment.HOME || environment.USERPROFILE || homedir();
+    return { root: '.agents/skills', userRoots: [join(home, '.gemini', 'antigravity', 'skills')] };
+  },
   id: ANTIGRAVITY_PROVIDER_ID,
   blankTabOrder: 14,
   capabilities: ANTIGRAVITY_PROVIDER_CAPABILITIES,

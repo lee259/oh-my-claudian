@@ -68,6 +68,8 @@ import {
 import type { FeatureHost } from '../FeatureHost';
 import { AgentSkillManagementCoordinator } from './AgentSkillManagementCoordinator';
 import { buildNavMappingText, parseNavMappings } from './keyboardNavigation';
+import { OfficialSkillManager } from './OfficialSkillManager';
+import { OfficialSkillsView } from './OfficialSkillsView';
 import { mountProviderCliUpdateCheck } from './ProviderCliUpdates';
 import { ProviderSettingsBrowser } from './ProviderSettingsBrowser';
 
@@ -183,6 +185,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
   private readonly pendingCustomContextLimitRefreshProviders = new Set<ProviderId>();
   private readonly agentSkillCoordinator: AgentSkillManagementCoordinator;
   private settingsTabsRoot: PreactRoot | null = null;
+  private officialSkillsRoot: PreactRoot | null = null;
   private skillMigrationRoot: PreactRoot | null = null;
   private providerBrowserRoot: PreactRoot | null = null;
   private providerListScrollTop = 0;
@@ -218,6 +221,8 @@ export class ClaudianSettingTab extends PluginSettingTab {
   }
 
   hide(): void {
+    this.officialSkillsRoot?.unmount();
+    this.officialSkillsRoot = null;
     this.displayGeneration += 1;
     this.disposeCliUpdates?.();
     this.disposeCliUpdates = null;
@@ -229,6 +234,8 @@ export class ClaudianSettingTab extends PluginSettingTab {
   }
 
   private renderSettings(): void {
+    this.officialSkillsRoot?.unmount();
+    this.officialSkillsRoot = null;
     this.skillMigrationRoot?.unmount();
     this.skillMigrationRoot = null;
     this.disposeCliUpdates?.();
@@ -296,7 +303,17 @@ export class ClaudianSettingTab extends PluginSettingTab {
       const content = tabContents.get('skills');
       if (!content || skillsRendered) return;
       skillsRendered = true;
-      new AgentSkillSettings(content, this.agentSkillCoordinator, this.app);
+      this.officialSkillsRoot = createPreactRoot(content.createDiv());
+      const shared = new AgentSkillSettings(content, this.agentSkillCoordinator, this.app);
+      this.officialSkillsRoot.render(h(OfficialSkillsView, {
+        manager: new OfficialSkillManager(this.plugin),
+        onChanged: async (id) => {
+          await Promise.all([this.plugin.notifyAgentSkillsChanged(), shared.refresh()]);
+          const generation = this.plugin.getAgentSkillResourceGeneration();
+          for (const view of this.plugin.getAllViews()) view.invalidateProviderResources([id], generation);
+          await ProviderWorkspaceRegistry.getCommandCatalog(id)?.refresh();
+        },
+      }));
       this.skillMigrationRoot = createPreactRoot(content.createDiv());
       this.skillMigrationRoot.render(h(SkillMigrationView, {
         getService: async () => {

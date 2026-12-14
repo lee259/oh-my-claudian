@@ -76,6 +76,10 @@ In **Settings → Hotkeys**, assign **Toggle Zen panel**, **Toggle Zen conversat
 
 ### Use Obsidian-native vault actions
 
+In **Settings → Oh My Claudian → Skills → Official Obsidian skills**, choose Claude Code, Codex, Antigravity or Hermes. Install the recommended Markdown, Bases, Canvas and CLI skills offline, or select individual [official skills](https://github.com/obsidianmd/obsidian-skills). Claude uses `.claude/skills`. The other three share `.agents/skills` in this vault. The manager leaves global skills and disabled preferences alone. Check visibility from an active chat. A tool found on PATH may still need setup.
+
+**Check for updates** contacts GitHub. Updates download Markdown and the license from the displayed commit and verify file hashes. Only unchanged packages installed here are updated. Previous versions stay under `.claudian/official-skills`. External tools are never installed automatically.
+
 Type `/` to find commands and skills available to the current agent. MCP configuration depends on the provider. Claude Code, Codex, DeepSeek Harness, OpenCode and Pi can inspect backlinks, edit properties, move notes with link updates and send files to Obsidian trash. See [DeepSeek tool integration](docs/deepseek-obsidian-tools.md) for preset restrictions.
 
 ## Quick start

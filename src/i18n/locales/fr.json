@@ -1432,6 +1432,33 @@
         "desc": "Variables d’exécution appartenant uniquement à Codex. Utilisez ceci pour les réglages OPENAI_* et CODEX_*. Si l’auto-détection de Codex a besoin d’aide, ajoutez son répertoire d’installation au PATH partagé plutôt qu’à cette section fournisseur."
       }
     },
+    "officialSkills": {
+      "title": "Compétences officielles Obsidian",
+      "provider": "Fournisseur",
+      "bundled": "Version incluse",
+      "check": "Vérifier les mises à jour",
+      "checked": "GitHub vérifié. Les mises à jour disponibles sont indiquées par compétence.",
+      "scope": "Installer uniquement dans ce coffre sous",
+      "missing": "Non installée",
+      "local": "Locale · protégée",
+      "managed": "Installée",
+      "modified": "Modifiée · protégée",
+      "blocked": "Illisible · protégée",
+      "user": "Dossier utilisateur",
+      "disabled": "Désactivée ou masquée",
+      "unlisted": "Non répertoriée",
+      "absent": "introuvable",
+      "install": "Installer",
+      "copy": "Installer la version officielle",
+      "update": "Mettre à jour",
+      "recommended": "Installer les recommandations",
+      "runtime": "Vérifier la visibilité",
+      "working": "En cours…",
+      "saved": "Enregistré. Ouvrez une nouvelle session si nécessaire.",
+      "failed": "Vérifiez la connexion et les droits d’accès, puis réessayez.",
+      "hint": "Markdown, Bases, Canvas et CLI sont recommandés. Les agents compatibles partagent le dossier. Seuls les exécutables du PATH sont vérifiés.",
+      "active": "Ouvrez une discussion avec ce fournisseur pour vérifier la visibilité."
+    },
     "agentSkills": {
       "sectionTitle": "Compétences",
       "fixedRoot": "Géré dans .agents/skills",

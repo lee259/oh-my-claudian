@@ -3,6 +3,8 @@ import type { App } from 'obsidian';
 import type { SharedAppStorage } from '../core/bootstrap/storage';
 import type { ObsidianWorkspaceAdapter } from '../core/obsidian/ObsidianWorkspaceAdapter';
 import type { ReplyNoteWriter } from '../core/obsidian/ReplyNoteWriter';
+import type { ProviderCommandDiscoveryResult } from '../core/providers/commands/ProviderCommandDiscoveryResult';
+import type { ProviderCommandEntry } from '../core/providers/commands/ProviderCommandEntry';
 import type { ProviderHost } from '../core/providers/ProviderHost';
 import type { ProviderId } from '../core/providers/types';
 import type {
@@ -18,6 +20,9 @@ import type { TabData, TabId, TabManagerViewHost } from './chat/tabs/types';
 import type { ZenModeController } from './chat/zen/ZenModeController';
 
 export interface FeatureTabManagerHost {
+  getProviderCommandDiscovery?(tabId?: TabId, signal?: AbortSignal): Promise<
+    ProviderCommandDiscoveryResult<ProviderCommandEntry>
+  >;
   getAllTabs(): TabData[];
   getTab(tabId: TabId): TabData | null;
   switchToTab(tabId: TabId): Promise<void>;
