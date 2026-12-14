@@ -1432,6 +1432,33 @@
         "desc": "Codex 전용 런타임 변수만 입력하세요. OPENAI_* 및 CODEX_* 설정에 사용합니다. Codex 자동 감지에 도움이 필요하면 이 공급자 섹션 대신 공유 PATH에 설치 디렉터리를 추가하세요."
       }
     },
+    "officialSkills": {
+      "title": "Obsidian 공식 스킬",
+      "provider": "제공자",
+      "bundled": "내장 버전",
+      "check": "업데이트 확인",
+      "checked": "GitHub 확인 완료. 업데이트 가능한 항목에 버튼이 표시됩니다.",
+      "scope": "현재 보관함에만 설치",
+      "missing": "미설치",
+      "local": "로컬 파일 보호됨",
+      "managed": "설치됨",
+      "modified": "수정됨 · 보호됨",
+      "blocked": "읽기 불가 · 보호됨",
+      "user": "사용자 폴더",
+      "disabled": "비활성 또는 숨김",
+      "unlisted": "목록에 없음",
+      "absent": "찾을 수 없음",
+      "install": "설치",
+      "copy": "공식 버전 설치",
+      "update": "업데이트",
+      "recommended": "추천 스킬 설치",
+      "runtime": "표시 여부 확인",
+      "working": "처리 중…",
+      "saved": "저장했습니다. 필요하면 새 대화를 시작하세요.",
+      "failed": "연결과 파일 권한을 확인하고 다시 시도하세요.",
+      "hint": "Markdown, Bases, Canvas, CLI를 추천합니다. 호환 에이전트는 폴더를 공유합니다. 도구는 PATH의 실행 파일만 확인합니다.",
+      "active": "이 제공자의 채팅을 열어 확인하세요."
+    },
     "agentSkills": {
       "sectionTitle": "스킬",
       "fixedRoot": ".agents/skills/에서 관리",

@@ -76,6 +76,10 @@ Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCod
 
 ### 使用 Obsidian 原生操作和已有工具
 
+在「设置 → Oh My Claudian → 技能 → Obsidian 官方技能」中选择 Claude Code、Codex、Antigravity 或 Hermes。可以离线安装推荐的 Markdown、Bases、Canvas 和 CLI 技能，也能逐个选择[官方技能](https://github.com/obsidianmd/obsidian-skills)。Claude 使用当前库的 `.claude/skills`，另外三端共享 `.agents/skills`。不会改动全局技能和禁用设置。打开对应聊天后可检测运行时可见性。工具检测只检查 PATH，不代表工具已配置完成。
+
+手动检查更新时会连接 GitHub。更新仅下载所示提交的 Markdown 和许可证，校验文件哈希，只替换由此入口安装且未被修改的包。旧版保留在 `.claudian/official-skills`。不会自动安装外部工具。
+
 输入 `/` 查看当前 Agent 可用的命令和技能。MCP 的配置方式取决于提供商。Claude Code、Codex、DeepSeek Harness、OpenCode 和 Pi 支持查看反向链接、编辑笔记属性、移动文件并更新链接，以及将文件移入 Obsidian 回收站。[查看 DeepSeek 预设限制](docs/deepseek-obsidian-tools.md)
 
 ## 快速开始

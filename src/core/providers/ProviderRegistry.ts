@@ -83,6 +83,10 @@ export class ProviderRegistry {
     return factory?.(plugin) ?? null;
   }
 
+  static getOfficialSkillLocation(providerId: ProviderId): ProviderRegistration['officialSkillLocation'] {
+    return this.getProviderRegistration(providerId).officialSkillLocation;
+  }
+
   static createSkillMigrationService(
     providerId: ProviderId,
     files: VaultFileAdapter,

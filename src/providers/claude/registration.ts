@@ -1,3 +1,6 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
 import { getProviderConfig } from '../../core/providers/providerConfig';
 import { assessProviderReadiness } from '../../core/providers/ProviderReadiness';
 import { hasStoredConfigNormalization } from '../../core/providers/settings/storedSettings';
@@ -8,6 +11,7 @@ import {
   getClaudeWorkspaceServices,
 } from './app/ClaudeWorkspaceServices';
 import { CLAUDE_PROVIDER_CAPABILITIES } from './capabilities';
+import { resolveClaudeConfigDir } from './config/ClaudeConfigDir';
 import { claudeSettingsReconciler } from './env/ClaudeSettingsReconciler';
 import { ClaudeExecutionBackend } from './execution/ClaudeExecutionBackend';
 import { ClaudeConversationHistoryService } from './history/ClaudeConversationHistoryService';
@@ -28,6 +32,19 @@ import { claudeChatUIConfig } from './ui/ClaudeChatUIConfig';
 const LEGACY_CLAUDE_1M_SETTINGS = ['enableOpus1M', 'enableSonnet1M'] as const;
 
 export const claudeProviderRegistration: ProviderModule = {
+  async officialSkillLocation(environment) {
+    const home = resolveClaudeConfigDir({ environment });
+    const disabled: string[] = [];
+    try {
+      const config = JSON.parse(await readFile(join(home, 'settings.json'), 'utf8')) as { skillOverrides?: Record<string, string> };
+      for (const [name, value] of Object.entries(config.skillOverrides ?? {})) {
+        if (value === 'off') disabled.push(name);
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+    return { root: '.claude/skills', userRoots: [join(home, 'skills')], disabled };
+  },
   cliLifecycle: claudeCliLifecycle,
   id: 'claude',
   displayName: 'Claude Code',

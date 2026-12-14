@@ -1,3 +1,6 @@
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+
 import { NOOP_TASK_RESULT_INTERPRETER } from '../../core/providers/NoopTaskResultInterpreter';
 import { assessProviderReadiness } from '../../core/providers/ProviderReadiness';
 import type { ProviderModule } from '../../core/providers/types';
@@ -21,6 +24,12 @@ import {
 import { codexChatUIConfig } from './ui/CodexChatUIConfig';
 
 export const codexProviderRegistration: ProviderModule = {
+  async officialSkillLocation(environment) {
+    const home = environment.HOME || environment.USERPROFILE || homedir();
+    return { root: '.agents/skills', userRoots: [
+      join(home, '.agents', 'skills'), join(environment.CODEX_HOME || join(home, '.codex'), 'skills'),
+    ] };
+  },
   cliLifecycle: codexCliLifecycle,
   id: 'codex',
   displayName: 'Codex',

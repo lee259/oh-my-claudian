@@ -1432,6 +1432,33 @@
         "desc": "Codex-owned runtime variables only. Use this for OPENAI_* and CODEX_* settings. If Codex auto-detection needs help, add its install directory to shared PATH instead of this provider section."
       }
     },
+    "officialSkills": {
+      "title": "Official Obsidian skills",
+      "provider": "Provider",
+      "bundled": "Bundled",
+      "check": "Check for updates",
+      "checked": "Checked GitHub. Updates appear beside each skill.",
+      "scope": "Install only in this vault at",
+      "missing": "Not installed",
+      "local": "Local · protected",
+      "managed": "Installed",
+      "modified": "Modified · protected",
+      "blocked": "Unavailable · protected",
+      "user": "User directory",
+      "disabled": "Disabled or hidden",
+      "unlisted": "Not listed",
+      "absent": "not found",
+      "install": "Install",
+      "copy": "Install official copy",
+      "update": "Update",
+      "recommended": "Install recommended",
+      "runtime": "Check visibility",
+      "working": "Working…",
+      "saved": "Saved. Start a new session if needed.",
+      "failed": "Could not finish. Check the connection and file permissions, then retry.",
+      "hint": "Recommended skills include Markdown, Bases, Canvas and CLI. Shared skills apply to compatible agents. Tool checks only look for executables on PATH.",
+      "active": "Open a chat with this provider to check visibility."
+    },
     "agentSkills": {
       "sectionTitle": "Skills",
       "fixedRoot": "Managed in .agents/skills",

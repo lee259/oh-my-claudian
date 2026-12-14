@@ -1,3 +1,8 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
+import { parse } from 'yaml';
+
 import { NOOP_TASK_RESULT_INTERPRETER } from '@/core/providers/NoopTaskResultInterpreter';
 import { getProviderConfig } from '@/core/providers/providerConfig';
 import { hasStoredConfigNormalization } from '@/core/providers/settings/storedSettings';
@@ -8,10 +13,27 @@ import { HERMES_PROVIDER_CAPABILITIES } from './capabilities';
 import { hermesSettingsReconciler } from './env/HermesSettingsReconciler';
 import { HermesExecutionBackend } from './execution/HermesExecutionBackend';
 import { HermesConversationHistoryService } from './history/HermesConversationHistoryService';
+import { resolveHermesHome } from './history/HermesHistoryStore';
 import { hermesCliLifecycle } from './runtime/HermesCliLifecycle';
 import { getHermesProviderSettings, updateHermesProviderSettings } from './settings';
 import { hermesChatUIConfig } from './ui/HermesChatUIConfig';
 export const hermesProviderRegistration: ProviderModule = {
+  async officialSkillLocation(environment) {
+    const home = resolveHermesHome({ environment, hostPlatform: process.platform });
+    const disabled: string[] = [];
+    try {
+      const config = parse(await readFile(join(home, 'config.yaml'), 'utf8')) as {
+        skills?: { disabled?: unknown; platform_disabled?: Record<string, unknown> };
+      };
+      const platform = environment.HERMES_PLATFORM || environment.HERMES_SESSION_PLATFORM || '';
+      for (const values of [config?.skills?.disabled, config?.skills?.platform_disabled?.[platform]]) {
+        for (const name of [values].flat()) if (typeof name === 'string') disabled.push(name);
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+    return { root: '.agents/skills', userRoots: [join(home, 'skills')], disabled };
+  },
   id: 'hermes', displayName: 'Hermes', blankTabOrder: 12,
   capabilities: HERMES_PROVIDER_CAPABILITIES, chatUIConfig: hermesChatUIConfig,
   cliLifecycle: hermesCliLifecycle, createExecutionBackend: plugin => new HermesExecutionBackend(plugin, {
