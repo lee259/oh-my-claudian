@@ -35,6 +35,7 @@ import type {
 import {
   SettingsCoordinator,
   type SettingsMutation,
+  SettingsPostCommitError,
 } from './app/settings/SettingsCoordinator';
 import { SharedStorageService } from './app/storage/SharedStorageService';
 import type { SessionMetadataReadResult } from './core/bootstrap/SessionStorage';
@@ -1013,14 +1014,24 @@ export default class ClaudianPlugin extends Plugin {
             if (affectedProviderIds.length === 0) {
               return;
             }
+            const refreshErrors: unknown[] = [];
             for (const openView of this.getAllViews()) {
-              openView.invalidateProviderCommandCaches(affectedProviderIds);
+              try {
+                openView.invalidateProviderCommandCaches(affectedProviderIds);
+              } catch (error) {
+                refreshErrors.push(error);
+              }
             }
-            await Promise.all(
-              affectedProviderIds.map(providerId => (
-                this.notifyProviderChatOptionsChanged(providerId)
-              )),
+            // Hold the transition until every queued reconciliation has finished.
+            const refreshes = await Promise.allSettled(
+              affectedProviderIds.map(providerId => this.notifyProviderChatOptionsChanged(providerId)),
             );
+            for (const result of refreshes) {
+              if (result.status === 'rejected') refreshErrors.push(result.reason);
+            }
+            if (refreshErrors.length) {
+              throw new SettingsPostCommitError(new AggregateError(refreshErrors, 'Environment refresh failed.'));
+            }
 
             const noticeText = reconciliation.sessionInvalidationProviderIds.length > 0
               ? t('settings.environmentRebuild')
@@ -1286,9 +1297,15 @@ export default class ClaudianPlugin extends Plugin {
         );
       }
       if (didReconcile) {
+        const failures: unknown[] = [];
         for (const view of this.getAllViews()) {
-          view.refreshModelSelector(providerId);
+          try {
+            view.refreshModelSelector(providerId);
+          } catch (error) {
+            failures.push(error);
+          }
         }
+        if (failures.length) throw new AggregateError(failures, 'Model selector refresh failed.');
       }
     };
 

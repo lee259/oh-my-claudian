@@ -52,6 +52,28 @@ describe('renderEnvironmentSettingsSection', () => {
     });
   });
 
+  it('distinguishes a saved environment from a failed write without exposing provider details', async () => {
+    const plugin = {
+      settings: { envSnippets: [] },
+      getEnvironmentVariablesForScope: () => 'PATH=/old',
+      applyEnvironmentVariables: async () => {
+        throw Object.assign(new Error('TOKEN=private'), { committed: true });
+      },
+    } as unknown as ProviderHost;
+    const container = document.body.createDiv();
+    const section = renderEnvironmentSettingsSection({
+      container, plugin, scope: 'shared', name: 'Environment', desc: '', placeholder: '',
+    });
+    try {
+      container.querySelector('textarea')!.dispatchEvent(new Event('blur'));
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(jest.mocked(Notice).mock.calls).toEqual([['Saved, but settings refresh failed.']]);
+    } finally {
+      section.destroy();
+      container.remove();
+    }
+  });
+
   it('reports a rejected Preact environment update without leaking its cause or refreshing success state', async () => {
     jest.mocked(Notice).mockClear();
     const renderCustomContextLimits = jest.fn();
