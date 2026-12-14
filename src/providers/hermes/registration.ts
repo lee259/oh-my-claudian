@@ -18,7 +18,8 @@ import { hermesCliLifecycle } from './runtime/HermesCliLifecycle';
 import { getHermesProviderSettings, updateHermesProviderSettings } from './settings';
 import { hermesChatUIConfig } from './ui/HermesChatUIConfig';
 export const hermesProviderRegistration: ProviderModule = {
-  async officialSkillLocation(environment) {
+  officialSkillRoot: '.agents/skills',
+  async getUserSkillLocations(environment) {
     const home = resolveHermesHome({ environment, hostPlatform: process.platform });
     const disabled: string[] = [];
     try {
@@ -32,7 +33,7 @@ export const hermesProviderRegistration: ProviderModule = {
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
-    return { root: '.agents/skills', userRoots: [join(home, 'skills')], disabled };
+    return { userRoots: [join(home, 'skills')], disabled };
   },
   id: 'hermes', displayName: 'Hermes', blankTabOrder: 12,
   capabilities: HERMES_PROVIDER_CAPABILITIES, chatUIConfig: hermesChatUIConfig,

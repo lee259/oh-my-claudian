@@ -77,8 +77,9 @@ export interface ProviderQuestionReply {
 export interface ProviderRegistration {
   /** Runtime names in preference order, including provider-specific namespaces. */
   officialSkillCommands?: (name: string) => string[];
-  officialSkillLocation?: (environment: NodeJS.ProcessEnv, cwd?: string) => Promise<{
-    root: '.agents/skills' | '.claude/skills';
+  /** Available synchronously during invalidation, without reading user config or starting a CLI. */
+  officialSkillRoot?: '.agents/skills' | '.claude/skills';
+  getUserSkillLocations?: (environment: NodeJS.ProcessEnv, cwd?: string) => Promise<{
     userRoots: string[];
     disabled?: string[];
   }>;

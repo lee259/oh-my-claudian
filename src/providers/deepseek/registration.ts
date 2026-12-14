@@ -19,10 +19,11 @@ import { getDeepSeekProviderSettings, updateDeepSeekProviderSettings } from './s
 import { deepseekChatUIConfig } from './ui/DeepSeekChatUIConfig';
 
 export const deepseekProviderRegistration: ProviderModule = {
-  async officialSkillLocation(environment, cwd = process.cwd()) {
+  officialSkillRoot: '.agents/skills',
+  async getUserSkillLocations(environment, cwd = process.cwd()) {
     const home = environment.HOME || environment.USERPROFILE || homedir();
     const native = getDeepSeekHome(environment, cwd);
-    return { root: '.agents/skills', userRoots: [
+    return { userRoots: [
       resolve(cwd, native, 'skills'),
       resolve(cwd, environment.DSH_AGENTS_HOME || join(home, '.agents'), 'skills'),
     ] };
