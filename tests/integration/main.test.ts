@@ -1723,6 +1723,29 @@ describe('ClaudianPlugin', () => {
   });
 
   describe('applyEnvironmentVariables', () => {
+    it('refreshes healthy windows before reporting a committed environment change', async () => {
+      await plugin.onload();
+      const events: string[] = [];
+      const stale = {
+        invalidateProviderCommandCaches: () => { throw new Error('Detached commands'); },
+        refreshModelSelector: () => { throw new Error('Detached picker'); },
+      };
+      const healthy = {
+        invalidateProviderCommandCaches: () => { events.push('commands'); },
+        refreshModelSelector: () => { events.push('models'); },
+      };
+      jest.spyOn(plugin, 'getAllViews').mockReturnValue([stale, healthy] as unknown as ReturnType<typeof plugin.getAllViews>);
+      jest.spyOn(plugin, 'reconcileConversationModels').mockImplementation(async () => {
+        events.push('reconciled');
+        return [];
+      });
+      const error = await plugin.applyEnvironmentVariables('provider:claude', 'ANTHROPIC_MODEL=updated')
+        .catch(reason => reason);
+      expect(plugin.getEnvironmentVariablesForScope('provider:claude')).toBe('ANTHROPIC_MODEL=updated');
+      expect(events).toEqual(['commands', 'reconciled', 'models']);
+      expect(error).toMatchObject({ committed: true, phase: 'post-commit' });
+    });
+
     it('holds the execution lifecycle transition across the environment settings commit', async () => {
       await plugin.onload();
       const events: string[] = [];

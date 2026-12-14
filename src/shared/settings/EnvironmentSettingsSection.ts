@@ -62,8 +62,9 @@ export function renderEnvironmentSettingsSection(
         renderCustomContextLimits?.(contextLimitsContainer);
       }
       return true;
-    } catch {
-      new Notice(t('settings.environmentUpdateFailed'));
+    } catch (error) {
+      const committed = error instanceof Error && 'committed' in error && error.committed === true;
+      new Notice(t(committed ? 'settings.envSnippets.savedRefreshFailed' : 'settings.environmentUpdateFailed'));
       return false;
     }
   };
