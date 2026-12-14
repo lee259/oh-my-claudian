@@ -157,27 +157,29 @@ export class DefaultCursorAcpSessionKernel implements CursorAcpSessionKernel {
   }
 
   async openSession(resumeSessionId?: string): Promise<CursorNativeSessionInfo> {
-    if (!this.connection) throw new Error('Cursor ACP kernel is not connected');
+    const connection = this.connection;
+    if (!connection) throw new Error('Cursor ACP kernel is not connected');
     const request = {
       cwd: this.options.config.vaultWorkingDirectory,
       mcpServers: [],
     };
-    if (resumeSessionId) {
-      const response = await this.connection.loadSession({ ...request, sessionId: resumeSessionId });
-      this.availableModelIds = new Set(response.models?.availableModels.map(model => model.modelId ?? model.id ?? ''));
-      return {
-        configOptions: response.configOptions,
-        models: response.models,
-        sessionId: response.sessionId ?? resumeSessionId,
-      };
-    }
-    const response = await this.connection.newSession(request);
+    const open = () => resumeSessionId
+      ? connection.loadSession({ ...request, sessionId: resumeSessionId })
+      : connection.newSession(request);
+    const response = await open().catch(async (error: unknown) => {
+      // ACP -32000 rejects the open before creating a session. Cursor owns the credentials.
+      if (!(error instanceof JsonRpcErrorResponse) || error.code !== -32000
+        || !connection.negotiatedAuthMethods?.some(method => method.id === 'cursor_login'
+          && (!method.type || method.type === 'agent'))) throw error;
+      this.abort.signal.throwIfAborted();
+      await connection.authenticate({ methodId: 'cursor_login' });
+      this.abort.signal.throwIfAborted();
+      return open();
+    });
+    const sessionId = response.sessionId ?? resumeSessionId;
+    if (!sessionId) throw new Error('Cursor ACP did not return a session ID');
     this.availableModelIds = new Set(response.models?.availableModels.map(model => model.modelId ?? model.id ?? ''));
-    return {
-      configOptions: response.configOptions,
-      models: response.models,
-      sessionId: response.sessionId,
-    };
+    return { configOptions: response.configOptions, models: response.models, sessionId };
   }
 
   async setModel(request: { modelId: string; sessionId: string }): Promise<void> {

@@ -78,6 +78,8 @@ Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCod
 
 在「设置 → Oh My Claudian → 技能 → Obsidian 官方技能」中选择任一内置 Agent。可以离线安装推荐的 Markdown、Bases、Canvas 和 CLI 技能，也能逐个选择[官方技能](https://github.com/obsidianmd/obsidian-skills)。Claude 使用当前库的 `.claude/skills`，其余九端共享 `.agents/skills`。能否发现技能取决于原生工作区信任设置、会话状态和 CLI 版本。Pi 和 OMP 沿用原生的 `/skill:` 格式，DeepSeek 可能需要先建立原生会话。不会改动全局技能和禁用设置。打开对应聊天后可检测运行时可见性。工具检测只检查 PATH，不代表工具已配置完成。
 
+如果笔记库位于 Git 仓库的子目录，Cursor 可能只从仓库根目录发现项目技能，忽略笔记库内的 `.agents/skills`。请在当前 Cursor 聊天中检测可见性。Oh My Claudian 仅在当前库内安装技能，不会改动上级目录。
+
 手动检查更新时会连接 GitHub。更新仅下载所示提交的 Markdown 和许可证，校验文件哈希，只替换由此入口安装且未被修改的包。旧版保留在 `.claudian/official-skills`。不会自动安装外部工具。
 
 点击 `obsidian-cli` 旁的「验证当前库」，检查桌面 CLI 返回的路径是否与当前库一致。检查不读取笔记正文，也不修改 CLI 设置。结果仅适用于桌面宿主。提供原生库工具的会话会收到优先使用该工具的指引，避免通过 CLI 重试被拒绝的操作。
