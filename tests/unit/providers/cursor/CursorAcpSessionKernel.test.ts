@@ -25,7 +25,7 @@ function createKernel(cliPath: string | null = '/configured/agent', parameterize
   });
 }
 
-function serveCli(help: string, exitCode = 0, extensionResult: unknown = { models: [] }, extensionError?: { code: number; message: string }, modelId = 'grok-4.7') {
+function serveCli(help: string, exitCode = 0, extensionResult: unknown = { models: [] }, extensionError?: { code: number; message: string }, modelId = 'grok-4.7', auth?: { method: string; code: number; repeat?: boolean; fail?: boolean }) {
   const requests: Array<{ method: string; params: unknown }> = [];
   mockSpawn.mockImplementation((_command, args) => {
     const proc = createMockChildProcess();
@@ -43,6 +43,21 @@ function serveCli(help: string, exitCode = 0, extensionResult: unknown = { model
       proc.stdin.on('data', chunk => {
         const request = JSON.parse(String(chunk));
         requests.push(request);
+        if (auth) {
+          const reply = (response: object) => proc.stdout.write(`${JSON.stringify({ id: request.id, jsonrpc: '2.0', ...response })}\n`);
+          if (request.method === 'initialize') {
+            reply({ result: { protocolVersion: 1, authMethods: [{ id: auth.method }] } });
+            return;
+          }
+          if (request.method === 'authenticate') {
+            reply(auth.fail ? { error: { code: -32000, message: 'Login required' } } : { result: {} });
+            return;
+          }
+          if (auth.repeat || !requests.some(item => item.method === 'authenticate')) {
+            reply({ error: { code: auth.code, message: 'Authentication required' } });
+            return;
+          }
+        }
         proc.stdout.write(`${JSON.stringify({
           id: request.id,
           jsonrpc: '2.0',
@@ -184,5 +199,39 @@ describe('Cursor ACP executable verification', () => {
     } finally {
       await kernel.dispose();
     }
+  });
+});
+
+describe('Cursor native authentication challenge', () => {
+  beforeEach(() => { jest.clearAllMocks(); });
+
+  it.each([undefined, 'existing'])('reuses native login and retries only the challenged open (%s)', async id => {
+    const requests = serveCli('Start the Cursor Agent', 0, null, undefined, undefined,
+      { method: 'cursor_login', code: -32000 });
+    const kernel = createKernel();
+    try {
+      await kernel.connect();
+      await kernel.openSession(id);
+      const method = id ? 'session/resume' : 'session/new';
+      expect(requests.map(item => item.method)).toEqual(['initialize', method, 'authenticate', method]);
+      expect(requests[2].params).toEqual({ methodId: 'cursor_login' });
+      expect(requests[3].params).toEqual(requests[1].params);
+    } finally { await kernel.dispose(); }
+  });
+
+  it.each([
+    { method: 'other', code: -32000, expected: 0 },
+    { method: 'cursor_login', code: -32603, expected: 0 },
+    { method: 'cursor_login', code: -32000, repeat: true, expected: 1 },
+    { method: 'cursor_login', code: -32000, fail: true, expected: 1 },
+  ])('does not replay ambiguous failures or loop on rejection %j', async auth => {
+    const requests = serveCli('Start the Cursor Agent', 0, null, undefined, undefined, auth);
+    const kernel = createKernel();
+    try {
+      await kernel.connect();
+      await expect(kernel.openSession()).rejects.toThrow();
+      expect(requests.filter(item => item.method === 'authenticate')).toHaveLength(auth.expected);
+      expect(requests.filter(item => item.method === 'session/new')).toHaveLength(auth.repeat ? 2 : 1);
+    } finally { await kernel.dispose(); }
   });
 });

@@ -78,6 +78,8 @@ In **Settings → Hotkeys**, assign **Toggle Zen panel**, **Toggle Zen conversat
 
 In **Settings → Oh My Claudian → Skills → Official Obsidian skills**, choose any of the ten built-in agents. Install the recommended Markdown, Bases, Canvas and CLI skills offline, or select individual [official skills](https://github.com/obsidianmd/obsidian-skills). Claude uses `.claude/skills`. The other nine share `.agents/skills` in this vault. Visibility depends on native workspace trust, session state and CLI version. Pi and OMP use the advertised `/skill:` form. DeepSeek may require a native session first. The manager leaves global skills and disabled preferences alone. Check visibility from an active chat. A tool found on PATH may still need setup.
 
+If your vault is a subdirectory of a Git repository, Cursor may discover project skills at the repository root and skip the vault’s own `.agents/skills`. Check visibility in the active Cursor chat. Oh My Claudian keeps installs inside the vault and leaves parent directories untouched.
+
 **Check for updates** contacts GitHub. Updates download Markdown and the license from the displayed commit and verify file hashes. Only unchanged packages installed here are updated. Previous versions stay under `.claudian/official-skills`. External tools are never installed automatically.
 
 **Verify vault CLI** beside `obsidian-cli` asks the desktop launcher for the current vault path. It sends no note content and never changes CLI settings. A successful check applies to the desktop host only. Agents with the vault tool receive guidance to use it first for supported operations and to avoid retrying denied actions through the CLI.
