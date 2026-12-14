@@ -209,3 +209,50 @@ it('skips links already backed by the shared library and reports external or bro
   expect(candidates[0]).toMatchObject({ blocked: true, warnings: ['symlink'], linkTarget: 'copilot/skills/external' });
   expect(candidates[1]).toMatchObject({ blocked: true, warnings: ['brokenSymlink'] });
 });
+
+describe('confirming an individual import', () => {
+  function fixture() {
+    const packages = Array.from({ length: 12 }, (_, index) => '.claude/skills/package-' + index);
+    const commands = ['.claude/commands/review.md'];
+    const files = {
+      getManagedMode: async () => undefined,
+      getManagedFileMode: async () => undefined,
+      exists: jest.fn(async () => false),
+      verifyManagedPath: async () => true,
+      listManagedFolder: async (folder: string) => {
+        if (folder === '.claude/commands') return { folders: [], files: commands };
+        if (folder === '.claude/skills') return { folders: packages, files: [] };
+        return { folders: [], files: [folder + '/SKILL.md', folder + '/attachment.bin'] };
+      },
+      readManagedFile: jest.fn(async (file: string) => file.startsWith('.claude/commands/')
+        ? 'Review this document.'
+        : `---\nname: ${file.split('/')[2]}\ndescription: Test skill\n---\nCheck the file.`),
+      readManagedBinaryFile: jest.fn(async (_file: string) => new ArrayBuffer(65536)),
+    };
+    return { migration: new ClaudeSkillMigration(files as never), files, commands };
+  }
+
+  it('does not reread unrelated package attachments to confirm one command', async () => {
+    const { migration, files } = fixture();
+    const items = await migration.preview();
+    expect(files.readManagedBinaryFile).toHaveBeenCalledTimes(12);
+    files.readManagedBinaryFile.mockClear();
+    files.readManagedFile.mockClear();
+    const prepared = await migration.prepare(items.find(item => item.name === 'review')!);
+    expect(prepared.name).toBe('review');
+    expect(files.readManagedBinaryFile).not.toHaveBeenCalled();
+    expect(files.readManagedFile.mock.calls.every(([file]) => file === '.claude/commands/review.md')).toBe(true);
+  });
+
+  it('detects a conflicting name added after preview and rechecks the selected attachment', async () => {
+    const { migration, files, commands } = fixture();
+    const items = await migration.preview();
+    const selected = items.find(item => item.name === 'package-1')!;
+    files.readManagedBinaryFile.mockClear();
+    files.readManagedBinaryFile.mockResolvedValueOnce(new ArrayBuffer(12));
+    await expect(migration.prepare(selected)).rejects.toThrow();
+    expect(files.readManagedBinaryFile.mock.calls.every(([file]) => file === '.claude/skills/package-1/attachment.bin')).toBe(true);
+    commands.push('.claude/commands/package-1.md');
+    await expect(migration.prepare(selected)).rejects.toThrow();
+  });
+});
