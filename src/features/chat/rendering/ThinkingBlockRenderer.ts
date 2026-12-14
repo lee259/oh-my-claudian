@@ -48,6 +48,38 @@ export interface ThinkingBlockOptions {
   onToggle?: (isExpanded: boolean) => void;
 }
 
+// A block can temporarily leave its phase when the transcript is regrouped or interrupted.
+const phaseBindings = new WeakMap<HTMLElement, (expanded: boolean | null) => void>();
+
+function bindThinkingBlock(
+  wrapper: HTMLElement,
+  header: HTMLElement,
+  body: HTMLElement,
+  state: { isExpanded: boolean },
+  onToggle?: (expanded: boolean) => void,
+): void {
+  phaseBindings.set(wrapper, expanded => {
+    if (expanded === null) {
+      if (header.parentElement === wrapper) return;
+      wrapper.insertBefore(header, body);
+      collapseElement(wrapper, header, body, state);
+      onToggle?.(false);
+      return;
+    }
+    if (header.parentElement === wrapper) {
+      header.remove();
+      body.removeClass('claudian-hidden');
+    }
+    if (state.isExpanded === expanded) return;
+    state.isExpanded = expanded;
+    onToggle?.(expanded);
+  });
+}
+
+export function syncThinkingPhase(block: HTMLElement, expanded: boolean | null): void {
+  phaseBindings.get(block)?.(expanded);
+}
+
 function summarizeThinking(content: string): string {
   const body = content.replace(/```[\s\S]*?(?:```|$)/g, ' ');
   const paragraph = body.split(/\n\s*\n/).map((part) => part.trim()).find(Boolean) ?? '';
@@ -103,6 +135,7 @@ export function createThinkingBlock(
   };
 
   state.timerInterval = window.setInterval(() => {
+    if (!header.parentElement) return;
     const summary = summarizeThinking(state.content);
     const elapsed = Math.floor((Date.now() - startTime) / 1000);
     labelEl.setText(summary || t('chat.rendering.thinking', { seconds: elapsed }));
@@ -112,6 +145,7 @@ export function createThinkingBlock(
     onToggle: options.onToggle,
   });
 
+  bindThinkingBlock(wrapperEl, header, contentEl, state, options.onToggle);
   return state;
 }
 
@@ -194,12 +228,14 @@ export function renderStoredThinkingBlock(
     void renderContent(contentEl, content).catch(() => { contentEl.setText(content); });
   };
   const state = { isExpanded: false };
+  const onToggle = (expanded: boolean) => {
+    if (expanded) prepare();
+  };
   setupCollapsible(wrapperEl, header, contentEl, state, {
     animate: content.length < 4000,
-    onToggle: expanded => {
-      if (expanded) prepare();
-    },
+    onToggle,
   });
+  bindThinkingBlock(wrapperEl, header, contentEl, state, onToggle);
 
   const view = wrapperEl.ownerDocument?.defaultView;
   if (view) scheduleThinkingPreparation(view, () => {

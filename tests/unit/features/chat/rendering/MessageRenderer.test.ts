@@ -30,6 +30,7 @@ jest.mock('@/features/chat/rendering/SubagentRenderer', () => ({
 }));
 jest.mock('@/features/chat/rendering/ThinkingBlockRenderer', () => ({
   renderStoredThinkingBlock: jest.fn(),
+  syncThinkingPhase: jest.fn(),
 }));
 jest.mock('@/features/chat/rendering/CitationRenderer', () => ({
   renderCitationGroup: jest.fn(),

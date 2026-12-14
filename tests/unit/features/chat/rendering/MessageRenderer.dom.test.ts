@@ -11,6 +11,7 @@ import { projectTranscript } from '@/core/transcript/TranscriptProjection';
 import type { ChatMessage, ContentBlock, ToolCallInfo } from '@/core/types';
 import { StreamController, type StreamControllerDeps } from '@/features/chat/controllers/StreamController';
 import { MessageRenderer } from '@/features/chat/rendering/MessageRenderer';
+import { createThinkingBlock, finalizeThinkingBlock } from '@/features/chat/rendering/ThinkingBlockRenderer';
 import { renderToolCall, updateToolCallResult } from '@/features/chat/rendering/ToolCallRenderer';
 import { ChatState } from '@/features/chat/state/ChatState';
 import type { FeatureHost } from '@/features/FeatureHost';
@@ -793,6 +794,8 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       expect(messagesEl.querySelectorAll('.claudian-completed-work-status')).toHaveLength(1);
 
       const currentHeader = nextContent.querySelector<HTMLButtonElement>('.claudian-activity-phase-header')!;
+      expect(currentHeader.getAttribute('aria-expanded')).toBe('false');
+      currentHeader.click();
       expect(currentHeader.getAttribute('aria-expanded')).toBe('true');
       currentHeader.focus();
       renderer.finalizeCompletedWork(next, false, false);
@@ -1653,5 +1656,88 @@ describe('thinking and tool hierarchy', () => {
       renderer.finalizeCompletedWork(assistant);
       check();
     } finally { renderer.dispose(); component.unload(); }
+  });
+});
+
+describe('single reasoning disclosure', () => {
+  it('keeps one live control when another thought joins an open group', () => {
+    const { renderer, component, content, assistant, sync, tool } = createTurn('antigravity');
+    tool('first', 'completed');
+    const first = createThinkingBlock(content);
+    const toggled = jest.fn();
+    try {
+      first.content = 'First';
+      first.contentEl.setText(first.content);
+      sync({ type: 'thinking', content: first.content });
+      const header = content.querySelector<HTMLButtonElement>('.claudian-activity-phase-header')!;
+      expect(header.getAttribute('aria-expanded')).toBe('false');
+      header.click();
+      expect(first.isExpanded).toBe(true);
+      finalizeThinkingBlock(first);
+      assistant.contentBlocks!.push({ type: 'thinking', content: first.content });
+      const second = createThinkingBlock(content, { onToggle: toggled });
+      try {
+        second.content = 'Second';
+        second.contentEl.setText(second.content);
+        sync({ type: 'thinking', content: second.content });
+        expect(toggled).toHaveBeenLastCalledWith(true);
+        expect(content.querySelectorAll('.claudian-activity-phase-header')).toHaveLength(1);
+        expect(content.querySelector('.claudian-thinking-header')).toBeNull();
+        expect(first.contentEl.closest('.claudian-activity-phase')).toBe(second.contentEl.closest('.claudian-activity-phase'));
+        header.click();
+        expect(toggled).toHaveBeenLastCalledWith(false);
+      } finally { finalizeThinkingBlock(second); }
+    } finally { finalizeThinkingBlock(first); renderer.dispose(); component.unload(); }
+  });
+
+  it('groups adjacent stored thoughts even if a turn ends without an answer', () => {
+    const { renderer, component, messagesEl, user, assistant } = createTurn('antigravity');
+    try {
+      assistant.content = '';
+      assistant.contentBlocks = [
+        { type: 'thinking', content: 'One' }, { type: 'thinking', content: 'Two' },
+      ];
+      renderer.renderMessages([user, assistant], () => 'Welcome');
+      expect(messagesEl.querySelectorAll('.claudian-activity-phase-header')).toHaveLength(1);
+      expect(messagesEl.querySelectorAll('.claudian-thinking-content')).toHaveLength(2);
+      expect(messagesEl.querySelector('.claudian-thinking-header')).toBeNull();
+    } finally { renderer.dispose(); component.unload(); }
+  });
+
+  it('opens all adjacent reasoning bodies in order without nesting summaries or merging across tools', async () => {
+    setLocale('zh-CN');
+    const { renderer, component, messagesEl, user, assistant } = createTurn('antigravity');
+    const render = jest.spyOn(renderer, 'renderContent').mockImplementation(async (el, value) => { el.setText(value); });
+    try {
+      assistant.toolCalls = ['a', 'b'].map(id => ({
+        id, name: 'Read', input: { file_path: id + '.md' }, status: 'completed',
+      }));
+      assistant.contentBlocks = [
+        { type: 'tool_use', toolId: 'a' },
+        { type: 'thinking', content: 'First paragraph.' },
+        { type: 'thinking', content: '  ' },
+        { type: 'thinking', content: 'Second paragraph.' },
+        { type: 'tool_use', toolId: 'b' },
+        { type: 'thinking', content: 'After the tool.' },
+        { type: 'text', content: assistant.content },
+      ];
+      renderer.renderMessages([user, assistant], () => 'Welcome');
+      const phases = messagesEl.querySelectorAll<HTMLElement>('.claudian-activity-phase[data-kind="think"]');
+      expect(phases).toHaveLength(2);
+      const first = phases[0];
+      const button = getByRole(first, 'button', { name: '思考过程' });
+      expect(button.getAttribute('aria-expanded')).toBe('false');
+      button.click();
+      const body = first.querySelector<HTMLElement>('.claudian-activity-phase-details')!;
+      expect(body.hidden).toBe(false);
+      expect(body.querySelector('.claudian-thinking-header, .claudian-thinking-label, [role=button]')).toBeNull();
+      expect(Array.from(body.querySelectorAll('.claudian-thinking-content'), el => el.textContent))
+        .toEqual(['First paragraph.', 'Second paragraph.']);
+      expect(body.querySelector('.claudian-hidden')).toBeNull();
+      expect(phases[1].querySelector('button')?.getAttribute('aria-expanded')).toBe('false');
+      button.click();
+      button.click();
+      expect(render.mock.calls.filter(([, value]) => value === 'Second paragraph.')).toHaveLength(1);
+    } finally { render.mockRestore(); renderer.dispose(); component.unload(); setLocale('en'); }
   });
 });
