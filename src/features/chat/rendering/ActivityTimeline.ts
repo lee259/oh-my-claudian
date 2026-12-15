@@ -346,7 +346,7 @@ function getPhaseKind(
   return hasThinking ? 'think' : hasCompaction ? 'note' : 'other';
 }
 
-function getToolWorkKind(name?: string): ActivityWorkKind {
+export function getToolWorkKind(name?: string): ActivityWorkKind {
   if (!name) return 'other';
   if (isWriteEditTool(name) || name === TOOL_NOTEBOOK_EDIT || name === TOOL_APPLY_PATCH) return 'edit';
   if ([TOOL_BASH, TOOL_BASH_OUTPUT, TOOL_KILL_SHELL, 'exec', 'exec_command'].includes(name)) return 'run';

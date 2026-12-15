@@ -160,6 +160,12 @@
       "unavailable": "Полный разговор для этого субагента недоступен."
     },
     "completedWork": {
+      "working": "В процессе",
+      "reading": "Чтение файла",
+      "running": "Выполнение команды",
+      "editing": "Правка файла",
+      "searching": "Поиск",
+      "delegating": "Агент работает",
       "inProgress": "В процессе · {seconds} с",
       "inProgressMinutes": "В работе · {minutes} мин {seconds} с",
       "label": "Завершено",

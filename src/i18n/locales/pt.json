@@ -160,6 +160,12 @@
       "unavailable": "A conversa completa não está disponível para este subagente."
     },
     "completedWork": {
+      "working": "Em andamento",
+      "reading": "Lendo arquivo",
+      "running": "Executando comando",
+      "editing": "Editando arquivo",
+      "searching": "Pesquisando",
+      "delegating": "Agente em execução",
       "inProgress": "Em andamento · {seconds} s",
       "inProgressMinutes": "Em andamento · {minutes} min {seconds} s",
       "label": "Concluído",

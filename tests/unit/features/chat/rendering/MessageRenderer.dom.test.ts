@@ -852,6 +852,8 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       tool('first', 'completed'); tool('second', 'running');
       renderer.startCompletedWork(content);
       sync();
+      content.querySelector<HTMLButtonElement>('.claudian-streaming-work-header')!.click();
+      content.querySelector<HTMLButtonElement>('.claudian-activity-phase-header')!.click();
       const details = content.querySelector<HTMLElement>('.claudian-activity-phase-details')!;
       let height = 600;
       Object.defineProperties(details, { scrollHeight: { get: () => height }, clientHeight: { value: 320 } });
@@ -1454,6 +1456,37 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
     } finally { renderer.dispose(); component.unload(); }
   });
 
+  it('shows the running action without exposing arguments or unfolding new batches during inspection', () => {
+    const { renderer, component, content, tool, assistant, sync } = createTurn();
+    try {
+      tool('first', 'running');
+      assistant.toolCalls![0].input = { command: 'private command' };
+      renderer.startCompletedWork(content, performance.now() - 84_000);
+      sync();
+      const header = content.querySelector<HTMLButtonElement>('.claudian-streaming-work-header')!;
+      expect(header.textContent).toContain('Running command · 1:24');
+      expect(header.textContent).not.toContain('private command');
+      header.focus();
+      header.click();
+      assistant.toolCalls![0].status = 'completed';
+      assistant.contentBlocks!.push({ type: 'thinking', content: 'Checking' });
+      content.createDiv({ cls: 'claudian-thinking-block', text: 'Checking' });
+      tool('second', 'running');
+      assistant.toolCalls![1].name = 'Read';
+      tool('third', 'completed');
+      sync();
+      expect(header.textContent).toContain('Reading file');
+      expect(header.textContent).toContain('3 actions');
+      expect(document.activeElement).toBe(header);
+      expect(header.getAttribute('aria-expanded')).toBe('true');
+      const phases = content.querySelectorAll('.claudian-activity-phase-header');
+      expect(phases[phases.length - 1].getAttribute('aria-expanded')).toBe('false');
+      assistant.toolCalls![1].status = 'completed';
+      sync();
+      expect(header.textContent).toContain('Working · 1:24');
+    } finally { renderer.dispose(); component.unload(); }
+  });
+
   it('keeps the running summary compact after narration, leaves approval visible and restores an open turn', () => {
     const { renderer, component, messagesEl, user, content, tool, assistant, sync, text } = createTurn();
     try {
@@ -1464,16 +1497,18 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       const approval = content.createDiv({ cls: 'claudian-ask-approval-info', text: 'Allow?' });
       sync();
       const header = content.querySelector<HTMLButtonElement>('.claudian-streaming-work-header')!;
-      expect(header?.textContent).toContain('Working · 1m 24s');
+      expect(header?.textContent).toContain('Working · 1:24');
       expect(header.textContent).toContain('2 actions');
       expect(header.getAttribute('aria-expanded')).toBe('false');
       expect(approval.closest('[hidden]')).toBeNull();
+      header.focus();
       header.click();
       approval.remove();
       const answer = text('The check is complete.');
       sync();
       renderer.finalizeTranscriptTurn(projectTranscript([user, assistant])[0], assistant.id);
       expect(messagesEl.querySelector('.claudian-completed-work-header')?.getAttribute('aria-expanded')).toBe('true');
+      expect(document.activeElement).toBe(messagesEl.querySelector('.claudian-completed-work-header'));
       expect(answer.closest('[hidden]')).toBeNull();
     } finally { renderer.dispose(); component.unload(); }
   });

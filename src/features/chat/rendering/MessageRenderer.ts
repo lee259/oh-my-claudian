@@ -68,6 +68,7 @@ import {
   type ActivityWorkKind,
   buildActivityTimeline,
   getSupersededInitialThinkingIndexes,
+  getToolWorkKind,
 } from './ActivityTimeline';
 import { renderCitationGroup as renderCitationBlock } from './CitationRenderer';
 import { setCollapsibleContentExpanded } from './collapsible';
@@ -81,7 +82,7 @@ import {
 import { MarkdownRenderScope } from './MarkdownRenderScope';
 import { renderMermaidDiagram } from './MermaidRenderer';
 import { getOrCreateMessageActionRow } from './MessageActionRow';
-import { beginPromptScroll, clearPromptScroll, followTranscript, observeReply } from './promptScroll';
+import { beginPromptScroll, clearPromptScroll, followTranscript, observeReply, setWorkInspection } from './promptScroll';
 import { ScrollFollowController } from './ScrollFollowController';
 import { resolveSubagentAdapter } from './subagentAdapterResolution';
 import {
@@ -193,6 +194,7 @@ function isFailedToolStatus(status?: string): boolean {
 export class MessageRenderer {
   private static nextCompletedWorkId = 0;
   private static nextUserMessagePreviewId = 0;
+  private readonly liveWorkLabels = new WeakMap<HTMLElement, (action: string) => void>();
   private readonly completedWorkStatusTimers = new Map<HTMLElement, {
     timerId: number;
     timerWindow: Window;
@@ -202,6 +204,7 @@ export class MessageRenderer {
     parent: HTMLElement;
     nextSibling: HTMLElement | null;
   }>();
+  private readonly workFocus = new WeakSet<HTMLElement>();
   private readonly workExpansion = new WeakMap<HTMLElement, boolean>();
   private readonly activityPhaseOverrides = new Map<string, boolean>();
   private readonly activityViewports = new Set<ScrollFollowController>();
@@ -1451,6 +1454,7 @@ export class MessageRenderer {
     const statusEl = contentEl.createDiv({ cls: 'claudian-completed-work-status' });
     contentEl.insertBefore(statusEl, anchor);
     const labelEl = statusEl.createSpan({ cls: 'claudian-completed-work-label' });
+    let currentAction = '';
     const updateLabel = () => {
       if (statusEl.isConnected === false) {
         this.stopCompletedWorkStatusTimer(statusEl);
@@ -1459,8 +1463,14 @@ export class MessageRenderer {
       const seconds = responseStartTime === null || responseStartTime === undefined
         ? 0
         : Math.max(0, Math.floor((performance.now() - responseStartTime) / 1_000));
-      labelEl.setText(this.getCompletedWorkLabel(seconds, true));
+      const time = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+      labelEl.setText(`${currentAction || t('chat.completedWork.working')} · ${time}`);
     };
+    this.liveWorkLabels.set(statusEl, action => {
+      if (action === currentAction) return;
+      currentAction = action;
+      updateLabel();
+    });
     updateLabel();
     if (responseStartTime === null || responseStartTime === undefined) return;
     const timerWindow = contentEl.ownerDocument.defaultView;
@@ -1611,6 +1621,10 @@ export class MessageRenderer {
     const retainedStatus = runContentElements
       .map(element => element.querySelector<HTMLElement>('.claudian-streaming-work-fold'))
       .find((element): element is HTMLElement => !!element);
+    const liveStatus = retainedStatus ?? statusEl;
+    if (liveStatus) {
+      this.liveWorkLabels.get(liveStatus)?.(this.currentWorkAction(turnMessage, liveBlock?.type === 'thinking'));
+    }
     const retainedElements = this.renderStreamingTimeline(turnMessage, contentEl, timeline, retainedStatus);
     for (const element of normalizedChildren) {
       if (retainedElements.has(element) || !this.messagesEl.contains(element)) continue;
@@ -1729,6 +1743,11 @@ export class MessageRenderer {
         if (preserveViews) continue;
         const first = history.firstElementChild as HTMLElement | null;
         if (first) this.workExpansion.set(first, header?.getAttribute('aria-expanded') === 'true');
+        // Single-run settlement retains the fold, whole-turn settlement retains its children.
+        if (header && header.ownerDocument.activeElement === header) {
+          this.workFocus.add(fold);
+          if (first) this.workFocus.add(first);
+        }
         const parent = fold.parentElement ?? contentEl;
         let reference: HTMLElement = fold;
         for (const child of Array.from(history.children).reverse()) {
@@ -1890,6 +1909,23 @@ export class MessageRenderer {
     headerEl.insertBefore(errorEl, headerEl.firstChild);
   }
 
+  private currentWorkAction(msg: ChatMessage, thinking: boolean): string {
+    const tools = msg.toolCalls ?? [];
+    for (let i = tools.length - 1; i >= 0; i--) {
+      const tool = tools[i];
+      if (tool.status !== 'running' || tool.input?.run_in_background === true) continue;
+      if (tool.questionStatus === 'pending') return t('chat.zen.actionRequired');
+      if (tool.name === TOOL_READ) return t('chat.completedWork.reading');
+      switch (getToolWorkKind(tool.name)) {
+        case 'run': return t('chat.completedWork.running');
+        case 'edit': return t('chat.completedWork.editing');
+        case 'research': return t('chat.completedWork.searching');
+        case 'agent': return t('chat.completedWork.delegating');
+      }
+    }
+    return thinking ? t('chat.rendering.thinkingSummary') : '';
+  }
+
   private setWorkDuration(label: HTMLElement, durationSeconds?: number, modelName?: string): void {
     const duration = this.getCompletedWorkLabel(durationSeconds);
     label.setText(duration);
@@ -1923,8 +1959,12 @@ export class MessageRenderer {
     };
     history.hidden = !this.workExpansion.get(owner);
     update(!history.hidden);
+    if (this.workFocus.delete(owner)) header.focus({ preventScroll: true });
     header.addEventListener('click', () => {
       const expanded = header.getAttribute('aria-expanded') !== 'true';
+      if (header.hasClass('claudian-streaming-work-header')) {
+        setWorkInspection(this.messagesEl, header, expanded);
+      }
       this.workExpansion.set(owner, expanded);
       update(expanded);
       setCollapsibleContentExpanded(history, expanded, hidden => { history.hidden = hidden; });
@@ -2053,7 +2093,7 @@ export class MessageRenderer {
     if (executionTurnId) phaseEl.setAttribute('data-transcript-execution-turn-id', executionTurnId);
     let requiresAttention = elements.some((element) => this.isPendingInteraction(element, msg));
     let isExpanded = requiresAttention || (
-      this.activityPhaseOverrides.get(stateKey ?? '') ?? (initiallyExpanded && !hasThinking)
+      this.activityPhaseOverrides.get(stateKey ?? '') ?? (initiallyExpanded && !hasThinking && !parentEl.hasClass('claudian-streaming-work-history'))
     );
     const headerEl = phaseEl.createEl('button', {
       cls: 'claudian-activity-phase-header',
@@ -2287,7 +2327,7 @@ export class MessageRenderer {
     if (kind === 'agent') return t('chat.activity.agentWork');
     if (kind === 'run') return t(summary.actionCount === 1 ? 'chat.activity.ranOne' : 'chat.activity.ranMany', { count: summary.actionCount });
     if (kind === 'edit') return t(summary.actionCount === 1 ? 'chat.activity.editedOne' : 'chat.activity.editedMany', { count: summary.actionCount });
-    return this.getCompletedWorkLabel(undefined, false, summary);
+    return this.getCompletedWorkLabel(undefined, summary);
   }
 
   /** Some tool-use runs contain a lone period in place of a progress update. */
@@ -2698,19 +2738,8 @@ export class MessageRenderer {
 
   private getCompletedWorkLabel(
     durationSeconds: number | undefined,
-    isInProgress = false,
     summary = { actionCount: 0, errorCount: 0 },
   ): string {
-    if (isInProgress) {
-      if (durationSeconds && durationSeconds >= 60) {
-        return t('chat.completedWork.inProgressMinutes', {
-          minutes: Math.floor(durationSeconds / 60), seconds: Math.floor(durationSeconds % 60),
-        });
-      }
-      return t('chat.completedWork.inProgress', {
-        seconds: Math.max(0, Math.floor(durationSeconds ?? 0)),
-      });
-    }
     let label = t('chat.completedWork.label');
     if (Number.isFinite(durationSeconds) && durationSeconds !== undefined && durationSeconds > 0) {
       const totalSeconds = Math.floor(durationSeconds);

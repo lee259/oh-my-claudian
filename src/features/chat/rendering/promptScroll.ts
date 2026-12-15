@@ -9,9 +9,20 @@ interface PromptTarget {
 
 const targets = new WeakMap<HTMLElement, PromptTarget>();
 
+// Inspecting live activity temporarily suspends automatic movement. Never change
+// the user's scroll preference or an earlier manual pause.
+const inspectedWork = new WeakMap<HTMLElement, HTMLElement>();
+
+export function setWorkInspection(viewport: HTMLElement, header: HTMLElement, expanded: boolean): void {
+  if (expanded) inspectedWork.set(viewport, header);
+  else if (inspectedWork.get(viewport) === header) inspectedWork.delete(viewport);
+}
+
 export function clearPromptScroll(viewport: HTMLElement, removedMessage?: HTMLElement): void {
   const target = targets.get(viewport);
-  if (!target || (removedMessage && target.start !== removedMessage)) return;
+  if (removedMessage && target?.start !== removedMessage) return;
+  inspectedWork.delete(viewport);
+  if (!target) return;
   target.resize?.disconnect();
   targets.delete(viewport);
 }
@@ -45,6 +56,11 @@ export function observeReply(viewport: HTMLElement, reply: HTMLElement): void {
 
 /** Only automatic movement is bounded. Explicit history and navigation jumps remain unrestricted. */
 export function followTranscript(viewport: HTMLElement): void {
+  const header = inspectedWork.get(viewport);
+  if (header) {
+    if (viewport.contains(header)) return;
+    inspectedWork.delete(viewport);
+  }
   const target = targets.get(viewport);
   if (!target) {
     viewport.scrollTop = viewport.scrollHeight;
