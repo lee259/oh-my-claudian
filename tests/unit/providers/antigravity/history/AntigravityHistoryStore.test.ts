@@ -72,3 +72,29 @@ it('recovers only a finished child with a matching parent and report outside for
     await fs.rm(root, { recursive: true, force: true });
   }
 });
+
+it('attaches uploads to the first user message for a repeated step index in a long transcript', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'agy-uploads-'));
+  try {
+    const session = path.join(root, 'brain', 'sample');
+    const logs = path.join(session, '.system_generated', 'logs');
+    const uploads = path.join(session, '.user_uploaded');
+    await fs.mkdir(logs, { recursive: true });
+    await fs.mkdir(uploads, { recursive: true });
+    const uri = path.join(uploads, 'image.png');
+    await fs.writeFile(uri, 'fixture');
+    const steps = Array.from({ length: 1000 }, (_, step_index) => ({
+      type: 'USER_INPUT', step_index, content: String(step_index),
+      media: step_index % 10 === 0 ? [{ mime_type: 'image/png', uri }] : [],
+    }));
+    steps.push({ type: 'USER_INPUT', step_index: 999, content: 'duplicate', media: [{ mime_type: 'image/png', uri }] });
+    await fs.writeFile(path.join(logs, 'transcript_full.jsonl'), steps.map(step => JSON.stringify(step)).join('\n'));
+    const messages = await loadAntigravityHistory(root, 'sample');
+    const attached = messages.filter(message => message.images?.length);
+    expect(attached).toHaveLength(101);
+    expect(attached.at(-1)?.content).toBe('999');
+    expect(attached.at(-1)?.images?.[0].name).toBe('image.png');
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
