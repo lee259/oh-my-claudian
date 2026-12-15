@@ -19,11 +19,14 @@ describe('Model selector popover styles', () => {
     expect(controls).not.toMatch(/width: /);
   });
 
-  it('keeps back and fast controls on opposite sides of the static readout', () => {
+  it('keeps back and fast controls on opposite sides of the clickable readout', () => {
     const controls = '.claudian-model-dropdown[data-view="controls"]';
     expect(css.split(controls + ' .claudian-model-settings-back {')[1]?.split('}')[0]).toContain('grid-area: 1 / 1');
     expect(css.split(controls + ' .claudian-model-service-tier {')[1]?.split('}')[0]).toContain('grid-area: 1 / 3');
-    expect(css).not.toContain(controls + ' button.claudian-model-settings-name');
+    const target = controls + ' button.claudian-model-settings-name';
+    expect(css).toContain(target + ':enabled:hover');
+    expect(css).toContain(target + ':enabled:active');
+    expect(css.split(target + ' {')[1]?.split('}')[0]).not.toContain('background:');
     expect(css.split('.claudian-service-tier-indicator svg {')[1].split('}')[0]).toContain('fill: currentColor');
   });
 

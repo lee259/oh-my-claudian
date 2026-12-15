@@ -80,7 +80,7 @@ describe('ModelSelectorView browsing', () => {
     expect(document.activeElement).toBe(container.querySelector('button.claudian-model-settings-back'));
   });
 
-  it('keeps the caption static and returns to the list without changing either setting', async () => {
+  it.each(['.claudian-model-current-effort', '.claudian-model-current-caption span'])('opens the list from %s without changing settings', async target => {
     setLocale('zh-CN');
     await act(() => render(h(ModelSelectorView, {
       ...props, displayModelLabel: 'GPT-6.3 Astra',
@@ -89,7 +89,7 @@ describe('ModelSelectorView browsing', () => {
     }), container));
     await click('.claudian-model-settings-name');
     const caption = container.querySelector('.claudian-model-settings-name')!;
-    expect(caption.closest('button')).toBeNull();
+    expect(caption.tagName).toBe('BUTTON');
     const back = container.querySelector<HTMLButtonElement>('.claudian-model-settings-back')!;
     expect(document.activeElement).toBe(back);
     expect(back.getAttribute('aria-label')).toContain('GPT-6.3 Astra');
@@ -102,9 +102,7 @@ describe('ModelSelectorView browsing', () => {
       slider.dispatchEvent(new Event('input', { bubbles: true }));
     });
     expect(caption.querySelector('.claudian-model-current-effort')?.textContent).toBe('低');
-    await click('.claudian-model-current-effort');
-    expect(container.querySelector('.claudian-model-dropdown')?.getAttribute('data-view')).toBe('controls');
-    await click('.claudian-model-settings-back');
+    await click(target);
     expect(document.activeElement).toBe(container.querySelector('input[type="search"]'));
     expect(container.querySelector('.claudian-model-dropdown')?.getAttribute('data-view')).toBe('list');
     expect(props.onModelChange).not.toHaveBeenCalled();

@@ -549,8 +549,13 @@ button.claudian-model-settings-name:disabled {
   margin-bottom: 0;
 }
 
-.claudian-model-dropdown[data-view="controls"] .claudian-model-settings-name {
+.claudian-model-dropdown[data-view="controls"] button.claudian-model-settings-name {
   grid-area: 1 / 2;
+  justify-self: center;
+  min-width: min(121px, 100%);
+  max-width: 100%;
+  gap: 0;
+  border-radius: 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -560,6 +565,14 @@ button.claudian-model-settings-name:disabled {
   color: var(--text-muted);
   font-size: 12px;
   line-height: 16px;
+}
+
+.claudian-model-dropdown[data-view="controls"] button.claudian-model-settings-name:enabled:hover {
+  background: var(--background-modifier-hover);
+}
+
+.claudian-model-dropdown[data-view="controls"] button.claudian-model-settings-name:enabled:active {
+  background: var(--background-modifier-active-hover, var(--background-modifier-hover));
 }
 
 .claudian-model-dropdown[data-view="controls"] .claudian-model-settings-back {
