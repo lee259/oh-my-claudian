@@ -12,7 +12,7 @@ HTMLElement.prototype.empty = function (): void { this.replaceChildren(); };
 HTMLElement.prototype.setText = function (text: string): void { this.textContent = text; };
 HTMLElement.prototype.scrollIntoView ??= () => undefined;
 
-function fixture(attached = true) {
+function fixture(attached = true, tasks: { id: string; description: string }[] = []) {
   const parent = document.body.createDiv();
   const composer = document.createElement('div');
   if (attached) parent.appendChild(composer);
@@ -26,7 +26,7 @@ function fixture(attached = true) {
     streamController: { hideThinkingIndicator: () => undefined },
     getInputContainerEl: () => composer,
     getInputEl: () => document.createElement('textarea'),
-    getExecutionCoordinator: () => null,
+    getExecutionCoordinator: () => tasks.length ? { getBackgroundTasks: () => tasks } : null,
     getTabProviderId: () => 'claude',
     generateId: () => `id-${++id}`,
   } as unknown as InputControllerDeps;
@@ -74,6 +74,21 @@ it('keeps async user-message questions pending without a mounted composer', asyn
     f.parent.appendChild(f.composer);
     f.controller.attachInteractionPresentation();
     expect(f.parent.querySelector('.claudian-ask-question-inline')?.textContent).toContain('Which note?');
+  } finally { f.cleanup(); }
+});
+
+it('identifies a background approval separately from the tool decision reason', async () => {
+  const f = fixture(true, [{ id: 'task', description: 'Review notes' }]);
+  const controller = new AbortController();
+  try {
+    const result = f.state.interactions.requestApproval({
+      ...approval, turnId: 'task', backgroundTaskId: 'task', decisionReason: 'Requires permission',
+    }, controller.signal);
+    expect(f.parent.querySelector('.claudian-ask-approval-agent')?.textContent).toContain('Review notes');
+    expect(f.parent.querySelector('.claudian-ask-approval-reason')?.textContent).toBe('Requires permission');
+    controller.abort();
+    await expect(result).resolves.toMatchObject({ decision: 'cancel' });
+    expect(f.state.requiresAction).toBe(false);
   } finally { f.cleanup(); }
 });
 

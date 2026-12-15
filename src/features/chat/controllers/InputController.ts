@@ -365,6 +365,9 @@ export class InputController {
       requestApproval: async (request, signal) => ({
         interactionId: request.interactionId,
         decision: await this.handleApprovalRequest(request.toolName, { ...request.input }, request.description, {
+          agentID: request.backgroundTaskId
+            ? this.getExecutionCoordinator()?.getBackgroundTasks().find(task => task.id === request.backgroundTaskId)?.description
+            : undefined,
           decisionReason: request.decisionReason, blockedPath: request.blockedPath,
           decisionOptions: request.decisionOptions?.map(option => ({ ...option })),
           exactOptionSelection: request.exactOptionSelection,

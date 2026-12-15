@@ -2333,6 +2333,32 @@ describe('ChatExecutionCoordinator', () => {
     await transition;
   });
 
+  it('checks background approval ownership before and after presentation independently of the foreground turn', async () => {
+    const harness = createHarness();
+    const { session, run, resultPromise } = await beginExecution(harness);
+    const port = harness.backends.get('claude')!.configs[0].interactionPort;
+    const task = { id: 'agent-run', description: 'Review', stopping: false };
+    Object.assign(session, { getBackgroundTasks: () => [task] });
+    const request = {
+      kind: 'approval' as const, interactionId: 'background-review',
+      sessionInstanceId: session.sessionInstanceId, turnId: task.id, backgroundTaskId: task.id,
+      toolName: 'Read', input: {}, description: 'Read note',
+    };
+    const { signal } = new AbortController();
+    await expect(port.requestApproval(request, signal)).resolves.toMatchObject({ interactionId: request.interactionId });
+    harness.interactionPort.requestApproval.mockImplementationOnce(async () => {
+      task.stopping = true;
+      return { interactionId: request.interactionId, decision: 'allow' };
+    });
+    await expect(port.requestApproval(request, signal)).rejects.toBeInstanceOf(ChatExecutionInteractionStaleError);
+    await expect(port.requestApproval({ ...request, turnId: run.turnId }, signal))
+      .rejects.toBeInstanceOf(ChatExecutionInteractionStaleError);
+    expect(harness.interactionPort.requestApproval).toHaveBeenCalledTimes(2);
+    run.events.push({ type: 'turn_completed', scope: requestedScope(session, run, 1), reason: 'completed' });
+    run.events.end();
+    await resultPromise;
+  });
+
   it('fences interaction requests by current session and active turn identity', async () => {
     const harness = createHarness();
     const { session, run, resultPromise } = await beginExecution(harness);

@@ -23,6 +23,8 @@ export interface ProviderApprovalDecisionOption {
 export interface ProviderApprovalInteractionRequest
   extends ProviderInteractionIdentity {
   readonly kind: 'approval';
+  /** A live task can own approval independently of a turn. Its opaque id also scopes dismissal. */
+  readonly backgroundTaskId?: string;
   readonly toolName: string;
   readonly input: Readonly<Record<string, unknown>>;
   readonly description: string;

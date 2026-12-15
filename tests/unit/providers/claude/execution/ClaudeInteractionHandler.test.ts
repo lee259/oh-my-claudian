@@ -1,7 +1,7 @@
 import type { CanUseTool } from '@anthropic-ai/claude-agent-sdk';
 
 import type { ProviderInteractionPort } from '@/core/execution';
-import { createClaudeExecutionCanUseTool } from '@/providers/claude/execution/ClaudeInteractionHandler';
+import { ClaudeInteractionHandler, createClaudeExecutionCanUseTool } from '@/providers/claude/execution/ClaudeInteractionHandler';
 
 function createPort(): jest.Mocked<ProviderInteractionPort> {
   return {
@@ -46,6 +46,43 @@ const nativeOptions = {
 };
 
 describe('createClaudeExecutionCanUseTool', () => {
+  it('keeps launch restrictions and never persists a background grant in a later bypass turn', async () => {
+    const port = createPort();
+    const handler = new ClaudeInteractionHandler({
+      interactionPort: port, sessionInstanceId: 'session',
+      getTurnId: () => 'foreground', isToolAllowed: () => true,
+      getPermissionMode: () => 'yolo', resolveSdkPermissionMode: () => 'default', onToolBlocked: jest.fn(),
+      getBackgroundApproval: () => ({
+        id: 'background', description: 'Review', allowedTools: new Set(['Read']), bypass: false,
+      }),
+    });
+    const options = { ...nativeOptions, agentID: 'agent' };
+    await expect(handler.canUseTool('Edit', {}, options)).resolves.toMatchObject({ behavior: 'deny' });
+    await expect(handler.canUseTool('Read', {}, options)).resolves.toEqual({ behavior: 'allow', updatedInput: {} });
+    expect(port.requestApproval).toHaveBeenCalledTimes(1);
+    expect(port.requestApproval.mock.calls[0][0].decisionOptions?.map(option => option.decision)).toEqual(['deny', 'allow']);
+  });
+
+  it('keeps a pending agent approval across foreground cancellation but expires it on replacement', async () => {
+    const port = createPort();
+    let owner = 'agent-run-1';
+    const handler = new ClaudeInteractionHandler({
+      interactionPort: port, sessionInstanceId: 'session',
+      getTurnId: () => 'foreground', isToolAllowed: () => true,
+      getPermissionMode: () => 'normal', resolveSdkPermissionMode: () => 'default', onToolBlocked: jest.fn(),
+      getBackgroundApproval: () => ({ id: owner, description: 'Review', allowedTools: null, bypass: false }),
+    });
+    const pending = handler.canUseTool('Read', {}, { ...nativeOptions, agentID: 'agent' });
+    const signal = port.requestApproval.mock.calls[0][1];
+    handler.dismissForeground();
+    expect(port.dismissInteraction).not.toHaveBeenCalled();
+    expect(signal.aborted).toBe(false);
+    owner = 'agent-run-2';
+    handler.dismissExpiredAgents();
+    expect(signal.aborted).toBe(true);
+    await expect(pending).resolves.toMatchObject({ behavior: 'deny', interrupt: false });
+  });
+
   it('routes approvals with stable native/local identity and dismisses the exact interaction', async () => {
     const port = createPort();
     const handler = createHandler(port);

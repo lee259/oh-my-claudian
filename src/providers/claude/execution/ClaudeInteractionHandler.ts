@@ -35,6 +35,11 @@ const PERSISTABLE_APPROVAL_OPTIONS: readonly ProviderApprovalDecisionOption[] = 
 export interface ClaudeExecutionInteractionDeps {
   readonly interactionPort: ProviderInteractionPort;
   readonly sessionInstanceId: string;
+  readonly getBackgroundApproval?: (agentId: string) => {
+    id: string;
+    allowedTools: ReadonlySet<string> | null;
+    bypass: boolean;
+  } | null | undefined;
   readonly getTurnId: () => string | null;
   readonly isToolAllowed: (toolName: string) => boolean;
   readonly getPermissionMode: () => PermissionMode;
@@ -46,6 +51,7 @@ export interface ClaudeExecutionInteractionDeps {
 }
 
 export class ClaudeInteractionHandler {
+  private readonly agentApprovals = new Map<string, { agentId: string; owner: string; controller: AbortController }>();
   private readonly pendingInteractionIds = new Set<string>();
 
   constructor(private readonly deps: ClaudeExecutionInteractionDeps) {}
@@ -55,7 +61,13 @@ export class ClaudeInteractionHandler {
     input,
     options,
   ): Promise<PermissionResult> => {
-    if (!this.deps.isToolAllowed(toolName)) {
+    const agentId = options.agentID;
+    const background = agentId ? this.deps.getBackgroundApproval?.(agentId) : undefined;
+    if (background === null || (background && (options.signal.aborted
+      || toolName === TOOL_ASK_USER_QUESTION || toolName === TOOL_EXIT_PLAN_MODE))) {
+      return { behavior: 'deny', message: 'No active agent approval scope for this request.', interrupt: false };
+    }
+    if (!this.deps.isToolAllowed(toolName) || (background?.allowedTools && !background.allowedTools.has(toolName))) {
       return {
         behavior: 'deny',
         message: `Tool "${toolName}" is not allowed by this execution policy.`,
@@ -89,6 +101,7 @@ export class ClaudeInteractionHandler {
     // guarded by Claudian's local-file boundary.
     if (
       this.deps.getPermissionMode() === 'yolo'
+      && (!background || background.bypass)
       && !requiresExternalWriteApproval
       && toolName !== TOOL_ASK_USER_QUESTION
       && toolName !== TOOL_EXIT_PLAN_MODE
@@ -99,7 +112,7 @@ export class ClaudeInteractionHandler {
       };
     }
 
-    const turnId = this.deps.getTurnId();
+    const turnId = background?.id ?? this.deps.getTurnId();
     if (!turnId) {
       return {
         behavior: 'deny',
@@ -200,13 +213,20 @@ export class ClaudeInteractionHandler {
         };
       }
 
-      const persistentPermissionUpdates = options.suppressAlwaysAllowRule
+      let signal = options.signal;
+      if (background && agentId) {
+        const controller = new AbortController();
+        this.agentApprovals.set(interactionId, { agentId, owner: background.id, controller });
+        signal = AbortSignal.any([options.signal, controller.signal]);
+      }
+      const persistentPermissionUpdates = background || options.suppressAlwaysAllowRule
         ? []
         : buildPersistentPermissionUpdates(toolName, input, options.suggestions);
       const canPersistApproval = persistentPermissionUpdates.length > 0;
       const response = await this.deps.interactionPort.requestApproval({
         ...identity,
         kind: 'approval',
+        ...(background && { backgroundTaskId: background.id }),
         toolName,
         input,
         description: getActionDescription(toolName, input),
@@ -215,8 +235,12 @@ export class ClaudeInteractionHandler {
         decisionOptions: canPersistApproval
           ? PERSISTABLE_APPROVAL_OPTIONS
           : ONE_TIME_APPROVAL_OPTIONS,
-        additionalPermissions: options.suggestions,
-      }, options.signal);
+        additionalPermissions: background ? undefined : options.suggestions,
+      }, signal);
+      if (background && (signal.aborted || !agentId || !this.deps.isToolAllowed(toolName)
+        || this.deps.getBackgroundApproval?.(agentId)?.id !== background.id)) {
+        return { behavior: 'deny', message: 'Background task ended.', interrupt: false };
+      }
       assertResponseIdentity(interactionId, response.interactionId);
       dismissReason = 'resolved';
       const decision = response.decision;
@@ -224,7 +248,7 @@ export class ClaudeInteractionHandler {
         return {
           behavior: 'deny',
           message: 'User interrupted.',
-          interrupt: true,
+          interrupt: !background,
         };
       }
       if (decision === 'allow') {
@@ -246,13 +270,14 @@ export class ClaudeInteractionHandler {
           updatedPermissions: persistentPermissionUpdates,
         };
       }
-      this.deps.onToolBlocked(options.toolUseID);
+      if (!background) this.deps.onToolBlocked(options.toolUseID);
       return {
         behavior: 'deny',
         message: 'User denied this action.',
         interrupt: false,
       };
     } catch (error) {
+      if (background) return { behavior: 'deny', message: 'Background approval unavailable.', interrupt: false };
       if (error instanceof StaleClaudeInteractionResponseError) {
         return {
           behavior: 'deny',
@@ -268,6 +293,7 @@ export class ClaudeInteractionHandler {
         interrupt: options.signal.aborted,
       };
     } finally {
+      this.agentApprovals.delete(interactionId);
       this.pendingInteractionIds.delete(interactionId);
       this.deps.interactionPort.dismissInteraction(
         interactionId,
@@ -276,7 +302,20 @@ export class ClaudeInteractionHandler {
     }
   };
 
+  dismissExpiredAgents(): void {
+    for (const { agentId, owner, controller } of this.agentApprovals.values()) {
+      if (this.deps.getBackgroundApproval?.(agentId)?.id !== owner) controller.abort();
+    }
+  }
+
+  dismissForeground(): void {
+    for (const id of this.pendingInteractionIds) {
+      if (!this.agentApprovals.has(id)) this.deps.interactionPort.dismissInteraction(id, 'cancelled');
+    }
+  }
+
   dismissAll(reason: ProviderInteractionDismissReason): void {
+    for (const { controller } of this.agentApprovals.values()) controller.abort();
     for (const interactionId of this.pendingInteractionIds) {
       this.deps.interactionPort.dismissInteraction(interactionId, reason);
     }

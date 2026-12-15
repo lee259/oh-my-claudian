@@ -194,6 +194,73 @@ describe('ClaudeExecutionBackend', () => {
     jest.restoreAllMocks();
   });
 
+  it('isolates a live background approval from the next turn and rejects a late grant after task removal', async () => {
+    const secondStarted = createDeferred<null>();
+    const remove = createDeferred<null>();
+    const finish = createDeferred<null>();
+    const task = { task_id: 'agent-1', run_id: 'run-1', task_type: 'local_agent', description: 'Review' };
+    const level = (tasks: typeof task[]) => ({
+      type: 'system', subtype: 'background_tasks_changed', session_id: 'session-1', tasks,
+    });
+    let check!: sdkModule.CanUseTool;
+    const factory = (params: { prompt: AsyncIterable<sdkModule.SDKUserMessage>; options: sdkModule.Options }) => {
+      check = params.options.canUseTool!;
+      return Object.assign(createPromptDrivenPersistentQuery(params.prompt, prompt => {
+        if (prompt === 'Hello') return [
+          { type: 'system', subtype: 'init', session_id: 'session-1' },
+          { type: 'system', subtype: 'task_started', session_id: 'session-1', ...task, tool_use_id: 'spawn-1', is_backgrounded: true },
+          level([task]), { type: 'result', subtype: 'success' },
+        ];
+        secondStarted.resolve(null);
+        return [remove.promise, level([]), finish.promise, { type: 'result', subtype: 'success' }];
+      }), { stopTask: jest.fn() });
+    };
+    jest.spyOn(await import('@/providers/claude/loadClaudeAgentSdk'), 'loadClaudeAgentQuery')
+      .mockResolvedValueOnce(factory as never);
+    const { services } = createServices();
+    const interactionPort = createInteractionPort();
+    const session = new ClaudeExecutionBackend(createHost(), services).createSession(createConfig({ interactionPort }));
+    const ask = (id: string) => check('Read', { file_path: 'note.md' }, {
+      signal: new AbortController().signal, agentID: task.task_id, toolUseID: id, requestId: id,
+    });
+    try {
+      await collectEvents(session.execute(createRequest()).events);
+      const owner = session.getBackgroundTasks()[0].id;
+      await expect(ask('between')).resolves.toMatchObject({ behavior: 'allow' });
+      expect(interactionPort.requestApproval.mock.calls[0][0]).toMatchObject({ backgroundTaskId: owner });
+      interactionPort.requestApproval.mockClear();
+      const second = session.execute(createRequest({ input: [{ type: 'text', text: 'Continue' }] }));
+      const done = collectEvents(second.events);
+      await secondStarted.promise;
+      await expect(ask('read')).resolves.toMatchObject({ behavior: 'allow' });
+      expect(interactionPort.requestApproval.mock.calls[0][0]).toMatchObject({
+        backgroundTaskId: owner, turnId: owner, nativeContext: { agentId: 'agent-1' },
+      });
+      interactionPort.requestApproval.mockImplementationOnce(async request => ({
+        interactionId: request.interactionId, decision: 'cancel',
+      }));
+      await expect(ask('cancel')).resolves.toMatchObject({ behavior: 'deny', interrupt: false });
+      const grant = createDeferred<null>();
+      interactionPort.requestApproval.mockImplementationOnce(async request => {
+        await grant.promise;
+        return { interactionId: request.interactionId, decision: 'allow' };
+      });
+      const late = ask('late');
+      remove.resolve(null);
+      await waitFor(() => !session.blocksIdleRelease());
+      grant.resolve(null);
+      await expect(late).resolves.toMatchObject({ behavior: 'deny', interrupt: false });
+      await expect(ask('ended')).resolves.toMatchObject({ behavior: 'deny', interrupt: false });
+      expect(interactionPort.requestApproval).toHaveBeenCalledTimes(3);
+      finish.resolve(null);
+      expect(await done).toContainEqual(expect.objectContaining({ type: 'turn_completed' }));
+    } finally {
+      remove.resolve(null);
+      finish.resolve(null);
+      await session.dispose();
+    }
+  });
+
   it('protects the native session only while non-ambient background tasks remain', async () => {
     const { services } = createServices();
     const session = new ClaudeExecutionBackend(createHost(), services).createSession(createConfig()) as any;
