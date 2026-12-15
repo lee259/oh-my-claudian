@@ -206,8 +206,10 @@ describe('ClaudeExecutionBackend', () => {
       expect(session.blocksIdleRelease()).toBe(false);
       await session.handleNativeMessage(tasksChanged([shell]), 1);
       expect(session.blocksIdleRelease()).toBe(true);
+      expect(session.blocksStreamingFork()).toBe(true);
       expect(session.getStatus()).toBe('idle');
       await session.handleNativeMessage(tasksChanged([]), 1);
+      expect(session.blocksStreamingFork()).toBe(false);
       expect(session.blocksIdleRelease()).toBe(false);
       expect(notifications).toHaveBeenCalledWith(expect.objectContaining({ type: 'session_state_changed' }));
       await session.handleNativeMessage(tasksChanged([shell]), 1);

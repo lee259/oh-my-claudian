@@ -493,6 +493,11 @@ export class ChatExecutionCoordinator {
     }
   }
 
+  get blocksStreamingFork(): boolean {
+    const binding = this.sessionBinding;
+    return !!binding && this.isBindingCurrent(binding) && binding.session.blocksStreamingFork?.() === true;
+  }
+
   getBackgroundTasks(): readonly ProviderBackgroundTask[] {
     const binding = this.sessionBinding;
     if (!binding || !this.isBindingCurrent(binding)) return [];

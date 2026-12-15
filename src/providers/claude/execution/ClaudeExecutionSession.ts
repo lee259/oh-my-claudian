@@ -346,6 +346,11 @@ ClaudeExecutionStrategySink {
       });
   }
 
+  blocksStreamingFork(): boolean {
+    // A fork may otherwise report a task still owned by the parent as stopped.
+    return this.taskNotifications.backgroundTasks.length > 0;
+  }
+
   blocksIdleRelease(): boolean {
     return this.taskNotifications.backgroundTasks.length > 0;
   }

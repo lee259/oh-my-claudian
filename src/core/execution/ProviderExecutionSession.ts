@@ -62,6 +62,8 @@ export interface ProviderExecutionSession {
   getStatus(): ProviderSessionStatus;
   /** Whether provider-owned work is still active after the requested turn ends. */
   hasBackgroundWork?(): boolean;
+  /** The provider cannot safely branch while this session owns additional work. */
+  blocksStreamingFork?(): boolean;
   /** Process-bound work may prevent cooling without making the chat busy. */
   blocksIdleRelease?(): boolean;
   /** Live tasks belong to the current session and are never persisted. */
