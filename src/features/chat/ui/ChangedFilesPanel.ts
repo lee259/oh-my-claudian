@@ -2,6 +2,7 @@ import { setIcon } from 'obsidian';
 
 import type { ChatMessage } from '../../../core/types';
 import { t } from '../../../i18n/i18n';
+import { renderDiffContent } from '../rendering/DiffRenderer';
 import { type ChangedFilesCollection, collectChangedFiles } from './changedFilesSummary';
 
 export interface ChangedFilesPanelCallbacks {
@@ -19,7 +20,7 @@ function getFileBasename(filePath: string): string {
 function getCollectionSignature(collection: ChangedFilesCollection): string {
   if (collection.files.length === 0) return '';
   return collection.files
-    .map(file => `${file.path}:${file.editCount}:${file.added}:${file.removed}:${file.hasDiffStats ? 1 : 0}:${file.latestMessageId}:${file.latestToolId}`)
+    .map(file => `${file.path}:${file.editCount}:${file.added}:${file.removed}:${file.diffLines.length}:${file.hasDiffStats ? 1 : 0}:${file.latestMessageId}:${file.latestToolId}`)
     .join('|');
 }
 
@@ -48,11 +49,14 @@ export class ChangedFilesPanel {
     this.callbacks = callbacks;
   }
 
-  mount(containerEl: HTMLElement): void {
+  mount(containerEl: HTMLElement, beforeEl?: Node | null): void {
     this.destroy();
     const listId = `claudian-changed-files-list-${nextListId++}`;
 
     const panelEl = containerEl.createDiv({ cls: 'claudian-changed-files claudian-hidden' });
+    if (beforeEl && beforeEl.parentElement === containerEl) {
+      containerEl.insertBefore(panelEl, beforeEl);
+    }
     const headerEl = panelEl.createEl('button', {
       cls: 'claudian-changed-files-header',
       attr: {
@@ -61,12 +65,6 @@ export class ChangedFilesPanel {
         'aria-controls': listId,
       },
     });
-
-    const iconEl = headerEl.createSpan({
-      cls: 'claudian-changed-files-icon',
-      attr: { 'aria-hidden': 'true' },
-    });
-    setIcon(iconEl, 'file-diff');
 
     const labelEl = headerEl.createSpan({ cls: 'claudian-changed-files-label' });
     const headerStatsEl = headerEl.createSpan({ cls: 'claudian-changed-files-header-stats' });
@@ -127,7 +125,10 @@ export class ChangedFilesPanel {
 
     this.listEl.empty();
     for (const file of collection.files) {
-      const rowEl = this.listEl.createDiv({ cls: 'claudian-changed-files-item' });
+      const entryEl = this.listEl.createDiv({ cls: 'claudian-changed-files-entry' });
+      const rowEl = entryEl.createDiv({ cls: 'claudian-changed-files-item' });
+      const hasDiff = file.diffLines.length > 0;
+      const diffId = hasDiff ? `claudian-changed-files-diff-${nextListId++}` : undefined;
 
       const fileBtn = rowEl.createEl('button', {
         cls: 'claudian-changed-files-file',
@@ -135,8 +136,16 @@ export class ChangedFilesPanel {
           type: 'button',
           'aria-label': file.path,
           'data-tooltip-position': 'top',
+          ...(hasDiff ? { 'aria-expanded': 'false', 'aria-controls': diffId! } : {}),
         },
       });
+      const fileChevron = hasDiff
+        ? fileBtn.createSpan({
+          cls: 'claudian-changed-files-file-chevron',
+          attr: { 'aria-hidden': 'true' },
+        })
+        : null;
+      if (fileChevron) setIcon(fileChevron, 'chevron-right');
       const fileIcon = fileBtn.createSpan({
         cls: 'claudian-changed-files-file-icon',
         attr: { 'aria-hidden': 'true' },
@@ -155,13 +164,48 @@ export class ChangedFilesPanel {
       if (file.hasDiffStats) {
         renderStats(fileBtn, file.added, file.removed);
       }
-      fileBtn.addEventListener('click', () => {
-        this.callbacks.onOpenFile(file.path);
-      });
+
+      const actionsEl = rowEl.createDiv({ cls: 'claudian-changed-files-actions' });
+      if (hasDiff) {
+        const diffEl = entryEl.createDiv({
+          cls: 'claudian-changed-files-diff',
+          attr: { id: diffId! },
+        });
+        diffEl.hidden = true;
+        let diffRendered = false;
+        let diffExpanded = false;
+        fileBtn.addEventListener('click', () => {
+          diffExpanded = !diffExpanded;
+          fileBtn.setAttribute('aria-expanded', String(diffExpanded));
+          if (fileChevron) setIcon(fileChevron, diffExpanded ? 'chevron-down' : 'chevron-right');
+          if (diffExpanded && !diffRendered) {
+            diffRendered = true;
+            renderDiffContent(diffEl, file.diffLines);
+          }
+          diffEl.hidden = !diffExpanded;
+        });
+
+        const openBtn = actionsEl.createEl('button', {
+          cls: 'claudian-changed-files-action',
+          attr: {
+            type: 'button',
+            'aria-label': `Open ${file.path}`,
+            'data-tooltip-position': 'top',
+          },
+        });
+        setIcon(openBtn, 'external-link');
+        openBtn.addEventListener('click', () => {
+          this.callbacks.onOpenFile(file.path);
+        });
+      } else {
+        fileBtn.addEventListener('click', () => {
+          this.callbacks.onOpenFile(file.path);
+        });
+      }
 
       if (this.callbacks.onJumpToMessage) {
-        const jumpBtn = rowEl.createEl('button', {
-          cls: 'claudian-changed-files-jump',
+        const jumpBtn = actionsEl.createEl('button', {
+          cls: 'claudian-changed-files-action claudian-changed-files-jump',
           attr: {
             type: 'button',
             'aria-label': t('chat.quote.jumpToSource'),

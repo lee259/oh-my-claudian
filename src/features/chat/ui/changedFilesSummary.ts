@@ -1,5 +1,5 @@
 import { isWriteEditTool, TOOL_APPLY_PATCH, TOOL_NOTEBOOK_EDIT, TOOL_READ } from '../../../core/tools/toolNames';
-import type { ChatMessage, ToolCallInfo } from '../../../core/types';
+import type { ChatMessage, DiffLine, ToolCallInfo } from '../../../core/types';
 
 export interface ChangedFileSummary {
   path: string;
@@ -7,6 +7,7 @@ export interface ChangedFileSummary {
   added: number;
   removed: number;
   hasDiffStats: boolean;
+  diffLines: DiffLine[];
   latestMessageId: string;
   latestToolId: string;
 }
@@ -55,6 +56,7 @@ export function collectChangedFiles(messages: readonly ChatMessage[]): ChangedFi
       if (!path) continue;
 
       const stats = toolCall.diffData?.stats;
+      const diffLines = toolCall.diffData?.diffLines ?? [];
       const existing = byPath.get(path);
       if (existing) {
         existing.editCount += 1;
@@ -62,6 +64,9 @@ export function collectChangedFiles(messages: readonly ChatMessage[]): ChangedFi
           existing.added += stats.added;
           existing.removed += stats.removed;
           existing.hasDiffStats = true;
+        }
+        if (diffLines.length > 0) {
+          existing.diffLines.push(...diffLines);
         }
         existing.latestMessageId = msg.id;
         existing.latestToolId = toolCall.id;
@@ -75,6 +80,7 @@ export function collectChangedFiles(messages: readonly ChatMessage[]): ChangedFi
           added: stats?.added ?? 0,
           removed: stats?.removed ?? 0,
           hasDiffStats: Boolean(stats),
+          diffLines: [...diffLines],
           latestMessageId: msg.id,
           latestToolId: toolCall.id,
         });

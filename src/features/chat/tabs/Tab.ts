@@ -1430,7 +1430,7 @@ function initializeInstructionAndTodo(tab: TabData, plugin: FeatureHost): void {
       if (message) tab.ui.navigationSidebar?.jumpToMessage(message);
     },
   });
-  tab.ui.changedFilesPanel.mount(dom.statusPanelContainerEl);
+  tab.ui.changedFilesPanel.mount(dom.inputContainerEl, dom.queueIndicatorEl);
 }
 
 function isBangBashEnabled(settings: Record<string, unknown>): boolean {
