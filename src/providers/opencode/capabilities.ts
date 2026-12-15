@@ -26,6 +26,7 @@ const OPENCODE_V2_CAPABILITIES: Readonly<ProviderCapabilities> = Object.freeze({
   supportsUnansweredPromptWithdrawal: true,
   rewindConversationOnly: true,
   forkMode: 'checkpoint',
+  supportsForkDuringTurn: true,
 });
 
 export function getOpencodeConversationCapabilities(

@@ -53,16 +53,23 @@ export async function loadOpencodeSessionRows(
   dependencies: OpencodeSqliteReaderDependencies = {},
 ): Promise<StoredSessionRows> {
   let nativeVersion = dependencies.nativeVersion ?? 1;
-  if (nativeVersion === 'auto') {
+  // Newer v2 stores assistant content separately, while earlier databases keep it inline.
+  let separateParts = false;
+  if (nativeVersion === 'auto' || (nativeVersion === 2 && dependencies.includeParts !== false)) {
     const schema = await querySessionRows(databasePath, sessionId, dependencies,
-      id => `SELECT name FROM sqlite_master WHERE name = 'session_v2' AND ${id} IS NOT NULL`,
+      id => `SELECT name FROM sqlite_master WHERE name IN ('session_v2', 'session_part') AND ${id} IS NOT NULL`,
       id => `SELECT 1 WHERE ${id} IS NULL`);
-    nativeVersion = schema.messageRows.length > 0 ? 2 : 1;
+    if (nativeVersion === 'auto') {
+      nativeVersion = schema.messageRows.some(row => row.name === 'session_v2') ? 2 : 1;
+    }
+    separateParts = dependencies.includeParts !== false && schema.messageRows.some(row => row.name === 'session_part');
   }
   if (nativeVersion === 2) {
     const rows = await querySessionRows(databasePath, sessionId, dependencies,
       id => `SELECT id, type, time_created, data FROM session_message WHERE session_id = ${id} ORDER BY seq ASC`,
-      id => `SELECT 1 WHERE ${id} IS NULL`);
+      separateParts
+        ? id => `SELECT message_id, ordinal, data FROM session_part WHERE session_id = ${id} ORDER BY message_id, ordinal`
+        : id => `SELECT 1 WHERE ${id} IS NULL`);
     return { ...rows, nativeVersion: 2 };
   }
   return querySessionRows(
@@ -101,7 +108,7 @@ export async function resolveOpencodeV2MessageId(
   role: 'assistant' | 'user',
   environment?: NodeJS.ProcessEnv,
 ): Promise<string | null> {
-  const dependencies = { nativeVersion: 2 as const, environment };
+  const dependencies = { nativeVersion: 2 as const, environment, includeParts: false };
   const { messageRows: current } = await loadOpencodeSessionRows(databasePath, sessionId, dependencies);
   const direct = current.find(row => row.id === messageId);
   if (direct) return direct.type === role ? messageId : null;
