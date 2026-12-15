@@ -14,6 +14,9 @@ export const OBSIDIAN_WORKSPACE_PROVIDER_TOOL_NAMES = [
 ] as const;
 export { OBSIDIAN_WORKSPACE_OPERATIONS } from './ObsidianWorkspaceTool';
 
+/** Provider discovery flags for tools/list. These never authorize a vault operation. */
+export type WorkspaceToolMetadata = Readonly<Record<string, boolean>>;
+
 export interface ObsidianWorkspaceToolBridgeConnection {
   readonly endpoint: string;
   readonly token: string;
@@ -21,7 +24,7 @@ export interface ObsidianWorkspaceToolBridgeConnection {
 
 /** Session-scoped credentials for provider processes that cannot call Obsidian APIs in-process. */
 export interface ObsidianWorkspaceToolBridge {
-  createConnection(): Promise<ObsidianWorkspaceToolBridgeConnection>;
+  createConnection(toolMetadata?: WorkspaceToolMetadata): Promise<ObsidianWorkspaceToolBridgeConnection>;
   setAllowedOperations(token: string, operations: readonly ObsidianWorkspaceOperation[]): void;
   releaseConnection(token: string): void;
 }

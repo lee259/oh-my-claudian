@@ -440,6 +440,7 @@ describe('AntigravityExecutionSession agy 1.5.10 streaming', () => {
     const run = session.execute(request());
     const completed = collect(run.events);
     await until(() => mockNativeConnections[0]?.prompts === 1);
+    expect(bridge.createConnection).toHaveBeenCalledWith({ 'antigravity/alwaysLoad': true });
     mockNativeConnections[0].finishPrompt();
     await completed;
     expect(allowed.at(-1)).toEqual([]);

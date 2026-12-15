@@ -25,6 +25,24 @@ async function connectClient(endpoint: string, token: string): Promise<Client> {
 }
 
 describe('ObsidianWorkspaceToolBridgeServer', () => {
+  it('isolates tool discovery metadata per connection without granting operations', async () => {
+    const bridge = new ObsidianWorkspaceToolBridgeServer(createAdapter());
+    const hinted = await bridge.createConnection({ 'example/eager': true });
+    const plain = await bridge.createConnection();
+    const client = await connectClient(hinted.endpoint, hinted.token);
+    const other = await connectClient(plain.endpoint, plain.token);
+    try {
+      expect((await client.listTools()).tools[0]._meta).toEqual({ 'example/eager': true });
+      expect((await other.listTools()).tools[0]._meta).toBeUndefined();
+      const denied = await client.callTool({ name: 'vault', arguments: { operation: 'trash', path: 'Example.md' } });
+      expect(denied.isError).toBe(true);
+    } finally {
+      await client.close();
+      await other.close();
+      await bridge.dispose();
+    }
+  });
+
   it('routes an authenticated operation through the live Obsidian adapter', async () => {
     const adapter = createAdapter();
     const bridge = new ObsidianWorkspaceToolBridgeServer(adapter);

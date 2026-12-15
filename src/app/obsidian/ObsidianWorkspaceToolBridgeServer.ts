@@ -18,12 +18,14 @@ import {
 import type {
   ObsidianWorkspaceToolBridge,
   ObsidianWorkspaceToolBridgeConnection,
+  WorkspaceToolMetadata,
 } from '../../core/obsidian/ObsidianWorkspaceToolBridge';
 
 const TOOL_PATH = '/mcp';
 const OPERATIONS = new Set<ObsidianWorkspaceOperation>(OBSIDIAN_WORKSPACE_OPERATIONS);
 
 type Credential = {
+  readonly toolMetadata?: WorkspaceToolMetadata;
   allowedOperations: ReadonlySet<ObsidianWorkspaceOperation>;
 };
 
@@ -36,11 +38,11 @@ export class ObsidianWorkspaceToolBridgeServer implements ObsidianWorkspaceToolB
 
   constructor(private readonly adapter: ObsidianWorkspaceAdapter) {}
 
-  async createConnection(): Promise<ObsidianWorkspaceToolBridgeConnection> {
+  async createConnection(toolMetadata?: WorkspaceToolMetadata): Promise<ObsidianWorkspaceToolBridgeConnection> {
     if (this.disposed) throw new Error('Obsidian tool bridge has been disposed.');
     const origin = await this.ensureListening();
     const token = randomBytes(32).toString('base64url');
-    this.credentials.set(token, { allowedOperations: new Set() });
+    this.credentials.set(token, { allowedOperations: new Set(), toolMetadata });
     return { endpoint: `${origin}${TOOL_PATH}`, token };
   }
 
@@ -117,6 +119,7 @@ export class ObsidianWorkspaceToolBridgeServer implements ObsidianWorkspaceToolB
     mcp.registerTool(
       OBSIDIAN_VAULT_TOOL_NAME,
       {
+        ...(credential.toolMetadata && { _meta: credential.toolMetadata }),
         description: OBSIDIAN_WORKSPACE_TOOL_DESCRIPTION,
         inputSchema: OBSIDIAN_WORKSPACE_TOOL_INPUT_SCHEMA,
       },

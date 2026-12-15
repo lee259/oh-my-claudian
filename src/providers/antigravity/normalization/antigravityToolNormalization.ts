@@ -1,3 +1,4 @@
+import { OBSIDIAN_WORKSPACE_MCP_TOOL_NAME } from '@/core/obsidian/ObsidianWorkspaceTool';
 import {
   TOOL_ASK_USER_QUESTION,
   TOOL_BASH,
@@ -29,6 +30,8 @@ import {
 
 /** Tool names as agy reports them over ACP (its internal names such as `view_file` never appear). */
 const ANTIGRAVITY_TOOL_NAME_MAP: Readonly<Record<string, string>> = {
+  mcp_claudian_obsidian_vault: OBSIDIAN_WORKSPACE_MCP_TOOL_NAME,
+  'Run mcp_claudian_obsidian_vault': OBSIDIAN_WORKSPACE_MCP_TOOL_NAME,
   ask_question: TOOL_ASK_USER_QUESTION,
   edit_file: TOOL_EDIT,
   generate_image: TOOL_GENERATE_IMAGE,
