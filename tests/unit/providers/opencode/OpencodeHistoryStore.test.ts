@@ -598,6 +598,34 @@ describe('loadOpencodeSessionMessages', () => {
     }
   });
 
+  it.each([2, undefined] as const)('replays v2 session parts in order through a fork checkpoint (version %s)', async nativeVersion => {
+    const databasePath = path.join(tmpRoot, 'parts.db');
+    const db = new DatabaseSync(databasePath);
+    try {
+      db.exec(`
+        CREATE TABLE session_v2 (id text);
+        CREATE TABLE session_message (id text, session_id text, type text, time_created integer, seq integer, data text);
+        CREATE TABLE session_part (session_id text, message_id text, ordinal integer, data text);
+        INSERT INTO session_message VALUES
+          ('user','parent','user',1,1,'{"text":"First"}'),
+          ('reply','parent','assistant',2,2,'{"content":[]}'),
+          ('next','parent','user',3,3,'{"text":"Later"}'),
+          ('live','parent','assistant',4,4,'{"content":[{"type":"text","text":"Inline"}]}');
+        INSERT INTO session_part VALUES
+          ('parent','reply',1,'{"type":"text","text":"Done"}'),
+          ('parent','reply',0,'{"type":"reasoning","text":"Checking"}'),
+          ('other','reply',2,'{"type":"text","text":"Foreign"}'),
+          ('parent','live',0,'{"type":"text","text":"Duplicate"}');
+      `);
+      const state = { databasePath, nativeVersion };
+      const prefix = await loadOpencodeSessionMessages('parent', state, process.env, 'reply');
+      expect(prefix.map(message => message.content)).toEqual(['First', 'Done']);
+      expect(prefix[1].contentBlocks?.map(block => block.type)).toEqual(['thinking', 'text']);
+      const full = await loadOpencodeSessionMessages('parent', state);
+      expect(full.map(message => message.content)).toEqual(['First', 'Done', 'Later', 'Inline']);
+    } finally { db.close(); }
+  });
+
   it('rehydrates OpenCode v2 messages from session_message data', async () => {
     const dbPath = path.join(tmpRoot, 'opencode-v2.db');
     const db = new DatabaseSync(dbPath);

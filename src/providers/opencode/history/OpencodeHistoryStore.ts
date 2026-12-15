@@ -171,12 +171,12 @@ function hydrateStoredMessages(
     const messageId = getString(row.message_id);
     const id = getString(row.id);
     const data = parseJsonObject(row.data);
-    if (!messageId || !id || !data) {
+    if (!messageId || (!id && typeof row.ordinal !== 'number') || !data) {
       continue;
     }
 
     const parts = partsByMessage.get(messageId) ?? [];
-    parts.push({ ...data, id });
+    parts.push(id ? { ...data, id } : data);
     partsByMessage.set(messageId, parts);
   }
 
@@ -212,7 +212,7 @@ function hydrateStoredMessages(
             time_created: row.time_created,
           },
       parts: isV2
-        ? buildV2MessageParts(row.type, data)
+        ? buildV2MessageParts(row.type, data, partsByMessage.get(id))
         : partsByMessage.get(id) ?? [],
     }];
   });
@@ -230,15 +230,15 @@ export function mapOpencodeV2Messages(messages: StoredRow[], sessionId: string):
   }), { sessionId });
 }
 
-function buildV2MessageParts(type: unknown, data: StoredRow | null): StoredRow[] {
+function buildV2MessageParts(type: unknown, data: StoredRow | null, parts: StoredRow[] = []): StoredRow[] {
   if (!data) return [];
   if (type === 'user') {
     const text = getString(data.text);
     return text ? [{ text, type: 'text' }] : [];
   }
-  if (type !== 'assistant' || !Array.isArray(data.content)) return [];
-
-  return data.content.flatMap((value): StoredRow[] => {
+  if (type !== 'assistant') return [];
+  const content = Array.isArray(data.content) && data.content.length ? data.content : parts;
+  return content.flatMap((value): StoredRow[] => {
     const part = getObject(value);
     if (!part) return [];
     const partType = getString(part.type);

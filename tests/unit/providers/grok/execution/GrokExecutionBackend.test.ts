@@ -2213,7 +2213,7 @@ describe('GrokExecutionBackend', () => {
         targetPromptIndex: 2,
       }),
     ]);
-    expect(native.loadRequests).toHaveLength(0);
+    expect(native.loadRequests.map(load => load.sessionId)).toEqual(['session-forked']);
     expect(native.newRequests).toHaveLength(0);
     expect(events).toContainEqual(expect.objectContaining({
       snapshot: expect.objectContaining({
