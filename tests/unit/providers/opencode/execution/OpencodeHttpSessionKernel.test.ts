@@ -563,6 +563,55 @@ describe('OpencodeHttpSessionKernel', () => {
     await kernel.dispose();
   });
 
+  function startupWithProjectAgent(appears: boolean) {
+    const kernel = new OpencodeHttpSessionKernel({
+      config: { vaultWorkingDirectory: '/vault' } as any,
+      getActiveTurnId: () => null, onClosed: jest.fn(), onNotification: jest.fn(),
+      plugin: { settings: {} } as any,
+      sessionInstanceId: 'instance_test',
+    }, '/opencode', {});
+    const original = mockRequest.getMockImplementation()!;
+    let reads = 0;
+    mockRequest.mockImplementation(async route => {
+      if (route !== '/api/agent') return original(route);
+      reads++;
+      return { data: [{ name: 'Build' }, { name: 'reviewer', hidden: !appears || reads === 1 }] };
+    });
+    const connect = () => kernel.connect({
+      profile: 'managed', systemInstructions: { kind: 'none' }, selectedModeId: 'reviewer',
+    });
+    return { kernel, connect, agentReads: () => reads };
+  }
+
+  it('waits for the selected project agent to become visible before opening a session', async () => {
+    const { kernel, connect, agentReads } = startupWithProjectAgent(true);
+    jest.useFakeTimers();
+    try {
+      await Promise.all([connect(), jest.advanceTimersByTimeAsync(500)]);
+      const session = await kernel.openSession();
+      expect(session.modes?.availableModes.map(mode => mode.id)).toContain('reviewer');
+      expect(agentReads()).toBe(2);
+    } finally {
+      jest.useRealTimers();
+      await kernel.dispose();
+    }
+  });
+
+  it('does not fall back to Build when the selected project agent stays hidden', async () => {
+    const { kernel, connect } = startupWithProjectAgent(false);
+    jest.useFakeTimers();
+    try {
+      await Promise.all([
+        expect(connect()).rejects.toThrow('selected OpenCode agent is unavailable'),
+        jest.advanceTimersByTimeAsync(5000),
+      ]);
+      expect(mockRequest.mock.calls.some(([route]) => route === '/api/session')).toBe(false);
+    } finally {
+      jest.useRealTimers();
+      await kernel.dispose();
+    }
+  });
+
   it('rejects a persistently missing model without opening a session or selecting a fallback', async () => {
     const kernel = new OpencodeHttpSessionKernel({
       config: { vaultWorkingDirectory: '/vault' } as any,

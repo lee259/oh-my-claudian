@@ -31,7 +31,10 @@ export class OpencodeV2MetadataProbe implements OpencodeMetadataProbe {
   private models: NativeModel[] | null = null;
   private skillsUnsupported = false;
 
-  constructor(private readonly client: OpencodeV2MetadataClient) {}
+  constructor(
+    private readonly client: OpencodeV2MetadataClient,
+    private readonly selectedMode?: () => string,
+  ) {}
 
   async loadCatalog(
     signal?: AbortSignal,
@@ -47,10 +50,12 @@ export class OpencodeV2MetadataProbe implements OpencodeMetadataProbe {
     ]);
     this.models = models;
     const availableModes = normalizeOpencodeAgentModes(agents);
+    // Detached discovery must not reset a project agent before the execution session can request it.
+    const selected = this.selectedMode?.();
     return {
       commands,
       models: modelState(models),
-      modes: {
+      modes: selected && !availableModes.some(mode => mode.id === selected) ? undefined : {
         availableModes,
         currentModeId: availableModes[0]?.id ?? '',
       },
@@ -87,7 +92,7 @@ export class OpencodeV2MetadataProbe implements OpencodeMetadataProbe {
 
   async watchCatalog(onChange: () => Promise<void>, signal: AbortSignal): Promise<void> {
     const ownedSignal = this.client.signal(signal);
-    const types = new Set(['model.updated', 'provider.updated', 'command.updated', 'skill.updated']);
+    const types = new Set(['agent.updated', 'model.updated', 'provider.updated', 'command.updated', 'skill.updated']);
     let wake = (): void => {};
     let changed = new Promise<void>(resolve => { wake = resolve; });
     let receivedEvent = false;

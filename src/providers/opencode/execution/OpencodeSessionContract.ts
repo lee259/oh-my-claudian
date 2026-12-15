@@ -14,6 +14,7 @@ export type OpencodeExecutionProfile = 'managed' | 'passive' | 'readonly';
 
 export interface OpencodeKernelConnectOptions {
   readonly selectedRawModelId?: string;
+  readonly selectedModeId?: string;
   readonly profile: OpencodeExecutionProfile;
   readonly systemInstructions: ProviderSystemInstructions;
   readonly obsidianWorkspaceToolBridgeConnection?: ObsidianWorkspaceToolBridgeConnection;

@@ -102,9 +102,22 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
     await this.client.waitForActivation(this.controller.signal);
     // A partial startup catalog would replace the saved selection before the first prompt.
     await this.loadModels(options.selectedRawModelId);
-    this.modes = normalizeOpencodeAgentModes(
-      await this.client.request('/api/agent'),
-    );
+    // Native activation can expose only built-ins while project agents are still loading.
+    // Never publish that snapshot over the selected agent or start a turn with a fallback.
+    const selected = options.profile === 'managed' ? options.selectedModeId : undefined;
+    const deadline = Date.now() + 5000;
+    for (;;) {
+      const modes = normalizeOpencodeAgentModes(await this.client.request('/api/agent'));
+      this.controller.signal.throwIfAborted();
+      if (!selected || modes.some(mode => mode.id === selected)) {
+        this.modes = modes;
+        return;
+      }
+      if (Date.now() >= deadline) {
+        throw new Error('The selected OpenCode agent is unavailable. Select another agent and retry.');
+      }
+      await this.delay(100);
+    }
   }
 
   private async loadModels(selected?: string): Promise<void> {

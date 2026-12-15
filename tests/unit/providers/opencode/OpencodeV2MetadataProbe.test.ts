@@ -33,6 +33,24 @@ function createClient(): OpencodeV2MetadataClient {
 }
 
 describe('OpencodeV2MetadataProbe', () => {
+  it('withholds incomplete modes without blocking model or command discovery', async () => {
+    const client = createClient();
+    const request = jest.mocked(client.request);
+    const read = request.getMockImplementation()!;
+    let loaded = false;
+    request.mockImplementation(async (route, options) => route === '/api/agent'
+      ? { data: loaded ? [{ name: 'Build' }, { name: 'reviewer' }] : [{ name: 'Build' }] }
+      : read(route, options));
+    const probe = new OpencodeV2MetadataProbe(client, () => 'reviewer');
+    const result = await probe.loadCatalog();
+    expect(result.modes).toBeUndefined();
+    expect(result.commands.length).toBeGreaterThan(0);
+    expect(result.models?.availableModels.length).toBeGreaterThan(0);
+    loaded = true;
+    const refreshed = await probe.loadCatalog();
+    expect(refreshed.modes?.availableModes.map(mode => mode.id)).toEqual(['build', 'reviewer']);
+  });
+
   it('returns an empty catalog immediately and allows later discovery', async () => {
     const client = createClient();
     const original = jest.mocked(client.request).getMockImplementation()!;
@@ -44,7 +62,7 @@ describe('OpencodeV2MetadataProbe', () => {
     expect(result).toMatchObject({ commands: [], models: { availableModels: [] } });
     expect(jest.mocked(client.request).mock.calls.filter(([route]) => route === '/api/model')).toHaveLength(1);
   });
-  it('notifies catalog observers on native changes and releases the observer on abort', async () => {
+  it.each(['model.updated', 'agent.updated'])('notifies catalog observers on %s and releases the observer on abort', async type => {
     const client = createClient();
     let onEvent!: (event: { type: string; data: Record<string, unknown> }) => void;
     client.subscribe = jest.fn(async listener => { onEvent = listener; });
@@ -53,7 +71,7 @@ describe('OpencodeV2MetadataProbe', () => {
     const onChange = jest.fn(async () => undefined);
     const observation = probe.watchCatalog(onChange, controller.signal);
     await Promise.resolve();
-    onEvent({ type: 'model.updated', data: {} });
+    onEvent({ type, data: {} });
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(onChange).toHaveBeenCalled();
     controller.abort();
