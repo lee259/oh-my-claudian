@@ -1934,6 +1934,12 @@ describe('Tab provider execution ownership', () => {
       const background = tab.session.enqueueBackgroundWork(async () => {});
       await fork('done');
       await background;
+      const resolving = fork('done');
+      Object.assign(tab.executionCoordinator!, { blocksStreamingFork: true });
+      await resolving;
+      await fork('done');
+      await tab.controllers.inputController!.sendMessage({ content: '/fork' });
+      Object.assign(tab.executionCoordinator!, { blocksStreamingFork: false });
       expect(forkRequest).not.toHaveBeenCalled();
       await fork('done');
       expect(forkRequest).toHaveBeenCalledTimes(1);

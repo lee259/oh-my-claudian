@@ -492,6 +492,18 @@ describe('ChatExecutionCoordinator', () => {
     );
   });
 
+  it('asks the bound session whether live checkpoint forks are safe', async () => {
+    const harness = createHarness();
+    await harness.coordinator.bindConversation({ conversationId: 'conversation-1', providerId: 'claude' });
+    await harness.coordinator.prepare();
+    const session = harness.backends.get('claude')!.sessions[0];
+    expect(harness.coordinator.blocksStreamingFork).toBe(false);
+    Object.assign(session, { blocksStreamingFork: () => true });
+    expect(harness.coordinator.blocksStreamingFork).toBe(true);
+    await harness.coordinator.dispose();
+    await harness.registry.dispose();
+  });
+
   it('protects an idle session with native background work from cooling without marking it busy', async () => {
     const harness = createHarness();
     await harness.coordinator.bindConversation({ conversationId: 'conversation-1', providerId: 'claude' });

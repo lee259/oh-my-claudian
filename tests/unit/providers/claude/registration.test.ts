@@ -26,3 +26,8 @@ describe('Claude provider model resolution', () => {
     expect(claudeChatUIConfig.getDefaultModel?.(settings)).toBe('claude-code/opus[1m]');
   });
 });
+
+it('advertises checkpoint forks from settled Claude replies during a turn', () => {
+  expect(claudeProviderRegistration.capabilities.supportsForkDuringTurn).toBe(true);
+  expect(claudeProviderRegistration.capabilities.forkMode).not.toBe('full-session');
+});

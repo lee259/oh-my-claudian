@@ -9,6 +9,7 @@ export const CLAUDE_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> = Obje
   supportsRewind: true,
   supportsUnansweredPromptWithdrawal: true,
   supportsFork: true,
+  supportsForkDuringTurn: true,
   supportsProviderCommands: true,
   supportsImageAttachments: true,
   supportsInstructionMode: true,

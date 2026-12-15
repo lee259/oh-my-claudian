@@ -1833,6 +1833,7 @@ async function resolveForkSource(
   plugin: FeatureHost,
   assistantCheckpointId: string,
 ): Promise<ForkSource | null> {
+  const streaming = tab.state.isStreaming;
   const conversation = tab.conversationId
     ? plugin.getConversationSync(tab.conversationId)
     : null;
@@ -1845,6 +1846,11 @@ async function resolveForkSource(
     ? await tab.executionCoordinator.resolveForkSource(assistantCheckpointId, fallback)
     : null;
   const sourceSessionId = coordinatedSource?.sessionId ?? await fallback();
+  // Background work can start while we resolve the source checkpoint.
+  if (streaming && tab.executionCoordinator?.blocksStreamingFork) {
+    new Notice(t('chat.fork.unavailableStreaming'));
+    return null;
+  }
 
   if (!sourceSessionId) {
     new Notice(t('chat.fork.failed', { error: t('chat.fork.errorNoSession') }));
@@ -1933,6 +1939,7 @@ function getForkHistory(tab: TabData, capabilities: ProviderCapabilities): ChatM
     return null;
   }
   if (!tab.state.isStreaming) return tab.state.messages;
+  if (tab.executionCoordinator?.blocksStreamingFork) return null;
   if (!capabilities.supportsForkDuringTurn || capabilities.forkMode === 'full-session'
     || !tab.conversationId || tab.state.isSwitchingConversation || tab.state.isCreatingConversation) return null;
   return tab.state.messagesBeforeStream;
