@@ -27,7 +27,14 @@ function makeMessages(): ChatMessage[] {
           name: 'Edit',
           input: { file_path: 'notes/2026-review.md' },
           status: 'completed',
-          diffData: { filePath: 'notes/2026-review.md', diffLines: [], stats: { added: 5, removed: 1 } },
+          diffData: {
+            filePath: 'notes/2026-review.md',
+            diffLines: [
+              { type: 'delete', text: 'old line', oldLineNum: 1 },
+              { type: 'insert', text: 'new line', newLineNum: 1 },
+            ],
+            stats: { added: 5, removed: 1 },
+          },
         },
         {
           id: 'e2',
@@ -80,7 +87,17 @@ describe('ChangedFilesPanel', () => {
     const fileBtn = view.getByRole('button', { name: 'notes/2026-review.md' });
     expect(fileBtn.textContent).toContain('2026-review.md');
     expect(fileBtn.textContent).toContain('×2');
+    expect(fileBtn.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(fileBtn);
+    expect(fileBtn.getAttribute('aria-expanded')).toBe('true');
+    const diffEl = host.querySelector('.claudian-changed-files-diff') as HTMLElement;
+    expect(diffEl.hidden).toBe(false);
+    expect(diffEl.textContent).toContain('old line');
+    expect(diffEl.textContent).toContain('new line');
+
+    const openAction = host.querySelector<HTMLButtonElement>('.claudian-changed-files-action:not(.claudian-changed-files-jump)')!;
+    expect(openAction).not.toBeNull();
+    fireEvent.click(openAction);
     expect(onOpenFile).toHaveBeenCalledWith('notes/2026-review.md');
 
     const jumpBtn = view.getByRole('button', { name: 'Jump to source' });
