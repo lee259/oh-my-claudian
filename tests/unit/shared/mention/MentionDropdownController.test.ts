@@ -70,6 +70,32 @@ function getLatestDropdownRenderOptions(): any {
   return renderCalls[renderCalls.length - 1]?.[0];
 }
 
+function checkNoteRanking(
+  localController: MentionDropdownController,
+  localInput: ReturnType<typeof createMockInput>,
+  expected: string[],
+): number {
+  const sort = Array.prototype.sort;
+  let largestSort = 0;
+  const sortSpy = jest.spyOn(Array.prototype, 'sort').mockImplementation(function (this: unknown[], compare) {
+    largestSort = Math.max(largestSort, this.length);
+    return sort.call(this, compare);
+  });
+  try {
+    localInput.value = '@note';
+    localInput.selectionStart = localInput.value.length;
+    localController.handleInputChange();
+    jest.advanceTimersByTime(0);
+  } finally {
+    sortSpy.mockRestore();
+    localController.destroy();
+  }
+
+  const items = getLatestDropdownRenderOptions().items as Array<{ path: string }>;
+  expect(items.map(item => item.path)).toEqual(expected);
+  return largestSort;
+}
+
 function getLatestDropdownInstance(): any {
   const { SelectableDropdown } = jest.requireMock('@/shared/components/SelectableDropdown');
   const dropdownCtor = SelectableDropdown as jest.Mock;
@@ -819,24 +845,7 @@ describe('MentionDropdownController', () => {
         getCachedVaultFiles: jest.fn().mockReturnValue(files),
         getFolderRecencies: () => new Map(),
       }));
-      const sort = Array.prototype.sort;
-      let largestSort = 0;
-      const sortSpy = jest.spyOn(Array.prototype, 'sort').mockImplementation(function (this: unknown[], compare) {
-        largestSort = Math.max(largestSort, this.length);
-        return sort.call(this, compare);
-      });
-      try {
-        localInput.value = '@note';
-        localInput.selectionStart = localInput.value.length;
-        localController.handleInputChange();
-        jest.advanceTimersByTime(0);
-      } finally {
-        sortSpy.mockRestore();
-        localController.destroy();
-      }
-
-      const items = getLatestDropdownRenderOptions().items as Array<{ path: string }>;
-      expect(items.map(item => item.path)).toEqual(expected);
+      const largestSort = checkNoteRanking(localController, localInput, expected);
       expect(largestSort).toBeLessThanOrEqual(200);
     });
   });
@@ -856,6 +865,27 @@ describe('MentionDropdownController', () => {
       expect(itemEl.querySelector('.claudian-mention-name')?.textContent).toBe('@plan.md');
       expect(itemEl.querySelector('.claudian-mention-desc')?.textContent).toBe('projects/very-long-directory/');
       expect(itemEl.getAttribute('title')).toBe('projects/very-long-directory/plan.md');
+    });
+
+    it('bounds folder ranking without losing late prefix matches or path tie breaks', () => {
+      const folders = Array.from({ length: 10000 }, (_, index) => {
+        const name = index % 137 === 0 ? `Note-${index}` : `archive-${index}`;
+        return { name, path: `notes/${name}` };
+      });
+      const recencies = new Map(folders.map((folder, index) => [folder.path, index % 17]));
+      const expected = [...folders].sort((a, b) =>
+        Number(b.name.startsWith('Note')) - Number(a.name.startsWith('Note'))
+        || recencies.get(b.path)! - recencies.get(a.path)!
+        || a.path.localeCompare(b.path))
+        .slice(0, 50).map(folder => folder.path);
+      const localInput = createMockInput();
+      const localController = new MentionDropdownController(createMockEl(), localInput, createMockCallbacks({
+        getCachedVaultFolders: () => folders,
+        getCachedVaultFiles: () => [],
+        getFolderRecencies: () => recencies,
+      }));
+      const largestSort = checkNoteRanking(localController, localInput, expected);
+      expect(largestSort).toBeLessThanOrEqual(100);
     });
 
     it('limits vault folder results to 50 items', () => {
