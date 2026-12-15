@@ -108,6 +108,24 @@ describe('VaultFolderCache', () => {
     expect(getAllLoadedFiles).toHaveBeenCalledTimes(2);
   });
 
+  it('excludes folders moved under hidden ancestors even when refreshing fails', () => {
+    const visible = createFolder('notes');
+    const moved = createFolder('projects/drafts');
+    const added = createFolder('archive');
+    const getAllLoadedFiles = jest.fn()
+      .mockReturnValueOnce([visible, moved])
+      .mockImplementationOnce(() => { throw new Error('Vault unavailable'); })
+      .mockReturnValueOnce([visible, moved, added]);
+    const cache = new VaultFolderCache({ vault: { getAllLoadedFiles } } as any);
+
+    expect(cache.getFolders()).toEqual([visible, moved]);
+    moved.path = 'projects/.private/drafts';
+    cache.markDirty();
+    expect(cache.getFolders()).toEqual([visible]);
+    expect(cache.getFolders()).toEqual([visible, added]);
+    expect(getAllLoadedFiles).toHaveBeenCalledTimes(3);
+  });
+
   it('keeps the folder snapshot on failure and retries on the next read', () => {
     const getAllLoadedFiles = jest.fn()
       .mockReturnValueOnce([createFolder('src')])
