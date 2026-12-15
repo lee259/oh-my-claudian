@@ -2242,10 +2242,11 @@ export function codexRewindGeneration(filePath: string | null | undefined): stri
 type RolloutSegment = { file: string; end?: number };
 
 /** Replay physical generations oldest first, bounded by the native exclusive byte offsets. */
-async function readRevertedRollout(
+async function readRolloutLines(
   file: string,
   accept: (line: string) => boolean | void,
   timeoutMs: number,
+  chunkBytes?: number,
 ): Promise<void> {
   const segments: RolloutSegment[] = [{ file }];
   const visited = new Set([file]);
@@ -2256,15 +2257,32 @@ async function readRevertedRollout(
   const roots = new Set([directory, pathModule.join(home, 'sessions'), pathModule.join(home, 'archived_sessions')]);
   const deadline = Date.now() + timeoutMs;
   let current = file;
-  while (codexRewindGeneration(current)) {
+  for (;;) {
+    const replacement = !!codexRewindGeneration(current);
+    let first = true;
     let base: { thread_id: string; end_byte_offset: number } | undefined;
     await forEachJSONLLine(current, line => {
-      const header = JSON.parse(line) as { type?: string; payload?: { history_base?: typeof base } };
-      if (header.type !== 'session_meta') throw new Error('Invalid Codex replacement rollout header.');
-      base = header.payload?.history_base;
-      return false;
-    }, { deadline, chunkBytes: 64 * 1024 });
-    if (!base) break;
+      if (first) {
+        first = false;
+        if (replacement || (line.includes('"history_base"') && line.includes('"forked_from_id"'))) {
+          const header = JSON.parse(line) as { type?: string; payload?: {
+            history_base?: typeof base; forked_from_id?: string;
+          } };
+          if (header.type !== 'session_meta') throw new Error('Invalid Codex rollout header.');
+          base = header.payload?.history_base;
+          if (!replacement && base && base.thread_id !== header.payload?.forked_from_id) {
+            throw new Error('Invalid Codex fork parent.');
+          }
+        }
+      }
+      // Ordinary transcripts are consumed in one pass. Ancestors need a bounded reread.
+      if (base || current !== file) return false;
+      return accept(line);
+    }, { deadline, chunkBytes: current === file ? chunkBytes : 64 * 1024 });
+    if (!base) {
+      if (current === file) return;
+      break;
+    }
     const { end_byte_offset: end, thread_id: sourceId } = base;
     if (!Number.isSafeInteger(end) || end < 0 || typeof sourceId !== 'string') {
       throw new Error('Invalid Codex history boundary.');
@@ -2295,16 +2313,6 @@ async function readRevertedRollout(
     if (stopped) return;
     if (segment.end !== undefined && bytes !== segment.end) throw new Error('Incomplete Codex rollout ancestry.');
   }
-}
-
-async function readRolloutLines(
-  file: string,
-  accept: (line: string) => boolean | void,
-  timeoutMs: number,
-  chunkBytes?: number,
-): Promise<void> {
-  if (codexRewindGeneration(file)) return readRevertedRollout(file, accept, timeoutMs);
-  return forEachJSONLLine(file, accept, { timeoutMs, chunkBytes });
 }
 
 export function parseCodexSessionFile(filePath: string): ChatMessage[] {

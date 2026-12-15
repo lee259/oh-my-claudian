@@ -24,6 +24,7 @@ describe('CODEX_PROVIDER_CAPABILITIES', () => {
 
   it('should support fork', () => {
     expect(CODEX_PROVIDER_CAPABILITIES.supportsFork).toBe(true);
+    expect(CODEX_PROVIDER_CAPABILITIES.supportsForkDuringTurn).toBe(true);
   });
 
   it('should support provider-protocol skill discovery', () => {

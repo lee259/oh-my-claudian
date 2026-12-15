@@ -1008,7 +1008,7 @@ export class TabManager implements TabManagerInterface {
       return true;
     }
 
-    const shouldForkToNewTab = this.callbacks.shouldForkToNewTab?.() ?? false;
+    const shouldForkToNewTab = context.requireNewTab || this.callbacks.shouldForkToNewTab?.() === true;
     const target = shouldForkToNewTab
       ? 'new-tab'
       : await chooseForkTarget(this.plugin.app);
@@ -1078,7 +1078,7 @@ export class TabManager implements TabManagerInterface {
     sourceTab: TabData | null = this.getActiveTab(),
   ): Promise<boolean> {
     const controller = sourceTab?.controllers.conversationController;
-    if (!sourceTab || !controller) return false;
+    if (!sourceTab || !controller || context.requireNewTab || sourceTab.state.isStreaming) return false;
     if (!this.isForkSourceCurrent(context, sourceTab)) return false;
 
     const conversationId = await this.createForkConversation(
@@ -1087,7 +1087,7 @@ export class TabManager implements TabManagerInterface {
       context.sourceConversationId ?? sourceTab.conversationId ?? null,
     );
     try {
-      if (!this.isForkSourceCurrent(context, sourceTab)) {
+      if (sourceTab.state.isStreaming || !this.isForkSourceCurrent(context, sourceTab)) {
         await this.plugin.deleteConversation(conversationId).catch(() => {});
         return false;
       }
@@ -1115,6 +1115,11 @@ export class TabManager implements TabManagerInterface {
   private isForkSourceSnapshotCurrent(context: ForkContext, sourceTab: TabData): boolean {
     const providerId = context.providerId ?? sourceTab.providerId;
     if (ProviderRegistry.getCapabilities(providerId, context.sourceProviderState).forkMode !== 'full-session') {
+      if (context.requireNewTab) {
+        const last = context.messages.at(-1);
+        return !sourceTab.state.isRewinding && !!last && sourceTab.state.messages.some(message =>
+          message.id === last.id && message.assistantMessageId === context.resumeAt);
+      }
       return context.sideQuestion === undefined || (!sourceTab.state.isRewinding
         && sourceTab.state.messages.some(message => message.assistantMessageId === context.resumeAt));
     }

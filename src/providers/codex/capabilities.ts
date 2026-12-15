@@ -10,6 +10,7 @@ export const CODEX_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> = Objec
   supportsUnansweredPromptWithdrawal: true,
   rewindConversationOnly: true,
   supportsFork: true,
+  supportsForkDuringTurn: true,
   supportsProviderCommands: true,
   supportsImageAttachments: true,
   supportsInstructionMode: true,
