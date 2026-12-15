@@ -70,6 +70,7 @@ export class ChatState {
   private readonly pendingActionIds = new Set<string>();
   private pendingReview: Pick<NonNullable<TabAttention>, 'outcome' | 'since' | 'target'> | null = null;
   private diffNotesValue: readonly DiffNote[] = [];
+  private beforeStream: ChatMessage | undefined;
   private thinkingIndicatorTimeoutWindow: Window | null = null;
 
   constructor(callbacks: ChatStateCallbacks = {}) {
@@ -139,7 +140,17 @@ export class ChatState {
     return this.state.isStreaming;
   }
 
+  // Capture the boundary before the submission. Steers can append more user messages
+  // and a provider may assign an assistant checkpoint before the turn finishes.
+  get messagesBeforeStream(): ChatMessage[] {
+    const end = this.beforeStream ? this.state.messages.indexOf(this.beforeStream) + 1 : 0;
+    return this.state.messages.slice(0, end);
+  }
+
   set isStreaming(value: boolean) {
+    if (value !== this.state.isStreaming) {
+      this.beforeStream = value ? this.state.messages.at(-1) : undefined;
+    }
     this.state.isStreaming = value;
     this._callbacks.onStreamingStateChanged?.(value);
   }

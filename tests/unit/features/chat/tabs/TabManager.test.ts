@@ -1076,6 +1076,37 @@ describe('TabManager provider execution orchestration', () => {
     }
   });
 
+  it('keeps a running source in its own tab and copies only through the captured checkpoint', async () => {
+    const { manager } = createManager();
+    const source = (await manager.createTab())!;
+    source.state.isStreaming = true;
+    source.state.messages = [{ id: 'reply', role: 'assistant', assistantMessageId: 'settled', content: 'Done', timestamp: 1 }];
+    const forkRequest = mockInitializeTabControllers.mock.calls[0]?.[3];
+    await expect(forkRequest({
+      messages: source.state.messages, requireNewTab: true, providerId: 'codex',
+      resumeAt: 'settled', sourceSessionId: 'native-session',
+    })).resolves.toBe(true);
+    expect(mockChooseForkTarget).not.toHaveBeenCalled();
+    expect(manager.getTabCount()).toBe(2);
+    expect(source.state.isStreaming).toBe(true);
+    expect(source.executionCoordinator!.copyInputsForFork).toHaveBeenCalledWith('forked', 'settled');
+  });
+
+  it('rejects stale streaming fork targets and never rebinds a running source', async () => {
+    const { manager, plugin } = createManager();
+    const source = (await manager.createTab())!;
+    source.state.isStreaming = true;
+    const context = {
+      messages: [{ id: 'gone', role: 'assistant' as const, assistantMessageId: 'past', content: 'Done', timestamp: 1 }],
+      requireNewTab: true, providerId: 'codex', resumeAt: 'past', sourceSessionId: 'native',
+    };
+    const forkRequest = mockInitializeTabControllers.mock.calls[0]?.[3];
+    await expect(forkRequest(context)).resolves.toBe(false);
+    source.state.messages = context.messages;
+    await expect(manager.forkInCurrentTab(context, source)).resolves.toBe(false);
+    expect(plugin.createConversation).not.toHaveBeenCalled();
+  });
+
   it('forks into a new runtime tab without prompting in dual mode', async () => {
     const { manager } = createManager(createPlugin(), {
       shouldForkToNewTab: () => true,

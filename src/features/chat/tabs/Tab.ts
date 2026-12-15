@@ -1780,6 +1780,8 @@ export function initializeTabUI(
 
 export interface ForkContext {
   messages: ChatMessage[];
+  /** A fork captured during execution must never replace its running source. */
+  requireNewTab?: boolean;
   sourceTabId?: string;
   sourceConversationId?: string | null;
   providerId?: ProviderId;
@@ -1878,13 +1880,18 @@ function getSideChatCheckpoint(tab: TabData, plugin: FeatureHost): { index: numb
       && latest?.role === 'assistant' && !latest.isInterrupt
       ? { index, id: latest.assistantMessageId ?? latest.id } : null;
   }
-  let end = state.messages.length;
+  if (capabilities.supportsForkDuringTurn && active) {
+    const history = getForkHistory(tab, capabilities);
+    return history ? lastSettledCheckpoint(history) : null;
+  }
+  const messages = state.messages;
+  let end = messages.length;
   if (active) {
-    while (end > 0 && !isCanonicalUserMessage(state.messages[end - 1])) end--;
+    while (end > 0 && !isCanonicalUserMessage(messages[end - 1])) end--;
     end--;
   }
   for (let index = end - 1; index >= 0; index--) {
-    const message = state.messages[index];
+    const message = messages[index];
     if (message.role === 'assistant' && message.assistantMessageId) {
       return { index, id: message.assistantMessageId };
     }
@@ -1911,6 +1918,26 @@ async function openSideChat(tab: TabData, plugin: FeatureHost, question: string)
   }) === true;
 }
 
+function lastSettledCheckpoint(messages: ChatMessage[]): { index: number; id: string } | null {
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message.role === 'assistant' && !message.isInterrupt && message.assistantMessageId) {
+      return { index, id: message.assistantMessageId };
+    }
+  }
+  return null;
+}
+
+function getForkHistory(tab: TabData, capabilities: ProviderCapabilities): ChatMessage[] | null {
+  if (capabilities.supportsForkDuringTurn && (tab.session.hasBackgroundWork || backgroundTurnBuffers.has(tab.session))) {
+    return null;
+  }
+  if (!tab.state.isStreaming) return tab.state.messages;
+  if (!capabilities.supportsForkDuringTurn || capabilities.forkMode === 'full-session'
+    || !tab.conversationId || tab.state.isSwitchingConversation || tab.state.isCreatingConversation) return null;
+  return tab.state.messagesBeforeStream;
+}
+
 async function handleForkRequest(
   tab: TabData,
   plugin: FeatureHost,
@@ -1919,12 +1946,14 @@ async function handleForkRequest(
 ): Promise<void> {
   const { state } = tab;
 
-  if (!getTabCapabilities(tab, plugin).supportsFork) {
+  const capabilities = getTabCapabilities(tab, plugin);
+  if (!capabilities.supportsFork) {
     new Notice(t('chat.errors.forkUnsupported'));
     return;
   }
 
-  if (state.isStreaming) {
+  const msgs = getForkHistory(tab, capabilities);
+  if (!msgs) {
     new Notice(t('chat.fork.unavailableStreaming'));
     return;
   }
@@ -1933,17 +1962,20 @@ async function handleForkRequest(
     return;
   }
 
-  const msgs = state.messages;
   const assistantIdx = msgs.findIndex(
     message => message.id === assistantMessageId && message.role === 'assistant',
   );
+  if (state.isStreaming && (assistantIdx === -1 || msgs[assistantIdx].isInterrupt)) {
+    new Notice(t('chat.fork.unavailableStreaming'));
+    return;
+  }
   if (assistantIdx === -1) {
     new Notice(t('chat.fork.failed', { error: t('chat.fork.errorMessageNotFound') }));
     return;
   }
 
   const assistantMessage = msgs[assistantIdx];
-  const fullSession = getTabCapabilities(tab, plugin).forkMode === 'full-session';
+  const fullSession = capabilities.forkMode === 'full-session';
   if (fullSession && (assistantIdx !== msgs.length - 1 || assistantMessage.isInterrupt)) {
     new Notice(t('chat.fork.unavailableNotLatest'));
     return;
@@ -1954,20 +1986,24 @@ async function handleForkRequest(
     return;
   }
 
+  const messages = deepCloneMessages(msgs.slice(0, assistantIdx + 1));
+  const sourceConversationId = tab.conversationId;
+  const requireNewTab = state.isStreaming;
   const source = await resolveForkSource(tab, plugin, checkpointId);
-  if (!source) return;
+  if (!source || tab.conversationId !== sourceConversationId) return;
 
   await forkRequestCallback({
-    messages: deepCloneMessages(msgs.slice(0, assistantIdx + 1)),
+    messages,
+    ...(requireNewTab ? { requireNewTab: true } : {}),
     sourceTabId: tab.id,
-    sourceConversationId: tab.conversationId,
+    sourceConversationId,
     providerId: source.providerId,
     sourceSessionId: source.sourceSessionId,
     sourceProviderState: source.sourceProviderState,
     sourceSelectedModel: source.sourceSelectedModel,
     resumeAt: checkpointId,
     sourceTitle: source.sourceTitle,
-    forkAtUserMessage: msgs.slice(0, assistantIdx + 1).filter(isCanonicalUserMessage).length,
+    forkAtUserMessage: messages.filter(isCanonicalUserMessage).length,
     currentNote: source.currentNote,
   });
 }
@@ -1979,12 +2015,14 @@ async function handleForkAll(
 ): Promise<void> {
   const { state } = tab;
 
-  if (!getTabCapabilities(tab, plugin).supportsFork) {
+  const capabilities = getTabCapabilities(tab, plugin);
+  if (!capabilities.supportsFork) {
     new Notice(t('chat.errors.forkUnsupported'));
     return;
   }
 
-  if (state.isStreaming) {
+  const msgs = getForkHistory(tab, capabilities);
+  if (!msgs) {
     new Notice(t('chat.fork.unavailableStreaming'));
     return;
   }
@@ -1993,13 +2031,18 @@ async function handleForkAll(
     return;
   }
 
-  const msgs = state.messages;
+  if (state.isStreaming) {
+    const latest = lastSettledCheckpoint(msgs);
+    if (latest) await handleForkRequest(tab, plugin, msgs[latest.index].id, forkRequestCallback);
+    else new Notice(t('chat.fork.unavailableStreaming'));
+    return;
+  }
   if (msgs.length === 0) {
     new Notice(t('chat.fork.commandNoMessages'));
     return;
   }
 
-  const fullSession = getTabCapabilities(tab, plugin).forkMode === 'full-session';
+  const fullSession = capabilities.forkMode === 'full-session';
   const latest = msgs.at(-1)!;
   if (fullSession && (latest.role !== 'assistant' || latest.isInterrupt)) {
     new Notice(t('chat.fork.unavailableNotLatest'));

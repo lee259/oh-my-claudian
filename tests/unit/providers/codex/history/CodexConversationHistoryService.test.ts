@@ -39,6 +39,41 @@ describe('CodexConversationHistoryService', () => {
     fs.rmSync(tempHome, { recursive: true, force: true });
   });
 
+  it('restores a paginated fork through the native byte limit, excluding later parent output', async () => {
+    const root = path.join(tempHome, '.codex', 'sessions');
+    fs.mkdirSync(root, { recursive: true });
+    const parent = '11111111-1111-7111-8111-111111111111';
+    const child = '22222222-2222-7222-8222-222222222222';
+    const source = path.join(root, `rollout-old-${parent}.jsonl`);
+    const file = path.join(root, `rollout-new-${child}.jsonl`);
+    const row = (type: string, payload: Record<string, unknown>) => JSON.stringify({ type, payload }) + '\n';
+    const turn = (id: string) => row('event_msg', { type: 'task_started', turn_id: id })
+      + row('response_item', { type: 'message', role: 'user', content: [{ type: 'input_text', text: id }] })
+      + row('event_msg', { type: 'task_complete', turn_id: id });
+    const prefix = row('session_meta', { id: parent }) + turn('保留');
+    fs.writeFileSync(source, prefix + turn('parent only'));
+    fs.writeFileSync(file, row('session_meta', {
+      id: child, forked_from_id: parent, history_mode: 'paginated',
+      history_base: { thread_id: parent, end_byte_offset: Buffer.byteLength(prefix) },
+    }) + turn('child only'));
+    const conversation: Conversation = {
+      id: 'fork', providerId: 'codex', title: 'Child', createdAt: 1, lastActivityAt: 1,
+      sessionId: child, providerState: { threadId: child, sessionFilePath: file, transcriptRootPath: root },
+      messages: [],
+    };
+    await new CodexConversationHistoryService().hydrateConversationHistory(conversation, null, {
+      environment: { HOME: tempHome },
+    });
+    expect(conversation.messages.map(m => m.content)).toEqual(['保留', 'child only']);
+    fs.writeFileSync(file, row('session_meta', {
+      id: child, forked_from_id: parent, history_mode: 'paginated',
+      history_base: { thread_id: parent, end_byte_offset: Buffer.byteLength(prefix) - 1 },
+    }));
+    await expect(new CodexConversationHistoryService().hydrateConversationHistory(
+      { ...conversation, messages: [] }, null, { environment: { HOME: tempHome } },
+    )).rejects.toThrow('Invalid Codex history boundary');
+  });
+
   it('replays the retained byte prefix of an archived Codex rollout without resurrecting discarded turns', async () => {
     const root = path.join(tempHome, '.codex', 'sessions');
     const archive = path.join(tempHome, '.codex', 'archived_sessions');
@@ -982,7 +1017,13 @@ describe('CodexConversationHistoryService', () => {
       fs.writeFileSync(transcriptPath, transcript);
     });
 
-    it('validates the native checkpoint and preserves source context for hydration', async () => {
+    it('hydrates through the checkpoint without copying a running source turn or changing its file', async () => {
+      transcript += '\n' + [
+        { type: 'event_msg', payload: { type: 'task_started', turn_id: 'running' } },
+        { type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Next' }] } },
+        { type: 'response_item', payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Partial' }] } },
+      ].map(record => JSON.stringify(record)).join('\n');
+      fs.writeFileSync(transcriptPath, transcript);
       const service = new CodexConversationHistoryService();
       const state = await service.buildForkProviderState('source-thread-id', 'turn-uuid-2', {
         sessionFilePath: transcriptPath,

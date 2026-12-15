@@ -1909,6 +1909,58 @@ describe('Tab provider execution ownership', () => {
     globalThis.ResizeObserver = originalResizeObserver;
   });
 
+  it('forks only the settled prefix before a streaming submission, even with early IDs and steers', async () => {
+    const originalResizeObserver = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({ disconnect: jest.fn(), observe: jest.fn(), unobserve: jest.fn() })) as unknown as typeof ResizeObserver;
+    const originalCapabilities = ProviderRegistry.getCapabilities('claude');
+    jest.mocked(ProviderRegistry.getCapabilities).mockReturnValue({ ...originalCapabilities, supportsFork: true, supportsForkDuringTurn: true });
+    try {
+      const conversation = createConversation();
+      const plugin = createPlugin({ getConversationSync: jest.fn().mockReturnValue(conversation) });
+      const forkRequest = jest.fn().mockResolvedValue(undefined);
+      const tab = createTab({ plugin, containerEl: document.createElement('div') as any, conversation });
+      initializeTabUI(tab, plugin);
+      initializeTabControllers(tab, plugin, { addChild: jest.fn(), registerDomEvent: jest.fn(), registerEvent: jest.fn() } as any, forkRequest);
+      tab.state.messages = [
+        { id: 'q', role: 'user', content: 'Question', timestamp: 1 },
+        { id: 'done', role: 'assistant', assistantMessageId: 'checkpoint', content: 'Done', timestamp: 2 },
+      ];
+      tab.state.isStreaming = true;
+      tab.state.addMessage({ id: 'next', role: 'user', content: 'Continue', timestamp: 3 });
+      tab.state.addMessage({ id: 'partial', role: 'assistant', assistantMessageId: 'early', content: 'Partial', timestamp: 4 });
+      tab.state.addMessage({ id: 'steer', role: 'user', content: 'Steer', timestamp: 5 });
+      const fork = (tab.renderer as any).forkCallback;
+      await fork('partial');
+      const background = tab.session.enqueueBackgroundWork(async () => {});
+      await fork('done');
+      await background;
+      expect(forkRequest).not.toHaveBeenCalled();
+      await fork('done');
+      expect(forkRequest).toHaveBeenCalledTimes(1);
+      expect(forkRequest).toHaveBeenCalledWith(expect.objectContaining({
+        messages: tab.state.messages.slice(0, 2), resumeAt: 'checkpoint', requireNewTab: true,
+      }));
+      expect(tab.state.isStreaming).toBe(true);
+      expect(tab.state.messages).toHaveLength(5);
+      await tab.controllers.inputController!.sendMessage({ content: '/fork' });
+      expect(forkRequest).toHaveBeenCalledTimes(2);
+      expect(forkRequest).toHaveBeenLastCalledWith(expect.objectContaining({
+        messages: tab.state.messages.slice(0, 2), resumeAt: 'checkpoint', requireNewTab: true,
+      }));
+      const pending = fork('done');
+      tab.conversationId = 'another-conversation';
+      await pending;
+      expect(forkRequest).toHaveBeenCalledTimes(2);
+      tab.conversationId = conversation.id;
+      jest.mocked(ProviderRegistry.getCapabilities).mockReturnValue(originalCapabilities);
+      await fork('done');
+      expect(forkRequest).toHaveBeenCalledTimes(2);
+    } finally {
+      jest.mocked(ProviderRegistry.getCapabilities).mockReturnValue(originalCapabilities);
+      globalThis.ResizeObserver = originalResizeObserver;
+    }
+  });
+
   it('forks a full session after a live reply without a native assistant ID', async () => {
     const originalResizeObserver = globalThis.ResizeObserver;
     globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({ disconnect: jest.fn(), observe: jest.fn(), unobserve: jest.fn() })) as unknown as typeof ResizeObserver;

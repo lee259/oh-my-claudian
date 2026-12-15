@@ -43,6 +43,8 @@ export interface ProviderCapabilities {
   supportsUnansweredPromptWithdrawal?: boolean;
   rewindConversationOnly?: boolean;
   supportsFork: boolean;
+  /** Can branch at a prior checkpoint without stopping or mutating the running source. */
+  supportsForkDuringTurn?: boolean;
   supportsConversationBranches?: boolean;
   supportsResponseThroughput?: boolean;
   supportsEphemeralFork?: boolean;
