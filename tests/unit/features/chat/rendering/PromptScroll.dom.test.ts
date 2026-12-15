@@ -204,16 +204,20 @@ it('holds the reading position while inspecting live work and respects an earlie
       syncComposerAutoScroll(() => true, () => state.autoScrollEnabled, () => messages);
       jest.advanceTimersByTime(50);
     };
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    grow();
+    expect(messages.scrollTop).toBe(1000);
+    const nested = content.querySelector('.claudian-tool-call')!.createEl('button', { attr: { 'aria-expanded': 'false' } });
+    nested.click();
+    grow();
+    expect(messages.scrollTop).toBe(1000);
     header.click();
     grow();
-    expect(messages.scrollTop).toBe(500);
-    header.click();
-    grow();
-    expect(messages.scrollTop).toBe(1500);
+    expect(messages.scrollTop).toBe(2000);
     state.autoScrollEnabled = false;
     header.click();
     header.click();
     grow();
-    expect(messages.scrollTop).toBe(1500);
+    expect(messages.scrollTop).toBe(2000);
   } finally { cleanup(); }
 });

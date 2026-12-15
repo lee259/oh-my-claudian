@@ -853,7 +853,6 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       tool('first', 'completed'); tool('second', 'running');
       renderer.startCompletedWork(content);
       sync();
-      content.querySelector<HTMLButtonElement>('.claudian-streaming-work-header')!.click();
       content.querySelector<HTMLButtonElement>('.claudian-activity-phase-header')!.click();
       const details = content.querySelector<HTMLElement>('.claudian-activity-phase-details')!;
       let height = 600;
@@ -1095,7 +1094,6 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       tool('second-check', 'completed');
       renderer.startCompletedWork(content);
       sync({ type: 'text', content: 'Checking more references.' });
-      messagesEl.querySelector<HTMLButtonElement>('.claudian-streaming-work-header')!.click();
       let phase = messagesEl.querySelector<HTMLButtonElement>('.claudian-activity-phase-header')!;
       if (phase.getAttribute('aria-expanded') === 'true') phase.click();
       phase.click();
@@ -1470,7 +1468,6 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       expect(header.textContent).toContain('Running command · 1:24');
       expect(header.textContent).not.toContain('private command');
       header.focus();
-      header.click();
       assistant.toolCalls![0].status = 'completed';
       assistant.contentBlocks!.push({ type: 'thinking', content: 'Checking' });
       content.createDiv({ cls: 'claudian-thinking-block', text: 'Checking' });
@@ -1484,9 +1481,41 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       expect(header.getAttribute('aria-expanded')).toBe('true');
       const phases = content.querySelectorAll('.claudian-activity-phase-header');
       expect(phases[phases.length - 1].getAttribute('aria-expanded')).toBe('false');
+      const group = phases[phases.length - 1].parentElement!;
+      const marker = group.querySelector<HTMLElement>('.claudian-activity-phase-marker')!;
+      expect(marker.dataset.icon).toBe('file-search');
+      expect(group.dataset.active).toBe('true');
       assistant.toolCalls![1].status = 'completed';
+      assistant.toolCalls![2].status = 'running';
       sync();
+      expect(marker.dataset.icon).toBe('terminal');
+      expect(group.dataset.active).toBe('true');
+      assistant.toolCalls![2].status = 'completed';
+      sync();
+      expect(marker.dataset.icon).toBe('layers');
+      expect(group.dataset.active).toBeUndefined();
       expect(header.textContent).toContain('Working · 1:24');
+    } finally { renderer.dispose(); component.unload(); }
+  });
+
+  it('shows live steps by default and folds only untouched work when the answer settles', () => {
+    const { renderer, component, tool, text, content, assistant, sync } = createTurn();
+    try {
+      tool('a', 'completed');
+      tool('b', 'completed');
+      renderer.startCompletedWork(content);
+      sync();
+      const header = content.querySelector<HTMLButtonElement>('.claudian-streaming-work-header')!;
+      expect(header.getAttribute('aria-expanded')).toBe('true');
+      expect(content.querySelector<HTMLElement>('.claudian-streaming-work-history')?.hidden).toBe(false);
+      expect(content.querySelector('.claudian-activity-phase-header')?.getAttribute('aria-expanded')).toBe('false');
+      tool('c', 'completed');
+      sync();
+      expect(header.getAttribute('aria-expanded')).toBe('true');
+      const answer = text('Done');
+      renderer.finalizeCompletedWork(assistant);
+      expect(content.querySelector<HTMLElement>('.claudian-completed-work-history')?.hidden).toBe(true);
+      expect(answer.closest('[hidden]')).toBeNull();
     } finally { renderer.dispose(); component.unload(); }
   });
 
@@ -1502,9 +1531,10 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       const header = content.querySelector<HTMLButtonElement>('.claudian-streaming-work-header')!;
       expect(header?.textContent).toContain('Working · 1:24');
       expect(header.textContent).toContain('2 actions');
-      expect(header.getAttribute('aria-expanded')).toBe('false');
+      expect(header.getAttribute('aria-expanded')).toBe('true');
       expect(approval.closest('[hidden]')).toBeNull();
       header.focus();
+      header.click();
       header.click();
       approval.remove();
       const answer = text('The check is complete.');
@@ -1531,13 +1561,11 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       const header = content.querySelector<HTMLButtonElement>('button.claudian-streaming-work-header')!;
       expect(header).not.toBeNull();
       const history = content.querySelector<HTMLElement>('.claudian-streaming-work-history')!;
-      expect(history.hidden).toBe(true);
+      expect(history.hidden).toBe(false);
       expect(header.getAttribute('aria-controls')).toBe(history.id);
-      expect(header.getAttribute('aria-expanded')).toBe('false');
+      expect(header.getAttribute('aria-expanded')).toBe('true');
       expect(history.querySelectorAll('.claudian-tool-call')).toHaveLength(5);
       expect(content.querySelectorAll(':scope > .claudian-activity-phase')).toHaveLength(0);
-      header.click();
-      expect(history.hidden).toBe(false);
       header.click();
       const answer = text('The check is complete.');
       sync();
@@ -1564,13 +1592,10 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       sync({ type: 'text', content: 'Checking their references.' });
       let history = messagesEl.querySelector<HTMLElement>('.claudian-streaming-work-history')!;
       let header = messagesEl.querySelector<HTMLElement>('.claudian-streaming-work-header')!;
-      expect(history.hidden).toBe(true);
+      expect(history.hidden).toBe(false);
       expect(header.tagName).toBe('BUTTON');
-      expect(header.getAttribute('aria-expanded')).toBe('false');
+      expect(header.getAttribute('aria-expanded')).toBe('true');
       expect(header.querySelector('.claudian-completed-work-indicator')).not.toBeNull();
-      header.click();
-      header.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-      header.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
       expect(history.hidden).toBe(false);
       sync({ type: 'text', content: 'Checking more references.' });
       history = messagesEl.querySelector<HTMLElement>('.claudian-streaming-work-history')!;
