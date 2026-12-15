@@ -202,6 +202,7 @@ export class MessageRenderer {
     parent: HTMLElement;
     nextSibling: HTMLElement | null;
   }>();
+  private readonly workExpansion = new WeakMap<HTMLElement, boolean>();
   private readonly activityPhaseOverrides = new Map<string, boolean>();
   private readonly activityViewports = new Set<ScrollFollowController>();
   private readonly streamingPhaseViewports = new WeakMap<HTMLElement, ScrollFollowController>();
@@ -1169,14 +1170,16 @@ export class MessageRenderer {
     const durationSeconds = earliestStart !== undefined && latestEnd !== undefined
       ? (latestEnd - earliestStart) / 1_000
       : undefined;
-    primary.querySelector<HTMLElement>('.claudian-completed-work-label')?.setText(
-      [modelName, this.getCompletedWorkLabel(durationSeconds)]
-        .filter(Boolean)
-        .join(' · '),
-    );
+    const label = primary.querySelector<HTMLElement>('.claudian-completed-work-label');
+    if (label) this.setWorkDuration(label, durationSeconds, modelName);
+    const header = primary.querySelector<HTMLElement>('.claudian-completed-work-header');
+    if (header) {
+      const count = workGroups.reduce((total, group) => total
+        + Number(group.querySelector<HTMLElement>('.claudian-work-count')?.dataset.count ?? 0), 0);
+      this.updateWorkCount(header, count);
+    }
     if (hasErrors) {
       primary.addClass('has-errors');
-      const header = primary.querySelector<HTMLElement>('.claudian-completed-work-header');
       if (header && !header.querySelector('.claudian-completed-work-error')) {
         const errorIcon = header.createSpan({ cls: 'claudian-completed-work-error' });
         errorIcon.setAttribute('aria-hidden', 'true');
@@ -1445,10 +1448,7 @@ export class MessageRenderer {
     const anchor = contentEl.firstElementChild ?? contentEl.firstChild;
     if (!anchor) return;
 
-    const statusEl = contentEl.createDiv({
-      cls: 'claudian-completed-work-status',
-      attr: { 'aria-live': 'polite' },
-    });
+    const statusEl = contentEl.createDiv({ cls: 'claudian-completed-work-status' });
     contentEl.insertBefore(statusEl, anchor);
     const labelEl = statusEl.createSpan({ cls: 'claudian-completed-work-label' });
     const updateLabel = () => {
@@ -1727,6 +1727,8 @@ export class MessageRenderer {
         this.captureStreamingWorkViewport(fold, history);
         this.streamingWorkViewports.get(fold)?.dispose();
         if (preserveViews) continue;
+        const first = history.firstElementChild as HTMLElement | null;
+        if (first) this.workExpansion.set(first, header?.getAttribute('aria-expanded') === 'true');
         const parent = fold.parentElement ?? contentEl;
         let reference: HTMLElement = fold;
         for (const child of Array.from(history.children).reverse()) {
@@ -1781,8 +1783,8 @@ export class MessageRenderer {
     retainedStatus?: HTMLElement,
   ): Set<HTMLElement> {
     const retainedElements = new Set<HTMLElement>();
-    const fold = timeline.fold;
     const statusEl = retainedStatus ?? contentEl.querySelector<HTMLElement>('.claudian-completed-work-status');
+    const fold = statusEl ? timeline.fold : undefined;
     statusEl?.querySelector('.claudian-completed-work-error')?.remove();
     const summary = this.getCompletedWorkSummary(timeline.items.flat().flatMap((segment) => segment.elements), msg);
     const foldedItems = fold
@@ -1793,20 +1795,20 @@ export class MessageRenderer {
     let historyEl: HTMLElement | undefined;
 
     if (fold && foldedElements.length > 0 && statusEl) {
-      const workId = `claudian-streaming-work-${MessageRenderer.nextCompletedWorkId++}`;
       statusEl.addClass('claudian-streaming-work-fold');
-      // Keep the ordered rail visible while leaving each activity phase
-      // independently collapsible.
-      const headerEl = statusEl.querySelector<HTMLElement>('.claudian-streaming-work-header')
-        ?? statusEl.createDiv({ cls: 'claudian-streaming-work-header' });
-      const labelEl = statusEl.querySelector<HTMLElement>('.claudian-completed-work-label');
-      if (labelEl && labelEl.parentElement !== headerEl) headerEl.appendChild(labelEl);
+      let headerEl = statusEl.querySelector<HTMLElement>('.claudian-streaming-work-header');
+      historyEl = statusEl.querySelector<HTMLElement>('.claudian-streaming-work-history') ?? undefined;
+      if (!headerEl || !historyEl) {
+        headerEl = statusEl.createEl('button', {
+          cls: 'claudian-streaming-work-header', attr: { type: 'button' },
+        });
+        const label = statusEl.querySelector<HTMLElement>('.claudian-completed-work-label');
+        if (label) headerEl.appendChild(label);
+        historyEl = statusEl.createDiv({ cls: 'claudian-streaming-work-history' });
+        this.bindWorkDisclosure(headerEl, historyEl, statusEl);
+      }
       this.renderWorkErrorIndicator(headerEl, 'claudian-completed-work-error', summary.errorCount);
-      historyEl = statusEl.querySelector<HTMLElement>('.claudian-streaming-work-history') ?? statusEl.createDiv({
-        cls: 'claudian-streaming-work-history',
-        attr: { id: workId },
-      });
-      historyEl.hidden = false;
+      this.updateWorkCount(headerEl, summary.actionCount);
       const previousViewport = this.streamingWorkViewports.get(statusEl);
       this.streamingWorkViewports.set(statusEl, this.createActivityViewport(historyEl, previousViewport));
       const historyChildren: HTMLElement[] = [];
@@ -1888,6 +1890,48 @@ export class MessageRenderer {
     headerEl.insertBefore(errorEl, headerEl.firstChild);
   }
 
+  private setWorkDuration(label: HTMLElement, durationSeconds?: number, modelName?: string): void {
+    const duration = this.getCompletedWorkLabel(durationSeconds);
+    label.setText(duration);
+    if (modelName) {
+      label.setAttribute('aria-label', `${modelName} · ${duration}`);
+      label.setAttribute('data-tooltip-position', 'top');
+    }
+  }
+
+  private updateWorkCount(header: HTMLElement, count: number): void {
+    const existing = header.querySelector<HTMLElement>('.claudian-work-count');
+    if (!count) {
+      existing?.remove();
+      return;
+    }
+    const label = existing ?? header.createSpan({ cls: 'claudian-work-count' });
+    if (label.dataset.count === String(count)) return;
+    label.dataset.count = String(count);
+    label.setText(t(count === 1 ? 'chat.completedWork.actionOne' : 'chat.completedWork.actions', { count }));
+    if (!existing) header.insertBefore(label, header.querySelector('.claudian-completed-work-indicator'));
+  }
+
+  private bindWorkDisclosure(header: HTMLElement, history: HTMLElement, owner: HTMLElement): void {
+    const id = `claudian-work-${MessageRenderer.nextCompletedWorkId++}`;
+    history.setAttribute('id', id);
+    header.setAttribute('aria-controls', id);
+    const indicator = header.createSpan({ cls: 'claudian-completed-work-indicator', attr: { 'aria-hidden': 'true' } });
+    const update = (expanded: boolean) => {
+      header.setAttribute('aria-expanded', String(expanded));
+      setIcon(indicator, expanded ? 'chevron-down' : 'chevron-right');
+    };
+    history.hidden = !this.workExpansion.get(owner);
+    update(!history.hidden);
+    header.addEventListener('click', () => {
+      const expanded = header.getAttribute('aria-expanded') !== 'true';
+      this.workExpansion.set(owner, expanded);
+      update(expanded);
+      setCollapsibleContentExpanded(history, expanded, hidden => { history.hidden = hidden; });
+      if (expanded) this.restoreStreamingPhaseViewports(history);
+    });
+  }
+
   private createCompletedWork(
     contentEl: HTMLElement,
     workEls: HTMLElement[],
@@ -1900,7 +1944,6 @@ export class MessageRenderer {
   ): HTMLElement | null {
     if (!workEls.length) return null;
 
-    const workId = `claudian-completed-work-${MessageRenderer.nextCompletedWorkId++}`;
     const workEl = statusEl ?? contentEl.createDiv();
     workEl.removeClass('claudian-completed-work-status');
     workEl.removeAttribute('aria-live');
@@ -1911,33 +1954,15 @@ export class MessageRenderer {
     if (msg?.modelName) workEl.dataset.modelName = msg.modelName;
     if (summary.errorCount > 0) workEl.addClass('has-errors');
     if (!statusEl) contentEl.insertBefore(workEl, insertBeforeEl ?? workEls[0]);
-    // Keep narration and the activity rail visible. Individual phases remain
-    // collapsed, so conclusions stay readable without hiding the whole turn.
-    const isExpanded = true;
-    const headerSummary = { actionCount: 0, errorCount: 0 };
     const headerEl = workEl.createEl('button', {
-      cls: 'claudian-completed-work-header',
-      attr: {
-        type: 'button',
-        'aria-controls': workId,
-        'aria-expanded': String(isExpanded),
-      },
+      cls: 'claudian-completed-work-header', attr: { type: 'button' },
     });
     this.renderWorkErrorIndicator(headerEl, 'claudian-completed-work-error', summary.errorCount);
-    headerEl.createSpan({
-      cls: 'claudian-completed-work-label',
-      text: [msg?.modelName, this.getCompletedWorkLabel(durationSeconds, false, headerSummary)]
-        .filter(Boolean)
-        .join(' · '),
-    });
-    const indicatorEl = headerEl.createSpan({ cls: 'claudian-completed-work-indicator' });
-    indicatorEl.setAttribute('aria-hidden', 'true');
-    setIcon(indicatorEl, isExpanded ? 'chevron-down' : 'chevron-right');
-    const historyEl = workEl.createDiv({
-      cls: 'claudian-completed-work-history',
-      attr: { id: workId },
-    });
-    historyEl.hidden = !isExpanded;
+    const label = headerEl.createSpan({ cls: 'claudian-completed-work-label' });
+    this.setWorkDuration(label, durationSeconds, msg?.modelName);
+    const historyEl = workEl.createDiv({ cls: 'claudian-completed-work-history' });
+    this.bindWorkDisclosure(headerEl, historyEl, statusEl ?? workEls[0]);
+    this.updateWorkCount(headerEl, summary.actionCount);
     if (timeline) {
       for (const segment of timeline.flatMap(separateThinking)) {
         if (segment.type === 'narration') {
@@ -1970,14 +1995,6 @@ export class MessageRenderer {
     } else {
       for (const child of workEls) historyEl.appendChild(child);
     }
-    headerEl.addEventListener('click', () => {
-      const nextExpanded = headerEl.getAttribute('aria-expanded') !== 'true';
-      setCollapsibleContentExpanded(historyEl, nextExpanded, hidden => {
-        historyEl.hidden = hidden;
-      });
-      headerEl.setAttribute('aria-expanded', String(nextExpanded));
-      setIcon(indicatorEl, nextExpanded ? 'chevron-down' : 'chevron-right');
-    });
     return workEl;
   }
 
@@ -2523,6 +2540,20 @@ export class MessageRenderer {
     }
 
     const items = live ? renderedItems.map(item => item.flatMap(separateThinking)) : renderedItems;
+    // Before any answer text arrives the normal answered-work fold does not exist.
+    // Bound the leading run of activity without crossing prompts or other content.
+    if (live && !timeline.fold) {
+      let start = -1;
+      let end = -1;
+      for (const [index, item] of timeline.items.entries()) {
+        if (item.boundaryBefore) break;
+        if (start < 0 && item.type === 'block' && item.foldable) continue;
+        if (item.type !== 'activity') break;
+        if (start < 0) start = index;
+        end = index;
+      }
+      if (start >= 0) return { items, fold: { start, end } };
+    }
     return { items, fold: timeline.fold };
   }
 
@@ -2671,6 +2702,11 @@ export class MessageRenderer {
     summary = { actionCount: 0, errorCount: 0 },
   ): string {
     if (isInProgress) {
+      if (durationSeconds && durationSeconds >= 60) {
+        return t('chat.completedWork.inProgressMinutes', {
+          minutes: Math.floor(durationSeconds / 60), seconds: Math.floor(durationSeconds % 60),
+        });
+      }
       return t('chat.completedWork.inProgress', {
         seconds: Math.max(0, Math.floor(durationSeconds ?? 0)),
       });
