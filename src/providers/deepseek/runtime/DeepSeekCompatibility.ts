@@ -74,6 +74,26 @@ async function mountListAgents(ctx) {
 // tools.presentAs(). Later versions mount a plugin in the agent's scope, using the registry when tools.setRoot is
 // available. Auxiliary agents stay direct with their fixed allow list; chat agents read the preference between turns.
 async function presentTools(ctx, config) {
+  // restrict() covers inherited tools only. Filter agent-local registrations at the
+  // native root as well, both when describing tools and resolving calls.
+  if (config.allow !== undefined && typeof ctx.tools.setRoot === 'function') {
+    const { NativeToolRegistry } = await ctx.loader.import('@deepseek-ai/dsh-tool-registry-native');
+    const allowed = new Set(config.allow);
+    class AuxiliaryRegistry extends NativeToolRegistry {
+      get(name, scope) { return allowed.has(name) ? super.get(name, scope) : undefined; }
+      getAll(scope) { return super.getAll(scope).filter(tool => allowed.has(tool.name)); }
+    }
+    ctx.on('agent/created', ({ agent }) => {
+      agent.ctx.tools.setRoot(new AuxiliaryRegistry());
+      agent.ctx.tools.restrict({ allow: config.allow });
+    });
+    ctx.on('system-prompt/assemble', async (_assembly, _context, next) => {
+      const prompt = await next();
+      prompt.sections = prompt.sections.filter(section => section.name !== 'computer-use:dsh-cua');
+      return prompt;
+    });
+    return;
+  }
   let toolPlugins;
   if (typeof ctx.tools.presentAs !== 'function') {
     const kind = typeof ctx.tools.setRoot === 'function' ? 'registry' : 'executor';
