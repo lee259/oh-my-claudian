@@ -2286,6 +2286,9 @@ export class MessageRenderer {
   ): string {
     const names: string[] = [];
     const toolLabels: string[] = [];
+    const readNames = new Set<string>([TOOL_READ, TOOL_WEB_FETCH]);
+    const readTargets = new Set<string>();
+    const editTargets = new Set<string>();
     const imageNames = new Set<string>([TOOL_GENERATE_IMAGE, TOOL_VIEW_IMAGE]);
     let toolElementCount = 0;
     let supplementalLabel: string | undefined;
@@ -2295,7 +2298,8 @@ export class MessageRenderer {
       TOOL_KILL_SHELL,
       'exec_command',
     ]);
-    for (const element of elements) {
+    for (let index = 0; index < elements.length; index += 1) {
+      const element = elements[index];
       const toolCall = element.dataset.toolId
         ? msg.toolCalls?.find((candidate) => candidate.id === element.dataset.toolId)
         : undefined;
@@ -2309,7 +2313,15 @@ export class MessageRenderer {
       const presentationName = toolCall?.presentation?.name;
       const label = presentationName && imageNames.has(presentationName)
         ? presentationName : toolCall?.name || renderedLabel;
-      if (label) names.push(label);
+      if (label) {
+        names.push(label);
+        const filePath = this.getActivityFilePath(toolCall);
+        if (readNames.has(label)) {
+          readTargets.add(filePath ?? `__read_${index}`);
+        } else if (isWriteEditTool(label) || label === TOOL_APPLY_PATCH) {
+          editTargets.add(filePath ?? `__edit_${index}`);
+        }
+      }
       if (isToolElement && label) toolLabels.push(label);
     }
 
@@ -2328,13 +2340,12 @@ export class MessageRenderer {
 
     if (names.length > 0) {
       const commandNames = commandToolNames;
-      const readNames = new Set<string>([TOOL_READ, TOOL_WEB_FETCH]);
       const searchNames = new Set<string>([TOOL_GREP, TOOL_GLOB, TOOL_LS, TOOL_WEB_SEARCH, 'Search']);
-      // One row, one count: every call is counted once by its own tool name.
+      // Deduplicate read/edit targets by file path so editing the same file twice reports 1 file.
       const commands = names.filter((name) => commandNames.has(name)).length;
-      const reads = names.filter((name) => readNames.has(name)).length;
+      const reads = readTargets.size;
       const searches = names.filter((name) => searchNames.has(name)).length;
-      const edits = names.filter((name) => isWriteEditTool(name) || name === TOOL_APPLY_PATCH).length;
+      const edits = editTargets.size;
       const generatedImages = names.filter(name => name === TOOL_GENERATE_IMAGE).length;
       const viewedImages = names.filter(name => name === TOOL_VIEW_IMAGE).length;
       const knownNames = new Set([
@@ -2376,6 +2387,17 @@ export class MessageRenderer {
     if (kind === 'run') return t(summary.actionCount === 1 ? 'chat.activity.ranOne' : 'chat.activity.ranMany', { count: summary.actionCount });
     if (kind === 'edit') return t(summary.actionCount === 1 ? 'chat.activity.editedOne' : 'chat.activity.editedMany', { count: summary.actionCount });
     return this.getCompletedWorkLabel(undefined, summary);
+  }
+
+  private getActivityFilePath(toolCall: ToolCallInfo | undefined): string | undefined {
+    if (!toolCall) return undefined;
+    const presentationName = toolCall.presentation?.name;
+    const raw = presentationName === TOOL_READ || (presentationName !== undefined && isWriteEditTool(presentationName))
+      ? toolCall.presentation?.summary
+      : (toolCall.input?.file_path ?? toolCall.input?.notebook_path);
+    if (typeof raw !== 'string') return undefined;
+    const trimmed = raw.trim();
+    return trimmed ? trimmed.replace(/:\d+(?:-\d+)?$/, '') : undefined;
   }
 
   /** Some tool-use runs contain a lone period in place of a progress update. */

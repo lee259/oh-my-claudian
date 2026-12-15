@@ -73,6 +73,7 @@ import { unmountWelcomeElement } from '../rendering/WelcomeRenderer';
 import { BangBashService } from '../services/BangBashService';
 import { ResponseModel } from '../state/ResponseModel';
 import { BangBashModeManager as BangBashModeManagerClass } from '../ui/BangBashModeManager';
+import { ChangedFilesPanel } from '../ui/ChangedFilesPanel';
 import { ComposerContextTray } from '../ui/ComposerContextTray';
 import { type ComposerKeyIntent, isPlatformModifierChord, resolveComposerKeyIntent } from '../ui/ComposerKeyIntent';
 import { FileContextManager } from '../ui/FileContext';
@@ -84,6 +85,7 @@ import { PromptSuggestionController } from '../ui/PromptSuggestionController';
 import { renderProviderDiagnosticCard } from '../ui/ProviderDiagnosticCard';
 import { StatusPanel } from '../ui/StatusPanel';
 import { installTextareaSizing } from '../ui/textareaSizing';
+import { collectWorkingContextFiles } from '../ui/workingContextSummary';
 import { InputHistoryController } from './InputHistoryController';
 import { getTabProviderId } from './providerResolution';
 import { initializeTabPresentationControllers } from './TabControllerFactory';
@@ -1418,6 +1420,17 @@ function initializeInstructionAndTodo(tab: TabData, plugin: FeatureHost): void {
 
   tab.ui.statusPanel = new StatusPanel();
   tab.ui.statusPanel.mount(dom.statusPanelContainerEl);
+
+  tab.ui.changedFilesPanel = new ChangedFilesPanel({
+    onOpenFile: (path) => {
+      void openVaultFile(plugin.app, { path });
+    },
+    onJumpToMessage: (messageId) => {
+      const message = tab.renderer?.revealMessage(messageId);
+      if (message) tab.ui.navigationSidebar?.jumpToMessage(message);
+    },
+  });
+  tab.ui.changedFilesPanel.mount(dom.statusPanelContainerEl);
 }
 
 function isBangBashEnabled(settings: Record<string, unknown>): boolean {
@@ -1748,6 +1761,7 @@ export function initializeTabUI(
       plugin.app,
       () => tab.renderer?.revealAllMessages() ?? null,
     );
+    dom.setHeaderDirectoryHandler?.(() => tab.ui.navigationSidebar?.toggleDirectory());
   }
 
   initializeInstructionAndTodo(tab, plugin);
@@ -1761,7 +1775,21 @@ export function initializeTabUI(
     options.onCommandContextChanged,
   );
 
+  const syncConversationArtifacts = () => {
+    tab.ui.changedFilesPanel?.update(state.messages);
+    tab.ui.contextUsageMeter?.setWorkingContext(
+      collectWorkingContextFiles(state.messages),
+      {
+        onOpenFile: (path) => {
+          void openVaultFile(plugin.app, { path });
+        },
+      },
+    );
+  };
+
   dom.eventCleanups.push(tab.session.bindPresentationCallbacks('widgets', {
+    onMessagesChanged: syncConversationArtifacts,
+    onStreamingStateChanged: syncConversationArtifacts,
     onUsageChanged: (usage) => {
       tab.ui.contextUsageMeter?.update(usage);
     },
@@ -1769,6 +1797,7 @@ export function initializeTabUI(
     onAutoScrollChanged: () => tab.ui.navigationSidebar?.updateVisibility(),
   }));
   tab.ui.contextUsageMeter?.update(state.usage);
+  syncConversationArtifacts();
 
   // ResizeObserver to detect overflow changes (e.g., content growth)
   const resizeObserver = new ResizeObserver(() => {
@@ -2773,12 +2802,17 @@ export async function detachTabPresentation(tab: TabData): Promise<void> {
 
   cleanup.register('tab message renderer', () => renderer?.dispose());
   cleanup.register('tab navigation sidebar', () => {
+    dom.setHeaderDirectoryHandler?.(null);
     ui.navigationSidebar?.destroy();
     ui.navigationSidebar = null;
   });
   cleanup.register('tab status panel', () => {
     ui.statusPanel?.destroy();
     ui.statusPanel = null;
+  });
+  cleanup.register('tab changed files panel', () => {
+    ui.changedFilesPanel?.destroy();
+    ui.changedFilesPanel = null;
   });
   cleanup.register('tab prompt suggestion', () => {
     ui.promptSuggestion?.destroy();

@@ -1,0 +1,93 @@
+/** @jest-environment jsdom */
+import '@test/helpers/ObsidianSettingsDOM';
+
+import { fireEvent, within } from '@testing-library/dom';
+import { axe } from 'jest-axe';
+
+import type { ChatMessage } from '@/core/types';
+import { ChangedFilesPanel } from '@/features/chat/ui/ChangedFilesPanel';
+
+jest.mock('obsidian', () => ({
+  ...jest.requireActual('obsidian'),
+  setIcon: jest.fn((el: HTMLElement, name: string) => {
+    el.setAttribute('data-icon', name);
+  }),
+}));
+
+function makeMessages(): ChatMessage[] {
+  return [
+    {
+      id: 'a1',
+      role: 'assistant',
+      content: 'Done',
+      timestamp: 0,
+      toolCalls: [
+        {
+          id: 'e1',
+          name: 'Edit',
+          input: { file_path: 'notes/2026-review.md' },
+          status: 'completed',
+          diffData: { filePath: 'notes/2026-review.md', diffLines: [], stats: { added: 5, removed: 1 } },
+        },
+        {
+          id: 'e2',
+          name: 'Edit',
+          input: { file_path: 'notes/2026-review.md' },
+          status: 'completed',
+          diffData: { filePath: 'notes/2026-review.md', diffLines: [], stats: { added: 1, removed: 2 } },
+        },
+      ],
+    },
+  ];
+}
+
+describe('ChangedFilesPanel', () => {
+  let host: HTMLElement;
+  let panel: ChangedFilesPanel;
+
+  beforeEach(() => {
+    host = document.createElement('div');
+    document.body.appendChild(host);
+  });
+
+  afterEach(() => {
+    panel?.destroy();
+    host.remove();
+  });
+
+  it('stays hidden when there are no edited files and expands accessibly when edits exist', async () => {
+    const onOpenFile = jest.fn();
+    const onJumpToMessage = jest.fn();
+    panel = new ChangedFilesPanel({ onOpenFile, onJumpToMessage });
+    panel.mount(host);
+
+    const root = host.querySelector('.claudian-changed-files')!;
+    expect(root.classList.contains('claudian-hidden')).toBe(true);
+
+    panel.update(makeMessages());
+    expect(root.classList.contains('claudian-hidden')).toBe(false);
+
+    const view = within(host);
+    const header = view.getByRole('button', { name: /Edited 1 file/i });
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+    expect(header.textContent).toContain('+6');
+    expect(header.textContent).toContain('-3');
+
+    fireEvent.click(header);
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect((await axe(host)).violations).toEqual([]);
+
+    const fileBtn = view.getByRole('button', { name: 'notes/2026-review.md' });
+    expect(fileBtn.textContent).toContain('2026-review.md');
+    expect(fileBtn.textContent).toContain('×2');
+    fireEvent.click(fileBtn);
+    expect(onOpenFile).toHaveBeenCalledWith('notes/2026-review.md');
+
+    const jumpBtn = view.getByRole('button', { name: 'Jump to source' });
+    fireEvent.click(jumpBtn);
+    expect(onJumpToMessage).toHaveBeenCalledWith('a1', 'e2');
+
+    panel.clear();
+    expect(root.classList.contains('claudian-hidden')).toBe(true);
+  });
+});

@@ -30,6 +30,7 @@ export class NavigationSidebar {
   private titleObserver: MutationObserver | null = null;
   private contentResizeObserver: ResizeObserver | null = null;
   private pendingVisibilityFrame: ScheduledAnimationFrame | null = null;
+  private scrollIdleTimer: ReturnType<typeof setTimeout> | null = null;
   private lastLayout?: { height: number; below: number; unread: boolean };
   private isVisible: boolean | null = null;
   private directoryScope: Scope | null = null;
@@ -90,8 +91,11 @@ export class NavigationSidebar {
 
   private setupEventListeners(): void {
     this.parentEl.addEventListener('keydown', this.directoryKeyDown, true);
-    // Scroll handling to toggle visibility
-    this.scrollHandler = () => this.updateVisibility();
+    // Scroll handling to toggle visibility and temporarily surface the capsule
+    this.scrollHandler = () => {
+      this.markScrollActivity();
+      this.updateVisibility();
+    };
     this.messagesEl.addEventListener('scroll', this.scrollHandler, { passive: true });
 
     // Button clicks
@@ -209,6 +213,7 @@ export class NavigationSidebar {
     );
     this.lastLayout = { height: scrollHeight, below, unread };
     this.bottomBtn.classList.toggle('claudian-nav-new-content', unread);
+    this.container.classList.toggle('claudian-nav-sidebar--unread', unread);
     const isScrollable = unread || scrollHeight > clientHeight + 50;
     this.tocBtn.classList.remove('claudian-hidden');
     if (this.isVisible === isScrollable) return;
@@ -266,7 +271,7 @@ export class NavigationSidebar {
       || candidate.getAttribute?.('data-role') === 'user';
   }
 
-  private toggleDirectory(): void {
+  toggleDirectory(): void {
     if (this.tocPopover) {
       this.closeDirectory(true);
       return;
@@ -278,6 +283,7 @@ export class NavigationSidebar {
     this.revealAllMessages?.();
     const entries = this.getDirectoryEntries();
     this.closeDirectory();
+    this.container.classList.add('claudian-nav-sidebar--toc-open');
     this.tocBtn.setAttribute('aria-expanded', 'true');
     this.tocPopover = this.parentEl.createDiv({ cls: 'claudian-nav-toc-popover' });
     if (this.app?.keymap) {
@@ -358,6 +364,7 @@ export class NavigationSidebar {
     this.tocPopover?.remove();
     this.tocPopover = null;
     this.directoryItems.clear();
+    this.container.classList.remove('claudian-nav-sidebar--toc-open');
     this.tocBtn?.setAttribute('aria-expanded', 'false');
     if (restoreFocus) this.tocBtn.focus?.({ preventScroll: true });
   }
@@ -422,8 +429,28 @@ export class NavigationSidebar {
     }
   }
 
+  private markScrollActivity(): void {
+    const view = this.messagesEl.ownerDocument.defaultView;
+    const clear = view?.clearTimeout?.bind(view) ?? clearTimeout;
+    const schedule = view?.setTimeout?.bind(view) ?? setTimeout;
+    if (this.scrollIdleTimer !== null) {
+      clear(this.scrollIdleTimer);
+    }
+    this.container.classList.add('claudian-nav-sidebar--active');
+    this.scrollIdleTimer = schedule(() => {
+      this.scrollIdleTimer = null;
+      this.container.classList.remove('claudian-nav-sidebar--active');
+    }, 900);
+  }
+
   destroy(): void {
     this.parentEl.removeEventListener('keydown', this.directoryKeyDown, true);
+    if (this.scrollIdleTimer !== null) {
+      const view = this.messagesEl.ownerDocument.defaultView;
+      const clear = view?.clearTimeout?.bind(view) ?? clearTimeout;
+      clear(this.scrollIdleTimer);
+      this.scrollIdleTimer = null;
+    }
     if (this.pendingVisibilityFrame !== null) {
       cancelScheduledAnimationFrame(this.pendingVisibilityFrame);
       this.pendingVisibilityFrame = null;

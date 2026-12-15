@@ -1783,6 +1783,31 @@ describe('thinking and tool hierarchy', () => {
     } finally { renderer.dispose(); component.unload(); }
   });
 
+  it('counts unique files when an activity phase edits or reads the same file multiple times', () => {
+    const { renderer, component, messagesEl, user, assistant } = createTurn('claude');
+    try {
+      assistant.toolCalls = [
+        { id: 'r1', name: 'Read', input: { file_path: 'notes/Draft.md' }, status: 'completed' },
+        { id: 'r2', name: 'Read', input: { file_path: 'notes/Draft.md' }, status: 'completed' },
+        { id: 'e1', name: 'Edit', input: { file_path: 'notes/Draft.md' }, status: 'completed' },
+        { id: 'e2', name: 'Edit', input: { file_path: 'notes/Draft.md' }, status: 'completed' },
+      ];
+      assistant.contentBlocks = [
+        { type: 'tool_use', toolId: 'r1' },
+        { type: 'tool_use', toolId: 'r2' },
+        { type: 'tool_use', toolId: 'e1' },
+        { type: 'tool_use', toolId: 'e2' },
+        { type: 'text', content: assistant.content },
+      ];
+      renderer.renderMessages([user, assistant], () => 'Welcome');
+      const labels = Array.from(
+        messagesEl.querySelectorAll('.claudian-completed-work-history .claudian-activity-phase-label'),
+        (el) => el.textContent,
+      );
+      expect(labels).toEqual(['Read 1 file and edited 1 file']);
+    } finally { renderer.dispose(); component.unload(); }
+  });
+
   it('keeps a single read outside the following thought during streaming and after completion', () => {
     const { renderer, component, content, assistant, text, sync } = createTurn('antigravity');
     try {
@@ -1834,7 +1859,7 @@ describe('single reasoning disclosure', () => {
         second.contentEl.setText(second.content);
         sync({ type: 'thinking', content: second.content });
         expect(toggled).toHaveBeenLastCalledWith(true);
-        expect(header.textContent).toBe('Show less');
+        expect(header.textContent).toBe('Reasoning');
         expect(content.querySelectorAll('.claudian-activity-phase-header')).toHaveLength(1);
         expect(content.querySelector('.claudian-thinking-header')).toBeNull();
         expect(first.contentEl.closest('.claudian-activity-phase')).toBe(second.contentEl.closest('.claudian-activity-phase'));
@@ -1884,7 +1909,7 @@ describe('single reasoning disclosure', () => {
       const button = getByRole(first, 'button', { name: 'First paragraph.' });
       expect(button.getAttribute('aria-expanded')).toBe('false');
       button.click();
-      expect(button.textContent).toBe('收起');
+      expect(button.textContent).toBe('思考过程');
       const body = first.querySelector<HTMLElement>('.claudian-activity-phase-details')!;
       expect(body.hidden).toBe(false);
       expect(body.querySelector('.claudian-thinking-header, .claudian-thinking-label, [role=button]')).toBeNull();

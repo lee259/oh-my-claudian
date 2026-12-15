@@ -233,20 +233,17 @@ describe('Message styles', () => {
     }
   });
 
-  it('shares one row between expanded thought text and its keyboard-accessible collapse button', () => {
+  it('keeps a full-width clickable header above bounded scrollable thought text', () => {
     const style = document.head.appendChild(document.createElement('style'));
     style.textContent = readFileSync(path.resolve('src/style/components/messages.css'), 'utf8');
     const phase = document.body.appendChild(document.createElement('div'));
     phase.className = 'claudian-activity-phase';
     phase.dataset.kind = 'think';
-    phase.innerHTML = '<button class="claudian-activity-phase-header" aria-expanded="true"><span class="claudian-activity-phase-label">Collapse</span></button><div class="claudian-activity-phase-details">Thought</div>';
+    phase.innerHTML = '<button class="claudian-activity-phase-header" aria-expanded="true"><span class="claudian-activity-phase-label">Reasoning</span></button><div class="claudian-activity-phase-details">Thought</div>';
     try {
-      expect(getComputedStyle(phase).display).toBe('grid');
-      expect(getComputedStyle(phase.children[0]).gridRow).toBe('1');
-      expect(getComputedStyle(phase.children[1]).gridRow).toBe('1');
-      expect(getComputedStyle(phase.querySelector('span')!).display).not.toBe('none');
-      phase.children[1].setAttribute('aria-hidden', 'true');
-      expect(getComputedStyle(phase.children[1]).visibility).toBe('hidden');
+      expect(getComputedStyle(phase.children[0]).width).toBe('100%');
+      expect(getComputedStyle(phase.children[1]).overflowY).toBe('auto');
+      expect(getComputedStyle(phase.querySelector('span')!).position).not.toBe('absolute');
     } finally { phase.remove(); style.remove(); }
   });
 
@@ -305,6 +302,13 @@ describe('Message styles', () => {
     expect(css).toMatch(
       /\.claudian-home-conversation:hover \.claudian-home-conversation-loading,[\s\S]*?\.claudian-home-conversation:focus-within \.claudian-home-conversation-loading\s*{[^}]*display:\s*none;/,
     );
+  });
+
+  it('gives the transcript bottom breathing room and a non-blocking composer transition', () => {
+    const css = readFileSync(path.resolve('src/style/components/messages.css'), 'utf8');
+
+    expect(css).toMatch(/\.claudian-messages\s*{[^}]*padding:\s*16px 0 20px;/);
+    expect(css).toMatch(/\.claudian-messages-wrapper::after\s*{[^}]*pointer-events:\s*none;/);
   });
 });
 

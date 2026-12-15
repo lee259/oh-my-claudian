@@ -13,6 +13,7 @@ export interface ConversationHeaderViewProps {
   onNewConversation?: () => void;
   onRenameConversation?: () => void;
   onArchiveConversation?: () => void;
+  onToggleDirectory?: () => void;
   isRunning?: boolean;
 }
 
@@ -25,6 +26,7 @@ export function ConversationHeaderView({
   onNewConversation,
   onRenameConversation,
   onArchiveConversation,
+  onToggleDirectory,
   isRunning = false,
 }: ConversationHeaderViewProps) {
   const [isConversationMenuOpen, setIsConversationMenuOpen] = useState(false);
@@ -151,9 +153,33 @@ export function ConversationHeaderView({
           onClick={onBack}
         />
         <div className="claudian-conversation-header-title-wrap">
-          <div className="claudian-conversation-header-title">
-            {title}
-          </div>
+          {onToggleDirectory ? (
+            <button
+              className="claudian-conversation-header-title-btn"
+              type="button"
+              aria-label={t('chat.navigation.directory')}
+              data-tooltip-position="bottom"
+              onClick={(event) => {
+                event.stopPropagation();
+                onToggleDirectory();
+              }}
+            >
+              <span className="claudian-conversation-header-title">
+                {title}
+              </span>
+              <span
+                className="claudian-conversation-header-title-chevron"
+                aria-hidden="true"
+                ref={element => {
+                  if (element) setIcon(element, 'chevron-down');
+                }}
+              />
+            </button>
+          ) : (
+            <div className="claudian-conversation-header-title">
+              {title}
+            </div>
+          )}
         </div>
       </div>
       <div

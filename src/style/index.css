@@ -16,6 +16,7 @@
 @import "./components/citations.css";
 @import "./components/toolcalls.css";
 @import "./components/status-panel.css";
+@import "./components/changed-files.css";
 @import "./components/subagent.css";
 @import "./components/subagent-transcript.css";
 @import "./components/input.css";

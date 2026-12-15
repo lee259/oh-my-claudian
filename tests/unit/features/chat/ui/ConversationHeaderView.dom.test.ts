@@ -163,4 +163,22 @@ describe('ConversationHeaderView', () => {
     expect(container.querySelector<HTMLButtonElement>('[aria-label="Archive"]')?.disabled)
       .toBe(true);
   });
+
+  it('makes the conversation title toggle the turn directory when a handler is provided', async () => {
+    const onToggleDirectory = jest.fn();
+    await act(() => render(h(ConversationHeaderView, {
+      title: 'Quarterly review',
+      onToggleDirectory,
+    }), container));
+
+    const titleBtn = container.querySelector<HTMLButtonElement>('.claudian-conversation-header-title-btn');
+    expect(titleBtn).not.toBeNull();
+    expect(titleBtn?.querySelector('.claudian-conversation-header-title')?.textContent).toBe('Quarterly review');
+
+    const parentClick = jest.fn();
+    container.addEventListener('click', parentClick);
+    titleBtn!.click();
+    expect(onToggleDirectory).toHaveBeenCalledTimes(1);
+    expect(parentClick).not.toHaveBeenCalled();
+  });
 });

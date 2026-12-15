@@ -74,7 +74,7 @@ function bindThinkingBlock(
     }
     // Reuse the first block's live summary as the sole group control.
     if (preview && expanded) {
-      preview.setText(t('chat.composer.showLess'));
+      preview.setText(t('chat.activity.reasoning'));
     } else if (preview && labelEl.parentElement !== preview) {
       if (state.content) labelEl.setText(summarizeThinking(state.content) || t('chat.rendering.thinkingSummary'));
       preview.replaceChildren(labelEl);
