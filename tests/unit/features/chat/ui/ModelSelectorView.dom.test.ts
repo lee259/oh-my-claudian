@@ -53,7 +53,7 @@ describe('ModelSelectorView browsing', () => {
     };
     await act(() => render(h(ModelSelectorView, props), container));
     await click('.claudian-model-btn');
-    await click('button.claudian-model-settings-name');
+    await click('button.claudian-model-settings-back');
   });
 
   afterEach(() => {
@@ -62,13 +62,13 @@ describe('ModelSelectorView browsing', () => {
     container.remove();
   });
 
-  it('opens current controls first and browses from the model name', async () => {
+  it('opens current controls first and browses from the back button', async () => {
     await click('.claudian-model-btn');
     await click('.claudian-model-btn');
     const browsing = () => !container.querySelector<HTMLElement>('.claudian-model-options')!.hidden;
     expect(browsing()).toBe(false);
     expect(container.querySelector('input[type="range"]')).not.toBeNull();
-    await click('button.claudian-model-settings-name');
+    await click('button.claudian-model-settings-back');
     expect(document.activeElement).toBe(container.querySelector('input[type="search"]'));
     expect(options()).toHaveLength(3);
     await click('.claudian-model-option');
@@ -77,10 +77,10 @@ describe('ModelSelectorView browsing', () => {
       ...props, currentProviderId: 'codex', displayModelLabel: 'GPT Sol',
     }), container));
     expect(browsing()).toBe(false);
-    expect(document.activeElement).toBe(container.querySelector('button.claudian-model-settings-name'));
+    expect(document.activeElement).toBe(container.querySelector('button.claudian-model-settings-back'));
   });
 
-  it('makes the current effort and model one browsing target without changing either setting', async () => {
+  it('keeps the caption static and returns to the list without changing either setting', async () => {
     setLocale('zh-CN');
     await act(() => render(h(ModelSelectorView, {
       ...props, displayModelLabel: 'GPT-6.3 Astra',
@@ -88,17 +88,24 @@ describe('ModelSelectorView browsing', () => {
       reasoningValue: 'medium',
     }), container));
     await click('.claudian-model-settings-name');
-    const button = container.querySelector<HTMLButtonElement>('.claudian-model-settings-name')!;
-    expect(button.querySelector('.claudian-model-current-effort')?.textContent).toBe('中');
-    expect(button.querySelector('.claudian-model-current-caption')?.textContent).toBe('GPT-6.3 Astra');
-    expect(button.getAttribute('aria-label')).toContain('中');
+    const caption = container.querySelector('.claudian-model-settings-name')!;
+    expect(caption.closest('button')).toBeNull();
+    const back = container.querySelector<HTMLButtonElement>('.claudian-model-settings-back')!;
+    expect(document.activeElement).toBe(back);
+    expect(back.getAttribute('aria-label')).toContain('GPT-6.3 Astra');
+    expect(caption.querySelector('.claudian-model-current-effort')?.textContent).toBe('中');
+    expect(caption.querySelector('.claudian-model-current-caption')?.textContent).toBe('GPT-6.3 Astra');
+    expect(back.getAttribute('aria-label')).toContain('中');
     const slider = container.querySelector<HTMLInputElement>('input[type="range"]')!;
     await act(() => {
       slider.value = '0';
       slider.dispatchEvent(new Event('input', { bubbles: true }));
     });
-    expect(button.querySelector('.claudian-model-current-effort')?.textContent).toBe('低');
+    expect(caption.querySelector('.claudian-model-current-effort')?.textContent).toBe('低');
     await click('.claudian-model-current-effort');
+    expect(container.querySelector('.claudian-model-dropdown')?.getAttribute('data-view')).toBe('controls');
+    await click('.claudian-model-settings-back');
+    expect(document.activeElement).toBe(container.querySelector('input[type="search"]'));
     expect(container.querySelector('.claudian-model-dropdown')?.getAttribute('data-view')).toBe('list');
     expect(props.onModelChange).not.toHaveBeenCalled();
     expect(props.onReasoningChange).not.toHaveBeenCalled();
@@ -185,10 +192,13 @@ describe('ModelSelectorView browsing', () => {
     };
     await draw('high');
     expect(container.querySelector<HTMLInputElement>('input[type="range"]')?.max).toBe('1');
+    expect(container.querySelector('.claudian-model-slider + .claudian-model-effort-toggle')).not.toBeNull();
     await click('.claudian-model-effort-toggle');
     expect(props.onReasoningChange).toHaveBeenLastCalledWith('continuous');
     await act(() => render(null, container));
     await draw('continuous');
+    expect(container.querySelector('.claudian-thinking-current')?.getAttribute('data-effort')).toBe('infinity');
+    expect(container.querySelector('.claudian-model-dropdown')?.getAttribute('data-effort')).toBe('infinity');
     expect(container.querySelector('.claudian-model-effort-toggle')?.getAttribute('aria-pressed')).toBe('true');
     await click('.claudian-model-effort-toggle');
     expect(props.onReasoningChange).toHaveBeenLastCalledWith('high');
@@ -358,7 +368,7 @@ describe('ModelSelectorView browsing', () => {
     await search('nothing');
     await click('.claudian-model-btn');
     await click('.claudian-model-btn');
-    await click('button.claudian-model-settings-name');
+    await click('button.claudian-model-settings-back');
     expect(options().map(option => option.textContent)).toEqual(['GPT Sol', 'Opus', 'Sonnet']);
     expect(container.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('');
   });
