@@ -660,11 +660,6 @@
   flex: 1 1 auto;
 }
 
-/* Truncate the model name before shrinking the effort label into the chevron. */
-.oh-my-claudian-root .claudian-model-details {
-  flex-shrink: 0;
-}
-
 .oh-my-claudian-root .claudian-input-toolbar-execution-group {
   flex: 0 0 auto;
   margin-inline-start: auto;

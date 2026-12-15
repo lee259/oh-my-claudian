@@ -615,7 +615,7 @@ describe('createInputToolbar', () => {
     expect(modelSelector?.contains(reasoningSelector)).toBe(true);
     expect(popover?.contains(reasoningSelector)).toBe(false);
 
-    toolbarEl.querySelector<HTMLButtonElement>('.claudian-model-btn')?.click();
+    toolbarEl.querySelector<HTMLButtonElement>('.claudian-model-settings-trigger')?.click();
     const slider = toolbarEl.querySelector<HTMLInputElement>('.claudian-model-slider-input');
     expect(slider).not.toBeNull();
     if (slider) {
@@ -628,7 +628,7 @@ describe('createInputToolbar', () => {
 
   it('restores the committed reasoning value when saving the new choice fails', async () => {
     (callbacks.onEffortLevelChange as jest.Mock).mockRejectedValueOnce(new Error('Disk full'));
-    toolbarEl.querySelector<HTMLButtonElement>('.claudian-model-btn')?.click();
+    toolbarEl.querySelector<HTMLButtonElement>('.claudian-model-settings-trigger')?.click();
     await act(async () => {
       const slider = toolbarEl.querySelector<HTMLInputElement>('.claudian-model-slider-input')!;
       slider.value = '0';

@@ -53,7 +53,6 @@ describe('ModelSelectorView browsing', () => {
     };
     await act(() => render(h(ModelSelectorView, props), container));
     await click('.claudian-model-btn');
-    await click('button.claudian-model-settings-name');
   });
 
   afterEach(() => {
@@ -62,9 +61,26 @@ describe('ModelSelectorView browsing', () => {
     container.remove();
   });
 
-  it('opens current controls first and browses from a single centered target', async () => {
-    await click('.claudian-model-btn');
-    await click('.claudian-model-btn');
+  it('opens search directly and returns focus to the effort trigger on Escape', async () => {
+    expect(document.activeElement).toBe(container.querySelector('input[type="search"]'));
+    await click('.claudian-model-settings-trigger');
+    const intercept = (event: KeyboardEvent) => event.stopPropagation();
+    window.addEventListener('keydown', intercept, true);
+    try {
+      await act(() => {
+        document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      });
+    } finally {
+      window.removeEventListener('keydown', intercept, true);
+    }
+    expect(document.activeElement).toBe(container.querySelector('.claudian-model-settings-trigger'));
+    await click('.claudian-model-settings-trigger');
+    await click('.claudian-model-label');
+    expect(document.activeElement).toBe(container.querySelector('input[type="search"]'));
+  });
+
+  it('switches directly to controls and browses from a single centered target', async () => {
+    await click('.claudian-model-settings-trigger');
     const browsing = () => !container.querySelector<HTMLElement>('.claudian-model-options')!.hidden;
     expect(browsing()).toBe(false);
     expect(container.querySelector('input[type="range"]')).not.toBeNull();
@@ -307,6 +323,7 @@ describe('ModelSelectorView browsing', () => {
   it('hides unsupported controls and closes when clicked outside', async () => {
     props = { ...props, reasoningOptions: [], serviceTier: null };
     await act(() => render(h(ModelSelectorView, props), container));
+    expect(container.querySelector('.claudian-model-settings-trigger')).toBeNull();
     expect(container.querySelector('.claudian-model-menu-footer')).toBeNull();
     expect(container.querySelector<HTMLElement>('.claudian-model-options')?.hidden).toBe(false);
     await act(() => { document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })); });
@@ -367,7 +384,6 @@ describe('ModelSelectorView browsing', () => {
     await search('nothing');
     await click('.claudian-model-btn');
     await click('.claudian-model-btn');
-    await click('button.claudian-model-settings-name');
     expect(options().map(option => option.textContent)).toEqual(['GPT Sol', 'Opus', 'Sonnet']);
     expect(container.querySelector<HTMLInputElement>('input[type="search"]')?.value).toBe('');
   });
