@@ -33,6 +33,10 @@ export function createNativePluginHost(version) {
   const presetTools = scoped
     ? { presentAs: unmodeled('preset-scope presentAs') }
     : registry ? { setRoot: unmodeled('preset-scope setRoot') } : {};
+  class NativeToolRegistry {
+    getAll() { return [{ name: 'read' }, { name: 'computer_use' }]; }
+    get(name) { return NativeToolRegistry.prototype.getAll.call(this).find(tool => tool.name === name); }
+  }
   const ctx = {
     effect: execute => execute(),
     on: (name, listener) => { (listeners[name] ??= []).push(listener); return () => {}; },
@@ -43,6 +47,7 @@ export function createNativePluginHost(version) {
     loader: {
       import: async specifier => {
         const name = MODULES[version][specifier];
+        if (name === 'native-tool-registry') return { name, NativeToolRegistry };
         if (name) return { name };
         throw Object.assign(new Error(`Package subpath is not defined by exports: ${specifier}`), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
       },
@@ -51,16 +56,30 @@ export function createNativePluginHost(version) {
   };
   const agent = (id, { parent } = {}) => {
     const tools = { restrict: ({ allow }) => { log.push(`${id} allow ${allow.join(',')}`); } };
+    if (registry) tools.setRoot = root => {
+      tools.root = root;
+      log.push(id + ' present native-tool-registry');
+      return () => log.push(id + ' dispose native-tool-registry');
+    };
     return {
       id,
       session: { id, header: { id, ...(parent ? { parentSession: parent } : {}) } },
       ctx: scoped
         ? { tools: { ...tools, presentAs: mode => { log.push(`${id} present ${mode}`); return () => log.push(`${id} dispose ${mode}`); } } }
-        : { tools, plugin: module => { log.push(`${id} present ${module.name}`); return { dispose: () => log.push(`${id} dispose ${module.name}`) }; } },
+        : { tools, plugin: module => {
+          if (module.NativeToolRegistry) return { dispose: tools.setRoot(new module.NativeToolRegistry()) };
+          log.push(`${id} present ${module.name}`);
+          return { dispose: () => log.push(`${id} dispose ${module.name}`) };
+        } },
     };
   };
   return {
     ctx, sections, mounted, log, agent,
+    assemble: async () => {
+      const prompt = { sections: [{ name: 'keep' }, { name: 'computer-use:dsh-cua' }] };
+      const listener = listeners['system-prompt/assemble']?.[0];
+      return listener ? listener({}, {}, async () => prompt) : prompt;
+    },
     /** Each plugin's apply result, which Cordis accepts only as a disposer or nothing. */
     apply: async (plugin, config) => {
       const result = await plugin.apply(ctx, config);
