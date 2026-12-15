@@ -1,6 +1,6 @@
 import type { ProviderToolPolicy } from '../execution/ProviderExecutionRequest';
 import type { ObsidianWorkspaceOperation } from './ObsidianWorkspaceAdapter';
-import type { ObsidianWorkspaceToolBridge, ObsidianWorkspaceToolBridgeConnection } from './ObsidianWorkspaceToolBridge';
+import type { ObsidianWorkspaceToolBridge, ObsidianWorkspaceToolBridgeConnection, WorkspaceToolMetadata } from './ObsidianWorkspaceToolBridge';
 import { resolveObsidianWorkspaceToolOperations } from './ObsidianWorkspaceToolBridge';
 
 /** Owns the session credential and per-turn authorization for a provider tool adapter. */
@@ -9,7 +9,10 @@ export class ObsidianWorkspaceToolSession {
   private connectionFlight: Promise<ObsidianWorkspaceToolBridgeConnection | null> | null = null;
   private disposed = false;
 
-  constructor(private readonly bridge?: ObsidianWorkspaceToolBridge) {}
+  constructor(
+    private readonly bridge?: ObsidianWorkspaceToolBridge,
+    private readonly toolMetadata?: WorkspaceToolMetadata,
+  ) {}
 
   async activateForTurn(
     policy: ProviderToolPolicy,
@@ -53,7 +56,7 @@ export class ObsidianWorkspaceToolSession {
     if (this.connectionFlight) return this.connectionFlight;
     if (!this.bridge) return Promise.resolve(null);
 
-    const flight = this.bridge.createConnection().then((connection) => {
+    const flight = this.bridge.createConnection(this.toolMetadata).then((connection) => {
       if (this.disposed) {
         this.bridge?.releaseConnection(connection.token);
         return null;

@@ -14,6 +14,14 @@ import {
 } from '@/providers/antigravity/normalization/antigravityToolNormalization';
 
 describe('normalizeAntigravityToolName', () => {
+  it('keeps the same vault identity for eager, display-only and deferred calls', () => {
+    const expected = 'mcp__claudian_obsidian__vault';
+    expect(normalizeAntigravityToolName('mcp_claudian_obsidian_vault')).toBe(expected);
+    expect(normalizeAntigravityToolName('Run mcp_claudian_obsidian_vault')).toBe(expected);
+    expect(normalizeAntigravityToolName('call_mcp_tool', { ServerName: 'claudian_obsidian', ToolName: 'vault' })).toBe(expected);
+    expect(normalizeAntigravityToolName('mcp_other_vault')).toBe('mcp_other_vault');
+  });
+
   it('presents subagent and workflow tools as the shared tools that render them', () => {
     expect(normalizeAntigravityToolName('invoke_subagent', { Role: 'reviewer' })).toBe(TOOL_SPAWN_AGENT);
     expect(normalizeAntigravityToolName('send_message', { Message: 'go' })).toBe(TOOL_SEND_MESSAGE);

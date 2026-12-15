@@ -242,6 +242,8 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
     );
     this.obsidianWorkspaceToolSession = new ObsidianWorkspaceToolSession(
       options.obsidianWorkspaceToolBridge,
+      // agy 1.5.26+ otherwise reads the schema file before dispatching through call_mcp_tool.
+      { 'antigravity/alwaysLoad': true },
     );
   }
 
