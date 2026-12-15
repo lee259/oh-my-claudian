@@ -4,6 +4,7 @@ interface PromptTarget {
   enabled: () => boolean;
   resize?: ResizeObserver;
   stopped: boolean;
+  continuous: boolean;
 }
 
 const targets = new WeakMap<HTMLElement, PromptTarget>();
@@ -19,9 +20,10 @@ export function beginPromptScroll(
   viewport: HTMLElement,
   prompt: HTMLElement | null,
   enabled: () => boolean,
+  continuous = false,
 ): void {
   clearPromptScroll(viewport);
-  const target: PromptTarget = { start: prompt, enabled, stopped: false };
+  const target: PromptTarget = { start: prompt, enabled, continuous, stopped: false };
   targets.set(viewport, target);
   const Resize = viewport.ownerDocument?.defaultView?.ResizeObserver;
   if (Resize) {
@@ -52,6 +54,11 @@ export function followTranscript(viewport: HTMLElement): void {
   if (target.stopped || !start || !target.enabled() || !viewport.clientHeight) return;
   if (!viewport.contains(start)) {
     clearPromptScroll(viewport);
+    return;
+  }
+
+  if (target.continuous) {
+    viewport.scrollTop = viewport.scrollHeight;
     return;
   }
 

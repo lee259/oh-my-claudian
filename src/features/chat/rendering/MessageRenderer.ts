@@ -542,7 +542,7 @@ export class MessageRenderer {
     if (msg.role === 'user') {
       if (!userPresentation?.body.trim() && !userPresentation?.quote && !msg.images?.length) {
         this.#cancelLayoutScroll();
-        beginPromptScroll(this.messagesEl, null, () => this.canAutoFollow());
+        beginPromptScroll(this.messagesEl, null, () => this.canAutoFollow(), this.plugin.settings.followReplyToEnd === true);
         if (this.canAutoFollow()) this.scrollToBottom();
         const lastChild = this.messagesEl.lastElementChild as HTMLElement;
         return lastChild ?? this.messagesEl;
@@ -582,7 +582,7 @@ export class MessageRenderer {
     if (msg.role === 'user') {
       this.renderMessageTimestamp(msgEl, msg.timestamp);
       this.#cancelLayoutScroll();
-      beginPromptScroll(this.messagesEl, msgEl, () => this.canAutoFollow());
+      beginPromptScroll(this.messagesEl, msgEl, () => this.canAutoFollow(), this.plugin.settings.followReplyToEnd === true);
     } else if (!msg.isAutomaticResponse) {
       observeReply(this.messagesEl, msgEl);
     }

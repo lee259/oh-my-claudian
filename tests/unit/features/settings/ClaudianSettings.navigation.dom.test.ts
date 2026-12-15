@@ -84,3 +84,33 @@ it('keeps the library mounted while opening either source and restores focus on 
     }
   } finally { tab.hide(); tab.containerEl.remove(); }
 });
+
+it.each([true, false])('preserves legacy auto-scroll %s and saves a continuous follow choice', async enabled => {
+  const settings = { ...DEFAULT_CLAUDIAN_SETTINGS };
+  settings.enableAutoScroll = enabled;
+  const plugin = {
+    settings,
+    getActiveEnvironmentVariables: () => '',
+    mutateSettings: jest.fn(async (mutate: (value: typeof settings) => void) => { mutate(settings); }),
+    getAllViews: () => [],
+    storage: { getAdapter: () => ({}) },
+    providerHost: { settings, getEnvironmentVariablesForScope: () => '', applyEnvironmentVariables: jest.fn() },
+  };
+  const tab = new ClaudianSettingTab({} as any, plugin as any);
+  tab.containerEl = document.createElement('div');
+  tab.display();
+  try {
+    const select = () => tab.containerEl.querySelector<HTMLSelectElement>('select[aria-label="Auto-scroll during streaming"]');
+    expect(select()?.value).toBe(enabled ? 'prompt' : 'off');
+    select()!.value = 'always';
+    select()!.dispatchEvent(new Event('change', { bubbles: true }));
+    await Promise.resolve();
+    expect(settings.enableAutoScroll).toBe(true);
+    tab.display();
+    expect(select()?.value).toBe('always');
+    select()!.value = 'off';
+    select()!.dispatchEvent(new Event('change', { bubbles: true }));
+    await Promise.resolve();
+    expect(settings.enableAutoScroll).toBe(false);
+  } finally { tab.hide(); }
+});

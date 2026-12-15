@@ -739,12 +739,6 @@ export class ClaudianSettingTab extends PluginSettingTab {
           value: this.plugin.settings.enableZenMode !== false,
         },
         {
-          id: 'enable-auto-scroll',
-          name: t('settings.enableAutoScroll.name'),
-          description: t('settings.enableAutoScroll.desc'),
-          value: this.plugin.settings.enableAutoScroll ?? true,
-        },
-        {
           id: 'defer-math-rendering',
           name: t('settings.deferMathRenderingDuringStreaming.name'),
           description: t('settings.deferMathRenderingDuringStreaming.desc'),
@@ -762,11 +756,6 @@ export class ClaudianSettingTab extends PluginSettingTab {
           case 'enable-zen-mode':
             await this.plugin.mutateSettings(settings => { settings.enableZenMode = value; });
             return;
-          case 'enable-auto-scroll':
-            await this.plugin.mutateSettings((settings) => {
-              settings.enableAutoScroll = value;
-            });
-            return;
           case 'defer-math-rendering':
             await this.plugin.mutateSettings((settings) => {
               settings.deferMathRenderingDuringStreaming = value;
@@ -778,6 +767,28 @@ export class ClaudianSettingTab extends PluginSettingTab {
             });
             return;
         }
+      },
+    }));
+
+    this.mountGeneralControl(display.createDiv(), h(SettingsSelectListView, {
+      saveLabels: this.getSettingsSaveLabels(),
+      items: [{
+        id: 'enable-auto-scroll',
+        name: t('settings.enableAutoScroll.name'),
+        description: t('settings.enableAutoScroll.desc'),
+        value: this.plugin.settings.enableAutoScroll === false ? 'off'
+          : this.plugin.settings.followReplyToEnd === true ? 'always' : 'prompt',
+        options: [
+          { value: 'off', label: t('settings.enableAutoScroll.off') },
+          { value: 'prompt', label: t('settings.enableAutoScroll.prompt') },
+          { value: 'always', label: t('settings.enableAutoScroll.always') },
+        ],
+      }],
+      onChange: async (_id, value) => {
+        await this.plugin.mutateSettings(settings => {
+          settings.enableAutoScroll = value !== 'off';
+          settings.followReplyToEnd = value === 'always';
+        });
       },
     }));
 

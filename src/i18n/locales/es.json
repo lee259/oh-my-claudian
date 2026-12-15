@@ -1324,7 +1324,10 @@
     },
     "enableAutoScroll": {
       "name": "Desplazamiento automático durante streaming",
-      "desc": "La respuesta se desplaza hasta que tu mensaje llega arriba. Desplázate hacia arriba para pausar. Vuelve al final o envía otro mensaje para reanudar."
+      "desc": "Desplázate hacia arriba para pausar. Con «Seguir siempre», vuelve al final para reanudar el desplazamiento.",
+      "off": "Desactivado",
+      "prompt": "Mantener visible tu último mensaje",
+      "always": "Seguir siempre"
     },
     "showTabTitlesByDefault": {
       "name": "Mostrar títulos de pestañas de forma predeterminada",

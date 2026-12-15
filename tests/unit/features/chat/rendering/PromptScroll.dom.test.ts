@@ -158,3 +158,29 @@ it('follows image-only sends once the hidden viewport has a layout and disconnec
     else Reflect.deleteProperty(window, 'ResizeObserver');
   }
 });
+
+it('can follow beyond the prompt while still respecting reader pause and disabled scrolling', async () => {
+  const { messages, geometry, stream, prompt, answer, plugin, state, cleanup } = mount();
+  try {
+    plugin.settings.followReplyToEnd = true;
+    prompt('question');
+    answer('answer');
+    const grow = async (height: number) => {
+      geometry.content = height;
+      await stream.appendText(' more');
+      await jest.advanceTimersByTimeAsync(200);
+    };
+    await grow(1800);
+    expect(messages.scrollTop).toBe(1400);
+    state.autoScrollEnabled = false;
+    messages.scrollTop = 1050;
+    await grow(2100);
+    expect(messages.scrollTop).toBe(1050);
+    state.autoScrollEnabled = true;
+    await grow(2300);
+    expect(messages.scrollTop).toBe(1900);
+    plugin.settings.enableAutoScroll = false;
+    await grow(2500);
+    expect(messages.scrollTop).toBe(1900);
+  } finally { cleanup(); }
+});

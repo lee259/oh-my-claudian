@@ -1324,7 +1324,10 @@
     },
     "enableAutoScroll": {
       "name": "Rolagem automática durante streaming",
-      "desc": "Acompanhe a resposta até sua mensagem chegar ao topo. Role para cima para pausar. Volte ao fim ou envie outra mensagem para retomar."
+      "desc": "Role para cima para pausar. Com “Sempre acompanhar”, volte ao fim para retomar a rolagem.",
+      "off": "Desativada",
+      "prompt": "Manter sua última mensagem visível",
+      "always": "Sempre acompanhar"
     },
     "showTabTitlesByDefault": {
       "name": "Mostrar títulos das abas por padrão",

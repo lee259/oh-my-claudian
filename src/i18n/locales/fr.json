@@ -1324,7 +1324,10 @@
     },
     "enableAutoScroll": {
       "name": "Défilement automatique pendant le streaming",
-      "desc": "Le défilement suit la réponse jusqu’à ce que votre message atteigne le haut. Remontez pour le suspendre. Revenez en bas ou envoyez un nouveau message pour le reprendre."
+      "desc": "Faites défiler vers le haut pour suspendre le défilement. Avec « Toujours suivre », revenez en bas pour le reprendre.",
+      "off": "Désactivé",
+      "prompt": "Garder votre dernier message visible",
+      "always": "Toujours suivre"
     },
     "showTabTitlesByDefault": {
       "name": "Afficher les titres des onglets par défaut",
