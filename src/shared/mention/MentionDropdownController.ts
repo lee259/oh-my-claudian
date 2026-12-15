@@ -569,24 +569,30 @@ export class MentionDropdownController {
       }
     }
 
-    const scoredFolders: ScoredItem[] = this.callbacks.getCachedVaultFolders()
-      .map(f => ({
-        name: f.name,
-        path: f.path.replace(/\\/g, '/').replace(/\/+$/, ''),
-      }))
-      .filter(f =>
-        f.path.length > 0 &&
-        (f.path.toLowerCase().includes(searchLower) || f.name.toLowerCase().includes(searchLower))
-      )
-      .map(f => ({
-        type: 'folder' as const,
-        name: f.name,
-        path: f.path,
-        startsWithQuery: f.name.toLowerCase().startsWith(searchLower),
-        mtime: folderMtimeMap.get(f.path) ?? 0,
-      }))
-      .sort(compare)
-      .slice(0, 50);
+    // A candidate below the retained cutoff can never re-enter the top results.
+    const retain = (items: ScoredItem[], item: ScoredItem, limit: number) => {
+      if (items.length >= limit && compare(item, items[limit - 1]) >= 0) return;
+      items.push(item);
+      if (items.length === limit || items.length === limit * 2) {
+        items.sort(compare);
+        items.length = limit;
+      }
+    };
+
+    const folderLimit = 50;
+    const scoredFolders: ScoredItem[] = [];
+    for (const folder of this.callbacks.getCachedVaultFolders()) {
+      const path = folder.path.replace(/\\/g, '/').replace(/\/+$/, '');
+      const nameLower = folder.name.toLowerCase();
+      if (!path || (!nameLower.includes(searchLower) && !path.toLowerCase().includes(searchLower))) continue;
+      retain(scoredFolders, {
+        type: 'folder',
+        name: folder.name,
+        path,
+        startsWithQuery: nameLower.startsWith(searchLower),
+        mtime: folderMtimeMap.get(path) ?? 0,
+      }, folderLimit);
+    }
 
     const fileLimit = 100;
     const scoredFiles: ScoredItem[] = [];
@@ -595,24 +601,19 @@ export class MentionDropdownController {
       const nameLower = name.toLowerCase();
       if (!nameLower.includes(searchLower) && !path.toLowerCase().includes(searchLower)) continue;
 
-      scoredFiles.push({
+      retain(scoredFiles, {
         type: 'file',
         name,
         path,
         file,
         startsWithQuery: nameLower.startsWith(searchLower),
         mtime: file.stat.mtime,
-      });
-      // Once a candidate falls below the top results, later matches cannot bring it back.
-      if (scoredFiles.length === fileLimit * 2) {
-        scoredFiles.sort(compare);
-        scoredFiles.length = fileLimit;
-      }
+      }, fileLimit);
     }
-    scoredFiles.sort(compare);
-    const topFiles = scoredFiles.slice(0, fileLimit);
-
-    const merged = [...scoredFolders, ...topFiles].sort(compare);
+    const merged = [
+      ...scoredFolders.sort(compare).slice(0, folderLimit),
+      ...scoredFiles.sort(compare).slice(0, fileLimit),
+    ].sort(compare);
 
     for (const item of merged) {
       if (item.type === 'folder') {
