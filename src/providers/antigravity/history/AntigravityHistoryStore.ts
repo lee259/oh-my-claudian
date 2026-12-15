@@ -432,9 +432,17 @@ async function attachUploadedImages(
   sessionId: string,
 ): Promise<void> {
   const uploads = path.join(storeRoot, 'brain', sessionId, '.user_uploaded') + path.sep;
+  let usersById: Map<string, ChatMessage> | undefined;
   for (const step of steps) {
-    if (step.type !== 'USER_INPUT' || !Array.isArray(step.media)) continue;
-    const message = messages.find(entry => entry.id === `${sessionId}:${String(step.step_index)}:user`);
+    if (step.type !== 'USER_INPUT' || !Array.isArray(step.media) || !step.media.length) continue;
+    if (!usersById) {
+      usersById = new Map();
+      // Repeated step indices target the first message, as in transcript order.
+      for (const entry of messages) {
+        if (entry.role === 'user' && !usersById.has(entry.id)) usersById.set(entry.id, entry);
+      }
+    }
+    const message = usersById.get(`${sessionId}:${String(step.step_index)}:user`);
     if (!message) continue;
     const images: ImageAttachment[] = [];
     for (const [index, media] of step.media.entries()) {
