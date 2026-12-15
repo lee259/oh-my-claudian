@@ -52,6 +52,7 @@ export class ZenModePanel {
     this.root.addEventListener('focusin', this.onFocusIn);
     this.root.ownerDocument.addEventListener('pointerdown', this.dismissPickerOutside, true);
     this.root.ownerDocument.addEventListener('focusin', this.dismissPickerOutside, true);
+    this.root.ownerDocument.defaultView?.addEventListener('blur', this.onWindowBlur);
     this.root.addEventListener('focusout', this.onFocusOut);
     this.observer = new MutationObserver(() => this.refresh());
     this.observer.observe(source.surface, { childList: true, characterData: true, subtree: true });
@@ -133,14 +134,22 @@ export class ZenModePanel {
   private onToggleHistory = (): void => { this.toggleHistory(); };
 
   private dismissPickerOutside = (event: Event): void => {
+    if (event.target instanceof Element) this.dismissPickerFor(event.target);
+  };
+
+  private onWindowBlur = (): void => {
+    // Embedded documents receive the press themselves. Ignore ordinary window switches.
+    const active = this.root.ownerDocument.activeElement;
+    if (active?.matches('iframe, webview')) this.dismissPickerFor(active);
+  };
+
+  private dismissPickerFor(target: Element): void {
     const picker = this.source.conversationPicker;
-    if (!picker.element.classList.contains('visible')) return;
-    const target = event.target;
-    if (!(target instanceof Element) || picker.element.contains(target)) return;
+    if (!picker.element.classList.contains('visible') || picker.element.contains(target)) return;
     if (target.closest('.menu, .modal-container, .suggestion-container')) return;
     if (this.root.contains(target) && target.closest('.claudian-zen-conversation-picker')) return;
     picker.close();
-  };
+  }
 
   private onToggleConversationPicker = (trigger: HTMLButtonElement): void => {
     this.source.conversationPicker.toggle(trigger);
@@ -208,6 +217,7 @@ export class ZenModePanel {
     this.popScope();
     this.root.ownerDocument.removeEventListener('pointerdown', this.dismissPickerOutside, true);
     this.root.ownerDocument.removeEventListener('focusin', this.dismissPickerOutside, true);
+    this.root.ownerDocument.defaultView?.removeEventListener('blur', this.onWindowBlur);
     this.root.removeEventListener('focusin', this.onFocusIn);
     this.root.removeEventListener('focusout', this.onFocusOut);
     this.source.surface.classList.remove('claudian-zen-surface');

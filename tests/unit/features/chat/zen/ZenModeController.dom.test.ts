@@ -605,3 +605,40 @@ it('uncovers a new action request without preventing a deliberate return to hist
     expect(f.picker.classList.contains('visible')).toBe(true);
   } finally { f.controller.dispose(); }
 });
+
+it.each(['iframe', 'webview'])('dismisses only the Zen picker on focus entering an outside %s', tag => {
+  const f = fixture();
+  const frame = document.createElement(tag);
+  const overlay = f.parent.appendChild(document.createElement('div'));
+  overlay.className = 'modal-container';
+  const blur = () => window.dispatchEvent(new Event('blur'));
+  try {
+    f.sidebar.collapsed = true;
+    f.controller.refresh();
+    getByRole(f.center, 'button', { name: 'Show conversation' }).click();
+    const trigger = getByRole(f.center, 'button', { name: /switch conversation/i });
+    trigger.focus();
+    trigger.click();
+    blur();
+    expect(f.picker.classList.contains('visible')).toBe(true);
+
+    // Frame entry reports a window blur without focusin in the parent document.
+    const active = jest.spyOn(document, 'activeElement', 'get').mockReturnValue(frame);
+    try {
+      for (const parent of [overlay, f.picker]) {
+        parent.appendChild(frame);
+        blur();
+        expect(f.picker.classList.contains('visible')).toBe(true);
+      }
+      f.parent.appendChild(frame);
+      blur();
+      expect(f.picker.classList.contains('visible')).toBe(false);
+      expect(f.center.querySelector('.claudian-zen')?.classList.contains('is-expanded')).toBe(true);
+      f.sidebar.collapsed = false;
+      f.controller.refresh();
+      f.picker.classList.add('visible');
+      blur();
+      expect(f.picker.classList.contains('visible')).toBe(true);
+    } finally { active.mockRestore(); }
+  } finally { f.controller.dispose(); }
+});
