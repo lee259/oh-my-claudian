@@ -291,6 +291,7 @@ export function renderDiffContent(
   noteTarget?: DiffNoteTarget,
   inlineDiffBudget: InlineDiffBudget = createInlineDiffBudget(),
   cardBudget?: ReturnType<typeof createDiffCardBudget>,
+  revealState?: { visibleRows: number },
 ): void {
   containerEl.empty();
   const draftRef: DiffNoteDraftRef = { current: null };
@@ -386,7 +387,8 @@ export function renderDiffContent(
     rows.length, allInserts ? NEW_FILE_DISPLAY_CAP : EDIT_DIFF_PAGE_ROWS, cardBudget?.remainingRows ?? Infinity,
   );
   if (cardBudget) cardBudget.remainingRows -= firstPage;
-  reveal(firstPage);
+  // Explicit reveals do not consume the initial budget of the other files.
+  reveal(Math.max(firstPage, Math.min(rows.length, revealState?.visibleRows ?? 0)));
   if (visibleRows === rows.length) return;
 
   const button = containerEl.createEl('button', {
@@ -399,6 +401,7 @@ export function renderDiffContent(
   setLabel();
   button.addEventListener('click', () => {
     reveal(nextCount());
+    if (revealState) revealState.visibleRows = visibleRows;
     if (visibleRows === rows.length) {
       const wasFocused = button.ownerDocument.activeElement === button;
       button.remove();

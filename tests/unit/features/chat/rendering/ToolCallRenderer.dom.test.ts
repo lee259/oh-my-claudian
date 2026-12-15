@@ -247,6 +247,31 @@ describe('Tool row disclosures', () => {
     }
   });
 
+  it('keeps revealed lines on live patch refresh only for the same card and file', () => {
+    const patch = (name: string, value: string) => ({
+      patch: ['*** Begin Patch', `*** Add File: ${name}`,
+        ...Array.from({ length: 30 }, (_, i) => `+${value}-${i}`), '*** End Patch'].join('\n'),
+    });
+    const tool = call({ name: 'apply_patch', input: patch('a.md', 'before') });
+    const elements = new Map<string, HTMLElement>();
+    const card = renderToolCall(document.createElement('div'), tool, elements, { initiallyExpanded: true });
+    updateToolCallResult(tool.id, tool, elements);
+    const rows = (el: HTMLElement) => el.querySelectorAll('.claudian-diff-line');
+    expect(rows(card)).toHaveLength(20);
+    card.querySelector<HTMLButtonElement>('.claudian-diff-more-btn')!.click();
+    expect(rows(card)).toHaveLength(30);
+    tool.input = patch('a.md', 'after');
+    tool.status = 'completed';
+    updateToolCallResult(tool.id, tool, elements);
+    expect(rows(card)).toHaveLength(30);
+    expect(card.textContent).toContain('after-29');
+    const other = renderStoredToolCall(document.createElement('div'), tool, { initiallyExpanded: true });
+    expect(rows(other)).toHaveLength(20);
+    tool.input = patch('b.md', 'other');
+    updateToolCallResult(tool.id, tool, elements);
+    expect(rows(card)).toHaveLength(20);
+  });
+
   it('shares the initial row limit among files in a large patch and reveals later files separately', () => {
     const files = Array.from({ length: 20 }, (_, file) => {
       const removed = Array.from({ length: 250 }, (_, line) => `-const file_${file}_line_${line} = 'before';`);

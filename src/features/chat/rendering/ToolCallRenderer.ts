@@ -747,11 +747,17 @@ function renderApplyPatchExpanded(
   container.createDiv({ cls: 'claudian-tool-empty', text: t('chat.tools.noResult') });
 }
 
+// A streaming result replaces the children of the card body. Tool ids can repeat across cards.
+const patchReveals = new WeakMap<HTMLElement, Map<string, { visibleRows: number }>>();
+
 function renderApplyPatchDiffSections(
   container: HTMLElement,
   fileDiffs: ReturnType<typeof parseApplyPatchDiffs>,
 ): void {
   const budget = createDiffCardBudget();
+  const previous = patchReveals.get(container);
+  const current = new Map<string, { visibleRows: number }>();
+  patchReveals.set(container, current);
   for (const fileDiff of fileDiffs) {
     const label = fileDiff.movedTo ? `${fileDiff.filePath} → ${fileDiff.movedTo}` : fileDiff.filePath;
     const sectionEl = container.createDiv({
@@ -774,7 +780,10 @@ function renderApplyPatchDiffSections(
 
     const diffRow = sectionEl.createDiv({ cls: 'claudian-write-edit-diff-row' });
     const diffEl = diffRow.createDiv({ cls: 'claudian-write-edit-diff' });
-    renderDiffContent(diffEl, fileDiff.diffLines, 3, undefined, budget.inline, budget);
+    const key = JSON.stringify([fileDiff.filePath, fileDiff.movedTo, fileDiff.operation]);
+    const revealState = previous?.get(key) ?? { visibleRows: 0 };
+    current.set(key, revealState);
+    renderDiffContent(diffEl, fileDiff.diffLines, 3, undefined, budget.inline, budget, revealState);
   }
 }
 
