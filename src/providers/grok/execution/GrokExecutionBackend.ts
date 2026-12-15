@@ -54,7 +54,7 @@ export interface GrokExecutionNativeConnection {
     text: string;
   }, signal?: AbortSignal): Promise<void>;
   killTask?(sessionId: string, taskId: string): Promise<boolean>;
-  loadSession(request: AcpLoadSessionRequest): Promise<AcpLoadSessionResponse>;
+  loadSession(request: AcpLoadSessionRequest, options?: { replay: true }): Promise<AcpLoadSessionResponse>;
   listCommands(cwd: string, signal?: AbortSignal): Promise<SlashCommand[]>;
   newSession(request: AcpNewSessionRequest): Promise<AcpNewSessionResponse>;
   onNotification(

@@ -23,6 +23,7 @@ const GROK_LEGACY_CAPABILITIES: Readonly<ProviderCapabilities> = Object.freeze({
 
 const GROK_UNIFIED_CAPABILITIES: Readonly<ProviderCapabilities> = Object.freeze({
   ...GROK_PROVIDER_CAPABILITIES,
+  supportsForkDuringTurn: true,
   supportsUnansweredPromptWithdrawal: true,
 });
 

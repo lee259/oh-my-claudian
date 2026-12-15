@@ -1,6 +1,7 @@
 import {
   AcpClientConnection,
   AcpJsonRpcTransport,
+  type AcpLoadSessionResponse,
   AcpSubprocess,
   normalizeAcpAvailableCommands,
 } from '../../acp';
@@ -160,9 +161,11 @@ implements GrokExecutionNativeConnection {
     return requestGrokInterjection(this.transport, request, signal);
   }
 
-  loadSession: GrokExecutionNativeConnection['loadSession'] = request => (
-    this.connection.loadSession(request)
-  );
+  loadSession: GrokExecutionNativeConnection['loadSession'] = (request, options) => {
+    // Unified accepts session/resume but only session/load emits the transcript.
+    if (options?.replay) return this.transport.request<AcpLoadSessionResponse>('session/load', request);
+    return this.connection.loadSession(request);
+  };
 
   async closeSession(sessionId: string): Promise<void> {
     await this.connection.closeSession({ sessionId });
