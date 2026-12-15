@@ -1185,7 +1185,7 @@ describe('OpencodeExecutionBackend', () => {
     harness.kernels[0].completePrompt();
     await collect(run.events);
 
-    expect(harness.kernels[0].connectCalls[0]).toMatchObject({ profile: 'managed' });
+    expect(harness.kernels[0].connectCalls[0]).toMatchObject({ profile: 'managed', selectedModeId: 'plan' });
     expect(harness.kernels[0].configCalls).toContainEqual(
       expect.objectContaining({ configId: 'mode', value: 'plan' }),
     );

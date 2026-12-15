@@ -17,6 +17,7 @@ import {
 } from '../execution/OpencodeAcpSessionKernel';
 import { decodeOpencodeModelId } from '../models';
 import { buildOpencodeRuntimeEnv } from '../runtime/OpencodeRuntimeEnvironment';
+import { getOpencodeProviderSettings } from '../settings';
 import {
   type OpencodeMetadataProjectionInput,
   projectOpencodeMetadata,
@@ -78,7 +79,7 @@ export class OpencodeMetadataService {
           cliPath,
           resolveVaultPath(plugin),
           environment,
-        ));
+        ), () => getOpencodeProviderSettings(plugin.settings).selectedMode);
       }
       return new DefaultOpencodeMetadataProbe(plugin);
     });

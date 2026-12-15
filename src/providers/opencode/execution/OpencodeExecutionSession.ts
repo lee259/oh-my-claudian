@@ -49,6 +49,7 @@ import { projectOpencodeMetadata } from '../metadata/OpencodeMetadataProjection'
 import { decodeOpencodeModelId } from '../models';
 import {
   isOpencodePlanModeId,
+  OPENCODE_PLAN_MODE_ID,
   resolveOpencodeModeForPermissionMode,
 } from '../modes';
 import { createOpencodeToolStreamAdapter } from '../normalization/opencodeToolNormalization';
@@ -578,9 +579,14 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
           sessionInstanceId: this.sessionInstanceId,
         });
         this.kernel = kernel;
+        const profile = resolveProfile(request, providerSettings);
+        const selectedModeId = request.configuration.permissionMode === 'plan'
+          ? OPENCODE_PLAN_MODE_ID
+          : [providerSettings.selectedMode, request.configuration.mode].find(id => id && !isOpencodePlanModeId(id));
         await kernel.connect({
+          ...(profile === 'managed' && selectedModeId ? { selectedModeId } : {}),
           selectedRawModelId: this.resolveSelectedRawModelId(request.configuration.model) ?? undefined,
-          profile: resolveProfile(request, providerSettings),
+          profile,
           systemInstructions: request.configuration.systemInstructions,
           ...(bridgeConnection ? { obsidianWorkspaceToolBridgeConnection: bridgeConnection } : {}),
         });
