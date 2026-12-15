@@ -43,7 +43,10 @@ export interface ProviderCapabilities {
   supportsUnansweredPromptWithdrawal?: boolean;
   rewindConversationOnly?: boolean;
   supportsFork: boolean;
-  /** Can branch at a prior checkpoint without stopping or mutating the running source. */
+  /**
+   * True enables settled checkpoints during a turn. False also blocks the legacy
+   * /side fallback. Omitted keeps existing side-chat behavior for unverified providers.
+   */
   supportsForkDuringTurn?: boolean;
   supportsConversationBranches?: boolean;
   supportsResponseThroughput?: boolean;

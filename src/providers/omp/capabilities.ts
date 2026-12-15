@@ -7,6 +7,8 @@ export const OMP_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> = Object.
   supportsPlanMode: false,
   supportsRewind: false,
   supportsFork: true,
+  // ACP fork copies the full session. Live reply IDs do not identify OMP JSONL entries.
+  supportsForkDuringTurn: false,
   supportsProviderCommands: true,
   supportsImageAttachments: true,
   supportsInstructionMode: true,

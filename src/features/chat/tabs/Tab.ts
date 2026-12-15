@@ -1886,6 +1886,7 @@ function getSideChatCheckpoint(tab: TabData, plugin: FeatureHost): { index: numb
       && latest?.role === 'assistant' && !latest.isInterrupt
       ? { index, id: latest.assistantMessageId ?? latest.id } : null;
   }
+  if (active && capabilities.supportsForkDuringTurn === false) return null;
   if (capabilities.supportsForkDuringTurn && active) {
     const history = getForkHistory(tab, capabilities);
     return history ? lastSettledCheckpoint(history) : null;
