@@ -8,7 +8,7 @@ import { normalizeImageMediaType } from '@/utils/imageAttachment';
 import type { ImageAttachment, ImageMediaType } from '../../../core/types';
 import { ComposerContextTray } from './ComposerContextTray';
 import { markImageDrop } from './ComposerDrop';
-import { ImagePreviewModal } from './ImagePreviewModal';
+import { ImagePreviewModal, tryOpenNativeMarkdownImage } from './ImagePreviewModal';
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 const UNSUPPORTED_PROVIDER_NOTICE = 'Image attachments are not supported by this provider.';
@@ -312,7 +312,7 @@ export class ImageContextManager {
       label: images.length === 1 ? t('chat.images.image') : t('chat.images.numbered', { count: index + 1 }),
       title: `${image.name} · ${this.formatSize(image.size)}`,
       ariaLabel: t('chat.images.attachment', { name: image.name }),
-      onActivate: () => this.showFullImage(image),
+      onActivate: event => this.showFullImage(id, event),
       onRemove: () => {
         this.attachedImages.delete(id);
         this.updateImagePreview();
@@ -322,9 +322,22 @@ export class ImageContextManager {
     })));
   }
 
-  private showFullImage(image: ImageAttachment) {
-    if (this.destroyed) return;
+  private showFullImage(id: string, event: MouseEvent) {
+    const image = this.attachedImages.get(id);
+    if (this.destroyed || !image) return;
     const ownerDocument = this.containerEl.ownerDocument ?? window.document;
+    // The composer has text chips, so build the native gallery only on activation.
+    const gallery = ownerDocument.defaultView?.createDiv?.();
+    if (gallery) {
+      let selected: HTMLImageElement | undefined;
+      for (const attachment of this.attachedImages.values()) {
+        const item = gallery.createEl('img', {
+          attr: { alt: attachment.name, src: `data:${attachment.mediaType};base64,${attachment.data}` },
+        });
+        if (attachment === image) selected = item;
+      }
+      if (selected && tryOpenNativeMarkdownImage(gallery, selected, event)) return;
+    }
     this.imagePreviewModal.open(ownerDocument, image);
   }
 

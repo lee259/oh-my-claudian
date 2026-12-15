@@ -1,6 +1,6 @@
 /** @jest-environment jsdom */
 
-import { Notice } from 'obsidian';
+import { MarkdownPreviewRenderer, Notice } from 'obsidian';
 
 import type { ImageAttachment } from '@/core/types';
 import { ImageContextManager } from '@/features/chat/ui/ImageContext';
@@ -62,6 +62,29 @@ describe('ImageContextManager attachment lifetime', () => {
   afterEach(() => {
     manager.destroy();
     container.remove();
+  });
+
+  it('opens the selected pasted attachment in a native gallery scoped to this composer', async () => {
+    const open = jest.fn(function (this: { sections: { el: HTMLElement }[] }, _event: Event, image: HTMLImageElement) {
+      const images = this.sections[0].el.querySelectorAll('img');
+      document.body.createDiv({ cls: 'lightbox' });
+      return { names: [...images].map(item => item.alt), selected: images[1] === image, src: image.src };
+    });
+    Object.assign(MarkdownPreviewRenderer.prototype, { handleMediaClick: open });
+    try {
+      paste(input, [createImage('first.png'), createImage('second.png')]);
+      await flush();
+      container.querySelectorAll<HTMLButtonElement>('[data-context-slot="images"] .claudian-context-chip-main')[1].click();
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(open.mock.results[0].value).toEqual({
+        names: ['first.png', 'second.png'], selected: true, src: 'data:image/png;base64,AQI=',
+      });
+      expect(container.querySelector('img')).toBeNull();
+      expect(document.querySelector('.claudian-image-modal-overlay')).toBeNull();
+    } finally {
+      Reflect.deleteProperty(MarkdownPreviewRenderer.prototype, 'handleMediaClick');
+      document.querySelector('.lightbox')?.remove();
+    }
   });
 
   it('attaches every pasted image in order before clipboard files become unavailable', async () => {

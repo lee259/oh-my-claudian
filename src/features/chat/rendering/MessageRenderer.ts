@@ -3258,8 +3258,9 @@ export class MessageRenderer {
 
       void this.setImageSrc(imgEl, image);
 
-      imageWrapper.addEventListener('click', () => {
-        void this.showFullImage(image);
+      imageWrapper.addEventListener('click', event => {
+        if (this.isDisposed) return;
+        if (!tryOpenNativeMarkdownImage(imagesEl, imgEl, event)) this.showFullImage(image);
       });
     }
   }
