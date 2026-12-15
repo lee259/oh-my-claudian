@@ -106,7 +106,10 @@ export class VaultFolderCache {
       this.cachedFolders = this.loadFolders();
       this.dirty = false;
     } catch {
-      // Keep the previous folders and retry on the next read.
+      // Obsidian renames TFolder objects in place. Keep valid entries while the reload is pending.
+      if (!this.cachedFolders.every(isVisibleFolder)) {
+        this.cachedFolders = this.cachedFolders.filter(isVisibleFolder);
+      }
     } finally {
       this.isInitialized = true;
     }
