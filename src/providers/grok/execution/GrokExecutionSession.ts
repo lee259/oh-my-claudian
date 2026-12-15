@@ -838,7 +838,7 @@ RewindableExecutionSession {
       if (targetPromptIndex === null || targetPromptIndex === undefined) {
         throw new Error('The Grok Build fork checkpoint could not be located.');
       }
-      const sessionId = await this.createForkSession(
+      await this.createForkSession(
         native,
         state.forkSource.sessionId,
         {
@@ -854,9 +854,8 @@ RewindableExecutionSession {
       );
       this.throwIfCancellationRequested(active);
       if (this.disposed) throw new GrokExecutionCancellationError();
-      owner.loadedSessionId = sessionId;
-      owner.loadedSessionConfigurationKey = sessionConfigurationKey;
-      return sessionId;
+      // Legacy fork creates the child on disk without loading it into this ACP process.
+      return this.ensureSession(native, request, active);
     }
     const response = await native.newSession({
       _meta: buildSessionMeta(request),
