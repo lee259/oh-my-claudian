@@ -165,6 +165,29 @@ describe('Claude subagent save and reopen', () => {
       conversation({ subagentData: { [taskId]: full } }), options())?.subagentData).toEqual({ [taskId]: full });
   });
 
+  it('matches only referenced overlays across a long history and keeps transcript order', async () => {
+    const project = path.join(root, 'projects', encodeVaultPathForSDK(vault));
+    fs.mkdirSync(project, { recursive: true });
+    const records = Array.from({ length: 200 }, (_, i) => [
+      { type: 'user', uuid: `user-${i}`, parentUuid: i ? `assistant-${i - 1}` : null,
+        timestamp: time(i * 2), message: { role: 'user', content: 'Review' } },
+      { type: 'assistant', uuid: `assistant-${i}`, parentUuid: `user-${i}`, timestamp: time(i * 2 + 1),
+        message: { role: 'assistant', content: ['a', 'b'].map(suffix => ({
+          type: 'tool_use', name: 'Agent', id: `task-${i}-${suffix}`, input: { description: 'Review' },
+        })) } },
+    ]).flat();
+    fs.writeFileSync(path.join(project, sessionId + '.jsonl'), records.map(record => JSON.stringify(record)).join('\n'));
+    const ids = Array.from({ length: 200 }, (_, i) => [`task-${i}-a`, `task-${i}-b`]).flat();
+    const subagentData = Object.fromEntries([...ids, 'excluded'].reverse().map(id => [id, {
+      id, mode: 'sync', status: 'completed', result: `Report ${id}`,
+    }]));
+    const reopened = conversation({ subagentData });
+    await new ClaudeConversationHistoryService().hydrateConversationHistory(reopened, vault, context());
+    const calls = reopened.messages.flatMap(message => message.toolCalls ?? []);
+    expect(calls.map(tool => tool.id)).toEqual(ids);
+    expect(calls.map(tool => tool.subagent?.result)).toEqual(ids.map(id => `Report ${id}`));
+  });
+
   it('does not anchor an overlay to a rewind that excludes its invocation', async () => {
     nativeFiles('async');
     const reopened = conversation({ subagentData: { [taskId]: {

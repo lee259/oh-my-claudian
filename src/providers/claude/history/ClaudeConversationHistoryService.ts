@@ -428,19 +428,33 @@ function applySubagentData(
   subagentData: Record<string, SubagentInfo>,
   overlayIds: ReadonlySet<string> = new Set(),
 ): void {
+  const entries = Object.entries(subagentData);
+  if (!entries.length) return;
+  const indexById = new Map(entries.map(([id], index) => [id, index]));
   const attachedSubagentIds = new Set<string>();
+  let anchor: ChatMessage | undefined;
 
   for (const msg of messages) {
     if (msg.role !== 'assistant') continue;
+    anchor = msg;
 
-    for (const [subagentId, subagent] of Object.entries(subagentData)) {
-      const hasSubagentBlock = msg.contentBlocks?.some(
-        block => (block.type === 'subagent' && block.subagentId === subagentId)
-          || (block.type === 'tool_use' && block.toolId === subagentId),
-      );
-      const hasTaskToolCall = msg.toolCalls?.some(tc => tc.id === subagentId) ?? false;
-
-      if (!hasSubagentBlock && !hasTaskToolCall) continue;
+    // Either representation can be missing. Apply the union in the original cache order.
+    const referencedAgents = new Set<number>();
+    const toolIds = new Set<string>();
+    for (const tool of msg.toolCalls ?? []) {
+      const index = indexById.get(tool.id);
+      if (index === undefined) continue;
+      toolIds.add(tool.id);
+      referencedAgents.add(index);
+    }
+    for (const block of msg.contentBlocks ?? []) {
+      if (block.type !== 'subagent' && block.type !== 'tool_use') continue;
+      const index = indexById.get(block.type === 'subagent' ? block.subagentId : block.toolId);
+      if (index !== undefined) referencedAgents.add(index);
+    }
+    for (const index of [...referencedAgents].sort((a, b) => a - b)) {
+      const [subagentId, subagent] = entries[index];
+      const hasTaskToolCall = toolIds.has(subagentId);
       ensureTaskToolCall(msg, subagentId, subagent);
 
       if (!msg.contentBlocks) {
@@ -477,11 +491,10 @@ function applySubagentData(
     }
   }
 
-  for (const [subagentId, subagent] of Object.entries(subagentData)) {
+  for (const [subagentId, subagent] of entries) {
     // An overlay without its native tool call belongs to history this replay excludes.
     if (attachedSubagentIds.has(subagentId) || overlayIds.has(subagentId)) continue;
 
-    let anchor = [...messages].reverse().find((msg): msg is ChatMessage => msg.role === 'assistant');
     if (!anchor) {
       anchor = {
         id: `subagent-recovery-${subagentId}`,
