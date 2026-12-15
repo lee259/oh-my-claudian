@@ -2679,7 +2679,7 @@ function parseModernSessionTurns(records: CodexSessionRecord[]): CodexParsedTurn
     }
   }
   const turns = flushBubbleTurnsGrouped(ctx.turns, ctx.turnOrder);
-  const tools = turns.flatMap(turn => turn.messages.flatMap(message => message.toolCalls ?? []));
+  let toolsById: Map<string, ToolCallInfo> | undefined;
   const agents = new Map<string, ToolCallInfo>();
   const pendingInteractions = new Map<string, { tool: ToolCallInfo; info: SubagentInfo }>();
   for (const record of records) {
@@ -2688,7 +2688,18 @@ function parseModernSessionTurns(records: CodexSessionRecord[]): CodexParsedTurn
     if (event?.type !== 'item_completed') continue;
     const activity = normalizeCodexSubagentActivity(event.item);
     if (!activity) continue;
-    const interaction = tools.find(candidate => candidate.id === activity.id);
+    if (!toolsById) {
+      toolsById = new Map();
+      // Build only for transcripts with subagent activity. Preserve the first match across turns.
+      for (const turn of turns) {
+        for (const message of turn.messages) {
+          for (const tool of message.toolCalls ?? []) {
+            if (!toolsById.has(tool.id)) toolsById.set(tool.id, tool);
+          }
+        }
+      }
+    }
+    const interaction = toolsById.get(activity.id);
     const interactionKey = JSON.stringify([activity.agentThreadId, event.turn_id]);
     const canonicalInteraction = activity.kind === 'interacted' && !rawCallIds.has(activity.id);
     const startsWork = activity.kind === 'started' || (activity.kind === 'interacted'
