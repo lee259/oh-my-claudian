@@ -123,7 +123,7 @@ export function ModelSelectorView({
     || (reasoningOptions.length === 1 && reasoningOptions[0]?.value !== reasoningDefaultValue);
   const selectionKey = JSON.stringify([currentProviderId, currentModel]);
   const [browseKey, setBrowseKey] = useState<string | null>(null);
-  const nameRef = useRef<HTMLButtonElement>(null);
+  const backRef = useRef<HTMLButtonElement>(null);
   const hasControls = hasCurrentModel && (reasoningHasChoice || serviceTier !== null);
   const browsing = !hasControls || browseKey === selectionKey;
   const resetBrowsing = (): void => {
@@ -167,7 +167,7 @@ export function ModelSelectorView({
     if (!root) return;
     const ownerDocument = root.ownerDocument;
     if (!browsing) {
-      nameRef.current?.focus();
+      backRef.current?.focus();
     } else if (openFromKeyboardRef.current) {
       const selectedOption = root?.querySelector<HTMLButtonElement>('.claudian-model-option[aria-pressed="true"]');
       (selectedOption ?? root?.querySelector<HTMLButtonElement>('.claudian-model-option'))?.focus();
@@ -327,7 +327,7 @@ export function ModelSelectorView({
         {providerIcon && <ProviderIcon icon={providerIcon} />}
         <span className="claudian-model-label">{displayModelLabel}</span>
         <span className="claudian-model-details">
-          {reasoningHasChoice && <span className="claudian-model-secondary claudian-thinking-current">{displayReasoning}</span>}
+          {reasoningHasChoice && <span className="claudian-model-secondary claudian-thinking-current" data-effort={activeToggle?.effortStyle}>{displayReasoning}</span>}
           {isServiceTierActive && <ObsidianIcon className="claudian-model-secondary claudian-service-tier-indicator" icon="zap" />}
         </span>
         <ObsidianIcon className="claudian-model-chevron" icon="chevron-down" />
@@ -336,6 +336,7 @@ export function ModelSelectorView({
       <div
         aria-label={t('chat.modelPicker.options')}
         className="claudian-model-dropdown"
+        data-effort={activeToggle?.effortStyle}
         data-view={browsing ? 'list' : 'controls'}
         hidden={!open}
         id={id}
@@ -396,25 +397,41 @@ export function ModelSelectorView({
             {hasControls && (
               <section aria-label={t('chat.modelPicker.currentSettings')} className="claudian-model-menu-footer">
                 <div className="claudian-model-settings-heading">
-                  <button
-                    ref={nameRef}
-                    type="button"
-                    className="claudian-model-settings-name"
-                    aria-expanded={browsing}
-                    aria-label={[`${t('chat.modelPicker.chooseModel')}: ${displayModelLabel}`,
-                      stacked && `${reasoningLabel}: ${displayReasoning}`].filter(Boolean).join(', ')}
-                    data-tooltip-position="top"
-                    onClick={() => {
-                      if (!browsing) resetBrowsing();
-                      setBrowseKey(browsing ? null : selectionKey);
-                    }}
-                  >
-                    {stacked && <span className="claudian-model-current-effort">{displayReasoning}</span>}
-                    <span className="claudian-model-current-caption">
-                      <span>{displayModelLabel}</span>
-                      <ObsidianIcon icon={browsing ? 'chevron-down' : 'chevron-right'} />
-                    </span>
-                  </button>
+                  {browsing ? (
+                    <button
+                      type="button"
+                      className="claudian-model-settings-name"
+                      aria-label={t('chat.modelPicker.currentSettings')}
+                      data-tooltip-position="top"
+                      onClick={() => setBrowseKey(null)}
+                    >
+                      <span className="claudian-model-current-caption">
+                        <span>{displayModelLabel}</span>
+                        <ObsidianIcon icon="chevron-down" />
+                      </span>
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        ref={backRef}
+                        type="button"
+                        className="claudian-model-settings-back"
+                        aria-label={[`${t('chat.modelPicker.chooseModel')}: ${displayModelLabel}`,
+                          stacked && `${reasoningLabel}: ${displayReasoning}`].filter(Boolean).join(', ')}
+                        data-tooltip-position="top"
+                        onClick={() => {
+                          resetBrowsing();
+                          setBrowseKey(selectionKey);
+                        }}
+                      >
+                        <ObsidianIcon icon="chevron-left" />
+                      </button>
+                      <div className="claudian-model-settings-name">
+                        {stacked && <span className="claudian-model-current-effort">{displayReasoning}</span>}
+                        <span className="claudian-model-current-caption"><span>{displayModelLabel}</span></span>
+                      </div>
+                    </>
+                  )}
                   {serviceTier && standardTier && (
                     serviceTierOptions.length === 2 && serviceTierOptions[1]?.value === serviceTier.fastValue
                       ? (
@@ -477,25 +494,6 @@ export function ModelSelectorView({
                       <div className="claudian-model-slider-heading">
                         <span className="claudian-model-slider-label">{reasoningLabel}</span>
                         <span className="claudian-model-slider-value">{displayReasoning}</span>
-                        {toggle && (
-                          <button
-                            type="button"
-                            className="claudian-model-effort-toggle"
-                            aria-label={toggle.label}
-                            aria-pressed={Boolean(activeToggle)}
-                            title={toggle.description || toggle.label}
-                            disabled={!resume}
-                            onClick={() => {
-                              if (!resume) return;
-                              reasoningInteractionRef.current++;
-                              setReasoningPreviewIndex(null);
-                              if (!activeToggle) reasoningReturnPoints?.set(returnKey, reasoningValue);
-                              void onReasoningChange(activeToggle ? resume.value : toggle.value);
-                            }}
-                          >
-                            <ObsidianIcon icon="infinity" />
-                          </button>
-                        )}
                       </div>
                       {stops.length > 1 && (<>
                         <div className="claudian-model-slider-endpoints" aria-hidden="true">
@@ -550,6 +548,25 @@ export function ModelSelectorView({
                           />
                         </div>
                       </>)}
+                      {toggle && (
+                        <button
+                          type="button"
+                          className="claudian-model-effort-toggle"
+                          aria-label={toggle.label}
+                          aria-pressed={Boolean(activeToggle)}
+                          title={toggle.description || toggle.label}
+                          disabled={!resume}
+                          onClick={() => {
+                            if (!resume) return;
+                            reasoningInteractionRef.current++;
+                            setReasoningPreviewIndex(null);
+                            if (!activeToggle) reasoningReturnPoints?.set(returnKey, reasoningValue);
+                            void onReasoningChange(activeToggle ? resume.value : toggle.value);
+                          }}
+                        >
+                          <ObsidianIcon icon="infinity" />
+                        </button>
+                      )}
                     </section>
                   )}
 

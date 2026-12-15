@@ -208,10 +208,6 @@ button.claudian-model-effort-toggle:disabled {
   display: contents;
 }
 
-.claudian-model-dropdown[data-view="controls"] .claudian-model-effort-toggle {
-  order: 1;
-}
-
 .claudian-model-dropdown[data-view="controls"] .claudian-model-slider-label,
 .claudian-model-dropdown[data-view="controls"] .claudian-model-slider-value,
 .claudian-model-dropdown[data-view="controls"] .claudian-model-slider-endpoints {
@@ -229,4 +225,62 @@ button.claudian-model-effort-toggle:disabled {
 .claudian-model-dropdown[data-view="controls"] .claudian-model-slider-tick.is-recommended::before {
   inset: 1px;
   border-radius: 50%;
+}
+
+.claudian-thinking-current[data-effort="infinity"],
+.claudian-model-dropdown[data-effort="infinity"] :is(.claudian-model-current-effort, .claudian-model-slider-value) {
+  color: var(--color-purple);
+}
+
+/* Reserve the same space for the toggle in both views and at every effort. */
+.claudian-thinking-selector:has(.claudian-model-effort-toggle) {
+  --claudian-effort-gap: 5px;
+  --claudian-effort-toggle-size: 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--claudian-effort-toggle-size);
+  gap: var(--claudian-effort-gap);
+  align-items: center;
+}
+
+.claudian-thinking-selector :is(.claudian-model-slider-heading, .claudian-model-slider-endpoints) {
+  grid-column: 1 / -1;
+}
+
+.claudian-thinking-selector button.claudian-model-effort-toggle {
+  grid-column: 2;
+  position: relative;
+  z-index: 1;
+  width: var(--claudian-effort-toggle-size);
+  height: var(--claudian-effort-toggle-size);
+  justify-content: center;
+  align-items: center;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.claudian-model-dropdown[data-effort="infinity"] .claudian-model-effort-toggle {
+  background: var(--background-primary);
+  color: var(--color-purple);
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+}
+
+.claudian-model-dropdown[data-effort="infinity"] .claudian-model-slider-track {
+  height: 24px;
+  inset-inline-end: calc(-1 * (var(--claudian-effort-gap) + var(--claudian-effort-toggle-size)));
+  background: var(--color-purple);
+}
+
+.claudian-model-dropdown[data-effort="infinity"] .claudian-model-slider-tick::before {
+  background: color-mix(in srgb, var(--text-on-accent) 55%, transparent);
+}
+
+.claudian-model-dropdown[data-effort="infinity"] :is(.claudian-model-slider-fill, .claudian-model-slider-thumb) {
+  opacity: 0;
+}
+
+.claudian-model-dropdown[data-effort="infinity"] .claudian-model-slider:focus-within .claudian-model-slider-track {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
 }
