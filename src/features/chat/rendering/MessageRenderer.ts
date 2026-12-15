@@ -2093,7 +2093,7 @@ export class MessageRenderer {
     const firstElement = elements[0].parentElement === parentEl ? elements[0] : null;
     if (firstElement) this.moveActivityElement(parentEl, phaseEl, firstElement);
     phaseEl.setAttribute('data-kind', kind);
-    if (initiallyExpanded) phaseEl.setAttribute('data-active', 'true');
+    if (hasThinking && initiallyExpanded) phaseEl.setAttribute('data-active', 'true');
     if (turnId) phaseEl.setAttribute('data-transcript-turn-id', turnId);
     if (runId) phaseEl.setAttribute('data-transcript-run-id', runId);
     if (executionId) phaseEl.setAttribute('data-transcript-execution-id', executionId);
@@ -2115,8 +2115,19 @@ export class MessageRenderer {
     });
     const updateMarker = (rows: HTMLElement[], message: ChatMessage, fallback: ActivityWorkKind) => {
       if (hasThinking) return;
-      const first = message.toolCalls?.find(tool => tool.id === rows[0].dataset.toolId);
-      const category = first ? getToolWorkKind(first.name) : fallback;
+      // A batch can change from a read to a command without replacing its header.
+      const ids = new Set(rows.map(row => row.dataset.toolId));
+      const categories = new Set<ActivityWorkKind>();
+      let running: ActivityWorkKind | undefined;
+      for (const tool of message.toolCalls ?? []) {
+        if (!ids.has(tool.id)) continue;
+        const kind = getToolWorkKind(tool.name);
+        categories.add(kind);
+        if (streaming && tool.status === 'running') running = kind;
+      }
+      if (running) phaseEl.setAttribute('data-active', 'true');
+      else phaseEl.removeAttribute('data-active');
+      const category = running ?? (categories.size > 1 ? 'other' : categories.values().next().value ?? fallback);
       const icon = activityIcons[category] ?? 'layers';
       if (marker.dataset.icon !== icon) {
         marker.dataset.icon = icon;
@@ -2157,8 +2168,10 @@ export class MessageRenderer {
           requiresAttention = nextElements.some(element => this.isPendingInteraction(element, nextMessage));
           isExpanded = requiresAttention || (this.activityPhaseOverrides.get(stateKey ?? '') ?? isExpanded);
           phaseEl.setAttribute('data-kind', nextKind);
-          if (active) phaseEl.setAttribute('data-active', 'true');
-          else phaseEl.removeAttribute('data-active');
+          if (hasThinking) {
+            if (active) phaseEl.setAttribute('data-active', 'true');
+            else phaseEl.removeAttribute('data-active');
+          }
           const nextSummary = this.getCompletedWorkSummary(nextElements, nextMessage);
           if (!hasThinking) {
             updateMarker(nextElements, nextMessage, nextKind);

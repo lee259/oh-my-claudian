@@ -1484,8 +1484,19 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       expect(header.getAttribute('aria-expanded')).toBe('true');
       const phases = content.querySelectorAll('.claudian-activity-phase-header');
       expect(phases[phases.length - 1].getAttribute('aria-expanded')).toBe('false');
+      const group = phases[phases.length - 1].parentElement!;
+      const marker = group.querySelector<HTMLElement>('.claudian-activity-phase-marker')!;
+      expect(marker.dataset.icon).toBe('file-search');
+      expect(group.dataset.active).toBe('true');
       assistant.toolCalls![1].status = 'completed';
+      assistant.toolCalls![2].status = 'running';
       sync();
+      expect(marker.dataset.icon).toBe('terminal');
+      expect(group.dataset.active).toBe('true');
+      assistant.toolCalls![2].status = 'completed';
+      sync();
+      expect(marker.dataset.icon).toBe('layers');
+      expect(group.dataset.active).toBeUndefined();
       expect(header.textContent).toContain('Working · 1:24');
     } finally { renderer.dispose(); component.unload(); }
   });

@@ -233,11 +233,36 @@ describe('Message styles', () => {
     }
   });
 
+  it('shares one row between expanded thought text and its keyboard-accessible collapse button', () => {
+    const style = document.head.appendChild(document.createElement('style'));
+    style.textContent = readFileSync(path.resolve('src/style/components/messages.css'), 'utf8');
+    const phase = document.body.appendChild(document.createElement('div'));
+    phase.className = 'claudian-activity-phase';
+    phase.dataset.kind = 'think';
+    phase.innerHTML = '<button class="claudian-activity-phase-header" aria-expanded="true"><span class="claudian-activity-phase-label">Collapse</span></button><div class="claudian-activity-phase-details">Thought</div>';
+    try {
+      expect(getComputedStyle(phase).display).toBe('grid');
+      expect(getComputedStyle(phase.children[0]).gridRow).toBe('1');
+      expect(getComputedStyle(phase.children[1]).gridRow).toBe('1');
+      expect(getComputedStyle(phase.querySelector('span')!).display).not.toBe('none');
+      phase.children[1].setAttribute('aria-hidden', 'true');
+      expect(getComputedStyle(phase.children[1]).visibility).toBe('hidden');
+    } finally { phase.remove(); style.remove(); }
+  });
+
+  it('keeps timeline targets aligned and the keyboard outline inside clipped message content', () => {
+    const css = readFileSync(path.resolve('src/style/components/messages.css'), 'utf8');
+    expect(css).toMatch(/button\.claudian-activity-phase-header:focus-visible\s*\{[^}]*outline-offset:\s*-2px;/);
+    expect(css).toMatch(/\.claudian-activity-phase-error\s*\{[^}]*order:\s*1;/);
+    expect(css).toMatch(/\.claudian-activity-phase-indicator\s*\{[^}]*order:\s*2;/);
+    expect(css).toMatch(/\.claudian-message-user > \.claudian-message-actions\s*\{[^}]*inset-block-end:\s*0;/);
+  });
+
   it('keeps user action rows out of bubble sizing and reveals them on hover', () => {
     const css = readFileSync(path.resolve('src/style/components/messages.css'), 'utf8');
 
     expect(css).toMatch(/\.claudian-message-user\s*{[^}]*padding:\s*0;/);
-    expect(css).toMatch(/\.claudian-message-user\s*{[^}]*padding-block-end:\s*36px;[^}]*margin-block-end:\s*0;/);
+    expect(css).toMatch(/\.claudian-message-user\s*{[^}]*padding-block-end:\s*30px;[^}]*margin-block-end:\s*0;/);
     expect(css).toMatch(/\.claudian-message-user > \.claudian-message-content\s*{[^}]*padding:\s*10px 14px;/);
     expect(css).toMatch(/\.claudian-message-action-row\s*{[^}]*display:\s*flex;[^}]*margin-top:\s*4px;/);
     expect(css).toMatch(/\.claudian-message-user > \.claudian-message-actions\s*{[^}]*position:\s*absolute;[^}]*inset-inline-end:\s*0;/);
