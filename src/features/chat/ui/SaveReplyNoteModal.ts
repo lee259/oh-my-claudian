@@ -41,9 +41,11 @@ export class SaveReplyNoteModal extends Modal {
       suggestions.empty();
       if (this.mode !== 'append') return;
       const query = path.value.toLocaleLowerCase();
-      for (const file of this.app.vault.getMarkdownFiles()
-        .filter(file => file.path.toLocaleLowerCase().includes(query)).slice(0, 50)) {
-        suggestions.createEl('option', { attr: { value: file.path } });
+      let matches = 0;
+      for (const { path: notePath } of this.app.vault.getMarkdownFiles()) {
+        if (!notePath.toLocaleLowerCase().includes(query)) continue;
+        suggestions.createEl('option', { attr: { value: notePath } });
+        if (++matches === 50) break;
       }
     };
     path.addEventListener('input', updateSuggestions);

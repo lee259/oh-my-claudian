@@ -31,6 +31,23 @@ HTMLElement.prototype.setText = function setText(value: string): void { this.tex
 describe('SaveReplyNoteModal', () => {
   afterEach(() => document.body.replaceChildren());
 
+  it('stops reading vault paths after the first 50 matching append suggestions', () => {
+    const readPath = jest.fn((index: number) => index % 2 ? `Notes/${index}.md` : `Archive/${index}.md`);
+    const files = Array.from({ length: 10000 }, (_, index) => ({
+      get path() { return readPath(index); },
+    }));
+    const app = { vault: { getMarkdownFiles: () => files } } as unknown as App;
+    const modal = new SaveReplyNoteModal(app, { save: jest.fn() }, 'Answer');
+    modal.open();
+    fireEvent.change(getByRole(document.body, 'combobox', { name: 'Destination' }), { target: { value: 'append' } });
+    readPath.mockClear();
+    fireEvent.input(getByRole(document.body, 'combobox', { name: 'Note path' }), { target: { value: 'notes/' } });
+    const options = Array.from(document.querySelectorAll('datalist option'), option => option.getAttribute('value'));
+    expect(options).toEqual(Array.from({ length: 50 }, (_, index) => `Notes/${2 * index + 1}.md`));
+    expect(readPath).toHaveBeenCalledTimes(100);
+    modal.close();
+  });
+
   it('lets the user edit and save a new note, then open or undo it', async () => {
     const undo = jest.fn().mockResolvedValue(undefined);
     const save = jest.fn().mockResolvedValue({ path: 'Summary.md', undo });
