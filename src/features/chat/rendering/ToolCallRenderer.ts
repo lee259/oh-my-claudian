@@ -1212,6 +1212,7 @@ function createToolElementStructure(
     nameEl.setText(name);
     nameEl.setAttribute('title', name);
     summaryEl.setText(summary);
+    header.toggleClass('claudian-tool-header--command', tool.name === TOOL_BASH && name === TOOL_BASH && !!summary.trim());
     makeFileSummaryInteractive(summaryEl, getToolFilePath(tool), onOpenFile);
   };
   updateHeader(toolCall);

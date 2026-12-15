@@ -1159,16 +1159,18 @@ button:is(.claudian-completed-work-header, .claudian-streaming-work-header):focu
 .claudian-activity-phase {
   position: relative;
   min-width: 0;
-  margin-block: 4px;
+  margin-block: 2px;
 }
 
-button.claudian-activity-phase-header {
+button.claudian-activity-phase-header,
+button.claudian-activity-phase-header:is(:hover, :focus, :active, :disabled) {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
   min-height: 28px;
+  height: auto;
   min-width: 0;
   padding: 3px 0;
   border-radius: 0;
@@ -1177,18 +1179,20 @@ button.claudian-activity-phase-header {
   box-shadow: none;
   color: var(--text-muted);
   font: inherit;
-  font-size: calc(15 * var(--claudian-font-px));
-  font-weight: var(--font-medium);
+  font-size: calc(14 * var(--claudian-font-px));
+  font-weight: 400;
+  line-height: 1.5;
   cursor: pointer;
   text-align: start;
 }
 
-button.claudian-activity-phase-header:hover,
-button.claudian-activity-phase-header:focus-visible {
-  border: 0;
-  background: transparent;
-  box-shadow: none;
+button.claudian-activity-phase-header:enabled:is(:hover, :focus-visible, [aria-expanded='true']) {
   color: var(--text-normal);
+}
+
+button.claudian-activity-phase-header:disabled {
+  color: var(--text-faint);
+  cursor: default;
 }
 
 button.claudian-activity-phase-header:focus-visible {
@@ -1198,7 +1202,6 @@ button.claudian-activity-phase-header:focus-visible {
 
 .claudian-activity-phase-label {
   min-width: 0;
-  font-weight: var(--font-semibold);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1208,22 +1211,51 @@ button.claudian-activity-phase-header:focus-visible {
   color: var(--text-normal);
 }
 
-.claudian-activity-phase:not([data-kind='think'])[data-active='true'] > .claudian-activity-phase-header > .claudian-activity-phase-indicator {
+.claudian-activity-phase-marker {
+  display: inline-flex;
+  flex: 0 0 16px;
+  align-items: center;
+  justify-content: center;
+  height: 16px;
+  color: var(--text-muted);
+}
+
+.claudian-activity-phase-marker svg {
+  width: 15px;
+  height: 15px;
+  color: currentColor;
+}
+
+.claudian-activity-phase[data-active='true'] > button > .claudian-activity-phase-marker {
   color: var(--interactive-accent);
 }
 
-/* Reasoning uses the first paragraph as a quiet, single-line disclosure. */
-.claudian-activity-phase[data-kind='think'] > button.claudian-activity-phase-header {
-  font-size: calc(14 * var(--claudian-font-px));
-  font-weight: 400;
+.claudian-activity-phase[data-kind='think'] .claudian-activity-phase-marker::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.claudian-activity-phase[data-kind='think'] .claudian-activity-phase-marker {
+  color: var(--text-faint);
 }
 
 .claudian-activity-phase[data-kind='think'] .claudian-activity-phase-label {
-  font-weight: inherit;
+  font-size: calc(13 * var(--claudian-font-px));
 }
 
-.claudian-activity-phase[data-kind='think'] .claudian-activity-phase-indicator {
-  color: var(--text-faint);
+/* Connect adjacent steps without drawing through narration or interactive output. */
+.claudian-activity-phase + .claudian-activity-phase::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 7.5px;
+  inset-block-start: -7px;
+  height: 12px;
+  width: 1px;
+  background: var(--background-modifier-border);
+  pointer-events: none;
 }
 
 .claudian-activity-phase-error {
@@ -1245,6 +1277,14 @@ button.claudian-activity-phase-header[aria-expanded='true'] > .claudian-activity
   display: flex;
   flex: 0 0 auto;
   order: 1;
+  margin-inline-start: auto;
+  color: var(--text-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .claudian-activity-phase-header[aria-expanded='false']:not(:hover, :focus-visible) .claudian-activity-phase-indicator {
+    opacity: 0;
+  }
 }
 
 .claudian-activity-phase-indicator svg {
@@ -1255,8 +1295,10 @@ button.claudian-activity-phase-header[aria-expanded='true'] > .claudian-activity
 .claudian-activity-phase-details {
   position: relative;
   min-width: 0;
-  margin: 2px 0 0 6px;
-  padding: 4px 0 4px 12px;
+  margin: 0;
+  margin-inline-start: 7.5px;
+  padding: 2px 0;
+  padding-inline-start: 15px;
   border-inline-start: 1px solid var(--background-modifier-border);
   box-sizing: border-box;
   max-height: min(40vh, 320px);

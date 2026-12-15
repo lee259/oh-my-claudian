@@ -389,7 +389,7 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
 
   it.each([
     ['en', 'Read 1 file, ran 1 command, generated 2 images, and viewed 1 image'],
-    ['zh-CN', '读取了 1 个文件、执行了 1 条命令、生成了 2 张图片和查看了 1 张图片'],
+    ['zh-CN', '读取了 1 个文件 · 执行了 1 条命令 · 生成了 2 张图片 · 查看了 1 张图片'],
   ] as const)('counts image presentations separately from file reads in %s', (locale, expected) => {
     setLocale(locale);
     const { renderer, component, content, assistant, sync } = createTurn();
@@ -454,6 +454,7 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       const inspected = messagesEl.querySelector('[data-tool-id="inspect"]')!;
       const inspectHeader = inspected.querySelector<HTMLElement>('.claudian-tool-header')!;
       expect(inspectHeader.textContent).toContain('rg match && cat a.md');
+      expect(inspectHeader.classList.contains('claudian-tool-header--command')).toBe(true);
       // A command renders as one row; its file actions stay out of the transcript.
       expect(inspectHeader.querySelectorAll('.claudian-tool-exploration-value')).toHaveLength(0);
       inspectHeader.click();
@@ -476,9 +477,9 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
 
   it.each([
     ['en', 'live', 'Ran 1 command, generated 2 images, and 1 action'],
-    ['zh-CN', 'live', '执行了 1 条命令、生成了 2 张图片和1 项操作'],
+    ['zh-CN', 'live', '执行了 1 条命令 · 生成了 2 张图片 · 1 项操作'],
     ['en', 'history', 'Ran 1 command, generated 2 images, and 1 action'],
-    ['zh-CN', 'history', '执行了 1 条命令、生成了 2 张图片和1 项操作'],
+    ['zh-CN', 'history', '执行了 1 条命令 · 生成了 2 张图片 · 1 项操作'],
   ] as const)('counts exec scripts as generic activity in %s %s summaries', (locale, mode, expected) => {
     setLocale(locale);
     const { renderer, component, messagesEl, content, user, assistant, sync } = createTurn();
@@ -963,7 +964,7 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
     } finally { renderer.dispose(); component.unload(); }
   });
 
-  it('removes blank live thinking rows and keeps their surrounding tool batches separate', () => {
+  it('merges commands across blank live thoughts without losing their details', () => {
     const { renderer, component, content, assistant, tool, sync } = createTurn('pi');
     try {
       tool('first-read', 'completed');
@@ -978,7 +979,9 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       sync();
 
       expect(content.querySelector('.claudian-thinking-block')).toBeNull();
-      expect(content.querySelectorAll('.claudian-activity-phase')).toHaveLength(2);
+      expect(content.querySelectorAll('.claudian-activity-phase')).toHaveLength(1);
+      expect(content.querySelector('.claudian-activity-phase-label')?.textContent).toBe('Ran 4 commands');
+      expect(content.querySelectorAll('.claudian-activity-phase-details .claudian-tool-call')).toHaveLength(4);
     } finally { renderer.dispose(); component.unload(); }
   });
 
@@ -1719,6 +1722,8 @@ describe('thinking and tool hierarchy', () => {
       const history = messagesEl.querySelector('.claudian-completed-work-history')!;
       const [tools, thought, last] = Array.from(history.children);
       expect(tools.querySelectorAll('.claudian-tool-call')).toHaveLength(2);
+      expect(tools.querySelector('.claudian-activity-phase-label')?.textContent).toBe('Read 2 files');
+      expect(tools.querySelector('.claudian-activity-phase-marker')?.getAttribute('aria-hidden')).toBe('true');
       expect(thought.querySelector('.claudian-thinking-block')).toBeTruthy();
       expect(last.getAttribute('data-tool-id')).toBe('c');
       messagesEl.querySelector<HTMLButtonElement>('.claudian-completed-work-header')!.click();

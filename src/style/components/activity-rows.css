@@ -115,3 +115,25 @@
     opacity: 1;
   }
 }
+
+/* An expanded command batch already has a terminal marker. Preserve custom
+ * tool presentations and the fallback label when no command is available. */
+.claudian-activity-phase-details > .claudian-tool-call-bash > .claudian-tool-header--command > :is(.claudian-tool-icon, .claudian-tool-name) {
+  display: none;
+}
+
+.claudian-messages .claudian-activity-phase-details > .claudian-tool-call-bash > .claudian-tool-header--command .claudian-tool-summary {
+  font-family: var(--font-monospace);
+  font-size: calc(13 * var(--claudian-font-px));
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .claudian-messages .claudian-activity-phase-details > .claudian-tool-call-bash > .claudian-tool-header {
+    min-height: 26px;
+    padding-block: 3px;
+  }
+
+  .claudian-messages .claudian-activity-phase-details > .claudian-tool-call-bash + .claudian-tool-call-bash {
+    margin-block-start: 2px;
+  }
+}
