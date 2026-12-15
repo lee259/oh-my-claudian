@@ -29,9 +29,18 @@ it.each(['0.2.1', '0.2.2', '0.2.3-alpha.3'] as const)(
         const native = createNativePluginHost(version);
         await native.apply(plugin, config);
         const agent = native.agent('root');
+        const inspect = async (host, agent) => {
+          const registry = agent.ctx.tools.root;
+          return {
+            names: registry.getAll(agent).map(tool => tool.name),
+            direct: !!registry.get('computer_use', agent),
+            sections: (await host.assemble()).sections.map(section => section.name),
+          };
+        };
         native.setTurn('root', 1);
         native.sections[0].text({ agent });
         native.emit('agent/created', { agent });
+        const chatTools = agent.ctx.tools.root && await inspect(native, agent);
         writeFileSync(config.codeModeFile, 'both');
         native.emit('agent/status', { agent, status: 'running' });
 
@@ -40,9 +49,15 @@ it.each(['0.2.1', '0.2.2', '0.2.3-alpha.3'] as const)(
           promptDirectory: config.promptDirectory,
           allow: ['read', 'read_image', 'glob', 'grep'],
         });
-        auxiliary.emit('agent/created', { agent: auxiliary.agent('aux') });
+        const aux = auxiliary.agent('aux');
+        auxiliary.emit('agent/created', { agent: aux });
+        const passive = createNativePluginHost(version);
+        await passive.apply(plugin, { promptDirectory: config.promptDirectory, allow: [] });
+        const idle = passive.agent('passive');
+        passive.emit('agent/created', { agent: idle });
 
         process.stdout.write(JSON.stringify({
+          tools: chatTools && [chatTools, await inspect(auxiliary, aux), await inspect(passive, idle)],
           chat: native.log,
           auxiliary: auxiliary.log,
           mounted: native.mounted,
@@ -54,6 +69,11 @@ it.each(['0.2.1', '0.2.2', '0.2.3-alpha.3'] as const)(
       expect(stderr).toBe('');
       const [direct, code] = toolModes[version];
       expect(JSON.parse(stdout)).toEqual({
+        tools: version === '0.2.3-alpha.3' ? [
+          { names: ['read', 'computer_use'], direct: true, sections: ['keep', 'computer-use:dsh-cua'] },
+          { names: ['read'], direct: false, sections: ['keep'] },
+          { names: [], direct: false, sections: ['keep'] },
+        ] : undefined,
         chat: [`root present ${direct}`, `root dispose ${direct}`, `root present ${code}`],
         auxiliary: [`aux present ${direct}`, 'aux allow read,read_image,glob,grep'],
         mounted: version === '0.2.1' ? ['list-agents'] : [],
