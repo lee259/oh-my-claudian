@@ -160,6 +160,12 @@
       "unavailable": "Full conversation not available for this subagent."
     },
     "completedWork": {
+      "working": "Working",
+      "reading": "Reading file",
+      "running": "Running command",
+      "editing": "Editing file",
+      "searching": "Searching",
+      "delegating": "Running agent",
       "inProgress": "Working · {seconds}s",
       "inProgressMinutes": "Working · {minutes}m {seconds}s",
       "label": "Completed",

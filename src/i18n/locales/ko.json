@@ -160,6 +160,12 @@
       "unavailable": "이 하위 에이전트의 전체 대화를 볼 수 없습니다."
     },
     "completedWork": {
+      "working": "작업 중",
+      "reading": "파일 읽는 중",
+      "running": "명령 실행 중",
+      "editing": "파일 편집 중",
+      "searching": "검색 중",
+      "delegating": "에이전트 실행 중",
       "inProgress": "작업 중 · {seconds}초",
       "inProgressMinutes": "작업 중 · {minutes}분 {seconds}초",
       "label": "완료됨",

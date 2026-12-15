@@ -334,17 +334,19 @@ describe('MessageRenderer', () => {
       const workEl = contentEl.querySelector('.claudian-completed-work');
       expect(workEl).toBeTruthy();
       expect(workEl?.querySelector('.claudian-completed-work-header')?.children[0].textContent)
-        .toContain('GPT-6 Luna · Took 24s');
+        .toBe('Took 24s');
+      expect(workEl?.querySelector('.claudian-completed-work-label')?.getAttribute('aria-label'))
+        .toBe('GPT-6 Luna · Took 24s');
       expect(workEl?.querySelector('.claudian-completed-work-indicator')).toBeTruthy();
       expect(workEl?.querySelector('.claudian-completed-work-header')?.children[1])
         .toBe(workEl?.querySelector('.claudian-completed-work-indicator'));
       expect(workEl?.querySelector('.claudian-completed-work-history')?.contains(thinkingEl)).toBe(true);
       expect(contentEl.contains(answerEl)).toBe(true);
       const history = workEl?.querySelector('.claudian-completed-work-history') as HTMLElement | null;
-      expect(history?.hidden).toBe(false);
+      expect(history?.hidden).toBe(true);
       expect(contentEl.contains(answerEl)).toBe(true);
       (workEl?.querySelector('.claudian-completed-work-header') as HTMLButtonElement | null)?.click();
-      expect(history?.hidden).toBe(true);
+      expect(history?.hidden).toBe(false);
       const phaseDetails = workEl?.querySelector('.claudian-activity-phase-details') as HTMLElement | null;
       expect(phaseDetails?.hidden).toBe(true);
       (workEl?.querySelector('.claudian-activity-phase-header') as HTMLButtonElement | null)?.click();
@@ -394,10 +396,10 @@ describe('MessageRenderer', () => {
       expect(label).not.toContain('actions');
       expect(label).not.toContain('error');
       expect(workEl?.hasClass('has-errors')).toBe(true);
-      expect(history?.hidden).toBe(false);
+      expect(history?.hidden).toBe(true);
       expect(workEl?.querySelector('.claudian-completed-work-error')).toBeTruthy();
       (workEl?.querySelector('.claudian-completed-work-header') as HTMLButtonElement | null)?.click();
-      expect(history?.hidden).toBe(true);
+      expect(history?.hidden).toBe(false);
       expect(history?.contains(failedTool)).toBe(true);
     });
 
@@ -483,7 +485,8 @@ describe('MessageRenderer', () => {
       } as ChatMessage);
 
       const workHistory = contentEl.querySelector('.claudian-completed-work-history');
-      expect(workHistory?.hidden).toBe(false);
+      expect(workHistory?.hidden).toBe(true);
+      contentEl.querySelector('.claudian-completed-work-header')!.click();
       const phases = Array.from(
         workHistory?.querySelectorAll('.claudian-activity-phase') ?? [],
       ) as MockElement[];
@@ -1406,7 +1409,7 @@ describe('MessageRenderer', () => {
 
       const fold = contentEl.querySelector('.claudian-streaming-work-fold');
       expect(fold).toBeTruthy();
-      expect(fold?.querySelector('.claudian-streaming-work-history')?.hidden).toBe(false);
+      expect(fold?.querySelector('.claudian-streaming-work-history')?.hidden).toBe(true);
       expect(fold?.querySelector('.claudian-streaming-work-history')?.contains(preamble)).toBe(true);
       expect(fold?.querySelector('.claudian-streaming-work-history')?.contains(tool)).toBe(true);
       expect((fold?.querySelector('.claudian-activity-phase')?.contains(preamble)) ?? false).toBe(false);
@@ -1541,6 +1544,7 @@ describe('MessageRenderer', () => {
         renderer.syncStreamingActivity(msg, contentEl, { type: 'text', content: 'Checking the result.' });
         const fold = contentEl.querySelector('.claudian-streaming-work-fold')!;
         const history = fold.querySelector('.claudian-streaming-work-history')!;
+        fold.querySelector('.claudian-streaming-work-header')!.click();
         expect(history.hidden).toBe(false);
         Object.assign(history, { scrollTop, scrollHeight: 1000, clientHeight: 200 });
         // A native scroll event records the user's position before the next update.
@@ -1744,6 +1748,7 @@ describe('MessageRenderer', () => {
       const work = content.createDiv({ cls: 'claudian-completed-work' });
       const header = work.createEl('button', { cls: 'claudian-completed-work-header' });
       header.createSpan({ cls: 'claudian-completed-work-label', text: `${durationSeconds}s` });
+      header.createSpan({ cls: 'claudian-work-count' }).dataset.count = '1';
       const history = work.createDiv({ cls: 'claudian-completed-work-history' });
       const tool = history.createDiv({ cls: 'claudian-tool-call' });
       tool.setAttribute('data-tool-id', id);
@@ -1770,6 +1775,7 @@ describe('MessageRenderer', () => {
     expect(turn?.querySelectorAll('.claudian-completed-work')).toHaveLength(1);
     expect(turn?.querySelectorAll('.claudian-tool-call')).toHaveLength(2);
     expect(turn?.querySelector('.claudian-completed-work-label')?.textContent).toContain('5s');
+    expect(turn?.querySelector('.claudian-work-count')?.textContent).toContain('2 actions');
     const finalRun = turn?.querySelectorAll('.claudian-message')
       .find((element: MockElement) => element.dataset.messageId === 'turn-run-two');
     expect(finalRun?.querySelector('.claudian-text-block')?.textContent).toBe('The answer is ready.');
@@ -1822,7 +1828,7 @@ describe('MessageRenderer', () => {
     expect(turnEl?.children[0]).toBe(user);
     expect(turnEl?.children[1]).toBe(turnEl?.querySelector('.claudian-completed-work'));
     const work = turnEl?.querySelector('.claudian-completed-work');
-    expect(work?.querySelector('.claudian-completed-work-history')?.hidden).toBe(false);
+    expect(work?.querySelector('.claudian-completed-work-history')?.hidden).toBe(true);
     expect(work?.querySelectorAll('.claudian-tool-call')).toEqual([firstTool, secondTool]);
     expect(work?.querySelector('.claudian-activity-phase-label')?.textContent).toBe('Explored the project');
     expect(first.parentElement).toBeNull();
@@ -1952,7 +1958,7 @@ describe('MessageRenderer', () => {
     expect(turnEl?.querySelectorAll('.claudian-message-assistant')).toHaveLength(1);
     expect(turnEl?.querySelectorAll('.claudian-completed-work')).toHaveLength(1);
     const work = turnEl?.querySelector('.claudian-completed-work');
-    expect(work?.querySelector('.claudian-completed-work-history')?.hidden).toBe(false);
+    expect(work?.querySelector('.claudian-completed-work-history')?.hidden).toBe(true);
     expect(Array.from(toolElements.values()).every(tool => work?.contains(tool))).toBe(true);
   });
 

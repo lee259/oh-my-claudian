@@ -993,51 +993,67 @@ button.claudian-work-header:focus-visible {
   display: flex;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
+  min-height: 30px;
   margin-bottom: 8px;
-  padding: 4px 0 8px;
-  border-bottom: 1px solid var(--background-modifier-border);
 }
 
 .claudian-completed-work-status.claudian-streaming-work-fold {
   display: block;
-  padding: 0;
-  border: 0;
+}
+
+.claudian-completed-work-status > .claudian-completed-work-label,
+button.claudian-completed-work-header,
+button.claudian-streaming-work-header {
+  color: var(--text-muted);
+  font-size: calc(14 * var(--claudian-font-px));
+  font-weight: var(--font-medium);
+  line-height: 1.5;
 }
 
 button.claudian-completed-work-header,
-.claudian-streaming-work-header {
-  position: relative;
+button.claudian-streaming-work-header {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 8px;
+  gap: 5px;
   width: 100%;
-  min-height: 32px;
-  padding: 4px 0 8px;
+  min-height: 30px;
+  height: auto;
+  padding: 3px 0;
   border: 0;
-  border-radius: 0;
   background: transparent;
   box-shadow: none;
-  color: var(--text-muted);
-  font: inherit;
-  font-size: calc(13 * var(--claudian-font-px));
-  font-weight: 400;
   cursor: pointer;
   text-align: start;
 }
 
-.claudian-streaming-work-header {
-  cursor: default;
+button.claudian-streaming-work-header::before {
+  content: '';
+  flex: 0 0 6px;
+  height: 6px;
+  margin-inline-end: 2px;
+  border-radius: 50%;
+  background: var(--interactive-accent);
 }
 
-/* The live label moves into a header when earlier activity is folded. */
-.claudian-completed-work-status > .claudian-completed-work-label,
-.claudian-streaming-work-header {
-  color: var(--text-muted);
-  font-size: calc(15 * var(--claudian-font-px));
-  font-weight: var(--font-medium);
-  line-height: 1.5;
+@media (prefers-reduced-motion: no-preference) {
+  button.claudian-streaming-work-header::before {
+    animation: thinking-pulse 1.8s ease-in-out infinite;
+  }
+}
+
+.claudian-work-count {
+  flex: 0 0 auto;
+}
+
+.claudian-completed-work-label,
+.claudian-work-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.claudian-completed-work-history[hidden],
+.claudian-streaming-work-history[hidden] {
+  display: none;
 }
 
 .claudian-completed-work-indicator {
@@ -1068,35 +1084,31 @@ button.claudian-completed-work-header,
 }
 
 button.claudian-completed-work-header[aria-expanded='true'] > .claudian-completed-work-error,
-.claudian-streaming-work-header > .claudian-completed-work-error {
+button.claudian-streaming-work-header[aria-expanded='true'] > .claudian-completed-work-error {
   display: none;
 }
 
-button.claudian-completed-work-header:hover,
-button.claudian-completed-work-header:focus-visible {
+button:is(.claudian-completed-work-header, .claudian-streaming-work-header):is(:hover, :focus, :active, :disabled) {
   border: 0;
   background: transparent;
   box-shadow: none;
   color: var(--text-normal);
 }
 
-button.claudian-completed-work-header::after,
-.claudian-streaming-work-header::after {
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: 0;
-  height: 1px;
-  background: var(--background-modifier-border);
-  content: '';
+button:is(.claudian-completed-work-header, .claudian-streaming-work-header):disabled {
+  color: var(--text-faint);
+  cursor: default;
 }
 
 .claudian-completed-work-label {
   flex: 0 1 auto;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-button.claudian-completed-work-header:focus-visible {
+button:is(.claudian-completed-work-header, .claudian-streaming-work-header):focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: 2px;
 }
@@ -1104,7 +1116,7 @@ button.claudian-completed-work-header:focus-visible {
 .claudian-completed-work-history {
   box-sizing: border-box;
   margin: 0;
-  padding: 12px 0 0;
+  padding: 4px 0 0;
 }
 
 /* Work history stays in the transcript; activity phases own bounded scrolling. */
@@ -1112,7 +1124,7 @@ button.claudian-completed-work-header:focus-visible {
   position: relative;
   box-sizing: border-box;
   margin: 0;
-  padding: 12px 0 0;
+  padding: 4px 0 0;
   overflow-anchor: none;
 }
 
@@ -1147,7 +1159,7 @@ button.claudian-completed-work-header:focus-visible {
 .claudian-activity-phase {
   position: relative;
   min-width: 0;
-  margin-block: 8px;
+  margin-block: 4px;
 }
 
 button.claudian-activity-phase-header {
@@ -1166,7 +1178,7 @@ button.claudian-activity-phase-header {
   color: var(--text-muted);
   font: inherit;
   font-size: calc(15 * var(--claudian-font-px));
-  font-weight: var(--font-semibold);
+  font-weight: var(--font-medium);
   cursor: pointer;
   text-align: start;
 }

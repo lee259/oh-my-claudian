@@ -293,7 +293,7 @@ describe('Chat type scale', () => {
 });
 
 describe('live work status', () => {
-  it('keeps both progress headers at the activity heading size and separates the warning icon', () => {
+  it('uses the same compact header before and after completion', () => {
     const style = document.head.appendChild(document.createElement('style'));
     style.textContent = readFileSync(path.resolve('src/style/components/messages.css'), 'utf8');
     const root = document.body.appendChild(document.createElement('div'));
@@ -304,19 +304,19 @@ describe('live work status', () => {
         <span class="claudian-completed-work-label">In progress</span>
       </div>
       <div class="claudian-completed-work-status claudian-streaming-work-fold">
-        <div class="claudian-streaming-work-header"><span class="claudian-completed-work-label">In progress</span></div>
+        <button class="claudian-streaming-work-header"><span class="claudian-completed-work-label">In progress</span></button>
       </div>
       <button class="claudian-activity-phase-header">Ran two commands</button>
       <button class="claudian-completed-work-header">Completed</button>`;
     try {
       const css = (selector: string) => getComputedStyle(root.querySelector(selector)!);
-      const heading = css('.claudian-activity-phase-header').fontSize;
+      const heading = css('.claudian-completed-work-header').fontSize;
       expect(heading).toContain('--claudian-font-px');
       expect(css('.claudian-completed-work-status > .claudian-completed-work-label').fontSize).toBe(heading);
       expect(css('.claudian-streaming-work-header').fontSize).toBe(heading);
       expect(css('.claudian-completed-work-status').gap).toBe('6px');
-      expect(css('.claudian-completed-work-error svg').width).toBe(heading);
-      expect(css('.claudian-completed-work-header').fontSize).not.toBe(heading);
+      expect(css('.claudian-completed-work-error svg').width).toContain('--claudian-font-px');
+      expect(css('.claudian-streaming-work-header').cursor).toBe('pointer');
     } finally { root.remove(); style.remove(); }
   });
 });

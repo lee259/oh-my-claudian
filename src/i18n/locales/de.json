@@ -160,6 +160,12 @@
       "unavailable": "Die vollständige Konversation ist für diesen Subagent nicht verfügbar."
     },
     "completedWork": {
+      "working": "In Arbeit",
+      "reading": "Lese Datei",
+      "running": "Führe Befehl aus",
+      "editing": "Bearbeite Datei",
+      "searching": "Suche läuft",
+      "delegating": "Agent läuft",
       "inProgress": "In Arbeit · {seconds} Sek.",
       "inProgressMinutes": "In Arbeit · {minutes} Min. {seconds} Sek.",
       "label": "Abgeschlossen",

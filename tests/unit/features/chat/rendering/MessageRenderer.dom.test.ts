@@ -852,6 +852,8 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       tool('first', 'completed'); tool('second', 'running');
       renderer.startCompletedWork(content);
       sync();
+      content.querySelector<HTMLButtonElement>('.claudian-streaming-work-header')!.click();
+      content.querySelector<HTMLButtonElement>('.claudian-activity-phase-header')!.click();
       const details = content.querySelector<HTMLElement>('.claudian-activity-phase-details')!;
       let height = 600;
       Object.defineProperties(details, { scrollHeight: { get: () => height }, clientHeight: { value: 320 } });
@@ -902,13 +904,13 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       expect([...messagesEl.querySelectorAll('.claudian-tool-call')]
         .filter((element) => !history.contains(element))).toHaveLength(0);
       expect(fold.querySelector<HTMLButtonElement>('.claudian-completed-work-header')
-        ?.getAttribute('aria-expanded')).toBe('true');
-      expect(history.hidden).toBe(false);
+        ?.getAttribute('aria-expanded')).toBe('false');
+      expect(history.hidden).toBe(true);
       const answer = messagesEl.querySelector('.claudian-message-assistant .claudian-text-block')!;
       expect(history.contains(answer)).toBe(false);
       expect(fold.compareDocumentPosition(answer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       fold.querySelector<HTMLButtonElement>('.claudian-completed-work-header')!.click();
-      expect(history.hidden).toBe(true);
+      expect(history.hidden).toBe(false);
       expect(JSON.stringify(assistant)).toBe(source);
     } finally { renderer.dispose(); component.unload(); }
   });
@@ -1090,6 +1092,7 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       tool('second-check', 'completed');
       renderer.startCompletedWork(content);
       sync({ type: 'text', content: 'Checking more references.' });
+      messagesEl.querySelector<HTMLButtonElement>('.claudian-streaming-work-header')!.click();
       let phase = messagesEl.querySelector<HTMLButtonElement>('.claudian-activity-phase-header')!;
       if (phase.getAttribute('aria-expanded') === 'true') phase.click();
       phase.click();
@@ -1140,6 +1143,8 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
         animations.push(animation);
         return animation;
       }) });
+      header.click();
+      animations.at(-1)!.onfinish?.();
       header.click();
       animations.at(-1)!.onfinish?.();
       header.click();
@@ -1341,7 +1346,7 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       const history = messagesEl.querySelector<HTMLElement>('.claudian-completed-work-history')!;
       for (const element of [thought, read, denied, edit]) expect(history.contains(element)).toBe(true);
       expect(history.contains(answer)).toBe(false);
-      expect(history.hidden).toBe(false);
+      expect(history.hidden).toBe(true);
       expect(messagesEl.querySelector('.claudian-completed-work.has-errors')).not.toBeNull();
       expect(messagesEl.contains(answer)).toBe(true);
     } finally { renderer.dispose(); component.unload(); }
@@ -1369,10 +1374,10 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       const finalMessage = messagesEl.querySelector('[data-message-id="continuation"]')!;
       expect(finalMessage).not.toBeNull();
       expect(history.contains(finalMessage)).toBe(false);
-      expect(history.hidden).toBe(false);
+      expect(history.hidden).toBe(true);
       expect(messagesEl.querySelector('.claudian-completed-work.has-errors')).not.toBeNull();
       messagesEl.querySelector<HTMLButtonElement>('.claudian-completed-work-header')!.click();
-      expect(history.hidden).toBe(true);
+      expect(history.hidden).toBe(false);
       expect(JSON.stringify(assistant.contentBlocks)).toBe(source);
     } finally { renderer.dispose(); component.unload(); }
   });
@@ -1451,6 +1456,98 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
     } finally { renderer.dispose(); component.unload(); }
   });
 
+  it('shows the running action without exposing arguments or unfolding new batches during inspection', () => {
+    const { renderer, component, content, tool, assistant, sync } = createTurn();
+    try {
+      tool('first', 'running');
+      assistant.toolCalls![0].input = { command: 'private command' };
+      renderer.startCompletedWork(content, performance.now() - 84_000);
+      sync();
+      const header = content.querySelector<HTMLButtonElement>('.claudian-streaming-work-header')!;
+      expect(header.textContent).toContain('Running command · 1:24');
+      expect(header.textContent).not.toContain('private command');
+      header.focus();
+      header.click();
+      assistant.toolCalls![0].status = 'completed';
+      assistant.contentBlocks!.push({ type: 'thinking', content: 'Checking' });
+      content.createDiv({ cls: 'claudian-thinking-block', text: 'Checking' });
+      tool('second', 'running');
+      assistant.toolCalls![1].name = 'Read';
+      tool('third', 'completed');
+      sync();
+      expect(header.textContent).toContain('Reading file');
+      expect(header.textContent).toContain('3 actions');
+      expect(document.activeElement).toBe(header);
+      expect(header.getAttribute('aria-expanded')).toBe('true');
+      const phases = content.querySelectorAll('.claudian-activity-phase-header');
+      expect(phases[phases.length - 1].getAttribute('aria-expanded')).toBe('false');
+      assistant.toolCalls![1].status = 'completed';
+      sync();
+      expect(header.textContent).toContain('Working · 1:24');
+    } finally { renderer.dispose(); component.unload(); }
+  });
+
+  it('keeps the running summary compact after narration, leaves approval visible and restores an open turn', () => {
+    const { renderer, component, messagesEl, user, content, tool, assistant, sync, text } = createTurn();
+    try {
+      text('Inspecting the documents.');
+      tool('one', 'completed');
+      tool('two', 'completed');
+      renderer.startCompletedWork(content, performance.now() - 84_000);
+      const approval = content.createDiv({ cls: 'claudian-ask-approval-info', text: 'Allow?' });
+      sync();
+      const header = content.querySelector<HTMLButtonElement>('.claudian-streaming-work-header')!;
+      expect(header?.textContent).toContain('Working · 1:24');
+      expect(header.textContent).toContain('2 actions');
+      expect(header.getAttribute('aria-expanded')).toBe('false');
+      expect(approval.closest('[hidden]')).toBeNull();
+      header.focus();
+      header.click();
+      approval.remove();
+      const answer = text('The check is complete.');
+      sync();
+      renderer.finalizeTranscriptTurn(projectTranscript([user, assistant])[0], assistant.id);
+      expect(messagesEl.querySelector('.claudian-completed-work-header')?.getAttribute('aria-expanded')).toBe('true');
+      expect(document.activeElement).toBe(messagesEl.querySelector('.claudian-completed-work-header'));
+      expect(answer.closest('[hidden]')).toBeNull();
+    } finally { renderer.dispose(); component.unload(); }
+  });
+
+  it('keeps interleaved thoughts and tools in one compact disclosure before and after the answer', () => {
+    const { renderer, component, content, tool, assistant, sync, text } = createTurn('antigravity');
+    try {
+      tool('one', 'completed');
+      renderer.startCompletedWork(content);
+      for (let index = 0; index < 4; index++) {
+        const thought = 'Checking item ' + index;
+        assistant.contentBlocks!.push({ type: 'thinking', content: thought });
+        content.createDiv({ cls: 'claudian-thinking-block', text: thought });
+        tool('next-' + index, 'completed');
+        sync();
+      }
+      const header = content.querySelector<HTMLButtonElement>('button.claudian-streaming-work-header')!;
+      expect(header).not.toBeNull();
+      const history = content.querySelector<HTMLElement>('.claudian-streaming-work-history')!;
+      expect(history.hidden).toBe(true);
+      expect(header.getAttribute('aria-controls')).toBe(history.id);
+      expect(header.getAttribute('aria-expanded')).toBe('false');
+      expect(history.querySelectorAll('.claudian-tool-call')).toHaveLength(5);
+      expect(content.querySelectorAll(':scope > .claudian-activity-phase')).toHaveLength(0);
+      header.click();
+      expect(history.hidden).toBe(false);
+      header.click();
+      const answer = text('The check is complete.');
+      sync();
+      expect(history.hidden).toBe(true);
+      expect(history.contains(answer)).toBe(false);
+      renderer.finalizeCompletedWork(assistant);
+      const settled = content.querySelector<HTMLElement>('.claudian-completed-work-history')!;
+      expect(settled.hidden).toBe(true);
+      expect(settled.contains(answer)).toBe(false);
+      expect(settled.querySelectorAll('.claudian-tool-call')).toHaveLength(5);
+    } finally { renderer.dispose(); component.unload(); }
+  });
+
   it('preserves an expanded live activity phase after the turn settles', () => {
     const fixture = createTurn();
     const { messagesEl, renderer, component, assistant, text, tool, sync } = fixture;
@@ -1464,11 +1561,10 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       sync({ type: 'text', content: 'Checking their references.' });
       let history = messagesEl.querySelector<HTMLElement>('.claudian-streaming-work-history')!;
       let header = messagesEl.querySelector<HTMLElement>('.claudian-streaming-work-header')!;
-      expect(history.hidden).toBe(false);
-      expect(header.tagName).toBe('DIV');
-      expect(header.hasAttribute('aria-expanded')).toBe(false);
-      expect(header.hasAttribute('tabindex')).toBe(false);
-      expect(header.querySelector('.claudian-completed-work-indicator')).toBeNull();
+      expect(history.hidden).toBe(true);
+      expect(header.tagName).toBe('BUTTON');
+      expect(header.getAttribute('aria-expanded')).toBe('false');
+      expect(header.querySelector('.claudian-completed-work-indicator')).not.toBeNull();
       header.click();
       header.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
       header.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
@@ -1477,7 +1573,7 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       history = messagesEl.querySelector<HTMLElement>('.claudian-streaming-work-history')!;
       header = messagesEl.querySelector<HTMLElement>('.claudian-streaming-work-header')!;
       expect(history.hidden).toBe(false);
-      expect(header.tagName).toBe('DIV');
+      expect(header.tagName).toBe('BUTTON');
       const phaseHeader = history.querySelector<HTMLButtonElement>('.claudian-activity-phase-header')!;
       const phaseDetails = history.querySelector<HTMLElement>('.claudian-activity-phase-details')!;
       const wasHidden = phaseDetails.hidden;
@@ -1523,7 +1619,7 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       renderer.finalizeTranscriptTurn(turn, assistant.id);
       const fold = messagesEl.querySelector<HTMLElement>('.claudian-completed-work')!;
       const history = fold.querySelector<HTMLElement>('.claudian-completed-work-history')!;
-      expect(history.hidden).toBe(false);
+      expect(history.hidden).toBe(true);
       for (const element of [read, background, tail, thought]) expect(history.contains(element)).toBe(true);
       for (const element of [answer, running, pending]) {
         expect(messagesEl.contains(element)).toBe(true);
@@ -1533,7 +1629,7 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       expect(messagesEl.querySelectorAll('.claudian-tool-call')).toHaveLength(4);
       expect(messagesEl.querySelectorAll('.claudian-completed-work')).toHaveLength(1);
       fold.querySelector<HTMLButtonElement>('.claudian-completed-work-header')!.click();
-      expect(history.hidden).toBe(true);
+      expect(history.hidden).toBe(false);
     } finally {
       renderer.dispose();
       component.unload();
@@ -1625,6 +1721,7 @@ describe('thinking and tool hierarchy', () => {
       expect(tools.querySelectorAll('.claudian-tool-call')).toHaveLength(2);
       expect(thought.querySelector('.claudian-thinking-block')).toBeTruthy();
       expect(last.getAttribute('data-tool-id')).toBe('c');
+      messagesEl.querySelector<HTMLButtonElement>('.claudian-completed-work-header')!.click();
       getByRole(thought as HTMLElement, 'button', { name: 'Evaluate the draft.' }).click();
       expect(thought.querySelector('.claudian-activity-phase-header')?.getAttribute('aria-expanded')).toBe('true');
       expect(tools.querySelector('.claudian-activity-phase-header')?.getAttribute('aria-expanded')).toBe('false');
@@ -1728,6 +1825,7 @@ describe('single reasoning disclosure', () => {
       const phases = messagesEl.querySelectorAll<HTMLElement>('.claudian-activity-phase[data-kind="think"]');
       expect(phases).toHaveLength(2);
       const first = phases[0];
+      messagesEl.querySelector<HTMLButtonElement>('.claudian-completed-work-header')!.click();
       const button = getByRole(first, 'button', { name: 'First paragraph.' });
       expect(button.getAttribute('aria-expanded')).toBe('false');
       button.click();

@@ -184,3 +184,36 @@ it('can follow beyond the prompt while still respecting reader pause and disable
     expect(messages.scrollTop).toBe(1900);
   } finally { cleanup(); }
 });
+
+it('holds the reading position while inspecting live work and respects an earlier manual pause', () => {
+  const { renderer, messages, geometry, prompt, answer, state, plugin, cleanup } = mount();
+  try {
+    plugin.settings.followReplyToEnd = true;
+    prompt('p');
+    const content = answer('a').querySelector<HTMLElement>('.claudian-message-content')!;
+    content.createDiv({ cls: 'claudian-tool-call', attr: { 'data-tool-id': 'read' } });
+    renderer.startCompletedWork(content);
+    renderer.syncStreamingActivity({
+      id: 'a', role: 'assistant', content: '', timestamp: 2,
+      contentBlocks: [{ type: 'tool_use', toolId: 'read' }],
+      toolCalls: [{ id: 'read', name: 'Read', status: 'running', input: {} }],
+    }, content);
+    const header = content.querySelector<HTMLButtonElement>('.claudian-streaming-work-header')!;
+    const grow = () => {
+      geometry.content += 500;
+      syncComposerAutoScroll(() => true, () => state.autoScrollEnabled, () => messages);
+      jest.advanceTimersByTime(50);
+    };
+    header.click();
+    grow();
+    expect(messages.scrollTop).toBe(500);
+    header.click();
+    grow();
+    expect(messages.scrollTop).toBe(1500);
+    state.autoScrollEnabled = false;
+    header.click();
+    header.click();
+    grow();
+    expect(messages.scrollTop).toBe(1500);
+  } finally { cleanup(); }
+});

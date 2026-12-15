@@ -160,6 +160,12 @@
       "unavailable": "無法查看此子代理的完整對話。"
     },
     "completedWork": {
+      "working": "進行中",
+      "reading": "正在讀取檔案",
+      "running": "正在執行命令",
+      "editing": "正在編輯檔案",
+      "searching": "正在搜尋",
+      "delegating": "子代理執行中",
       "inProgress": "進行中 · 耗時 {seconds} 秒",
       "inProgressMinutes": "已處理 {minutes} 分鐘 {seconds} 秒",
       "label": "已完成",

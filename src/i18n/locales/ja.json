@@ -160,6 +160,12 @@
       "unavailable": "このサブエージェントの完全な会話を表示できません。"
     },
     "completedWork": {
+      "working": "作業中",
+      "reading": "ファイルを読込中",
+      "running": "コマンドを実行中",
+      "editing": "ファイルを編集中",
+      "searching": "検索中",
+      "delegating": "エージェント実行中",
       "inProgress": "作業中 · {seconds} 秒",
       "inProgressMinutes": "処理中 · {minutes} 分 {seconds} 秒",
       "label": "完了",
