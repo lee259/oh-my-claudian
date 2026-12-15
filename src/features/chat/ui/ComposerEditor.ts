@@ -9,7 +9,7 @@ import type { ProviderId } from '@/core/providers/types';
 import { t } from '@/i18n/i18n';
 import type { ComposerInputElement } from '@/shared/components/ComposerInput';
 import { isImeKeyEvent } from '@/utils/keyboard';
-import { filterMarkdownTextTokens } from '@/utils/markdownTextTokens';
+import { createMarkdownTextTokenFilter } from '@/utils/markdownTextTokens';
 import { isExternalTextFilePath, openAgentSkillByName, openVaultFile } from '@/utils/obsidianCompat';
 import { openVaultLink, revealVaultItem } from '@/utils/vaultNavigation';
 
@@ -334,9 +334,20 @@ export class ComposerEditor {
       : null;
   }
 
+  // CodeMirror documents are immutable. Keep only the latest text and its code ranges.
+  private markdown?: {
+    doc: EditorState['doc'];
+    text: string;
+    filter: ReturnType<typeof createMarkdownTextTokenFilter>;
+  };
+
   private decorate(state: EditorState, previous: DecorationSet): DecorationSet {
-    const text = state.doc.toString();
-    const files = findComposerFileMentions(text, path => this.resolveMention(path));
+    if (this.markdown?.doc !== state.doc) {
+      const text = state.doc.toString();
+      this.markdown = { doc: state.doc, text, filter: createMarkdownTextTokenFilter(text) };
+    }
+    const { text, filter } = this.markdown;
+    const files = findComposerFileMentions(text, path => this.resolveMention(path), filter);
     const ranges: Array<{ from: number; to: number; decoration: Decoration }> = [];
     const completed = (from: number, to: number) => {
       if (state.selection.ranges.some(range => range.from > from && range.from < to || range.to > from && range.to < to)) return false;
@@ -359,14 +370,14 @@ export class ComposerEditor {
         || state.selection.ranges.some(range => range.from > from && range.from < to || range.to > from && range.to < to)) continue;
       ranges.push({ from, to, decoration: Decoration.replace({ widget: new CommandWidget(token, 'skill', this.app) }) });
     }
-    for (const match of filterMarkdownTextTokens(text, [...text.matchAll(/@(?:[^\s@]+\.[^\s@]+|[^\s@/]+(?:\/[^\s@]+)*\/)/g)].map(match => ({ index: match.index, fullMatch: match[0] })))) {
+    for (const match of filter([...text.matchAll(/@(?:[^\s@]+\.[^\s@]+|[^\s@/]+(?:\/[^\s@]+)*\/)/g)].map(match => ({ index: match.index, fullMatch: match[0] })))) {
       const from = match.index, to = from + match.fullMatch.length;
       if (from > 0 && !/\s/.test(text[from - 1]) || files.some(file => from < file.index + file.fullMatch.length && to > file.index)) continue;
       const path = match.fullMatch.slice(1), folder = path.endsWith('/'), normalized = folder ? path.slice(0, -1) : path;
       const resolved = folder ? !!this.app.vault?.getAbstractFileByPath(normalized) : isExternalTextFilePath(normalized);
       ranges.push({ from, to, decoration: Decoration.mark({ class: resolved ? 'claudian-composer-path-link' : 'claudian-composer-path-missing', attributes: resolved ? { 'data-composer-path': normalized, 'data-composer-folder': String(folder), title: normalized } : {} }) });
     }
-    const filtered = filterMarkdownTextTokens(text, ranges.map(range => ({ ...range, index: range.from, fullMatch: text.slice(range.from, range.to) })));
+    const filtered = filter(ranges.map(range => ({ ...range, index: range.from, fullMatch: text.slice(range.from, range.to) })));
     return Decoration.set(filtered.map(range => range.decoration.range(range.from, range.to)), true);
   }
 
