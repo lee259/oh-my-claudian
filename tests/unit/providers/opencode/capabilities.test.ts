@@ -52,3 +52,8 @@ it.each([undefined, 1, 2])('exposes conversation-only rewind on native v2 (%s)',
   expect(Boolean(capabilities.rewindConversationOnly)).toBe(nativeVersion === 2);
   expect(Boolean(capabilities.supportsUnansweredPromptWithdrawal)).toBe(nativeVersion === 2);
 });
+
+it.each([undefined, 1, 2])('only allows a running fork for a verified opencode session (%s)', version => {
+  const capabilities = getOpencodeConversationCapabilities({ nativeVersion: version });
+  expect(Boolean(capabilities.supportsForkDuringTurn)).toBe(version === 2);
+});
