@@ -4692,3 +4692,23 @@ it('restores native output token usage and duration for the main thread turn', (
   });
   expect(parseCodexSessionContent(records).at(-1)?.durationSeconds).toBe(2.5);
 });
+
+it('associates subagent activity with the matching tool across a long transcript', () => {
+  const records = Array.from({ length: 200 }, (_, index) => {
+    const id = `spawn-${index}`;
+    const turn_id = `turn-${index}`;
+    const activity = { type: 'subAgentActivity', agentThreadId: `child-${index}`, agentPath: `/root/${index}` };
+    return [
+      { type: 'event_msg', payload: { type: 'task_started', turn_id } },
+      { type: 'response_item', payload: { type: 'function_call', name: 'spawn_agent', call_id: id, arguments: '{}' } },
+      { type: 'event_msg', payload: { type: 'item_completed', turn_id, item: { ...activity, id, kind: 'started' } } },
+      { type: 'event_msg', payload: { type: 'item_completed', turn_id, item: { ...activity, id: `done-${index}`, kind: 'completed' } } },
+      { type: 'event_msg', payload: { type: 'task_complete', turn_id } },
+    ];
+  }).flat();
+  const messages = parseCodexSessionContent(records.map(record => JSON.stringify(record)).join('\n'));
+  const tools = messages.flatMap(message => message.toolCalls ?? []);
+  expect(tools).toHaveLength(200);
+  expect(tools.map(tool => tool.subagent?.agentId)).toEqual(tools.map((_, i) => `child-${i}`));
+  expect(tools.every(tool => tool.subagent?.status === 'completed')).toBe(true);
+});
