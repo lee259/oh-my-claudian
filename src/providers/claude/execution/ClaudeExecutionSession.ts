@@ -180,6 +180,13 @@ ClaudeExecutionStrategySink {
       interactionPort: config.interactionPort,
       sessionInstanceId: this.sessionInstanceId,
       getTurnId: () => this.getInteractionTurnId(),
+      getBackgroundApproval: agentId => {
+        const owner = this.taskNotifications.backgroundApproval(agentId);
+        if (!owner) return owner;
+        const id = this.getBackgroundTaskId(agentId, owner.task.run_id);
+        if (this.disposed || !this.nativeQuery || this.stoppingBackgroundTasks.has(id)) return null;
+        return { id, ...owner.policy };
+      },
       isToolAllowed: (toolName) => (
         this.lastAllowedTools === null
         || this.lastAllowedTools.has(toolName)
@@ -266,7 +273,7 @@ ClaudeExecutionStrategySink {
     this.setStatus('cancelling');
     this.emitRequestedState(active);
     active.abortController.abort();
-    this.interactionHandler.dismissAll('cancelled');
+    this.interactionHandler.dismissForeground();
     if (active.nativeHandedOff) {
       if (this.usesPersistentQuery) {
         this.suppressedPersistentQueryTokens.add(active.queryToken);
@@ -379,6 +386,7 @@ ClaudeExecutionStrategySink {
       || this.stoppingBackgroundTasks.has(id)) return false;
 
     this.stoppingBackgroundTasks.add(id);
+    this.interactionHandler.dismissExpiredAgents();
     this.emitSession({ type: 'background_tasks_changed' });
     try {
       await query.stopTask(task.task_id);
@@ -395,6 +403,7 @@ ClaudeExecutionStrategySink {
   }
 
   private publishBackgroundTaskLevel(wasBlocked: boolean): void {
+    this.interactionHandler.dismissExpiredAgents();
     const tasks = this.taskNotifications.backgroundTasks;
     const activeIds = new Set(tasks.map(task => this.getBackgroundTaskId(task.task_id, task.run_id)));
     for (const id of this.stoppingBackgroundTasks) {
@@ -608,7 +617,13 @@ ClaudeExecutionStrategySink {
       return;
     }
 
-    if (this.taskNotifications.observe(message)) this.emitSession({ type: 'background_tasks_changed' });
+    const launchPolicy = message.type === 'system' && message.subtype === 'task_started'
+      ? { allowedTools: this.lastAllowedTools, bypass: this.currentPermissionMode === 'yolo' }
+      : undefined;
+    if (this.taskNotifications.observe(message, launchPolicy)) {
+      this.interactionHandler.dismissExpiredAgents();
+      this.emitSession({ type: 'background_tasks_changed' });
+    }
     const active = this.activeRun;
     if (message.type === 'system' && message.subtype === 'session_state_changed') {
       if (message.state === 'idle' && active?.queryToken === queryToken) {
@@ -1244,6 +1259,7 @@ ClaudeExecutionStrategySink {
 
   private completeTask(message: SDKMessage, event: ClaudeAsyncSubagentCompletionEvent): void {
     this.taskNotifications.complete(message, event.result);
+    this.interactionHandler.dismissExpiredAgents();
     this.emitTaskCompletion(event);
   }
 

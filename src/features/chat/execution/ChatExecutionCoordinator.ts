@@ -1655,6 +1655,7 @@ export class ChatExecutionCoordinator {
   }
 
   private isInteractionCurrent(request: {
+    backgroundTaskId?: string;
     sessionInstanceId: string;
     turnId: string;
   }): boolean {
@@ -1665,6 +1666,10 @@ export class ChatExecutionCoordinator {
       || request.sessionInstanceId !== binding.session.sessionInstanceId
     ) {
       return false;
+    }
+    if (request.backgroundTaskId !== undefined) {
+      return request.turnId === request.backgroundTaskId
+        && binding.session.getBackgroundTasks?.().some(task => task.id === request.backgroundTaskId && !task.stopping) === true;
     }
     if (this.activeExecution?.run.turnId === request.turnId) return true;
     return binding.backgroundSequences.has(request.turnId);

@@ -6,7 +6,13 @@ import { parseClaudeTaskNotification } from '../normalization/claudeTaskNotifica
 
 type NativeBackgroundTask = SDKBackgroundTasksChangedMessage['tasks'][number];
 
+interface AgentPolicy {
+  allowedTools: ReadonlySet<string> | null;
+  bypass: boolean;
+}
+
 interface ClaudeAgentStart {
+  policy?: AgentPolicy;
   runId?: string;
   taskToolId: string;
   sessionId: string;
@@ -18,10 +24,12 @@ export class ClaudeTaskNotificationQueue {
   private readonly pending = new Map<string, { content: string }>();
   private turnNotifications = new Map<string, { content: string }>();
   private liveBackgroundTasks: readonly NativeBackgroundTask[] = [];
+  // Retain ended ids until the native query changes so late approvals never fall through to a new turn.
+  private readonly backgroundAgentIds = new Set<string>();
   private readonly agentStarts = new Map<string, ClaudeAgentStart>();
 
   /** Returns whether a start event may have changed an already visible task's target. */
-  observe(message: SDKMessage): boolean {
+  observe(message: SDKMessage, policy?: AgentPolicy): boolean {
     if (message.type !== 'system') return false;
     if (message.subtype === 'init') {
       this.turnNotifications = new Map(this.pending);
@@ -32,7 +40,9 @@ export class ClaudeTaskNotificationQueue {
       if (message.task_type === 'local_agent' && !message.ambient && !message.skip_transcript && message.tool_use_id) {
         const previous = this.agentStarts.get(message.task_id);
         if (previous?.runId && (!message.run_id || message.run_id < previous.runId)) return false;
+        if (message.is_backgrounded) this.backgroundAgentIds.add(message.task_id);
         this.agentStarts.set(message.task_id, {
+          policy: previous?.runId === message.run_id ? previous?.policy ?? policy : policy,
           runId: message.run_id, taskToolId: message.tool_use_id, sessionId: message.session_id,
         });
         return this.liveBackgroundTasks.some(task => task.task_id === message.task_id);
@@ -41,8 +51,19 @@ export class ClaudeTaskNotificationQueue {
       this.backgroundModes.set(message.task_id, message.patch.is_backgrounded);
     } else if (message.subtype === 'background_tasks_changed') {
       this.liveBackgroundTasks = message.tasks.filter(task => !task.ambient);
+      for (const task of this.liveBackgroundTasks) {
+        if (task.task_type === 'local_agent') this.backgroundAgentIds.add(task.task_id);
+      }
     }
     return false;
+  }
+
+  /** undefined is an ordinary agent, null is a known background agent without a matching live run. */
+  backgroundApproval(agentId: string) {
+    if (!this.backgroundAgentIds.has(agentId)) return undefined;
+    const task = this.liveBackgroundTasks.find(candidate => candidate.task_id === agentId);
+    const policy = task && this.getMatchingAgentStart(task)?.policy;
+    return task && policy ? { task, policy } : null;
   }
 
   get backgroundTasks(): readonly NativeBackgroundTask[] {
@@ -107,6 +128,7 @@ export class ClaudeTaskNotificationQueue {
     this.pending.clear();
     this.backgroundModes.clear();
     this.agentStarts.clear();
+    this.backgroundAgentIds.clear();
     this.turnNotifications.clear();
     this.liveBackgroundTasks = [];
   }
