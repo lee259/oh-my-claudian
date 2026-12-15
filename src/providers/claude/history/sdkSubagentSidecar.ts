@@ -279,6 +279,18 @@ export async function loadSubagentToolCalls(
   pathContext?: ProviderHistoryPathContext,
   runWindow?: SubagentRunWindow,
 ): Promise<ToolCallInfo[]> {
+  const { toolCalls } = await loadSubagentSidecar(vaultPath, sessionId, agentId, sessionPath, pathContext, { runWindow });
+  return toolCalls;
+}
+
+export async function loadSubagentSidecar(
+  vaultPath: string,
+  sessionId: string,
+  agentId: string,
+  sessionPath: string | undefined,
+  pathContext: ProviderHistoryPathContext | undefined,
+  options: { runWindow?: SubagentRunWindow; includeReport?: boolean },
+): Promise<{ toolCalls: ToolCallInfo[]; finalResult: string | null }> {
   const subagentFilePath = getSubagentSidecarPath(
     vaultPath,
     sessionId,
@@ -287,14 +299,15 @@ export async function loadSubagentToolCalls(
     pathContext,
   );
   if (!subagentFilePath) {
-    return [];
+    return { toolCalls: [], finalResult: null };
   }
 
   try {
     if (!existsSync(subagentFilePath)) {
-      return [];
+      return { toolCalls: [], finalResult: null };
     }
 
+    const collector = options.includeReport ? createSubagentFinalResultCollector() : undefined;
     const events: SubagentToolEvent[] = [];
     const seen = new Set<string>();
 
@@ -308,7 +321,8 @@ export async function loadSubagentToolCalls(
       }
 
       // Untimed rows cannot be placed in a run, so a bounded replay omits them.
-      if (runWindow && !isWithinRun(raw, runWindow)) return;
+      if (options.runWindow && !isWithinRun(raw, options.runWindow)) return;
+      collector?.addRecord(raw);
       for (const event of parseSubagentEvents(raw)) {
         const key = `${event.type}:${event.toolUseId}`;
         if (seen.has(key)) {
@@ -319,13 +333,12 @@ export async function loadSubagentToolCalls(
       }
     });
 
-    if (events.length === 0) {
-      return [];
-    }
-
-    return buildToolCallsFromSubagentEvents(events);
+    return {
+      toolCalls: events.length ? buildToolCallsFromSubagentEvents(events) : [],
+      finalResult: collector?.result() ?? null,
+    };
   } catch {
-    return [];
+    return { toolCalls: [], finalResult: null };
   }
 }
 

@@ -44,6 +44,7 @@ import {
   hasSubagentSidecar,
   isValidAgentId,
   loadSubagentFinalResult,
+  loadSubagentSidecar,
   loadSubagentToolCalls,
   readSubagentToolUseIndex,
   type SubagentRunWindow,
@@ -319,15 +320,18 @@ async function assembleSDKChatMessages(
   flushPendingAssistant(true);
 
   const taskResults = new ClaudeTaskResultInterpreter();
-  const sidecarLoads: Array<{ subagent: SubagentInfo; promise: Promise<ToolCallInfo[]> }> = [];
-  const loadSidecarToolCalls = (subagent: SubagentInfo, runWindow?: SubagentRunWindow): void => {
+  const sidecarLoads: Promise<void>[] = [];
+  const loadSidecar = async (subagent: SubagentInfo, runWindow?: SubagentRunWindow, reportTarget?: ToolCallInfo) => {
     if (!subagent.agentId || !isValidAgentId(subagent.agentId)) return;
-    sidecarLoads.push({
-      subagent,
-      promise: loadSubagentToolCalls(vaultPath, sessionId, subagent.agentId, sessionPath, pathContext, runWindow),
-    });
+    const { toolCalls, finalResult } = await loadSubagentSidecar(
+      vaultPath, sessionId, subagent.agentId, sessionPath, pathContext, { runWindow, includeReport: !!reportTarget },
+    );
+    if (toolCalls.length) subagent.toolCalls = toolCalls;
+    if (reportTarget && finalResult?.trim()) {
+      subagent.result = finalResult.trim();
+      reportTarget.result = subagent.result;
+    }
   };
-  const reportLoads: Array<{ subagent: SubagentInfo; toolCall: ToolCallInfo; promise: Promise<string | null> }> = [];
   const toolTimes = collectToolTimes(filteredEntries);
   for (const message of chatMessages) {
     for (const toolCall of message.toolCalls ?? []) {
@@ -359,8 +363,8 @@ async function assembleSDKChatMessages(
         // Continuations and reuse append later runs; replay only this invocation's activity.
         const startedAt = toolTimes.uses.get(toolCall.id);
         const endedAt = toolTimes.results.get(toolCall.id);
-        loadSidecarToolCalls(toolCall.subagent, startedAt !== undefined && endedAt !== undefined
-          ? { startedAt, endedAt } : undefined);
+        sidecarLoads.push(loadSidecar(toolCall.subagent, startedAt !== undefined && endedAt !== undefined
+          ? { startedAt, endedAt } : undefined));
       }
     }
   }
@@ -389,33 +393,15 @@ async function assembleSDKChatMessages(
             toolCall.result = subagent.result;
           }
           toolCall.status = subagent.status;
-          loadSidecarToolCalls(subagent);
-          if (subagent.agentId && isValidAgentId(subagent.agentId)
-            && asyncSubagentResults.get(subagent.agentId)?.summaryOnly) {
-            reportLoads.push({
-              subagent,
-              toolCall,
-              promise: loadSubagentFinalResult(vaultPath, sessionId, subagent.agentId, sessionPath, pathContext),
-            });
-          }
+          // Only a summary-only completion needs the child report alongside its tools.
+          const summaryOnly = subagent.agentId && asyncSubagentResults.get(subagent.agentId)?.summaryOnly;
+          sidecarLoads.push(loadSidecar(subagent, undefined, summaryOnly ? toolCall : undefined));
         }
       }
     }
   }
 
-  // Hydrate subagent tool calls from sidecar files in parallel
-  const sidecarToolCalls = await Promise.all(sidecarLoads.map(load => load.promise));
-  sidecarLoads.forEach(({ subagent }, index) => {
-    if (sidecarToolCalls[index].length > 0) subagent.toolCalls = sidecarToolCalls[index];
-  });
-  // A summary-only notice defers to the sidecar's final report, as live completion recovery does.
-  const reports = await Promise.all(reportLoads.map(load => load.promise));
-  reportLoads.forEach(({ subagent, toolCall }, index) => {
-    const report = reports[index]?.trim();
-    if (!report) return;
-    subagent.result = report;
-    toolCall.result = report;
-  });
+  await Promise.all(sidecarLoads);
 
   // Notification timestamps record enqueue time, not consumption. Pin their
   // transcript boundaries while retaining timestamp ordering (e.g. /compact)
