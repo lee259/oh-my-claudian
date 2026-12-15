@@ -77,6 +77,7 @@ export function buildActivityTimeline(
   let activityIndexes: number[] = [];
   let activityRunId: string | undefined;
   let boundaryBeforeNext = false;
+  let blankThought = false;
 
   const flushActivity = () => {
     if (activityIndexes.length === 0) return;
@@ -100,16 +101,24 @@ export function buildActivityTimeline(
     }
 
     const block = blocks[index];
-    // Empty text is streaming noise, while an empty thinking block marks the
-    // provider boundary between tool batches. Keep invisible, but preserve the
-    // batch boundary so adjacent command rounds do not merge into one phase.
+    // A provider can emit empty thinking chunks between calls. Coalesce only
+    // adjacent, known tool families within one run and never across an interaction.
     if ((block.type === 'text' || block.type === 'thinking') && !block.content.trim()) {
-      // A blank chunk inside consecutive thoughts should not create another disclosure.
-      const previous = activityIndexes.at(-1);
-      if (block.type === 'thinking' && previous !== undefined && blocks[previous].type !== 'thinking') {
-        flushActivity();
-      }
+      if (block.type === 'thinking') blankThought = true;
       continue;
+    }
+    if (blankThought) {
+      blankThought = false;
+      const previous = activityIndexes.at(-1);
+      if (previous !== undefined && blocks[previous].type !== 'thinking') {
+        const before = blocks[previous];
+        const kind = before.type === 'tool_use' ? getToolWorkKind(options.toolNames?.get(before.toolId)) : 'other';
+        if (block.type !== 'tool_use' || projectedBlocks[previous].runId !== runId
+          || !['run', 'research', 'edit'].includes(kind)
+          || getToolWorkKind(options.toolNames?.get(block.toolId)) !== kind) {
+          flushActivity();
+        }
+      }
     }
     if (isFailedSubagent(block, failedSubagentIds)) {
       flushActivity();

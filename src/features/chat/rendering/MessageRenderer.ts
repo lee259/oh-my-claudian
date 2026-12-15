@@ -169,6 +169,13 @@ type TranscriptIdentity = { turnId: string; runId?: string; runIndex?: number };
 
 const INITIAL_RENDER_WINDOW = 40;
 
+const activityIcons: Partial<Record<ActivityWorkKind, string>> = {
+  run: 'terminal',
+  research: 'file-search',
+  edit: 'file-pen-line',
+  agent: 'workflow',
+};
+
 function findRenderWindowStart(messages: readonly ChatMessage[], targetIndex: number): number {
   for (let index = Math.min(targetIndex, messages.length - 1); index > 0; index -= 1) {
     const message = messages[index];
@@ -2103,6 +2110,20 @@ export class MessageRenderer {
         'aria-expanded': String(isExpanded),
       },
     });
+    const marker = headerEl.createSpan({
+      cls: 'claudian-activity-phase-marker', attr: { 'aria-hidden': 'true' },
+    });
+    const updateMarker = (rows: HTMLElement[], message: ChatMessage, fallback: ActivityWorkKind) => {
+      if (hasThinking) return;
+      const first = message.toolCalls?.find(tool => tool.id === rows[0].dataset.toolId);
+      const category = first ? getToolWorkKind(first.name) : fallback;
+      const icon = activityIcons[category] ?? 'layers';
+      if (marker.dataset.icon !== icon) {
+        marker.dataset.icon = icon;
+        setIcon(marker, icon);
+      }
+    };
+    updateMarker(elements, msg, kind);
     const labelEl = headerEl.createSpan({
       cls: 'claudian-activity-phase-label',
       text: this.getActivityPhaseLabel(elements, msg, summary, kind, initiallyExpanded),
@@ -2140,6 +2161,7 @@ export class MessageRenderer {
           else phaseEl.removeAttribute('data-active');
           const nextSummary = this.getCompletedWorkSummary(nextElements, nextMessage);
           if (!hasThinking) {
+            updateMarker(nextElements, nextMessage, nextKind);
             const label = this.getActivityPhaseLabel(nextElements, nextMessage, nextSummary, nextKind, active);
             if (labelEl.textContent !== label) labelEl.setText(label);
           }
@@ -2271,6 +2293,7 @@ export class MessageRenderer {
       toolElementCount >= 2
       && toolLabels.length === toolElementCount
       && toolLabels.every(label => label === toolLabels[0])
+      && toolLabels[0] !== TOOL_READ
       && !imageNames.has(toolLabels[0])
       // Commands keep the native "ran N commands" summary instead of collapsing into "Bash · N calls".
       && !commandToolNames.has(toolLabels[0])
@@ -3889,9 +3912,10 @@ export class MessageRenderer {
 
 }
 
-/** Joins activity segments as one locale-aware sentence; single segments keep their original label. */
+/** Keep mixed Chinese activity counts scannable; other locales use their native conjunctions. */
 function formatActivitySummary(segments: readonly string[]): string {
   if (segments.length <= 1) return segments[0] ?? '';
+  if (getLocale().startsWith('zh')) return segments.join(' · ');
   const [leading, ...rest] = segments;
   const list = new Intl.ListFormat(getLocale(), { style: 'long', type: 'conjunction' });
   return list.format([leading, ...rest.map(lowercaseLeading)]);

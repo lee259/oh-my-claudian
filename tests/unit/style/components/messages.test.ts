@@ -4,6 +4,26 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 describe('Message styles', () => {
+  it('condenses plain command rows and keeps the error status', () => {
+    const style = document.head.appendChild(document.createElement('style'));
+    style.textContent = readFileSync(path.resolve('src/style/components/activity-rows.css'), 'utf8');
+    const host = document.body.appendChild(document.createElement('div'));
+    host.className = 'claudian-messages';
+    host.innerHTML = `<div class="claudian-activity-phase-details"><div class="claudian-tool-call claudian-tool-call-bash">
+      <div class="claudian-tool-header claudian-tool-header--command"><span class="claudian-tool-icon"></span>
+        <span class="claudian-tool-name" title="Bash">Bash</span>
+        <span class="claudian-tool-summary">pwd</span>
+        <span class="claudian-tool-status status-error">Error</span></div></div></div>`;
+    const name = host.querySelector('.claudian-tool-name')!;
+    try {
+      expect(getComputedStyle(name).display).toBe('none');
+      expect(getComputedStyle(host.querySelector('.claudian-tool-icon')!).display).toBe('none');
+      expect(getComputedStyle(host.querySelector('.claudian-tool-status')!).display).not.toBe('none');
+      name.parentElement!.classList.remove('claudian-tool-header--command');
+      expect(getComputedStyle(name).display).not.toBe('none');
+    } finally { host.remove(); style.remove(); }
+  });
+
   it('keeps a consistent gap between thinking and tool rows in expanded activity', () => {
     const style = document.head.appendChild(document.createElement('style'));
     style.textContent = ['messages.css', 'activity-rows.css']

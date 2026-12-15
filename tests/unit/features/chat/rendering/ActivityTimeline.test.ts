@@ -31,7 +31,26 @@ function buildTimeline(
 }
 
 describe('buildActivityTimeline', () => {
-  it.each(['', ' \n '])('separates tool batches at an empty thinking block (%j)', (content) => {
+  it.each([true, false])('joins consecutive commands across blank chunks without crossing visible steps (live=%s)', live => {
+    const blocks: ContentBlock[] = [
+      { type: 'tool_use', toolId: 'a' },
+      { type: 'thinking', content: ' ' },
+      { type: 'thinking', content: '' },
+      { type: 'tool_use', toolId: 'b' },
+      { type: 'thinking', content: '' },
+      { type: 'tool_use', toolId: 'c' },
+      { type: 'text', content: 'Next step' },
+      { type: 'tool_use', toolId: 'd' },
+    ];
+    const toolNames = new Map([['a', 'Bash'], ['b', 'Bash'], ['c', 'Read'], ['d', 'Read']]);
+    const phases = (boundaryBeforeIndexes?: Set<number>) =>
+      buildTimeline(blocks, { live, toolNames, boundaryBeforeIndexes }).items
+        .flatMap(item => item.type === 'activity' ? item.phases.map(phase => phase.stepIndexes) : []);
+    expect(phases()).toEqual([[0, 3], [5], [7]]);
+    expect(phases(new Set([3]))).toEqual([[0], [3], [5], [7]]);
+  });
+
+  it.each(['', ' \n '])('preserves unknown tool boundaries at an empty thinking block (%j)', (content) => {
     const blocks: ContentBlock[] = [
       { type: 'tool_use', toolId: 'first-edit' },
       { type: 'thinking', content },
