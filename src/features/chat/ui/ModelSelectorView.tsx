@@ -281,6 +281,10 @@ export function ModelSelectorView({
     ? effortLabel(selectedReasoning)
     : reasoningValue || t('chat.modelPicker.defaultReasoning');
   const stacked = !browsing && reasoningHasChoice;
+  const showModels = () => {
+    resetBrowsing();
+    setBrowseKey(selectionKey);
+  };
 
   return (
     <div
@@ -419,17 +423,19 @@ export function ModelSelectorView({
                         aria-label={[`${t('chat.modelPicker.chooseModel')}: ${displayModelLabel}`,
                           stacked && `${reasoningLabel}: ${displayReasoning}`].filter(Boolean).join(', ')}
                         data-tooltip-position="top"
-                        onClick={() => {
-                          resetBrowsing();
-                          setBrowseKey(selectionKey);
-                        }}
+                        onClick={showModels}
                       >
                         <ObsidianIcon icon="chevron-left" />
                       </button>
-                      <div className="claudian-model-settings-name">
+                      <button
+                        type="button"
+                        className="claudian-model-settings-name"
+                        aria-expanded={false}
+                        onClick={showModels}
+                      >
                         {stacked && <span className="claudian-model-current-effort">{displayReasoning}</span>}
                         <span className="claudian-model-current-caption"><span>{displayModelLabel}</span></span>
-                      </div>
+                      </button>
                     </>
                   )}
                   {serviceTier && standardTier && (
