@@ -1283,9 +1283,7 @@ RewindableExecutionSession {
       }
       try {
         this.throwIfCancellationRequested(active);
-        const replay = await loadGrokReplay(native, copy.newSessionId, () => native.loadSession({
-          cwd: copy.newCwd, mcpServers: [], sessionId: copy.newSessionId,
-        }));
+        const replay = await loadGrokReplay(native, copy.newSessionId, copy.newCwd);
         const checkpoint = replay.complete
           ? resolveGrokReplayPromptIndex(copy.newSessionId, replay.updates, source.resumeAt)
           : null;
@@ -1445,7 +1443,7 @@ RewindableExecutionSession {
         owner.loadedSessionConfigurationKey = null;
       }
       const cwd = await this.resolveUnifiedCwd(sessionId);
-      const replay = await loadGrokReplay(native, sessionId, () => native.loadSession({ cwd, mcpServers: [], sessionId }));
+      const replay = await loadGrokReplay(native, sessionId, cwd);
       owner.loadedSessionId = sessionId;
       if (automaticWithdrawal) {
         const loadedSessionMatches = !replay.response.sessionId || replay.response.sessionId === sessionId;

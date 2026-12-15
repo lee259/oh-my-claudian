@@ -116,7 +116,7 @@ describe('GrokConversationHistoryService', () => {
       { detect: async () => 'unified' }, undefined, { create: () => native },
     );
     await service.hydrateConversationHistory(conversation, vaultPath, { environment: { HOME: tempRoot } });
-    expect(loadSession).toHaveBeenCalledWith({ sessionId: 'session-fixture', cwd: vaultPath, mcpServers: [] });
+    expect(loadSession).toHaveBeenCalledWith({ sessionId: 'session-fixture', cwd: vaultPath, mcpServers: [] }, { replay: true });
     expect(conversation.messages.map(message => message.content)).toEqual(['A Grok 2.x prompt', 'A Grok 2.x answer']);
     expect(closeSession).toHaveBeenCalledWith('session-fixture');
     expect(shutdown).toHaveBeenCalledTimes(1);

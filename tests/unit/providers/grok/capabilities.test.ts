@@ -29,5 +29,5 @@ describe('GROK_PROVIDER_CAPABILITIES', () => {
 
 it.each([undefined, 'legacy', 'unified'])('only allows a running fork for a verified grok session (%s)', version => {
   const capabilities = getGrokConversationCapabilities({ nativeBuild: version });
-  expect(Boolean(capabilities.supportsForkDuringTurn)).toBe(version === 'legacy');
+  expect(Boolean(capabilities.supportsForkDuringTurn)).toBe(version === 'legacy' || version === 'unified');
 });

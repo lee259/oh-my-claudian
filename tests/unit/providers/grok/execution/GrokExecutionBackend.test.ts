@@ -2006,12 +2006,13 @@ describe('GrokExecutionBackend', () => {
     ]);
   });
 
-  it('forks Unified history from a temporary replay and deletes the copy before sending', async () => {
+  function createUnifiedFork(quality: 'full' | 'partial' | 'wrong-session') {
     const native = new FakeNativeConnection();
     native.forkImplementation = async ({ sourceSessionId, newCwd }) => ({
       newCwd, parentSessionId: sourceSessionId,
       newSessionId: sourceSessionId === 'session-source' ? 'temporary-copy' : 'forked-child',
     });
+    const load = jest.spyOn(native, 'loadSession');
     const seed = forkSessionConfig();
     const checkpoint = 'chosen-prompt';
     native.loadImplementation = async ({ sessionId }) => {
@@ -2021,7 +2022,10 @@ describe('GrokExecutionBackend', () => {
         native.emit({ sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: 'Reply' } },
           'standard', { isReplay: true }, sessionId);
       }
-      return { sessionId, _meta: { 'x.ai/resumeQuality': { replay_disposition: 'full' } } };
+      return {
+        sessionId: quality === 'wrong-session' ? 'unrelated' : sessionId,
+        _meta: { 'x.ai/resumeQuality': { replay_disposition: quality === 'partial' ? 'partial' : 'full' } },
+      };
     };
     const session = new GrokExecutionBackend(
       { settings: {} } as ProviderHost,
@@ -2030,15 +2034,37 @@ describe('GrokExecutionBackend', () => {
       ...seed,
       resumeSeed: { providerState: { forkSource: { sessionId: 'session-source', resumeAt: checkpoint + ':assistant' } } },
     });
+    return { native, session, load };
+  }
+
+  it.each(['partial', 'wrong-session'] as const)('rejects a %s replay and removes the temporary copy', async quality => {
+    const { session, native } = createUnifiedFork(quality);
     try {
       const result = await collect(session.execute(executionRequest()).events);
+      expect(native.closedSessions).toContain('temporary-copy');
+      expect(native.deletedSessions).toEqual(['temporary-copy']);
+      expect(native.forkCalls).toHaveLength(1);
+      expect(native.promptRequests).toHaveLength(0);
+      expect(result).toContainEqual(expect.objectContaining({ type: 'execution_error' }));
+    } finally {
+      await session.dispose();
+    }
+  });
+
+  it('forks Unified history from a temporary replay and deletes the copy before sending', async () => {
+    const { session, native, load } = createUnifiedFork('full');
+    try {
+      const result = await collect(session.execute(executionRequest()).events);
+      expect(native.closedSessions).toContain('temporary-copy');
+      expect(native.deletedSessions).toEqual(['temporary-copy']);
       expect(native.forkCalls).toEqual([
         expect.objectContaining({ sourceSessionId: 'session-source' }),
         expect.objectContaining({ sourceSessionId: 'temporary-copy', targetPromptIndex: 0 }),
       ]);
       expect(native.forkCalls[0]).not.toHaveProperty('targetPromptIndex');
-      expect(native.deletedSessions).toEqual(['temporary-copy']);
-      expect(native.loadRequests.map(load => load.sessionId)).toEqual(['temporary-copy', 'forked-child']);
+      expect(native.loadRequests.map(request => request.sessionId)).toEqual(['temporary-copy', 'forked-child']);
+      expect(load).toHaveBeenNthCalledWith(1, expect.objectContaining({ sessionId: 'temporary-copy' }), { replay: true });
+      expect(load).toHaveBeenNthCalledWith(2, expect.objectContaining({ sessionId: 'forked-child' }));
       const promptId = native.promptRequests[0]._meta?.promptId;
       expect(typeof promptId).toBe('string');
       expect(result).toContainEqual(expect.objectContaining({ type: 'turn_completed', nativeAssistantId: promptId + ':assistant' }));
