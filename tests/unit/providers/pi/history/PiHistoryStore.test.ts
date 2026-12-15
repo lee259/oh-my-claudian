@@ -783,11 +783,15 @@ describe('PiHistoryStore', () => {
       JSON.stringify({ id: 'u2', parentId: 'a1', type: 'message', message: { role: 'user', content: 'Do not copy' } }),
     ].join('\n'));
 
+    const sourceBefore = await fs.readFile(sourceFile, 'utf8');
     const forked = await createPiForkSessionFile(sourceFile, 'a1', {
       now: new Date('2026-02-03T04:05:06.789Z'),
       sessionId: 'fork-session',
       targetCwd: '/target-cwd',
     });
+    expect(await fs.readFile(sourceFile, 'utf8')).toBe(sourceBefore);
+    const laterReply = { id: 'a2', parentId: 'u2', type: 'message', message: { role: 'assistant', content: 'Parent only' } };
+    await fs.appendFile(sourceFile, '\n' + JSON.stringify(laterReply));
     const forkedContent = await fs.readFile(forked.sessionFile, 'utf-8');
     const forkedLines = forkedContent.trim().split('\n').map(line => JSON.parse(line));
 
