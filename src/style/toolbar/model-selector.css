@@ -575,39 +575,6 @@ button.claudian-model-settings-name:disabled {
   background: var(--background-modifier-active-hover, var(--background-modifier-hover));
 }
 
-.claudian-model-dropdown[data-view="controls"] .claudian-model-settings-back {
-  grid-area: 1 / 1;
-}
-
-button.claudian-model-settings-back,
-button.claudian-model-settings-back:is(:hover, :focus, :active, :disabled) {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-button.claudian-model-settings-back:enabled:is(:hover, :focus-visible) {
-  color: var(--text-normal);
-}
-
-button.claudian-model-settings-back:disabled {
-  color: var(--text-faint);
-  cursor: default;
-}
-
-button.claudian-model-settings-back svg {
-  width: 16px;
-  height: 16px;
-  color: currentColor;
-}
-
 .claudian-model-current-effort {
   color: var(--text-accent);
   font-size: 15px;

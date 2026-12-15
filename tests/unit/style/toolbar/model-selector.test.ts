@@ -19,9 +19,9 @@ describe('Model selector popover styles', () => {
     expect(controls).not.toMatch(/width: /);
   });
 
-  it('keeps back and fast controls on opposite sides of the clickable readout', () => {
+  it('keeps the model centered and Fast on the right without a back control', () => {
     const controls = '.claudian-model-dropdown[data-view="controls"]';
-    expect(css.split(controls + ' .claudian-model-settings-back {')[1]?.split('}')[0]).toContain('grid-area: 1 / 1');
+    expect(css).not.toContain('.claudian-model-settings-back');
     expect(css.split(controls + ' .claudian-model-service-tier {')[1]?.split('}')[0]).toContain('grid-area: 1 / 3');
     const target = controls + ' button.claudian-model-settings-name';
     expect(css).toContain(target + ':enabled:hover');

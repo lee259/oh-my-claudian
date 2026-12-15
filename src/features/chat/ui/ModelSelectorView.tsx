@@ -123,7 +123,7 @@ export function ModelSelectorView({
     || (reasoningOptions.length === 1 && reasoningOptions[0]?.value !== reasoningDefaultValue);
   const selectionKey = JSON.stringify([currentProviderId, currentModel]);
   const [browseKey, setBrowseKey] = useState<string | null>(null);
-  const backRef = useRef<HTMLButtonElement>(null);
+  const modelNameRef = useRef<HTMLButtonElement>(null);
   const hasControls = hasCurrentModel && (reasoningHasChoice || serviceTier !== null);
   const browsing = !hasControls || browseKey === selectionKey;
   const resetBrowsing = (): void => {
@@ -167,7 +167,7 @@ export function ModelSelectorView({
     if (!root) return;
     const ownerDocument = root.ownerDocument;
     if (!browsing) {
-      backRef.current?.focus();
+      modelNameRef.current?.focus();
     } else if (openFromKeyboardRef.current) {
       const selectedOption = root?.querySelector<HTMLButtonElement>('.claudian-model-option[aria-pressed="true"]');
       (selectedOption ?? root?.querySelector<HTMLButtonElement>('.claudian-model-option'))?.focus();
@@ -401,43 +401,24 @@ export function ModelSelectorView({
             {hasControls && (
               <section aria-label={t('chat.modelPicker.currentSettings')} className="claudian-model-menu-footer">
                 <div className="claudian-model-settings-heading">
-                  {browsing ? (
-                    <button
-                      type="button"
-                      className="claudian-model-settings-name"
-                      aria-label={t('chat.modelPicker.currentSettings')}
-                      data-tooltip-position="top"
-                      onClick={() => setBrowseKey(null)}
-                    >
-                      <span className="claudian-model-current-caption">
-                        <span>{displayModelLabel}</span>
-                        <ObsidianIcon icon="chevron-down" />
-                      </span>
-                    </button>
-                  ) : (
-                    <>
-                      <button
-                        ref={backRef}
-                        type="button"
-                        className="claudian-model-settings-back"
-                        aria-label={[`${t('chat.modelPicker.chooseModel')}: ${displayModelLabel}`,
-                          stacked && `${reasoningLabel}: ${displayReasoning}`].filter(Boolean).join(', ')}
-                        data-tooltip-position="top"
-                        onClick={showModels}
-                      >
-                        <ObsidianIcon icon="chevron-left" />
-                      </button>
-                      <button
-                        type="button"
-                        className="claudian-model-settings-name"
-                        aria-expanded={false}
-                        onClick={showModels}
-                      >
-                        {stacked && <span className="claudian-model-current-effort">{displayReasoning}</span>}
-                        <span className="claudian-model-current-caption"><span>{displayModelLabel}</span></span>
-                      </button>
-                    </>
-                  )}
+                  <button
+                    ref={modelNameRef}
+                    type="button"
+                    className="claudian-model-settings-name"
+                    aria-expanded={browsing}
+                    aria-label={browsing
+                      ? t('chat.modelPicker.currentSettings')
+                      : [`${t('chat.modelPicker.chooseModel')}: ${displayModelLabel}`,
+                        stacked && `${reasoningLabel}: ${displayReasoning}`].filter(Boolean).join(', ')}
+                    data-tooltip-position="top"
+                    onClick={browsing ? () => setBrowseKey(null) : showModels}
+                  >
+                    {stacked && <span className="claudian-model-current-effort">{displayReasoning}</span>}
+                    <span className="claudian-model-current-caption">
+                      <span>{displayModelLabel}</span>
+                      {browsing && <ObsidianIcon icon="chevron-down" />}
+                    </span>
+                  </button>
                   {serviceTier && standardTier && (
                     serviceTierOptions.length === 2 && serviceTierOptions[1]?.value === serviceTier.fastValue
                       ? (
