@@ -1909,6 +1909,35 @@ describe('Tab provider execution ownership', () => {
     globalThis.ResizeObserver = originalResizeObserver;
   });
 
+  it('honors an explicit busy fork veto for /side and preserves the draft', async () => {
+    const capabilities = jest.mocked(ProviderRegistry.getCapabilities);
+    const original = capabilities('claude');
+    capabilities.mockReturnValue({ ...original, supportsFork: true, supportsForkDuringTurn: false });
+    try {
+      const conversation = createConversation();
+      const plugin = createPlugin({ getConversationSync: jest.fn().mockReturnValue(conversation) });
+      const tab = createTab({ plugin, containerEl: createMockEl() as any, conversation });
+      const request = jest.fn().mockResolvedValue(true);
+      initializeTabControllers(tab, plugin, {
+        addChild: jest.fn(), registerDomEvent: jest.fn(), registerEvent: jest.fn(),
+      } as any, request);
+      tab.state.messages = [
+        { id: 'first', role: 'user', content: 'First', timestamp: 1 },
+        { id: 'done', role: 'assistant', assistantMessageId: 'checkpoint', content: 'Done', timestamp: 2 },
+      ];
+      tab.state.isStreaming = true;
+      tab.state.addMessage({ id: 'next', role: 'user', content: 'Next', timestamp: 3 });
+      tab.dom.inputEl.value = '/side inspect';
+      await tab.controllers.inputController!.sendMessage();
+      expect(request).not.toHaveBeenCalled();
+      expect(tab.dom.inputEl.value).toBe('/side inspect');
+      expect(tab.state.isStreaming).toBe(true);
+      tab.state.isStreaming = false;
+      await tab.controllers.inputController!.sendMessage();
+      expect(request).toHaveBeenCalledWith(expect.objectContaining({ resumeAt: 'checkpoint', sideQuestion: 'inspect' }));
+    } finally { capabilities.mockReturnValue(original); }
+  });
+
   it('forks only the settled prefix before a streaming submission, even with early IDs and steers', async () => {
     const originalResizeObserver = globalThis.ResizeObserver;
     globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({ disconnect: jest.fn(), observe: jest.fn(), unobserve: jest.fn() })) as unknown as typeof ResizeObserver;
