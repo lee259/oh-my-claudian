@@ -1324,7 +1324,10 @@
     },
     "enableAutoScroll": {
       "name": "Auto-scroll during streaming",
-      "desc": "Follow the reply until your message reaches the top. Scroll up to pause. Return to the bottom or send another message to resume."
+      "desc": "Scroll up to pause. With “Always follow” selected, return to the bottom to resume.",
+      "off": "Off",
+      "prompt": "Keep latest prompt visible",
+      "always": "Always follow"
     },
     "showTabTitlesByDefault": {
       "name": "Show tab titles by default",

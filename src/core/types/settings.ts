@@ -179,6 +179,8 @@ export interface ClaudianSettings {
   providerDiagnosticLogsEnabled: boolean;
   providerDiagnosticLogDirectory: string;
   enableAutoScroll: boolean;
+  /** Opt in to following past the prompt. Older settings retain the prompt limit. */
+  followReplyToEnd?: boolean;
   showTabTitlesByDefault: boolean;
   /** Chat text size as a percentage of the note font size. */
   chatFontScale?: number;
