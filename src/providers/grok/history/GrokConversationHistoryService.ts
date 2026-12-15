@@ -227,7 +227,7 @@ export class GrokConversationHistoryService implements ProviderConversationHisto
       requestPermission: async () => ({ outcome: { outcome: 'cancelled' } }),
       version: '0.0.0',
     });
-    const load = () => loadGrokReplay(native, sessionId, () => native.loadSession({ cwd, mcpServers: [], sessionId }));
+    const load = () => loadGrokReplay(native, sessionId, cwd);
     let loaded = false;
     try {
       await native.initialize();

@@ -13,7 +13,7 @@ export interface GrokSessionReplay {
 export async function loadGrokReplay(
   native: GrokExecutionNativeConnection,
   sessionId: string,
-  load: () => Promise<AcpLoadSessionResponse>,
+  cwd: string,
 ): Promise<GrokSessionReplay> {
   const updates: AcpSessionNotification[] = [];
   const unsubscribe = native.onNotification(notification => {
@@ -22,9 +22,10 @@ export async function loadGrokReplay(
     }
   });
   try {
-    const response = await load();
+    const response = await native.loadSession({ cwd, mcpServers: [], sessionId }, { replay: true });
     const quality = response._meta?.['x.ai/resumeQuality'];
-    const complete = typeof quality === 'object' && quality !== null
+    const complete = (!response.sessionId || response.sessionId === sessionId)
+      && typeof quality === 'object' && quality !== null
       && 'replay_disposition' in quality && quality.replay_disposition === 'full';
     return { complete, response, updates };
   } finally {
