@@ -90,6 +90,8 @@ export function ModelSelectorView({
 }: ModelSelectorViewProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const settingsTriggerRef = useRef<HTMLButtonElement>(null);
+  const openedSettings = useRef(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const optionsRef = useRef<HTMLDivElement>(null);
   const openFromKeyboardRef = useRef(false);
@@ -180,17 +182,18 @@ export function ModelSelectorView({
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
     const handleKeydown = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || !root.contains(ownerDocument.activeElement)) return;
       event.preventDefault();
       event.stopPropagation();
       setOpen(false);
-      triggerRef.current?.focus();
+      (openedSettings.current ? settingsTriggerRef.current ?? triggerRef.current : triggerRef.current)?.focus();
     };
     ownerDocument.addEventListener('pointerdown', handlePointerDown, true);
-    ownerDocument.addEventListener('keydown', handleKeydown, true);
+    // Obsidian can stop Escape at the window before it reaches the document.
+    ownerDocument.defaultView?.addEventListener('keydown', handleKeydown, true);
     return () => {
       ownerDocument.removeEventListener('pointerdown', handlePointerDown, true);
-      ownerDocument.removeEventListener('keydown', handleKeydown, true);
+      ownerDocument.defaultView?.removeEventListener('keydown', handleKeydown, true);
     };
   }, [open, browsing]);
 
@@ -286,6 +289,18 @@ export function ModelSelectorView({
     setBrowseKey(selectionKey);
   };
 
+  const togglePanel = (modelsView: boolean) => {
+    if (open && browsing === modelsView) {
+      setOpen(false);
+      return;
+    }
+    openedSettings.current = !modelsView;
+    openFromKeyboardRef.current = false;
+    resetBrowsing();
+    setBrowseKey(modelsView ? selectionKey : null);
+    setOpen(true);
+  };
+
   return (
     <div
       className={`claudian-model-selector${open ? ' claudian-model-selector--open' : ''}`}
@@ -296,32 +311,18 @@ export function ModelSelectorView({
     >
       <button
         aria-controls={id}
-        aria-expanded={open}
+        aria-expanded={open && browsing}
         aria-haspopup="dialog"
-        aria-label={[
-          `${t('chat.modelPicker.model')}: ${displayModelLabel}`,
-          reasoningHasChoice ? `${reasoningLabel}: ${displayReasoning}` : null,
-          isServiceTierActive
-            ? isFastModeActive
-              ? t('chat.modelPicker.fastMode')
-              : t('chat.modelPicker.speedActive', { label: selectedTier?.label ?? '' })
-            : null,
-        ].filter(Boolean).join(', ')}
+        aria-label={`${t('chat.modelPicker.model')}: ${displayModelLabel}`}
         className="claudian-model-btn"
         ref={triggerRef}
         title={modelTitle}
         type="button"
-        onClick={() => {
-          openFromKeyboardRef.current = false;
-          if (!open) {
-            resetBrowsing();
-            setBrowseKey(null);
-          }
-          setOpen(value => !value);
-        }}
+        onClick={() => togglePanel(true)}
         onKeyDown={(event) => {
           if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
           event.preventDefault();
+          openedSettings.current = false;
           openFromKeyboardRef.current = true;
           setBrowseKey(selectionKey);
           if (!open) resetBrowsing();
@@ -330,12 +331,32 @@ export function ModelSelectorView({
       >
         {providerIcon && <ProviderIcon icon={providerIcon} />}
         <span className="claudian-model-label">{displayModelLabel}</span>
-        <span className="claudian-model-details">
+        {!hasControls && <ObsidianIcon className="claudian-model-chevron" icon="chevron-down" />}
+      </button>
+      {hasControls && (
+        <button
+          ref={settingsTriggerRef}
+          type="button"
+          className="claudian-model-settings-trigger"
+          aria-controls={id}
+          aria-haspopup="dialog"
+          aria-expanded={open && !browsing}
+          aria-label={[
+            t('chat.modelPicker.currentSettings'),
+            reasoningHasChoice ? `${reasoningLabel}: ${displayReasoning}` : null,
+            isServiceTierActive
+              ? isFastModeActive
+                ? t('chat.modelPicker.fastMode')
+                : t('chat.modelPicker.speedActive', { label: selectedTier?.label ?? '' })
+              : null,
+          ].filter(Boolean).join(', ')}
+          onClick={() => togglePanel(false)}
+        >
           {reasoningHasChoice && <span className="claudian-model-secondary claudian-thinking-current" data-effort={activeToggle?.effortStyle}>{displayReasoning}</span>}
           {isServiceTierActive && <ObsidianIcon className="claudian-model-secondary claudian-service-tier-indicator" icon="zap" />}
-        </span>
-        <ObsidianIcon className="claudian-model-chevron" icon="chevron-down" />
-      </button>
+          <ObsidianIcon className="claudian-model-chevron" icon="chevron-down" />
+        </button>
+      )}
 
       <div
         aria-label={t('chat.modelPicker.options')}

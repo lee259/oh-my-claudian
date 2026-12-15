@@ -1,11 +1,13 @@
 /* The model chip owns one menu for model, reasoning, and service-tier choices. */
 .claudian-model-selector {
+  display: flex;
+  align-items: center;
   position: relative;
   min-width: 0;
 }
 
-.claudian-model-btn,
-.claudian-model-btn:is(:hover, :focus, :focus-visible, :active) {
+:is(.claudian-model-btn, .claudian-model-settings-trigger),
+:is(.claudian-model-btn, .claudian-model-settings-trigger):is(:hover, :focus, :focus-visible, :active) {
   appearance: none;
   display: inline-flex;
   align-items: center;
@@ -25,11 +27,12 @@
   cursor: pointer;
 }
 
-.claudian-model-btn:is(:hover, :focus-visible, [aria-expanded='true']) {
+:is(.claudian-model-btn, .claudian-model-settings-trigger):is(:hover, :focus-visible, [aria-expanded='true']) {
+  background: var(--background-modifier-hover);
   color: var(--text-normal);
 }
 
-.claudian-model-btn:focus-visible {
+:is(.claudian-model-btn, .claudian-model-settings-trigger):focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: 1px;
 }
@@ -61,12 +64,13 @@
   text-overflow: ellipsis;
 }
 
-.claudian-model-details {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-  color: var(--text-muted);
+.claudian-model-selector:has(.claudian-model-settings-trigger) .claudian-model-btn {
+  padding-inline-end: 3px;
+}
+
+.claudian-model-selector .claudian-model-settings-trigger {
+  flex: 0 0 auto;
+  padding-inline-start: 3px;
 }
 
 .claudian-model-secondary {
@@ -90,7 +94,7 @@
   opacity: 0.6;
 }
 
-.claudian-model-btn[aria-expanded='true'] .claudian-model-chevron {
+:is(.claudian-model-btn, .claudian-model-settings-trigger)[aria-expanded='true'] .claudian-model-chevron {
   transform: rotate(180deg);
 }
 
