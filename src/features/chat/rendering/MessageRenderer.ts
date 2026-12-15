@@ -1749,7 +1749,8 @@ export class MessageRenderer {
         this.streamingWorkViewports.get(fold)?.dispose();
         if (preserveViews) continue;
         const first = history.firstElementChild as HTMLElement | null;
-        if (first) this.workExpansion.set(first, header?.getAttribute('aria-expanded') === 'true');
+        const override = this.workExpansion.get(fold);
+        if (first && override !== undefined) this.workExpansion.set(first, override);
         // Single-run settlement retains the fold, whole-turn settlement retains its children.
         if (header && header.ownerDocument.activeElement === header) {
           this.workFocus.add(fold);
@@ -1964,12 +1965,23 @@ export class MessageRenderer {
       header.setAttribute('aria-expanded', String(expanded));
       setIcon(indicator, expanded ? 'chevron-down' : 'chevron-right');
     };
-    history.hidden = !this.workExpansion.get(owner);
+    // Opening by default is not an inspection request. Only a deliberate choice
+    // survives settlement, and automatic scrolling remains enabled until then.
+    const live = header.hasClass('claudian-streaming-work-header');
+    history.hidden = !(this.workExpansion.get(owner) ?? live);
+    if (live) {
+      history.addEventListener('click', event => {
+        const target = event.target as Element | null;
+        if (!target?.closest?.('[aria-expanded="false"]')) return;
+        this.workExpansion.set(owner, true);
+        setWorkInspection(this.messagesEl, header, true);
+      }, true);
+    }
     update(!history.hidden);
     if (this.workFocus.delete(owner)) header.focus({ preventScroll: true });
     header.addEventListener('click', () => {
       const expanded = header.getAttribute('aria-expanded') !== 'true';
-      if (header.hasClass('claudian-streaming-work-header')) {
+      if (live) {
         setWorkInspection(this.messagesEl, header, expanded);
       }
       this.workExpansion.set(owner, expanded);
