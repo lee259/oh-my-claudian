@@ -1114,6 +1114,31 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
     } finally { renderer.dispose(); component.unload(); }
   });
 
+  it('opens only the clicked message attachment group in the native lightbox', () => {
+    const { renderer, component, content } = createTurn();
+    const open = jest.fn(function (this: { sections: { el: HTMLElement }[] }, _event: Event, image: HTMLImageElement) {
+      document.body.createDiv({ cls: 'lightbox' });
+      return [this.sections[0].el.querySelectorAll('img').length, image.alt];
+    });
+    Object.assign(MarkdownPreviewRenderer.prototype, { handleMediaClick: open });
+    try {
+      const images = ['a', 'b'].map(id => ({
+        id, name: id, mediaType: 'image/png' as const, data: 'AQI=', size: 2, source: 'paste' as const,
+      }));
+      renderer.renderMessageImages(content, images);
+      renderer.renderMessageImages(content, images.slice(0, 1));
+      content.querySelectorAll<HTMLButtonElement>('.claudian-message-image')[1].click();
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(open.mock.results[0].value).toEqual([2, 'b']);
+      expect(document.querySelector('.claudian-image-modal-overlay')).toBeNull();
+    } finally {
+      Reflect.deleteProperty(MarkdownPreviewRenderer.prototype, 'handleMediaClick');
+      document.querySelector('.lightbox')?.remove();
+      renderer.dispose();
+      component.unload();
+    }
+  });
+
   it.each(['live', 'stored'] as const)('keeps image-only %s prompts addressable with their attachments and timestamp', (mode) => {
     const { renderer, component, messagesEl } = createTurn();
     const message: ChatMessage = {

@@ -39,7 +39,7 @@ export interface ComposerContextItem {
   ariaLabel?: string;
   removeLabel?: string;
   preview?: ComposerContextPreview;
-  onActivate?: () => void;
+  onActivate?: (event: MouseEvent) => void;
   onRemove?: () => void;
 }
 
