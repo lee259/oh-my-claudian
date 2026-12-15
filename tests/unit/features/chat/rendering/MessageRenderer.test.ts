@@ -1409,7 +1409,7 @@ describe('MessageRenderer', () => {
 
       const fold = contentEl.querySelector('.claudian-streaming-work-fold');
       expect(fold).toBeTruthy();
-      expect(fold?.querySelector('.claudian-streaming-work-history')?.hidden).toBe(true);
+      expect(fold?.querySelector('.claudian-streaming-work-history')?.hidden).toBe(false);
       expect(fold?.querySelector('.claudian-streaming-work-history')?.contains(preamble)).toBe(true);
       expect(fold?.querySelector('.claudian-streaming-work-history')?.contains(tool)).toBe(true);
       expect((fold?.querySelector('.claudian-activity-phase')?.contains(preamble)) ?? false).toBe(false);
@@ -1544,7 +1544,6 @@ describe('MessageRenderer', () => {
         renderer.syncStreamingActivity(msg, contentEl, { type: 'text', content: 'Checking the result.' });
         const fold = contentEl.querySelector('.claudian-streaming-work-fold')!;
         const history = fold.querySelector('.claudian-streaming-work-history')!;
-        fold.querySelector('.claudian-streaming-work-header')!.click();
         expect(history.hidden).toBe(false);
         Object.assign(history, { scrollTop, scrollHeight: 1000, clientHeight: 200 });
         // A native scroll event records the user's position before the next update.
