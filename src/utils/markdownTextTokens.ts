@@ -1,10 +1,16 @@
 import { parser } from '@lezer/markdown';
 
-export function filterMarkdownTextTokens<T extends { index: number; fullMatch: string }>(
+type TextToken = { index: number; fullMatch: string };
+
+export function filterMarkdownTextTokens<T extends TextToken>(
   text: string,
   tokens: T[],
   allowCodeInToken = false,
 ): T[] {
+  return createMarkdownTextTokenFilter(text)(tokens, allowCodeInToken);
+}
+
+export function createMarkdownTextTokenFilter(text: string) {
   const codeRanges: Array<{ from: number; to: number }> = [];
   parser.parse(text).iterate({
     enter(node) {
@@ -15,7 +21,7 @@ export function filterMarkdownTextTokens<T extends { index: number; fullMatch: s
     },
   });
 
-  return tokens.filter(token => {
+  return <T extends TextToken>(tokens: T[], allowCodeInToken = false): T[] => tokens.filter(token => {
     const precedingBackslashes = text.slice(0, token.index).match(/\\+$/)?.[0].length ?? 0;
     return precedingBackslashes % 2 === 0
       && !/[\r\n]/.test(token.fullMatch)

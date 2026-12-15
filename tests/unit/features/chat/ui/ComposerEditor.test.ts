@@ -2,6 +2,7 @@
 
 import { redo, undo } from '@codemirror/commands';
 import { EditorView } from '@codemirror/view';
+import { parser } from '@lezer/markdown';
 import { getByRole } from '@testing-library/dom';
 import { axe } from 'jest-axe';
 import { Notice } from 'obsidian';
@@ -182,6 +183,25 @@ describe('short-name composer editor', () => {
     expect(input.value).toBe('Review  ');
     expect(undo(view)).toBe(true);
     expect(input.value).toBe('Review @one/plan.md ');
+  });
+
+  it('reuses Markdown parsing across cursor moves and updates code exclusions on edits', () => {
+    const draft = '@one/plan.md ' + 'long draft '.repeat(500);
+    const { input, parent } = fixture(draft);
+    const parse = jest.spyOn(parser, 'parse');
+    try {
+      for (let i = 0; i < 10; i++) {
+        input.setSelectionRange(4, 4);
+        input.setSelectionRange(draft.length, draft.length);
+      }
+      expect(parent.querySelector('.claudian-composer-file-name')?.textContent).toBe('plan');
+      expect(parse).not.toHaveBeenCalled();
+      input.value = '` ' + draft + '`';
+      expect(parent.querySelector('.claudian-composer-file')).toBeNull();
+      expect(parse).toHaveBeenCalledTimes(1);
+    } finally {
+      parse.mockRestore();
+    }
   });
 
   it('exposes full source while editing a reference and renders its label again after leaving', () => {

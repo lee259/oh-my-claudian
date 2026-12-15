@@ -1,4 +1,4 @@
-import { filterMarkdownTextTokens } from '@/utils/markdownTextTokens';
+import { createMarkdownTextTokenFilter } from '@/utils/markdownTextTokens';
 
 export interface ComposerFileMention {
   index: number;
@@ -12,6 +12,7 @@ export interface ComposerFileMention {
 export function findComposerFileMentions(
   text: string,
   resolve: (path: string) => { path: string; name: string; isFolder?: boolean } | null,
+  filter = createMarkdownTextTokenFilter(text),
 ): ComposerFileMention[] {
   const tokens: ComposerFileMention[] = [];
   for (const match of text.matchAll(/(^|\s)@(?=\S)/g)) {
@@ -39,5 +40,5 @@ export function findComposerFileMentions(
       break;
     }
   }
-  return filterMarkdownTextTokens(text, tokens);
+  return filter(tokens);
 }
