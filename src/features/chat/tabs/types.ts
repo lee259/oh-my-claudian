@@ -25,6 +25,7 @@ import type { ConversationRuntime } from '../sessions/ConversationRuntime';
 import type { ChatState } from '../state/ChatState';
 import type { QuotedMessage, TabAttention, TabReviewOutcome } from '../state/types';
 import type { BangBashModeManager } from '../ui/BangBashModeManager';
+import type { ChangedFilesPanel } from '../ui/ChangedFilesPanel';
 import type { ComposerContextTray } from '../ui/ComposerContextTray';
 import type { FileContextManager } from '../ui/FileContext';
 import type { ImageContextManager } from '../ui/ImageContext';
@@ -164,6 +165,7 @@ export interface TabUIComponents {
   bangBashModeManager: BangBashModeManager | null;
   contextUsageMeter: ContextUsageMeter | null;
   statusPanel: StatusPanel | null;
+  changedFilesPanel: ChangedFilesPanel | null;
   navigationSidebar: NavigationSidebar | null;
   promptSuggestion: PromptSuggestionController | null;
 }
@@ -183,6 +185,7 @@ export interface TabDOMElements {
     isHome?: boolean,
     conversationId?: string | null,
   ) => void;
+  setHeaderDirectoryHandler?: (handler: (() => void) | null) => void;
 
   /** Container for status panel (fixed between messages and input). */
   statusPanelContainerEl: HTMLElement;

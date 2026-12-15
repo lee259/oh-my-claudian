@@ -33,6 +33,7 @@ import { type InputToolbarSlot, InputToolbarView } from './InputToolbarView';
 import { McpSessionModal } from './McpSessionModal';
 import { ModelSelectorView } from './ModelSelectorView';
 import type { PermissionModeMenuOption } from './PermissionModeMenuView';
+import type { WorkingContextFile } from './workingContextSummary';
 
 interface ElectronOpenDialogResult {
   canceled: boolean;
@@ -787,6 +788,8 @@ export class ContextUsageMeter {
   private readonly root: PreactRoot;
   private usage: UsageInfo | null = null;
   private visible = false;
+  private files: WorkingContextFile[] = [];
+  private onOpenFile: ((path: string) => void) | undefined;
   private destroyed = false;
 
   constructor(parentEl: HTMLElement) {
@@ -796,6 +799,15 @@ export class ContextUsageMeter {
 
   setVisible(visible: boolean): void {
     this.visible = visible;
+    this.render();
+  }
+
+  setWorkingContext(
+    files: WorkingContextFile[],
+    callbacks?: { onOpenFile?: (path: string) => void },
+  ): void {
+    this.files = files;
+    if (callbacks?.onOpenFile) this.onOpenFile = callbacks.onOpenFile;
     this.render();
   }
 
@@ -816,7 +828,14 @@ export class ContextUsageMeter {
   }
 
   private render(): void {
-    if (!this.destroyed) this.root.render(h(ContextUsageMeterView, { usage: this.usage, visible: this.visible }));
+    if (!this.destroyed) {
+      this.root.render(h(ContextUsageMeterView, {
+        usage: this.usage,
+        visible: this.visible,
+        files: this.files,
+        onOpenFile: this.onOpenFile,
+      }));
+    }
   }
 }
 

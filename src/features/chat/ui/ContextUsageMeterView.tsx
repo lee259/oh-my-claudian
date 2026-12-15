@@ -1,5 +1,10 @@
+import { setIcon } from 'obsidian';
+import { useEffect, useRef, useState } from 'preact/hooks';
+
 import type { UsageInfo } from '@/core/types';
 import { t } from '@/i18n/i18n';
+
+import type { WorkingContextFile } from './workingContextSummary';
 
 const SIZE = 16;
 const STROKE_WIDTH = 2;
@@ -15,21 +20,104 @@ function formatTokens(tokens: number): string {
   return tokens >= 1000 ? `${Math.round(tokens / 1000)}k` : String(tokens);
 }
 
-export function ContextUsageMeterView({ usage, visible }: { usage: UsageInfo | null; visible: boolean }) {
-  const warning = (usage?.percentage ?? 0) > 80;
+function getFileBasename(filePath: string): string {
+  const parts = filePath.split(/[/\\]/);
+  return parts[parts.length - 1] || filePath;
+}
+
+function formatFilesSummary(files: readonly WorkingContextFile[]): string {
+  const editedCount = files.filter(file => file.kind === 'edited').length;
+  const readCount = files.filter(file => file.kind === 'read').length;
+  const parts: string[] = [];
+  if (editedCount > 0) {
+    parts.push(t(editedCount === 1 ? 'chat.activity.editedOne' : 'chat.activity.editedMany', { count: editedCount }));
+  }
+  if (readCount > 0) {
+    parts.push(t(readCount === 1 ? 'chat.activity.readOne' : 'chat.activity.readMany', { count: readCount }));
+  }
+  return parts.join(' · ');
+}
+
+export interface ContextUsageMeterViewProps {
+  usage: UsageInfo | null;
+  visible: boolean;
+  files?: readonly WorkingContextFile[];
+  onOpenFile?: (filePath: string) => void;
+}
+
+export function ContextUsageMeterView({
+  usage,
+  visible,
+  files = [],
+  onOpenFile,
+}: ContextUsageMeterViewProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!visible && isOpen) setIsOpen(false);
+  }, [visible, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const ownerDocument = rootRef.current?.ownerDocument;
+    if (!ownerDocument) return undefined;
+
+    const handlePointerDown = (event: PointerEvent): void => {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        setIsOpen(false);
+        rootRef.current?.focus();
+      }
+    };
+
+    ownerDocument.addEventListener('pointerdown', handlePointerDown);
+    ownerDocument.addEventListener('keydown', handleKeyDown, true);
+    return () => {
+      ownerDocument.removeEventListener('pointerdown', handlePointerDown);
+      ownerDocument.removeEventListener('keydown', handleKeyDown, true);
+    };
+  }, [isOpen]);
+
+  const percentage = usage?.percentage ?? 0;
+  const clampedPercent = Math.min(100, Math.max(0, percentage));
+  const warning = percentage > 80;
   const details = usage ? `${formatTokens(usage.contextTokens)} / ${formatTokens(usage.contextWindow)}` : undefined;
   const tooltip = warning ? `${details} (${t('chat.composer.contextUsageApproachingLimit')})` : details;
-  const offset = CIRCUMFERENCE - ((usage?.percentage ?? 0) / 100) * CIRCUMFERENCE;
+  const offset = CIRCUMFERENCE - (clampedPercent / 100) * CIRCUMFERENCE;
+
+  const toggleOpen = () => {
+    if (!usage) return;
+    setIsOpen(open => !open);
+  };
+
   return (
     <div
-      className={`claudian-context-meter${visible ? '' : ' claudian-hidden'}${warning ? ' warning' : ''}`}
+      ref={rootRef}
+      className={`claudian-context-meter${visible ? '' : ' claudian-hidden'}${warning ? ' warning' : ''}${isOpen ? ' claudian-context-meter--open' : ''}`}
       role="progressbar"
+      tabIndex={usage ? 0 : -1}
       aria-label={t('chat.composer.contextUsage')}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={usage?.percentage}
       aria-valuetext={details}
+      aria-expanded={isOpen}
+      aria-haspopup="dialog"
       data-tooltip={tooltip}
+      onClick={toggleOpen}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          toggleOpen();
+        }
+      }}
     >
       <div className="claudian-context-meter-gauge">
         <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}>
@@ -39,6 +127,67 @@ export function ContextUsageMeterView({ usage, visible }: { usage: UsageInfo | n
         </svg>
       </div>
       <span className="claudian-context-meter-percent">{usage ? `${usage.percentage}%` : ''}</span>
+      {isOpen && usage && (
+        <div
+          className="claudian-context-popover"
+          role="dialog"
+          aria-label={t('chat.composer.contextUsage')}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="claudian-context-popover-header">
+            <span className="claudian-context-popover-title">{t('chat.composer.contextUsage')}</span>
+            <span className="claudian-context-popover-percent">{`${usage.percentage}%`}</span>
+          </div>
+          <div className="claudian-context-popover-bar" aria-hidden="true">
+            <div className="claudian-context-popover-bar-fill" style={{ width: `${clampedPercent}%` }} />
+          </div>
+          <div className="claudian-context-popover-tokens">{details}</div>
+          {warning && (
+            <div className="claudian-context-popover-warning">
+              {t('chat.composer.contextUsageApproachingLimit')}
+            </div>
+          )}
+          {files.length > 0 && (
+            <div className="claudian-context-popover-files">
+              <div className="claudian-context-popover-section-label">
+                {formatFilesSummary(files)}
+              </div>
+              <div className="claudian-context-popover-file-list">
+                {files.map(file => (
+                  <button
+                    key={file.path}
+                    type="button"
+                    className="claudian-context-popover-file"
+                    aria-label={file.path}
+                    data-tooltip-position="top"
+                    onClick={() => {
+                      onOpenFile?.(file.path);
+                      setIsOpen(false);
+                    }}
+                  >
+                    <span
+                      className="claudian-context-popover-file-icon"
+                      aria-hidden="true"
+                      ref={element => {
+                        if (element) setIcon(element, file.kind === 'edited' ? 'file-diff' : 'file-text');
+                      }}
+                    />
+                    <span className="claudian-context-popover-file-name">
+                      {getFileBasename(file.path)}
+                    </span>
+                    {file.kind === 'edited' && file.hasDiffStats && (
+                      <span className="claudian-context-popover-file-stats">
+                        <span className="claudian-changed-files-added">{`+${file.added}`}</span>
+                        <span className="claudian-changed-files-removed">{`-${file.removed}`}</span>
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

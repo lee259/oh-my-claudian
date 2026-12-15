@@ -1,0 +1,225 @@
+/* Changed files review strip — flat borderless dock aligned with timeline & composer */
+
+.claudian-changed-files {
+  margin-bottom: 4px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+.claudian-changed-files.claudian-hidden {
+  display: none;
+}
+
+.claudian-changed-files button.claudian-changed-files-header,
+.claudian-changed-files button.claudian-changed-files-header:hover,
+.claudian-changed-files button.claudian-changed-files-header:focus,
+.claudian-changed-files button.claudian-changed-files-header:active,
+.claudian-changed-files button.claudian-changed-files-header:disabled {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  height: auto;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: calc(13 * var(--claudian-font-px));
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: start;
+  cursor: pointer;
+}
+
+.claudian-changed-files button.claudian-changed-files-header:hover,
+.claudian-changed-files button.claudian-changed-files-header:focus-visible {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.claudian-changed-files button.claudian-changed-files-header:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.claudian-changed-files-icon,
+.claudian-changed-files-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: inherit;
+}
+
+.claudian-changed-files-icon svg,
+.claudian-changed-files-chevron svg {
+  width: 14px;
+  height: 14px;
+}
+
+.claudian-changed-files-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.claudian-changed-files-header-stats {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+
+.claudian-changed-files-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-monospace);
+  font-size: calc(11 * var(--claudian-font-px));
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.claudian-changed-files-added {
+  color: var(--color-green);
+}
+
+.claudian-changed-files-removed {
+  color: var(--color-red);
+}
+
+.claudian-changed-files-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 148px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  margin-inline-start: 12px;
+  padding: 2px 0 4px 12px;
+  border-inline-start: 1px solid var(--background-modifier-border);
+}
+
+.claudian-changed-files-list[hidden] {
+  display: none;
+}
+
+.claudian-changed-files-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.claudian-changed-files button.claudian-changed-files-file,
+.claudian-changed-files button.claudian-changed-files-file:hover,
+.claudian-changed-files button.claudian-changed-files-file:focus,
+.claudian-changed-files button.claudian-changed-files-file:active,
+.claudian-changed-files button.claudian-changed-files-file:disabled {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  height: auto;
+  min-height: 26px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: calc(12 * var(--claudian-font-px));
+  line-height: 1.35;
+  text-align: start;
+  cursor: pointer;
+}
+
+.claudian-changed-files button.claudian-changed-files-file:hover,
+.claudian-changed-files button.claudian-changed-files-file:focus-visible {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.claudian-changed-files button.claudian-changed-files-file:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.claudian-changed-files-file-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: inherit;
+}
+
+.claudian-changed-files-file-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.claudian-changed-files-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-normal);
+}
+
+.claudian-changed-files-edit-count {
+  flex-shrink: 0;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font-size: calc(11 * var(--claudian-font-px));
+  font-variant-numeric: tabular-nums;
+}
+
+.claudian-changed-files button.claudian-changed-files-jump,
+.claudian-changed-files button.claudian-changed-files-jump:hover,
+.claudian-changed-files button.claudian-changed-files-jump:focus,
+.claudian-changed-files button.claudian-changed-files-jump:active,
+.claudian-changed-files button.claudian-changed-files-jump:disabled {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.claudian-changed-files button.claudian-changed-files-jump:hover,
+.claudian-changed-files button.claudian-changed-files-jump:focus-visible {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.claudian-changed-files button.claudian-changed-files-jump:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.claudian-changed-files button.claudian-changed-files-jump svg {
+  width: 13px;
+  height: 13px;
+}

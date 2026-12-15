@@ -246,3 +246,26 @@ it('highlights new output below the reading position until the reader reaches th
   await update();
   expect(button.classList.contains('claudian-nav-new-content')).toBe(false);
 });
+
+it('raises the capsule during scrolling, unread output, and open directory, then recedes when idle', async () => {
+  jest.useFakeTimers();
+  try {
+    const { parentEl, messagesEl, view } = mount(true);
+    const nav = parentEl.querySelector<HTMLElement>('.claudian-nav-sidebar')!;
+    expect(nav.classList.contains('claudian-nav-sidebar--active')).toBe(false);
+
+    fireEvent.scroll(messagesEl);
+    expect(nav.classList.contains('claudian-nav-sidebar--active')).toBe(true);
+
+    jest.advanceTimersByTime(1000);
+    expect(nav.classList.contains('claudian-nav-sidebar--active')).toBe(false);
+
+    const directory = view.getByRole('button', { name: 'Conversation directory' });
+    fireEvent.click(directory);
+    expect(nav.classList.contains('claudian-nav-sidebar--toc-open')).toBe(true);
+    fireEvent.click(directory);
+    expect(nav.classList.contains('claudian-nav-sidebar--toc-open')).toBe(false);
+  } finally {
+    jest.useRealTimers();
+  }
+});

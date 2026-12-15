@@ -165,11 +165,14 @@ function buildTabDOM(
     cls: 'claudian-conversation-header-host',
   });
   const conversationHeaderRoot = createPreactRoot(conversationHeaderHostEl);
+  let headerDirectoryHandler: (() => void) | null = null;
+  let lastHeaderArgs: [string, boolean, string | null] = [conversationTitle, isHome, conversationId];
   const updateConversationHeader = (
     title: string,
     showHomeHeader = false,
     currentConversationId: string | null = conversationId,
   ): void => {
+    lastHeaderArgs = [title, showHomeHeader, currentConversationId];
     conversationHeaderRoot.render(h(ConversationHeaderView, {
       title,
       isHome: showHomeHeader,
@@ -183,10 +186,17 @@ function buildTabDOM(
       onArchiveConversation: currentConversationId && homeOptions?.onArchiveConversation
         ? () => homeOptions.onArchiveConversation?.(currentConversationId)
         : undefined,
+      onToggleDirectory: !showHomeHeader && headerDirectoryHandler
+        ? headerDirectoryHandler
+        : undefined,
       isRunning: currentConversationId
         ? homeOptions?.isConversationRunning?.(currentConversationId) ?? false
         : undefined,
     }));
+  };
+  const setHeaderDirectoryHandler = (handler: (() => void) | null): void => {
+    headerDirectoryHandler = handler;
+    updateConversationHeader(...lastHeaderArgs);
   };
   updateConversationHeader(conversationTitle, isHome, conversationId);
 
@@ -223,6 +233,7 @@ function buildTabDOM(
     welcomeEl,
     conversationHeaderRoot,
     updateConversationHeader,
+    setHeaderDirectoryHandler,
     statusPanelContainerEl,
     inputComposerEl,
     inputContainerEl,

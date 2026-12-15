@@ -147,4 +147,36 @@ describe('ContextUsageMeter', () => {
     const container = parentEl.querySelector('.claudian-context-meter');
     expect(container?.getAttribute('data-tooltip')).toBe('160k / 200k');
   });
+
+  it('opens a working context popover with token details and clickable session notes', async () => {
+    const onOpenFile = jest.fn();
+    meter.update(makeUsage({ contextTokens: 50000, contextWindow: 200000, percentage: 25 }));
+    meter.setWorkingContext(
+      [
+        { path: 'notes/Draft.md', kind: 'edited', readCount: 1, editCount: 2, added: 6, removed: 3, hasDiffStats: true },
+        { path: 'notes/Q2-OKR.md', kind: 'read', readCount: 1, editCount: 0, added: 0, removed: 0, hasDiffStats: false },
+      ],
+      { onOpenFile },
+    );
+
+    const trigger = parentEl.querySelector('.claudian-context-meter') as HTMLElement;
+    expect(parentEl.querySelector('.claudian-context-popover')).toBeNull();
+
+    trigger.click();
+    await Promise.resolve();
+
+    const popover = parentEl.querySelector('.claudian-context-popover');
+    expect(popover).not.toBeNull();
+    expect(popover?.textContent).toContain('50k / 200k');
+    expect(popover?.textContent).toContain('Draft.md');
+    expect(popover?.textContent).toContain('Q2-OKR.md');
+
+    const fileBtn = parentEl.querySelector('button[aria-label="notes/Draft.md"]') as HTMLButtonElement | null;
+    expect(fileBtn).not.toBeNull();
+    fileBtn!.click();
+    await Promise.resolve();
+
+    expect(onOpenFile).toHaveBeenCalledWith('notes/Draft.md');
+    expect(parentEl.querySelector('.claudian-context-popover')).toBeNull();
+  });
 });
