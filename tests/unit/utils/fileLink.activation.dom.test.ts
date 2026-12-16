@@ -160,3 +160,41 @@ it.each(['file', 'folder'] as const)('reports a failed %s activation once and al
   expect(Notice).toHaveBeenCalledTimes(1);
   expect(activate).toHaveBeenLastCalledWith(...(kind === 'file' ? ['Note#Heading', '', 'tab'] : [folder]));
 });
+
+it.each([
+  ['Plan', undefined],
+  ['Plan#Milestone', '#Milestone'],
+  ['Plan#^example', '#^example'],
+  ['#Milestone', '#Milestone'],
+] as const)('reuses the source-resolved Markdown editor for %s', async (target, subpath) => {
+  const file = new TFile();
+  file.path = 'Notes/Plan.md';
+  const editor = {
+    getRoot: () => ({}),
+    getViewState: () => ({ state: { file: file.path } }),
+    setEphemeralState: jest.fn(),
+  };
+  const other = { ...editor, getViewState: () => ({ state: { file: 'Archive/Plan.md' } }) };
+  const getFirstLinkpathDest = jest.fn(() => file);
+  const workspace = {
+    getLeavesOfType: () => [other, editor],
+    revealLeaf: jest.fn().mockResolvedValue(undefined),
+    openLinkText: jest.fn().mockResolvedValue(undefined),
+  };
+  const app = {
+    metadataCache: { getFirstLinkpathDest },
+    vault: { getAbstractFileByPath: (name: string) => name === file.path ? file : null },
+    workspace,
+  } as unknown as App;
+  const container = document.body.createDiv();
+  const anchor = container.createEl('a', { cls: 'internal-link', attr: { 'data-href': target } });
+  registerFileLinkHandler(app, container, component, file.path);
+  fireEvent.click(anchor);
+  await Promise.resolve();
+  expect(workspace.openLinkText).not.toHaveBeenCalled();
+  expect(getFirstLinkpathDest.mock.calls).toEqual(target.startsWith('#') ? [] : [['Plan', file.path]]);
+  expect(workspace.revealLeaf).toHaveBeenCalledWith(editor);
+  expect(editor.setEphemeralState).toHaveBeenCalledWith({ focus: true, ...(subpath ? { subpath } : {}) });
+  fireEvent(anchor, new MouseEvent('auxclick', { bubbles: true, button: 1 }));
+  expect(workspace.openLinkText).toHaveBeenCalledWith(target, file.path, 'tab');
+});

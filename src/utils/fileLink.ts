@@ -9,7 +9,7 @@ import { realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 
-import type { App, Component, TFile } from 'obsidian';
+import type { App, Component, PaneType, TFile } from 'obsidian';
 import { Keymap } from 'obsidian';
 
 import { parseFileReference } from './FileReference';
@@ -274,6 +274,10 @@ function repairEmptyInternalLink(app: App, link: HTMLAnchorElement, sourcePath =
   link.textContent = linkTarget;
 }
 
+function linkPaneIntent(event: MouseEvent): PaneType | boolean {
+  return Keymap.isModEvent(event) || (event.button === 1 ? 'tab' : false);
+}
+
 /**
  * Registers a delegated click handler for file links on a container.
  * Should be called once on the messages container.
@@ -297,8 +301,7 @@ export function registerFileLinkHandler(
       const resolved = resolveVaultFileUrl(app, href);
       if (resolved) {
         event.preventDefault();
-        const pane = Keymap.isModEvent(event) || (event.button === 1 ? 'tab' : false);
-        void openIndexedVaultFile(app, resolved.file, pane, resolved.line);
+        void openIndexedVaultFile(app, resolved.file, linkPaneIntent(event), resolved.line);
       }
       return;
     }
@@ -311,7 +314,7 @@ export function registerFileLinkHandler(
       if (linkTarget) {
         if (link.dataset.claudianFolderLink === 'true') void revealVaultItem(app, app.vault.getAbstractFileByPath(linkTarget));
         else if (shouldOpenThroughFileCompatibility(linkTarget)) void openVaultFile(app, linkTarget);
-        else void openVaultLink(app, linkTarget, Keymap.isModEvent(event) || 'tab', sourcePath);
+        else void openVaultLink(app, linkTarget, linkPaneIntent(event), sourcePath);
       }
     }
   };
