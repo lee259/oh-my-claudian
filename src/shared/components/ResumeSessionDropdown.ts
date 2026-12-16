@@ -7,7 +7,7 @@
 import { setIcon } from 'obsidian';
 
 import { t } from '@/i18n/i18n';
-import type { ComposerInputElement } from '@/shared/components/ComposerInput';
+import { type ComposerInputElement, getComposerTextbox } from '@/shared/components/ComposerInput';
 
 import type { ConversationMeta } from '../../core/types';
 import { SelectableDropdown } from './SelectableDropdown';
@@ -18,13 +18,12 @@ export interface ResumeSessionDropdownCallbacks {
 }
 
 const INPUT_ACCESSIBILITY_ATTRIBUTES = [
+  'aria-autocomplete',
   'aria-haspopup',
   'aria-controls',
   'aria-expanded',
   'aria-activedescendant',
 ] as const;
-
-let nextListboxId = 0;
 
 export class ResumeSessionDropdown {
   private containerEl: HTMLElement;
@@ -34,11 +33,10 @@ export class ResumeSessionDropdown {
   private callbacks: ResumeSessionDropdownCallbacks;
   private conversations: ConversationMeta[];
   private currentConversationId: string | null;
-  private selectedIndex = 0;
   private loading = false;
   private selectingWithKeyboard = false;
   private onInput: () => void;
-  private listboxId: string;
+  private textbox: HTMLElement;
   private previousInputAttributes: Map<string, string | null>;
 
   constructor(
@@ -53,11 +51,11 @@ export class ResumeSessionDropdown {
     this.conversations = this.sortConversations(conversations);
     this.currentConversationId = currentConversationId;
     this.callbacks = callbacks;
-    this.listboxId = `claudian-resume-listbox-${++nextListboxId}`;
+    this.textbox = getComposerTextbox(inputEl);
     this.previousInputAttributes = new Map(
       INPUT_ACCESSIBILITY_ATTRIBUTES.map(attribute => [
         attribute,
-        this.inputEl.getAttribute(attribute),
+        this.textbox.getAttribute(attribute),
       ])
     );
 
@@ -67,9 +65,10 @@ export class ResumeSessionDropdown {
       listClassName: 'claudian-resume-list',
       itemClassName: 'claudian-resume-item',
       emptyClassName: 'claudian-resume-empty',
-      scrollSelectedIntoView: false,
+      accessibility: { inputEl, label: t('chat.rendering.resume') },
+      shouldSelectOnHover: () => !this.selectingWithKeyboard,
     });
-    this.configureInputAccessibility();
+    this.textbox.removeAttribute('aria-expanded');
     this.render();
     this.dropdownEl.addClass('visible');
 
@@ -112,30 +111,31 @@ export class ResumeSessionDropdown {
   }
 
   updateConversations(conversations: ConversationMeta[], loading = false): void {
-    const selectedId = this.conversations[this.selectedIndex]?.id;
+    const selectedId = this.sessionDropdown.getSelectedItem()?.id;
     this.conversations = this.sortConversations(conversations);
     this.loading = loading;
     const index = this.conversations.findIndex(item => item.id === selectedId);
-    this.selectedIndex = Math.max(0, index);
-    this.render();
+    this.render(Math.max(0, index));
   }
 
   destroy(): void {
     this.inputEl.removeEventListener('input', this.onInput);
-    this.restoreInputAccessibility();
+    const controls = this.textbox.getAttribute('aria-controls');
+    const ownsPopup = !controls || controls === this.sessionDropdown.getElement()?.getAttribute('id');
     this.sessionDropdown.destroy();
+    if (ownsPopup) this.restoreInputAccessibility();
     this.dropdownEl?.remove();
   }
 
   private dismiss(): void {
     this.dropdownEl.removeClass('visible');
-    this.inputEl.removeAttribute('aria-activedescendant');
+    this.textbox.removeAttribute('aria-activedescendant');
     this.callbacks.onDismiss();
   }
 
   private selectItem(): void {
     if (this.conversations.length === 0) return;
-    const selected = this.conversations[this.selectedIndex];
+    const selected = this.sessionDropdown.getSelectedItem();
     if (!selected) return;
 
     // Dismiss without switching if selecting the current conversation
@@ -149,45 +149,7 @@ export class ResumeSessionDropdown {
 
   private navigate(direction: number): void {
     this.selectingWithKeyboard = true;
-    const maxIndex = this.conversations.length - 1;
-    this.selectedIndex = Math.max(0, Math.min(maxIndex, this.selectedIndex + direction));
-    this.updateSelection();
-  }
-
-  private updateSelection(scrollSelectedIntoView = true): void {
-    const items = this.sessionDropdown.getElement()?.querySelectorAll('.claudian-resume-item') ?? [];
-    let activeOptionId: string | null = null;
-    items?.forEach((item, index) => {
-      if (index === this.selectedIndex) {
-        item.addClass('selected');
-        item.setAttribute('aria-selected', 'true');
-        activeOptionId = item.getAttribute('id');
-        if (scrollSelectedIntoView) {
-          this.revealInList(item as HTMLElement);
-        }
-      } else {
-        item.removeClass('selected');
-        item.setAttribute('aria-selected', 'false');
-      }
-    });
-
-    if (activeOptionId) {
-      this.inputEl.setAttribute('aria-activedescendant', activeOptionId);
-    } else {
-      this.inputEl.removeAttribute('aria-activedescendant');
-    }
-  }
-
-  private revealInList(item: HTMLElement): void {
-    const list = item.parentElement;
-    if (!list) return;
-    const listRect = list.getBoundingClientRect();
-    const itemRect = item.getBoundingClientRect();
-    if (itemRect.top < listRect.top) {
-      list.scrollTop -= listRect.top - itemRect.top;
-    } else if (itemRect.bottom > listRect.bottom) {
-      list.scrollTop += itemRect.bottom - listRect.bottom;
-    }
+    this.sessionDropdown.moveSelection(direction);
   }
 
   private sortConversations(conversations: ConversationMeta[]): ConversationMeta[] {
@@ -196,10 +158,10 @@ export class ResumeSessionDropdown {
     });
   }
 
-  private render(): void {
+  private render(selectedIndex = 0): void {
     this.sessionDropdown.render({
       items: this.conversations,
-      selectedIndex: this.selectedIndex,
+      selectedIndex,
       emptyText: this.loading ? t('common.loading') : t('chat.errors.noResume'),
       getItemClass: (conversation) => (
         conversation.id === this.currentConversationId ? 'current' : undefined
@@ -217,60 +179,26 @@ export class ResumeSessionDropdown {
           text: isCurrent ? t('chat.rendering.currentSession') : this.formatDate(conversation.lastActivityAt),
         });
       },
-      onItemClick: (_conversation, index) => {
-        this.selectedIndex = index;
-        this.selectItem();
-      },
-      onItemHover: (_conversation, index) => {
-        // Scrolling can move a different row under a stationary pointer.
-        if (!this.selectingWithKeyboard) this.selectedIndex = index;
-        this.updateSelection(false);
-      },
+      onItemClick: () => this.selectItem(),
     });
 
-    const list = this.sessionDropdown.getElement();
-    if (!list) return;
-    list.setAttribute('id', this.listboxId);
-    list.setAttribute('role', 'listbox');
-    list.setAttribute('aria-label', t('chat.rendering.resume'));
-
-    const items = list.querySelectorAll('.claudian-resume-item');
-    items.forEach((item, index) => {
-      item.setAttribute('id', `${this.listboxId}-option-${index}`);
-      item.setAttribute('role', 'option');
+    // A stationary pointer may enter another row when keyboard navigation scrolls the list.
+    this.sessionDropdown.getElement()?.querySelectorAll<HTMLElement>('.claudian-resume-item').forEach((item, index) => {
+      item.onmousemove = () => {
+        if (!this.selectingWithKeyboard) return;
+        this.selectingWithKeyboard = false;
+        this.sessionDropdown.moveSelection(index - this.sessionDropdown.getSelectedIndex(), false);
+      };
     });
-    list.onmousemove = (event) => {
-      this.selectingWithKeyboard = false;
-      const item = (event.target as Element | null)?.closest('.claudian-resume-item');
-      if (!item) return;
-      const index = Array.from(items).indexOf(item);
-      if (index < 0 || index === this.selectedIndex) return;
-      this.selectedIndex = index;
-      this.updateSelection(false);
-    };
-
-    if (this.conversations.length === 0) {
-      this.inputEl.removeAttribute('aria-activedescendant');
-      return;
-    }
-
-    this.updateSelection(false);
-  }
-
-  private configureInputAccessibility(): void {
-    // Preserve the textarea's native multiline textbox semantics.
-    this.inputEl.setAttribute('aria-haspopup', 'listbox');
-    this.inputEl.setAttribute('aria-controls', this.listboxId);
-    this.inputEl.removeAttribute('aria-expanded');
   }
 
   private restoreInputAccessibility(): void {
     for (const attribute of INPUT_ACCESSIBILITY_ATTRIBUTES) {
       const previousValue = this.previousInputAttributes.get(attribute) ?? null;
       if (previousValue === null) {
-        this.inputEl.removeAttribute(attribute);
+        this.textbox.removeAttribute(attribute);
       } else {
-        this.inputEl.setAttribute(attribute, previousValue);
+        this.textbox.setAttribute(attribute, previousValue);
       }
     }
   }
