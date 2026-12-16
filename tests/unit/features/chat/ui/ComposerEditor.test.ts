@@ -254,7 +254,6 @@ describe('short-name composer editor', () => {
       getMentionedMcpServers: () => new Set(), setMentionedMcpServers: () => false,
       addMentionedMcpServer: jest.fn(), getExternalContexts: () => [], getCachedVaultFolders: () => [],
       getCachedVaultFiles: () => [{ path: 'one/plan.md', name: 'plan.md', stat: { mtime: 1 } }] as any,
-      normalizePathForVault: path => path ?? null,
     });
     const onKey = (event: KeyboardEvent) => controller.handleKeydown(event);
     input.addEventListener('keydown', onKey);

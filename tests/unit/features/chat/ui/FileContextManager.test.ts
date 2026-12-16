@@ -441,6 +441,21 @@ describe('FileContextManager', () => {
     }
   });
 
+  it('keeps a literal XML entity in a selected vault filename', () => {
+    const app = createMockApp({ files: ['notes/R&D.md', 'notes/R&amp;D.md'] });
+    const manager = new FileContextManager(app, containerEl as any, inputEl, createMockCallbacks());
+    try {
+      inputEl.value = '@amp';
+      inputEl.selectionStart = inputEl.selectionEnd = inputEl.value.length;
+      manager.handleInputChange();
+      jest.advanceTimersByTime(200);
+      manager.handleMentionKeydown({ key: 'Enter', preventDefault: jest.fn() } as any);
+      expect(inputEl.value).toBe('@notes/R&amp;D.md ');
+    } finally {
+      manager.destroy();
+    }
+  });
+
   it('shows the filename and directory in @ suggestions and inserts the full path on selection', () => {
     const app = createMockApp({
       files: ['clipping/file.md'],

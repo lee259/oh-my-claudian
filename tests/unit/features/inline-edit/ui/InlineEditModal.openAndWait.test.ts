@@ -1,5 +1,7 @@
 import '@/providers';
 
+import * as fs from 'node:fs';
+
 import { installMockDocument } from '@test/helpers/MockDocument';
 import { MarkdownRenderer, Notice } from 'obsidian';
 
@@ -816,7 +818,7 @@ describe('InlineEditModal - openAndWait', () => {
     }
   });
 
-  it('parses @mentions into contextFiles at send time without dropdown attachment state', async () => {
+  it.each(['notes/a.md', 'notes/R&amp;D.md'])('preserves the literal vault path %s when resolving repeated mentions', async filePath => {
     const restoreDocument = installMockDocument();
 
     try {
@@ -827,7 +829,9 @@ describe('InlineEditModal - openAndWait', () => {
             adapter: { basePath: '/vault' },
           getFiles: jest.fn().mockReturnValue([
             { path: 'notes/a.md' },
-            { path: 'notes/b.md' },
+            { path: 'notes/R&D.md' },
+            { path: 'notes/R&amp;D.md' },
+            ...Array.from({ length: 100 }, (_, i) => ({ path: `notes/other-${i}.md` })),
           ]),
           getAllLoadedFiles: jest.fn().mockReturnValue([]),
         },
@@ -908,15 +912,19 @@ describe('InlineEditModal - openAndWait', () => {
         resetConversation: jest.fn(),
       };
 
-      widgetRef.inputEl.value = 'Please check @notes/a.md and @notes/a.md.';
-      await widgetRef.generate();
-
-      expect(editTextMock).toHaveBeenCalledTimes(1);
-      expect(editTextMock.mock.calls[0][0].contextFiles).toEqual(['notes/a.md']);
-
-      widgetRef.reject();
+      widgetRef.inputEl.value = `Please check @${filePath} and @${filePath}.`;
+      const realpath = jest.spyOn(fs.realpathSync, 'native');
+      try {
+        await widgetRef.generate();
+        expect(editTextMock).toHaveBeenCalledTimes(1);
+        expect(editTextMock.mock.calls[0][0].contextFiles).toEqual([filePath]);
+        expect(realpath.mock.calls.filter(([candidate]) => String(candidate).includes('other-'))).toHaveLength(0);
+      } finally {
+        realpath.mockRestore();
+        widgetRef.reject();
+        getEditorViewSpy.mockRestore();
+      }
       await expect(resultPromise).resolves.toEqual({ decision: 'reject' });
-      getEditorViewSpy.mockRestore();
     } finally {
       restoreDocument();
     }
