@@ -1,9 +1,9 @@
 import { setIcon } from 'obsidian';
 
-import type { ChatMessage } from '../../../core/types';
+import type { ChatMessage, DiffLine } from '../../../core/types';
 import { t } from '../../../i18n/i18n';
 import { renderDiffContent } from '../rendering/DiffRenderer';
-import { type ChangedFileSummary, collectChangedFiles } from './changedFilesSummary';
+import { type ChangedFileSummary, collectChangedFiles, snapshotDiffLines } from './changedFilesSummary';
 
 export interface ChangedFilesPanelCallbacks {
   onOpenFile: (path: string) => void;
@@ -22,19 +22,25 @@ interface FileEntry {
   file: ChangedFileSummary;
   expanded: boolean;
   visibleRows: number;
-  rendered: boolean;
+  preview: DiffLine[] | null;
 }
 
 function canReuseEntry(entry: FileEntry, next: ChangedFileSummary): boolean {
   const file = entry.file;
   if (file.editCount !== next.editCount || file.added !== next.added || file.removed !== next.removed
     || file.hasDiffStats !== next.hasDiffStats || file.latestMessageId !== next.latestMessageId
-    || file.latestToolId !== next.latestToolId || file.diffLines.length !== next.diffLines.length) return false;
-  return !entry.rendered || file.diffLines.every((line, index) => {
-    const other = next.diffLines[index];
-    return line.type === other.type && line.text === other.text
-      && line.oldLineNum === other.oldLineNum && line.newLineNum === other.newLineNum;
-  });
+    || file.latestToolId !== next.latestToolId) return false;
+  if (!entry.preview) return Boolean(file.diffChunks.length) === Boolean(next.diffChunks.length);
+
+  let index = 0;
+  for (const chunk of next.diffChunks) {
+    for (const line of chunk) {
+      const old = entry.preview[index++];
+      if (!old || old.type !== line.type || old.text !== line.text
+        || old.oldLineNum !== line.oldLineNum || old.newLineNum !== line.newLineNum) return false;
+    }
+  }
+  return index === entry.preview.length;
 }
 
 function renderStats(parentEl: HTMLElement, added: number, removed: number): void {
@@ -160,8 +166,8 @@ export class ChangedFilesPanel {
         entry?.el.remove();
         entry = this.createEntry(list, file, entry?.expanded ?? false, entry?.visibleRows ?? 0);
         this.entries.set(file.path, entry);
-      } else if (!entry.rendered) {
-        entry.file.diffLines = file.diffLines;
+      } else {
+        entry.file.diffChunks = file.diffChunks;
       }
       if (list.children[index] !== entry.el) list.insertBefore(entry.el, list.children[index]);
     });
@@ -169,9 +175,9 @@ export class ChangedFilesPanel {
 
   private createEntry(list: HTMLElement, file: ChangedFileSummary, expanded: boolean, visibleRows: number): FileEntry {
     const entryEl = list.createDiv({ cls: 'claudian-changed-files-entry' });
-    const entry: FileEntry = { el: entryEl, file, expanded: false, visibleRows, rendered: false };
+    const entry: FileEntry = { el: entryEl, file, expanded: false, visibleRows, preview: null };
     const rowEl = entryEl.createDiv({ cls: 'claudian-changed-files-item' });
-    const hasDiff = file.diffLines.length > 0;
+    const hasDiff = file.diffChunks.length > 0;
     const diffId = hasDiff ? `claudian-changed-files-diff-${nextListId++}` : undefined;
 
     const fileBtn = rowEl.createEl('button', {
@@ -218,11 +224,10 @@ export class ChangedFilesPanel {
         entry.expanded = open;
         fileBtn.setAttribute('aria-expanded', String(open));
         if (fileChevron) setIcon(fileChevron, open ? 'chevron-down' : 'chevron-right');
-        if (open && !entry.rendered) {
+        if (open && !entry.preview) {
           // Tool updates can mutate a diff line in place. Snapshot only previews the user opens.
-          file.diffLines = file.diffLines.map(line => ({ ...line }));
-          renderDiffContent(diffEl, file.diffLines, 3, undefined, undefined, undefined, entry);
-          entry.rendered = true;
+          entry.preview = snapshotDiffLines(file);
+          renderDiffContent(diffEl, entry.preview, 3, undefined, undefined, undefined, entry);
         }
         diffEl.hidden = !open;
       };
