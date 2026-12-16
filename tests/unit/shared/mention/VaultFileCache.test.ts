@@ -20,6 +20,27 @@ describe('VaultFileCache', () => {
   });
 
   describe('getFiles', () => {
+    it('reads each nested file timestamp once and ranks every ancestor by its newest descendant', () => {
+      const times = [4, 12, 7, 15, 1];
+      const readTime = jest.fn((index: number) => times[index]);
+      const paths = ['A/a.md', 'A/B/C/one.md', 'A/B/C/two.md', 'A/D/E/other.md', 'A/B/note.md'];
+      const files = paths.map((path, index) => ({
+        path, stat: { get mtime() { return readTime(index); } },
+      } as TFile));
+      mockApp.vault.getFiles = jest.fn().mockReturnValue(files);
+      const cache = new VaultFileCache(mockApp);
+      expect(Object.fromEntries(cache.getFolderRecencies())).toEqual({
+        A: 15, 'A/B': 12, 'A/B/C': 12, 'A/D': 15, 'A/D/E': 15,
+      });
+      expect(readTime).toHaveBeenCalledTimes(files.length);
+
+      files.reverse();
+      cache.markDirty();
+      expect(Object.fromEntries(cache.getFolderRecencies())).toEqual({
+        A: 15, 'A/B': 12, 'A/B/C': 12, 'A/D': 15, 'A/D/E': 15,
+      });
+    });
+
     it('reuses folder recency until invalidated and rebuilds from refreshed or stale files', () => {
       const file = { path: 'one/nested/a.md', stat: { mtime: 10 } } as TFile;
       mockApp.vault.getFiles = jest.fn().mockReturnValue([file]);

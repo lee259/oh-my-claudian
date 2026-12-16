@@ -8,10 +8,22 @@ export interface VaultFileCacheOptions {
 export function collectFolderRecencies(files: readonly TFile[]): ReadonlyMap<string, number> {
   const recencies = new Map<string, number>();
   for (const file of files) {
-    const parts = file.path.split('/');
-    for (let index = 1; index < parts.length; index++) {
-      const path = parts.slice(0, index).join('/');
-      if (file.stat.mtime > (recencies.get(path) ?? 0)) recencies.set(path, file.stat.mtime);
+    const separator = file.path.lastIndexOf('/');
+    if (separator < 0) continue;
+    const folder = file.path.slice(0, separator);
+    const { mtime } = file.stat;
+    if (mtime > (recencies.get(folder) ?? 0)) recencies.set(folder, mtime);
+  }
+
+  // Propagate the newest timestamp per folder. A newer ancestor carries its own maximum upward.
+  for (const [folder, mtime] of recencies) {
+    let path = folder;
+    let separator = path.lastIndexOf('/');
+    while (separator >= 0) {
+      path = path.slice(0, separator);
+      if ((recencies.get(path) ?? 0) >= mtime) break;
+      recencies.set(path, mtime);
+      separator = path.lastIndexOf('/');
     }
   }
   return recencies;
