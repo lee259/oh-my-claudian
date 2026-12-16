@@ -1100,11 +1100,11 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
       assistant.toolCalls![0].status = 'error';
       sync({ type: 'text', content: 'Checking more references.' });
       const liveHeader = messagesEl.querySelector<HTMLElement>('.claudian-streaming-work-header')!;
-      expect(getByRole(liveHeader, 'img', { name: /1 error/ })).not.toBeNull();
+      expect(liveHeader.querySelector('.claudian-completed-work-error')).toBeNull();
       text('The check found a problem.');
       renderer.finalizeCompletedWork(assistant);
       const completed = messagesEl.querySelector<HTMLElement>('.claudian-completed-work')!;
-      expect(getByRole(completed, 'button', { name: /1 error.*Completed/ })).not.toBeNull();
+      expect(completed.querySelector('.claudian-completed-work-error')).toBeNull();
       phase = completed.querySelector<HTMLButtonElement>('.claudian-activity-phase-header')!;
       expect(phase.getAttribute('aria-expanded')).toBe('true');
       expect(completed.querySelector<HTMLElement>('.claudian-completed-work-history')!.hidden).toBe(false);

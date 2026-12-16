@@ -166,6 +166,7 @@ const STREAMING_RENDER_MIN_INTERVAL_MS = 150;
 /** Long accumulated Markdown becomes more expensive than a plain preview at high token rates. */
 export const STREAMING_RENDER_PLAIN_TEXT_THRESHOLD = 2_000;
 const STATUS_THINKING_LABEL_REFRESH_MS = 100;
+const PENDING_TOOL_REVEAL_DELAY_MS = 400;
 
 export class StreamController {
   private static readonly ASYNC_SUBAGENT_RESULT_RETRY_DELAYS_MS = [
@@ -180,6 +181,7 @@ export class StreamController {
   private tabActive = true;
   private viewportVisible = true;
   private pendingToolOutputFrames = new Map<string, ScheduledAnimationFrame>();
+  private pendingToolRevealTimers = new Map<string, number>();
   private pendingScrollFrame: ScheduledAnimationFrame | null = null;
   private pendingThinkingLabelFrame: ScheduledAnimationFrame | null = null;
   private lastThinkingLabelRefreshAt = Number.NEGATIVE_INFINITY;
@@ -718,12 +720,14 @@ export class StreamController {
 
     this.deps.onQuestionToolUpdate?.(toolCall);
 
-    // Buffer the tool call instead of rendering immediately
+    // Buffer the tool call briefly so fast tools or subagent promotions avoid flashing,
+    // then reveal slow foreground tools directly in the conversation timeline.
     if (state.currentContentEl) {
       state.pendingTools.set(chunk.id, {
         toolCall,
         parentEl: state.currentContentEl,
       });
+      this.schedulePendingToolReveal(chunk.id, msg);
     }
   }
 
@@ -740,6 +744,7 @@ export class StreamController {
       toolCall,
       parentEl: state.currentContentEl,
     });
+    this.schedulePendingToolReveal(toolCall.id, msg);
   }
 
   private rebuildRenderedToolRenderer(toolCall: ToolCallInfo): boolean {
@@ -860,6 +865,7 @@ export class StreamController {
     }
 
     // Render pending tools in order (Map preserves insertion order)
+    this.cancelPendingToolReveals();
     for (const toolId of state.pendingTools.keys()) {
       this.renderPendingTool(toolId);
     }
@@ -878,7 +884,41 @@ export class StreamController {
   /**
    * Renders a single pending tool call and moves it from pending to rendered state.
    */
+  private schedulePendingToolReveal(toolId: string, msg: ChatMessage): void {
+    this.cancelPendingToolReveal(toolId);
+    const view = this.getMessagesWindow() ?? window;
+    const timer = view.setTimeout(() => {
+      this.pendingToolRevealTimers.delete(toolId);
+      const { state } = this.deps;
+      const pending = state.pendingTools.get(toolId);
+      if (!pending?.parentEl) return;
+      if (pending.parentEl.isConnected === false) return;
+      this.renderPendingTool(toolId);
+      this.deps.renderer.syncStreamingActivity?.(msg, state.currentContentEl, undefined, state.messages);
+      this.scrollToBottom();
+    }, PENDING_TOOL_REVEAL_DELAY_MS);
+    this.pendingToolRevealTimers.set(toolId, timer);
+  }
+
+  private cancelPendingToolReveal(toolId: string): void {
+    const timer = this.pendingToolRevealTimers.get(toolId);
+    if (timer === undefined) return;
+    const view = this.getMessagesWindow() ?? window;
+    view.clearTimeout(timer);
+    this.pendingToolRevealTimers.delete(toolId);
+  }
+
+  private cancelPendingToolReveals(): void {
+    if (this.pendingToolRevealTimers.size === 0) return;
+    const view = this.getMessagesWindow() ?? window;
+    for (const timer of this.pendingToolRevealTimers.values()) {
+      view.clearTimeout(timer);
+    }
+    this.pendingToolRevealTimers.clear();
+  }
+
   private renderPendingTool(toolId: string): void {
+    this.cancelPendingToolReveal(toolId);
     const { state } = this.deps;
     const pending = state.pendingTools.get(toolId);
     if (!pending) return;
@@ -1046,6 +1086,7 @@ export class StreamController {
     this.cancelPendingToolOutputRender(spawnId);
     if (pendingSpawn) {
       this.flushPendingToolsBefore(spawnId);
+      this.cancelPendingToolReveal(spawnId);
       state.pendingTools.delete(spawnId);
     } else if (!previousEl) {
       this.flushPendingTools();
@@ -2285,6 +2326,7 @@ export class StreamController {
   private removeToolCardRenderer(toolId: string): void {
     const { state } = this.deps;
     this.cancelPendingToolOutputRender(toolId);
+    this.cancelPendingToolReveal(toolId);
     state.pendingTools.delete(toolId);
     state.writeEditStates.delete(toolId);
     const toolEl = state.toolCallElements.get(toolId);
@@ -2503,6 +2545,7 @@ export class StreamController {
     this.textRenderCoordinator.cancel();
     this.thinkingRenderCoordinator.cancel();
     this.cancelPendingThinkingLabelRefresh();
+    this.cancelPendingToolReveals();
     this.cancelPendingToolOutputRenders();
     this.cancelPendingScroll();
     this.thinkingViewport?.dispose();
@@ -2559,6 +2602,7 @@ export class StreamController {
     this.textRenderCoordinator.cancel();
     this.thinkingRenderCoordinator.cancel();
     this.cancelPendingThinkingLabelRefresh();
+    this.cancelPendingToolReveals();
     this.cancelPendingToolOutputRenders();
     this.cancelPendingScroll();
     this.thinkingViewport?.dispose();
@@ -2588,6 +2632,7 @@ export class StreamController {
     this.textRenderCoordinator.dispose();
     this.thinkingRenderCoordinator.dispose();
     this.cancelPendingThinkingLabelRefresh();
+    this.cancelPendingToolReveals();
     this.cancelPendingToolOutputRenders();
     this.cancelPendingScroll();
     this.deps.clearToolActivities?.();

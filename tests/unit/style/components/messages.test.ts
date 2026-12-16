@@ -304,11 +304,10 @@ describe('Message styles', () => {
     );
   });
 
-  it('gives the transcript bottom breathing room and a non-blocking composer transition', () => {
+  it('gives the transcript bottom breathing room above the composer', () => {
     const css = readFileSync(path.resolve('src/style/components/messages.css'), 'utf8');
 
     expect(css).toMatch(/\.claudian-messages\s*{[^}]*padding:\s*16px 0 20px;/);
-    expect(css).toMatch(/\.claudian-messages-wrapper::after\s*{[^}]*pointer-events:\s*none;/);
   });
 });
 

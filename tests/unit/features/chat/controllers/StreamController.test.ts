@@ -1512,6 +1512,23 @@ describe('StreamController - Text Content', () => {
       );
     });
 
+    it('reveals a quiet tool after 400 ms and does not render it again on output', async () => {
+      const { renderToolCall } = jest.requireMock('@/features/chat/rendering/ToolCallRenderer');
+      const msg = createTestMessage();
+      deps.state.currentContentEl = createMockEl();
+      await controller.handleStreamChunk(
+        { type: 'tool_use', id: 'slow', name: 'Bash', input: { command: 'status' } }, msg,
+      );
+      jest.advanceTimersByTime(399);
+      expect(renderToolCall).not.toHaveBeenCalled();
+      jest.advanceTimersByTime(1);
+      expect(renderToolCall).toHaveBeenCalledTimes(1);
+      expect(deps.state.pendingTools.has('slow')).toBe(false);
+      await controller.handleStreamChunk({ type: 'tool_output', id: 'slow', content: 'ready' }, msg);
+      jest.advanceTimersByTime(400);
+      expect(renderToolCall).toHaveBeenCalledTimes(1);
+    });
+
     it('should coalesce tool_output renders until the next animation frame', async () => {
       const { updateToolCallResult } = jest.requireMock('@/features/chat/rendering/ToolCallRenderer');
       const msg = createTestMessage();

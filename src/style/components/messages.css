@@ -8,20 +8,10 @@
   overflow: hidden;
 }
 
-.claudian-messages-wrapper::after {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: 0;
-  height: 16px;
-  background: linear-gradient(to bottom, transparent, var(--background-primary));
-  pointer-events: none;
-  z-index: 1;
-}
-
 .claudian-messages {
   flex: 1;
   overflow-y: auto;
+  overflow-anchor: none;
   padding: 16px 0 20px;
   display: flex;
   flex-direction: column;
@@ -1039,27 +1029,14 @@ button.claudian-streaming-work-header {
   text-align: start;
 }
 
-/* The status and each activity step share a 16px marker column. */
-button.claudian-streaming-work-header::before,
-button.claudian-completed-work-header::before {
+/* Live streaming status keeps a subtle pulsing dot; completed turns stay plain text. */
+button.claudian-streaming-work-header::before {
   content: '';
   flex: 0 0 6px;
   height: 6px;
   margin-inline: 5px 7px;
   border-radius: 50%;
   background: var(--interactive-accent);
-}
-
-button.claudian-completed-work-header::before {
-  box-sizing: border-box;
-  flex-basis: 10px;
-  height: 6px;
-  margin-inline: 3px 5px;
-  border-left: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  border-radius: 0;
-  background: transparent;
-  transform: translateY(-1px) rotate(-45deg);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -1159,7 +1136,7 @@ button:is(.claudian-completed-work-header, .claudian-streaming-work-header):focu
 .claudian-completed-work-history {
   box-sizing: border-box;
   margin: 0;
-  padding: 4px 0 0;
+  padding: 4px 0 0 8px;
 }
 
 /* Work history stays in the transcript; activity phases own bounded scrolling. */
@@ -1167,7 +1144,7 @@ button:is(.claudian-completed-work-header, .claudian-streaming-work-header):focu
   position: relative;
   box-sizing: border-box;
   margin: 0;
-  padding: 4px 0 0;
+  padding: 4px 0 0 8px;
   overflow-anchor: none;
 }
 
@@ -1273,8 +1250,8 @@ button.claudian-activity-phase-header:focus-visible {
 }
 
 .claudian-activity-phase-marker svg {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   color: currentColor;
 }
 
@@ -1298,23 +1275,18 @@ button.claudian-activity-phase-header:focus-visible {
   font-size: calc(13 * var(--claudian-font-px));
 }
 
-/* Connect adjacent steps without drawing through narration or interactive output. */
-.claudian-activity-phase + .claudian-activity-phase::before {
-  content: '';
-  position: absolute;
-  inset-inline-start: 7px;
-  inset-block-start: -7px;
-  height: 12px;
-  width: 1px;
-  background: var(--background-modifier-border);
-  pointer-events: none;
-}
-
 .claudian-activity-phase-error {
   display: flex;
   flex: 0 0 auto;
   order: 1;
+  color: color-mix(in srgb, var(--text-error) 58%, var(--text-muted));
+  opacity: 0.72;
+  transition: color var(--claudian-motion-standard, 180ms), opacity var(--claudian-motion-standard, 180ms);
+}
+
+button.claudian-activity-phase-header:enabled:is(:hover, :focus-visible) > .claudian-activity-phase-error {
   color: var(--text-error);
+  opacity: 1;
 }
 
 .claudian-activity-phase-error svg {
@@ -1386,10 +1358,6 @@ button.claudian-activity-phase-header[aria-expanded='true'] > .claudian-activity
 
 .claudian-activity-phase[data-kind='think'] > button.claudian-activity-phase-header[aria-expanded='true'] .claudian-activity-phase-label {
   font-size: calc(12 * var(--claudian-font-px));
-}
-
-.claudian-activity-phase[data-kind='think'] > .claudian-activity-phase-header[aria-expanded='false']:not(:hover, :focus-visible) .claudian-activity-phase-indicator {
-  opacity: 0.38;
 }
 
 .claudian-activity-phase[data-kind='think'] > .claudian-activity-phase-details {
