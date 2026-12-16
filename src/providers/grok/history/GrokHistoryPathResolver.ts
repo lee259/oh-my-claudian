@@ -133,9 +133,17 @@ function findExactSessionDirectory(root: string, sessionId: string): string | nu
       break;
     }
     const candidate = path.join(root, entry.name, sessionId);
-    if (isPathWithinRoot(candidate, root) && isDirectory(candidate)) {
-      return candidate;
+    // Most candidates are absent. Probe the leaf without following links before
+    // resolving real paths, which otherwise walks back up to an existing parent.
+    let entryStats;
+    try {
+      entryStats = fs.lstatSync(candidate, { throwIfNoEntry: false });
+    } catch {
+      continue;
     }
+    if (!entryStats || (!entryStats.isDirectory() && !entryStats.isSymbolicLink())) continue;
+    if (!isPathWithinRoot(candidate, root)) continue;
+    if (entryStats.isDirectory() || isDirectory(candidate)) return candidate;
   }
   return null;
 }
