@@ -215,15 +215,17 @@ describe('InlineEditModal - openAndWait', () => {
     );
   });
 
-  it('wires mention getCachedVaultFolders through VaultFolderCache.getFolders', async () => {
+  it('reuses inline mention folder recencies until files change', async () => {
     const restoreDocument = installMockDocument();
+    const note = { path: 'src/notes/a.md', stat: { mtime: 10 } };
+    const listeners = new Map<string, () => void>();
 
     try {
       const app = {
         vault: {
-            on: jest.fn(),
-            offref: jest.fn(),
-            getFiles: jest.fn().mockReturnValue([]),
+          on: (event: string, callback: () => void) => listeners.set(event, callback),
+          offref: jest.fn(),
+          getFiles: jest.fn().mockReturnValue([note]),
           getAllLoadedFiles: jest.fn().mockReturnValue([]),
         },
         workspace: {
@@ -300,6 +302,18 @@ describe('InlineEditModal - openAndWait', () => {
       expect(callbacks).toBeDefined();
       expect(callbacks.getCachedVaultFolders()).toEqual([{ name: 'src', path: 'src' }]);
       expect(getFoldersSpy).toHaveBeenCalledTimes(1);
+
+      const first = callbacks.getFolderRecencies();
+      expect(first.get('src')).toBe(10);
+      expect(callbacks.getFolderRecencies()).toBe(first);
+      note.stat.mtime = 25;
+      listeners.get('modify')!();
+      expect(callbacks.getFolderRecencies().get('src')).toBe(25);
+      note.path = 'archive/a.md';
+      listeners.get('rename')!();
+      const moved = callbacks.getFolderRecencies();
+      expect(moved.has('src')).toBe(false);
+      expect(moved.get('archive')).toBe(25);
 
       widgetRef?.reject();
       await expect(resultPromise).resolves.toEqual({ decision: 'reject' });

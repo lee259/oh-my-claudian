@@ -521,6 +521,7 @@ export class InlineEditSession {
         getExternalContexts: this.getExternalContexts,
         getCachedVaultFolders: () => this.mentionDataProvider.getCachedVaultFolders(),
         getCachedVaultFiles: () => this.mentionDataProvider.getCachedVaultFiles(),
+        getFolderRecencies: () => this.mentionDataProvider.getFolderRecencies(),
         normalizePathForVault: (rawPath) => this.normalizePathForVault(rawPath),
       },
       { fixed: true }
