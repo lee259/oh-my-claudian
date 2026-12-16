@@ -3,7 +3,7 @@ import { setIcon } from 'obsidian';
 import type { ChatMessage } from '../../../core/types';
 import { t } from '../../../i18n/i18n';
 import { renderDiffContent } from '../rendering/DiffRenderer';
-import { type ChangedFilesCollection, collectChangedFiles } from './changedFilesSummary';
+import { type ChangedFileSummary, collectChangedFiles } from './changedFilesSummary';
 
 export interface ChangedFilesPanelCallbacks {
   onOpenFile: (path: string) => void;
@@ -17,11 +17,24 @@ function getFileBasename(filePath: string): string {
   return parts[parts.length - 1] || filePath;
 }
 
-function getCollectionSignature(collection: ChangedFilesCollection): string {
-  if (collection.files.length === 0) return '';
-  return collection.files
-    .map(file => `${file.path}:${file.editCount}:${file.added}:${file.removed}:${file.diffLines.length}:${file.hasDiffStats ? 1 : 0}:${file.latestMessageId}:${file.latestToolId}`)
-    .join('|');
+interface FileEntry {
+  el: HTMLElement;
+  file: ChangedFileSummary;
+  expanded: boolean;
+  visibleRows: number;
+  rendered: boolean;
+}
+
+function canReuseEntry(entry: FileEntry, next: ChangedFileSummary): boolean {
+  const file = entry.file;
+  if (file.editCount !== next.editCount || file.added !== next.added || file.removed !== next.removed
+    || file.hasDiffStats !== next.hasDiffStats || file.latestMessageId !== next.latestMessageId
+    || file.latestToolId !== next.latestToolId || file.diffLines.length !== next.diffLines.length) return false;
+  return !entry.rendered || file.diffLines.every((line, index) => {
+    const other = next.diffLines[index];
+    return line.type === other.type && line.text === other.text
+      && line.oldLineNum === other.oldLineNum && line.newLineNum === other.newLineNum;
+  });
 }
 
 function renderStats(parentEl: HTMLElement, added: number, removed: number): void {
@@ -43,7 +56,9 @@ export class ChangedFilesPanel {
   private chevronEl: HTMLElement | null = null;
   private listEl: HTMLElement | null = null;
   private isExpanded = false;
-  private lastSignature = '';
+  private readonly entries = new Map<string, FileEntry>();
+  private conversationId: string | null = null;
+  private headerSignature = '';
 
   constructor(callbacks: ChangedFilesPanelCallbacks) {
     this.callbacks = callbacks;
@@ -90,134 +105,151 @@ export class ChangedFilesPanel {
     this.headerStatsEl = headerStatsEl;
     this.chevronEl = chevronEl;
     this.listEl = listEl;
-    this.isExpanded = false;
-    this.lastSignature = '';
   }
 
-  update(messages: readonly ChatMessage[]): void {
+  update(messages: readonly ChatMessage[], conversationId: string | null = null): void {
     if (!this.panelEl || !this.labelEl || !this.headerStatsEl || !this.listEl) return;
 
     const collection = collectChangedFiles(messages);
-    const signature = getCollectionSignature(collection);
-    if (signature === this.lastSignature) return;
-    this.lastSignature = signature;
-
+    if (!collection.files.length && !this.entries.size) return;
+    if (this.conversationId !== conversationId || collection.files.length === 0) {
+      this.entries.clear();
+      this.listEl.empty();
+      this.setExpanded(false);
+      this.conversationId = conversationId;
+    }
     if (collection.files.length === 0) {
       this.panelEl.addClass('claudian-hidden');
-      this.setExpanded(false);
-      this.listEl.empty();
       this.headerStatsEl.empty();
+      this.headerSignature = '';
       return;
     }
 
-    this.panelEl.removeClass('claudian-hidden');
-    this.labelEl.setText(
-      t(
-        collection.files.length === 1 ? 'chat.activity.editedOne' : 'chat.activity.editedMany',
-        { count: collection.files.length },
-      ),
-    );
-
-    this.headerStatsEl.empty();
-    if (collection.hasDiffStats) {
-      renderStats(this.headerStatsEl, collection.totalAdded, collection.totalRemoved);
+    const { files, totalAdded, totalRemoved, hasDiffStats } = collection;
+    const signature = [files.length, totalAdded, totalRemoved, hasDiffStats].join(':');
+    if (signature !== this.headerSignature) {
+      this.headerSignature = signature;
+      this.panelEl.removeClass('claudian-hidden');
+      this.labelEl.setText(t(files.length === 1 ? 'chat.activity.editedOne' : 'chat.activity.editedMany', { count: files.length }));
+      this.headerStatsEl.empty();
+      if (hasDiffStats) renderStats(this.headerStatsEl, totalAdded, totalRemoved);
     }
 
-    this.listEl.empty();
-    for (const file of collection.files) {
-      const entryEl = this.listEl.createDiv({ cls: 'claudian-changed-files-entry' });
-      const rowEl = entryEl.createDiv({ cls: 'claudian-changed-files-item' });
-      const hasDiff = file.diffLines.length > 0;
-      const diffId = hasDiff ? `claudian-changed-files-diff-${nextListId++}` : undefined;
+    const list = this.listEl;
+    const paths = new Set(files.map(file => file.path));
+    for (const [path, entry] of this.entries) {
+      if (paths.has(path)) continue;
+      entry.el.remove();
+      this.entries.delete(path);
+    }
+    files.forEach((file, index) => {
+      let entry = this.entries.get(file.path);
+      if (!entry || !canReuseEntry(entry, file)) {
+        entry?.el.remove();
+        entry = this.createEntry(list, file, entry?.expanded ?? false, entry?.visibleRows ?? 0);
+        this.entries.set(file.path, entry);
+      } else if (!entry.rendered) {
+        entry.file.diffLines = file.diffLines;
+      }
+      if (list.children[index] !== entry.el) list.insertBefore(entry.el, list.children[index]);
+    });
+  }
 
-      const fileBtn = rowEl.createEl('button', {
-        cls: 'claudian-changed-files-file',
+  private createEntry(list: HTMLElement, file: ChangedFileSummary, expanded: boolean, visibleRows: number): FileEntry {
+    const entryEl = list.createDiv({ cls: 'claudian-changed-files-entry' });
+    const entry: FileEntry = { el: entryEl, file, expanded: false, visibleRows, rendered: false };
+    const rowEl = entryEl.createDiv({ cls: 'claudian-changed-files-item' });
+    const hasDiff = file.diffLines.length > 0;
+    const diffId = hasDiff ? `claudian-changed-files-diff-${nextListId++}` : undefined;
+
+    const fileBtn = rowEl.createEl('button', {
+      cls: 'claudian-changed-files-file',
+      attr: {
+        type: 'button',
+        'aria-label': file.path,
+        'data-tooltip-position': 'top',
+        ...(hasDiff ? { 'aria-expanded': 'false', 'aria-controls': diffId! } : {}),
+      },
+    });
+    const fileChevron = hasDiff
+      ? fileBtn.createSpan({
+        cls: 'claudian-changed-files-file-chevron',
+        attr: { 'aria-hidden': 'true' },
+      })
+      : null;
+    const fileIcon = fileBtn.createSpan({
+      cls: 'claudian-changed-files-file-icon',
+      attr: { 'aria-hidden': 'true' },
+    });
+    setIcon(fileIcon, 'file-text');
+    fileBtn.createSpan({
+      cls: 'claudian-changed-files-file-name',
+      text: getFileBasename(file.path),
+    });
+    if (file.editCount > 1) {
+      fileBtn.createSpan({
+        cls: 'claudian-changed-files-edit-count',
+        text: `×${file.editCount}`,
+      });
+    }
+    if (file.hasDiffStats) {
+      renderStats(fileBtn, file.added, file.removed);
+    }
+
+    const actionsEl = rowEl.createDiv({ cls: 'claudian-changed-files-actions' });
+    if (hasDiff) {
+      const diffEl = entryEl.createDiv({
+        cls: 'claudian-changed-files-diff',
+        attr: { id: diffId! },
+      });
+      const setOpen = (open: boolean) => {
+        entry.expanded = open;
+        fileBtn.setAttribute('aria-expanded', String(open));
+        if (fileChevron) setIcon(fileChevron, open ? 'chevron-down' : 'chevron-right');
+        if (open && !entry.rendered) {
+          // Tool updates can mutate a diff line in place. Snapshot only previews the user opens.
+          file.diffLines = file.diffLines.map(line => ({ ...line }));
+          renderDiffContent(diffEl, file.diffLines, 3, undefined, undefined, undefined, entry);
+          entry.rendered = true;
+        }
+        diffEl.hidden = !open;
+      };
+      setOpen(expanded);
+      fileBtn.addEventListener('click', () => setOpen(!entry.expanded));
+
+      const openBtn = actionsEl.createEl('button', {
+        cls: 'claudian-changed-files-action',
         attr: {
           type: 'button',
-          'aria-label': file.path,
+          'aria-label': `Open ${file.path}`,
           'data-tooltip-position': 'top',
-          ...(hasDiff ? { 'aria-expanded': 'false', 'aria-controls': diffId! } : {}),
         },
       });
-      const fileChevron = hasDiff
-        ? fileBtn.createSpan({
-          cls: 'claudian-changed-files-file-chevron',
-          attr: { 'aria-hidden': 'true' },
-        })
-        : null;
-      if (fileChevron) setIcon(fileChevron, 'chevron-right');
-      const fileIcon = fileBtn.createSpan({
-        cls: 'claudian-changed-files-file-icon',
-        attr: { 'aria-hidden': 'true' },
+      setIcon(openBtn, 'external-link');
+      openBtn.addEventListener('click', () => {
+        this.callbacks.onOpenFile(file.path);
       });
-      setIcon(fileIcon, 'file-text');
-      fileBtn.createSpan({
-        cls: 'claudian-changed-files-file-name',
-        text: getFileBasename(file.path),
+    } else {
+      fileBtn.addEventListener('click', () => {
+        this.callbacks.onOpenFile(file.path);
       });
-      if (file.editCount > 1) {
-        fileBtn.createSpan({
-          cls: 'claudian-changed-files-edit-count',
-          text: `×${file.editCount}`,
-        });
-      }
-      if (file.hasDiffStats) {
-        renderStats(fileBtn, file.added, file.removed);
-      }
-
-      const actionsEl = rowEl.createDiv({ cls: 'claudian-changed-files-actions' });
-      if (hasDiff) {
-        const diffEl = entryEl.createDiv({
-          cls: 'claudian-changed-files-diff',
-          attr: { id: diffId! },
-        });
-        diffEl.hidden = true;
-        let diffRendered = false;
-        let diffExpanded = false;
-        fileBtn.addEventListener('click', () => {
-          diffExpanded = !diffExpanded;
-          fileBtn.setAttribute('aria-expanded', String(diffExpanded));
-          if (fileChevron) setIcon(fileChevron, diffExpanded ? 'chevron-down' : 'chevron-right');
-          if (diffExpanded && !diffRendered) {
-            diffRendered = true;
-            renderDiffContent(diffEl, file.diffLines);
-          }
-          diffEl.hidden = !diffExpanded;
-        });
-
-        const openBtn = actionsEl.createEl('button', {
-          cls: 'claudian-changed-files-action',
-          attr: {
-            type: 'button',
-            'aria-label': `Open ${file.path}`,
-            'data-tooltip-position': 'top',
-          },
-        });
-        setIcon(openBtn, 'external-link');
-        openBtn.addEventListener('click', () => {
-          this.callbacks.onOpenFile(file.path);
-        });
-      } else {
-        fileBtn.addEventListener('click', () => {
-          this.callbacks.onOpenFile(file.path);
-        });
-      }
-
-      if (this.callbacks.onJumpToMessage) {
-        const jumpBtn = actionsEl.createEl('button', {
-          cls: 'claudian-changed-files-action claudian-changed-files-jump',
-          attr: {
-            type: 'button',
-            'aria-label': t('chat.quote.jumpToSource'),
-            'data-tooltip-position': 'top',
-          },
-        });
-        setIcon(jumpBtn, 'corner-up-left');
-        jumpBtn.addEventListener('click', () => {
-          this.callbacks.onJumpToMessage?.(file.latestMessageId, file.latestToolId);
-        });
-      }
     }
+
+    if (this.callbacks.onJumpToMessage) {
+      const jumpBtn = actionsEl.createEl('button', {
+        cls: 'claudian-changed-files-action claudian-changed-files-jump',
+        attr: {
+          type: 'button',
+          'aria-label': t('chat.quote.jumpToSource'),
+          'data-tooltip-position': 'top',
+        },
+      });
+      setIcon(jumpBtn, 'corner-up-left');
+      jumpBtn.addEventListener('click', () => {
+        this.callbacks.onJumpToMessage?.(file.latestMessageId, file.latestToolId);
+      });
+    }
+    return entry;
   }
 
   clear(): void {
@@ -233,7 +265,9 @@ export class ChangedFilesPanel {
     this.chevronEl = null;
     this.listEl = null;
     this.isExpanded = false;
-    this.lastSignature = '';
+    this.headerSignature = '';
+    this.entries.clear();
+    this.conversationId = null;
   }
 
   private setExpanded(expanded: boolean): void {

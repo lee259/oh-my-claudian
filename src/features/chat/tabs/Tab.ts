@@ -1786,7 +1786,7 @@ export function initializeTabUI(
   let pendingArtifactsFrame: ScheduledAnimationFrame | null = null;
   const runSyncConversationArtifacts = () => {
     const messages = state.messages;
-    tab.ui.changedFilesPanel?.update(messages);
+    tab.ui.changedFilesPanel?.update(messages, state.currentConversationId);
     tab.ui.contextUsageMeter?.setWorkingContext(
       collectWorkingContextFiles(messages),
       { onOpenFile: openVaultPath },
