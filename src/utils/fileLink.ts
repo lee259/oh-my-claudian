@@ -9,13 +9,12 @@ import { realpathSync } from 'node:fs';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 
-import type { App, Component, PaneType, TFile } from 'obsidian';
-import { Keymap } from 'obsidian';
+import type { App, Component, TFile } from 'obsidian';
 
 import { parseFileReference } from './FileReference';
 import { getVaultFileByPath, isExternalTextFilePath, openVaultFile } from './obsidianCompat';
 import { getVaultPath, normalizePathForVault } from './path';
-import { openIndexedVaultFile, openVaultLink, revealVaultItem } from './vaultNavigation';
+import { linkPaneIntent, openIndexedVaultFile, openVaultLink, revealVaultItem } from './vaultNavigation';
 export { stripFileLineRange } from './FileReference';
 
 /**
@@ -272,10 +271,6 @@ function repairEmptyInternalLink(app: App, link: HTMLAnchorElement, sourcePath =
     link.setAttribute('data-href', linkTarget);
   }
   link.textContent = linkTarget;
-}
-
-function linkPaneIntent(event: MouseEvent): PaneType | boolean {
-  return Keymap.isModEvent(event) || (event.button === 1 ? 'tab' : false);
 }
 
 /**

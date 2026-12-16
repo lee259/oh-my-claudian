@@ -1,7 +1,11 @@
 import type { App, PaneType, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian';
-import { Notice } from 'obsidian';
+import { Keymap, Notice } from 'obsidian';
 
 import { t } from '@/i18n/i18n';
+
+export function linkPaneIntent(event: MouseEvent | KeyboardEvent): PaneType | boolean {
+  return Keymap.isModEvent(event) || ('button' in event && event.button === 1 ? 'tab' : false);
+}
 
 /** Reveal an existing vault item without leaking host errors or changing chip state. */
 export async function revealVaultItem(app: App, target: TAbstractFile | null): Promise<void> {
@@ -52,7 +56,7 @@ export async function openVaultLink(
   }
 }
 
-/** Opens the file resolved by a vault URL without any name or heading lookup. */
+/** Opens an indexed vault file without any name or heading lookup. */
 export async function openIndexedVaultFile(
   app: App,
   file: TFile,

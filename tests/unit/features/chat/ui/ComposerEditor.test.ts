@@ -5,7 +5,7 @@ import { EditorView } from '@codemirror/view';
 import { parser } from '@lezer/markdown';
 import { getByRole } from '@testing-library/dom';
 import { axe } from 'jest-axe';
-import { Notice } from 'obsidian';
+import { Keymap, Notice } from 'obsidian';
 
 import { RuntimeComposer } from '@/features/chat/sessions/RuntimeComposer';
 import { ComposerEditor } from '@/features/chat/ui/ComposerEditor';
@@ -49,13 +49,17 @@ describe('short-name composer editor', () => {
 
   function fixture(text: string) {
     const parent = document.body.createDiv();
-    const files = new Map(['one/plan.md', 'two/plan.md', 'notes/a plan.md', 'review.md'].map(path => [path, {
-      path, name: path.slice(path.lastIndexOf('/') + 1), extension: 'md',
+    const files = new Map(['one/plan.md', 'two/plan.md', 'notes/a plan.md', 'review.md', 'Plan.md', 'Plan#2026.md'].map(path => [path, {
+      path, basename: path.slice(path.lastIndexOf('/') + 1, -3), name: path.slice(path.lastIndexOf('/') + 1), extension: 'md',
     }]));
+    const openFile = jest.fn();
     const app = {
       vault: { getAbstractFileByPath: (path: string) => path === 'projects' ? { path, name: 'projects' } : files.get(path) ?? null },
       metadataCache: { getFirstLinkpathDest: (path: string) => files.get(path) ?? files.get(`${path}.md`) ?? [...files.values()].find(file => file.name === path) ?? null },
-      workspace: { openLinkText: jest.fn() },
+      workspace: {
+        openLinkText: jest.fn(), getLeaf: jest.fn(() => ({ openFile })),
+        getLeavesOfType: jest.fn(() => []), revealLeaf: jest.fn(),
+      },
     } as any;
     const editor = new ComposerEditor(parent, app);
     instances.push(editor);
@@ -63,7 +67,7 @@ describe('short-name composer editor', () => {
     input.value = text;
     input.focus();
     const view = EditorView.findFromDOM(parent.querySelector('.cm-editor') as HTMLElement)!;
-    return { editor, input, view, parent, app };
+    return { editor, input, view, parent, app, openFile };
   }
 
   it('keeps an accessible name before and after mounting without triggering Obsidian label tooltips', () => {
@@ -118,15 +122,58 @@ describe('short-name composer editor', () => {
   });
 
   it('still resolves an explicit filename to its full vault path', () => {
-    const { parent, app } = fixture('@plan.md ');
+    const { parent, app, openFile } = fixture('@plan.md ');
     (parent.querySelector('.claudian-composer-file') as HTMLElement).click();
-    expect(app.workspace.openLinkText).toHaveBeenCalledWith('one/plan.md', '', 'tab');
+    expect(app.workspace.getLeaf).toHaveBeenCalledWith('tab');
+    expect(openFile).toHaveBeenCalledWith(app.vault.getAbstractFileByPath('one/plan.md'), undefined);
   });
 
   it('opens the exact referenced file with an ordinary click', () => {
-    const { parent, app } = fixture('@two/plan.md ');
+    const { parent, app, openFile } = fixture('@two/plan.md ');
     (parent.querySelector('.claudian-composer-file') as HTMLElement).click();
-    expect(app.workspace.openLinkText).toHaveBeenCalledWith('two/plan.md', '', 'tab');
+    expect(app.workspace.getLeaf).toHaveBeenCalledWith('tab');
+    expect(openFile).toHaveBeenCalledWith(app.vault.getAbstractFileByPath('two/plan.md'), undefined);
+  });
+
+  it.each(['click', 'Enter', ' '] as const)('reuses an exact open note on %s without editing the draft', async action => {
+    const { parent, app, input } = fixture('@two/plan.md ');
+    const editor = { getRoot: () => ({}), getViewState: () => ({ state: { file: 'two/plan.md' } }), setEphemeralState: jest.fn() };
+    app.workspace.getLeavesOfType = () => [editor];
+    const link = parent.querySelector<HTMLElement>('.claudian-composer-file')!;
+    if (action === 'click') link.click();
+    else link.dispatchEvent(new KeyboardEvent('keydown', { key: action, bubbles: true, cancelable: true }));
+    await Promise.resolve();
+    expect(app.workspace.revealLeaf).toHaveBeenCalledWith(editor);
+    expect(editor.setEphemeralState).toHaveBeenCalledWith({ focus: true });
+    expect(app.workspace.getLeaf).not.toHaveBeenCalled();
+    expect(input.value).toBe('@two/plan.md ');
+  });
+
+  it('opens the literal filename on middle click or split request and ignores right click', () => {
+    const { parent, app, openFile } = fixture('@Plan#2026.md ');
+    const link = parent.querySelector<HTMLElement>('.claudian-composer-file')!;
+    link.dispatchEvent(new MouseEvent('auxclick', { button: 2 }));
+    expect(app.workspace.getLeaf).not.toHaveBeenCalled();
+    link.dispatchEvent(new MouseEvent('auxclick', { button: 1 }));
+    expect(app.workspace.getLeaf).toHaveBeenCalledWith('tab');
+    const intent = jest.spyOn(Keymap, 'isModEvent').mockReturnValue('split');
+    try {
+      link.click();
+      expect(app.workspace.getLeaf).toHaveBeenLastCalledWith('split');
+      expect(app.workspace.openLinkText).not.toHaveBeenCalled();
+      expect(openFile).toHaveBeenCalledWith(app.vault.getAbstractFileByPath('Plan#2026.md'), undefined);
+    } finally {
+      intent.mockRestore();
+    }
+  });
+
+  it('does not create a new note if the referenced file disappeared after rendering', () => {
+    const { parent, app } = fixture('@two/plan.md ');
+    app.vault.getAbstractFileByPath = () => null;
+    parent.querySelector<HTMLElement>('.claudian-composer-file')!.click();
+    expect(app.workspace.openLinkText).not.toHaveBeenCalled();
+    expect(app.workspace.getLeaf).not.toHaveBeenCalled();
+    expect(Notice).toHaveBeenCalledWith('Could not open file.');
   });
 
   it.each(['click', 'Enter', ' '] as const)('handles failed folder activation by %s without changing the canonical draft', async action => {
