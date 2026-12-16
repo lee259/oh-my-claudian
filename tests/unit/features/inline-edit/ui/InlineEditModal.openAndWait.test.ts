@@ -1024,6 +1024,8 @@ describe('InlineEditModal - openAndWait', () => {
       widgetRef.inputEl.value = 'Please check @external/src/app.md.';
       await widgetRef.generate();
 
+      expect(app.vault.getFiles).not.toHaveBeenCalled();
+      expect(app.vault.getAllLoadedFiles).not.toHaveBeenCalled();
       expect(editTextMock).toHaveBeenCalledTimes(1);
       expect(editTextMock.mock.calls[0][0].contextFiles).toEqual(['/external/src/app.md']);
 
