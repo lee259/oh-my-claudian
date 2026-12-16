@@ -52,3 +52,36 @@ it('does not consume the next exact match for a spawn with an absent prompt', as
   expect(calls[0].subagent).toBeUndefined();
   expect(calls[1].subagent?.result).toBe('Correct');
 });
+
+it('reads each child prompt once when a reused session requires positional fallback', async () => {
+  const calls = Array.from({ length: 500 }, (_, index) => spawn(String(index), `Request ${index}`));
+  let reads = 0;
+  const child = calls.flatMap((_, index) => {
+    const [user, assistant] = turn(`Recorded ${index}`, `Result ${index}`);
+    const content = user.content;
+    Object.defineProperty(user, 'content', { get: () => { reads++; return content; } });
+    return [user, assistant];
+  });
+  await replay(calls, child);
+  expect(calls.map(call => call.subagent?.result)).toEqual(calls.map((_, index) => `Result ${index}`));
+  expect(reads).toBeLessThanOrEqual(calls.length);
+});
+
+it('skips stale prompt positions after a forward match and a positional fallback', async () => {
+  const calls = [spawn('a', 'Next'), spawn('b', 'Missing'), spawn('c', 'Repeat')];
+  await replay(calls, [
+    ...turn('Repeat', 'Skipped'), ...turn('Next', 'First'),
+    ...turn('Repeat', 'Fallback'), ...turn('Repeat', 'Last'),
+  ]);
+  expect(calls.map(call => call.subagent?.result)).toEqual(['First', 'Fallback', 'Last']);
+});
+
+it('does not index later prompts for a single matching launch', async () => {
+  const call = spawn('a', 'First');
+  const later = turn('Later', 'Unused');
+  const read = jest.fn(() => 'Later');
+  Object.defineProperty(later[0], 'content', { get: read });
+  await replay([call], [...turn('First', 'Correct'), ...later]);
+  expect(call.subagent?.result).toBe('Correct');
+  expect(read).not.toHaveBeenCalled();
+});
