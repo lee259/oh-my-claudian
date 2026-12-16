@@ -30,6 +30,28 @@ describe('collectChangedFiles', () => {
     });
   });
 
+  it('keeps all lines when a later edit exceeds the JS argument limit', () => {
+    const filePath = 'notes/export.md';
+    const first = { type: 'delete' as const, text: 'before' };
+    const lines = Array.from({ length: 150_000 }, (_, i) => ({
+      type: 'insert' as const, text: String(i),
+    }));
+    const summary = collectChangedFiles([assistantMessage('a', [
+      { id: 'first', name: 'Edit', input: { file_path: filePath }, status: 'completed',
+        diffData: { filePath, diffLines: [first], stats: { added: 0, removed: 1 } } },
+      { id: 'second', name: 'Write', input: { file_path: filePath }, status: 'completed',
+        diffData: { filePath, diffLines: lines, stats: { added: lines.length, removed: 0 } } },
+    ])]);
+    expect(summary.files).toHaveLength(1);
+    const [file] = summary.files;
+    expect(file.diffLines).toHaveLength(lines.length + 1);
+    expect(file.diffLines[0]).toEqual(first);
+    expect(file.diffLines[1]).toEqual(lines[0]);
+    expect(file.diffLines.at(-1)).toEqual(lines.at(-1));
+    expect(file.latestToolId).toBe('second');
+    expect(summary.totalAdded).toBe(lines.length);
+  });
+
   it('aggregates repeated edits to the same file and orders most recent edits first', () => {
     const messages: ChatMessage[] = [
       assistantMessage('a1', [
