@@ -391,10 +391,16 @@ export function normalizePathForVault(
 ): string | null {
   if (typeof rawPath !== 'string' || !rawPath) return null;
 
-  const normalizedRaw = normalizeFilesystemPath(
-    decodePromptXmlAttribute(rawPath),
-    false,
-  );
+  return normalizeLiteralPathForVault(decodePromptXmlAttribute(rawPath), vaultPath);
+}
+
+/** Native file references have not passed through prompt XML encoding. */
+export function normalizeLiteralPathForVault(
+  rawPath: string | undefined | null,
+  vaultPath: string | null | undefined
+): string | null {
+  if (typeof rawPath !== 'string' || !rawPath) return null;
+  const normalizedRaw = normalizeFilesystemPath(rawPath, false);
   if (!normalizedRaw) return null;
 
   if (vaultPath && isPathWithinDirectoryWithMode(normalizedRaw, vaultPath, vaultPath, false)) {

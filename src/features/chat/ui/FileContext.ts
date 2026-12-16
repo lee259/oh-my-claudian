@@ -20,8 +20,8 @@ import { externalContextScanner } from '../../../utils/externalContextScanner';
 import {
   getVaultPath,
   isPathWithinVault,
+  normalizeLiteralPathForVault,
   normalizePathForFilesystem,
-  normalizePathForVault as normalizePathForVaultUtil,
   rewriteVaultPathAfterRename,
 } from '../../../utils/path';
 import { ComposerContextTray } from './ComposerContextTray';
@@ -156,7 +156,7 @@ export class FileContextManager {
     const vaultPath = getVaultPath(this.app);
     let changed = false;
     for (const filePath of filePaths) {
-      const relative = normalizePathForVaultUtil(filePath, vaultPath);
+      const relative = normalizeLiteralPathForVault(filePath, vaultPath);
       if (!relative || path.posix.isAbsolute(relative) || path.win32.isAbsolute(relative)
         || relative.split('/').includes('..') || this.manualFiles.has(relative)
         || (vaultPath && !isPathWithinVault(relative, vaultPath))) continue;
@@ -284,14 +284,11 @@ export class FileContextManager {
   autoAttachActiveFile() {
     if (this.callbacks.getAutoAttachFocusedNote?.() === false) return;
     const activeFile = this.app.workspace.getActiveFile();
-    if (activeFile && this.getExcludedTagState(activeFile) === 'not-excluded') {
-      const normalizedPath = this.normalizePathForVault(activeFile.path);
-      if (normalizedPath) {
-        this.currentNotePath = normalizedPath;
-        this.state.attachFile(normalizedPath);
-        this.refreshCurrentNoteChip();
-        this.callbacks.onScopeChanged?.(normalizedPath);
-      }
+    if (activeFile?.path && this.getExcludedTagState(activeFile) === 'not-excluded') {
+      this.currentNotePath = activeFile.path;
+      this.state.attachFile(activeFile.path);
+      this.refreshCurrentNoteChip();
+      this.callbacks.onScopeChanged?.(activeFile.path);
     }
   }
 
@@ -410,7 +407,7 @@ export class FileContextManager {
   /** Normalizes a file path to be vault-relative with forward slashes. */
   normalizePathForVault(rawPath: string | undefined | null): string | null {
     const vaultPath = getVaultPath(this.app);
-    return normalizePathForVaultUtil(rawPath, vaultPath);
+    return normalizeLiteralPathForVault(rawPath, vaultPath);
   }
 
   private setupDragAndDrop(): void {
@@ -612,11 +609,10 @@ export class FileContextManager {
 
   private reconcileCurrentNote(file: TFile | null, isFileOpen: boolean): void {
     if (this.callbacks.getAutoAttachFocusedNote?.() === false) return;
-    const normalizedPath = file ? this.normalizePathForVault(file.path) : null;
-    if (isFileOpen && !normalizedPath) return;
+    if (isFileOpen && !file?.path) return;
 
-    const linkablePath = file && normalizedPath && this.getExcludedTagState(file) === 'not-excluded'
-      ? normalizedPath
+    const linkablePath = file?.path && this.getExcludedTagState(file) === 'not-excluded'
+      ? file.path
       : null;
 
     if (!this.state.isSessionStarted()) {
