@@ -57,6 +57,13 @@ export class MentionDropdownController {
   private dropdown: SelectableDropdown<MentionItem>;
   private mentionStartIndex = -1;
   private selectedMentionIndex = 0;
+  private readonly folderSearchKeys: Array<{
+    name: string;
+    rawPath: string;
+    path: string;
+    lowerName: string;
+    lowerPath: string;
+  }> = [];
   private filteredMentionItems: MentionItem[] = [];
   private filteredContextFiles: ExternalContextFile[] = [];
   private activeContextFilter: { folderName: string; contextRoot: string } | null = null;
@@ -141,6 +148,7 @@ export class MentionDropdownController {
   hide(): void {
     this.clearDebounce();
     this.dropdown.hide();
+    this.folderSearchKeys.length = 0;
     this.mentionStartIndex = -1;
     this.activeMentionSearchText = null;
   }
@@ -164,6 +172,7 @@ export class MentionDropdownController {
     this.mcpManager = null;
     this.inputEl.removeEventListener('compositionstart', this.compositionStartHandler);
     this.inputEl.removeEventListener('compositionend', this.compositionEndHandler);
+    this.folderSearchKeys.length = 0;
     this.dropdown.destroy();
   }
 
@@ -588,15 +597,24 @@ export class MentionDropdownController {
 
     const folderLimit = 50;
     const scoredFolders: ScoredItem[] = [];
-    for (const folder of this.callbacks.getCachedVaultFolders()) {
-      const path = folder.path.replace(/\\/g, '/').replace(/\/+$/, '');
-      const nameLower = folder.name.toLowerCase();
-      if (!path || (!nameLower.includes(searchLower) && !path.toLowerCase().includes(searchLower))) continue;
+    // Folder snapshots are copied per query. Reuse strings only while both source fields match.
+    const folders = this.callbacks.getCachedVaultFolders();
+    this.folderSearchKeys.length = folders.length;
+    for (let i = 0; i < folders.length; i++) {
+      const { name, path: rawPath } = folders[i];
+      let keys = this.folderSearchKeys[i];
+      if (!keys || keys.name !== name || keys.rawPath !== rawPath) {
+        const path = rawPath.replace(/\\/g, '/').replace(/\/+$/, '');
+        keys = { name, rawPath, path, lowerName: name.toLowerCase(), lowerPath: path.toLowerCase() };
+        this.folderSearchKeys[i] = keys;
+      }
+      const { path, lowerName, lowerPath } = keys;
+      if (!path || (!lowerName.includes(searchLower) && !lowerPath.includes(searchLower))) continue;
       retain(scoredFolders, {
         type: 'folder',
-        name: folder.name,
+        name,
         path,
-        startsWithQuery: nameLower.startsWith(searchLower),
+        startsWithQuery: lowerName.startsWith(searchLower),
         mtime: folderMtimeMap.get(path) ?? 0,
       }, folderLimit);
     }

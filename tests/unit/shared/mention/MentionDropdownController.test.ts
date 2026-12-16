@@ -823,6 +823,49 @@ describe('MentionDropdownController', () => {
   });
 
   describe('result limiting', () => {
+    it('reuses folder search keys across fresh snapshots but follows moves, renames and recency', () => {
+      const folders = [
+        { name: 'Drafts', path: 'Notes\\Drafts/' },
+        { name: 'Ideas', path: 'Notes/Ideas' },
+      ];
+      const recencies = new Map([['Notes/Ideas', 2]]);
+      const input = createMockInput();
+      const picker = new MentionDropdownController(createMockEl(), input, createMockCallbacks({
+        getCachedVaultFolders: () => folders.map(folder => ({ ...folder })),
+        getFolderRecencies: () => recencies,
+      }));
+      const search = (query: string) => {
+        input.value = '@' + query;
+        input.selectionStart = input.value.length;
+        picker.handleInputChange();
+        jest.advanceTimersByTime(0);
+        return getLatestDropdownRenderOptions().items.map((item: { path: string }) => item.path);
+      };
+      try {
+        expect(search('Not')).toEqual(['Notes/Ideas', 'Notes/Drafts']);
+        recencies.set('Notes/Drafts', 3);
+        const lower = jest.spyOn(String.prototype, 'toLowerCase');
+        try {
+          const paths = search('Note');
+          const normalized = lower.mock.contexts.map(String);
+          expect(paths).toEqual(['Notes/Drafts', 'Notes/Ideas']);
+          expect(normalized).not.toContain('Notes/Drafts');
+          expect(normalized).not.toContain('Ideas');
+        } finally {
+          lower.mockRestore();
+        }
+        folders[0].path = 'Archive/Drafts';
+        expect(search('Notes')).toEqual(['Notes/Ideas']);
+        folders[0] = { name: 'Notebook', path: 'Archive/Notebook' };
+        folders.reverse();
+        expect(search('note')).toEqual(['Archive/Notebook', 'Notes/Ideas']);
+        folders.pop();
+        expect(search('idea')).toEqual(['Notes/Ideas']);
+      } finally {
+        picker.destroy();
+      }
+    });
+
     it('reuses normalized file keys but observes in-place moves, renames and live recency', () => {
       const files = [
         { name: 'Draft.md', path: 'Notes/Draft.md', stat: { mtime: 1 } },
