@@ -46,7 +46,6 @@ function isCompletedFileEdit(toolCall: ToolCallInfo): boolean {
  */
 export function collectChangedFiles(messages: readonly ChatMessage[]): ChangedFilesCollection {
   const byPath = new Map<string, ChangedFileSummary>();
-  const order: string[] = [];
 
   for (const msg of messages) {
     if (msg.role !== 'assistant' || !msg.toolCalls?.length) continue;
@@ -69,9 +68,9 @@ export function collectChangedFiles(messages: readonly ChatMessage[]): ChangedFi
         for (const line of diffLines) existing.diffLines.push(line);
         existing.latestMessageId = msg.id;
         existing.latestToolId = toolCall.id;
-        const prevIndex = order.indexOf(path);
-        if (prevIndex >= 0) order.splice(prevIndex, 1);
-        order.push(path);
+        // Move the file to the newest position without scanning the other paths.
+        byPath.delete(path);
+        byPath.set(path, existing);
       } else {
         byPath.set(path, {
           path,
@@ -83,12 +82,11 @@ export function collectChangedFiles(messages: readonly ChatMessage[]): ChangedFi
           latestMessageId: msg.id,
           latestToolId: toolCall.id,
         });
-        order.push(path);
       }
     }
   }
 
-  const files = order.reverse().map(path => byPath.get(path)!);
+  const files = Array.from(byPath.values()).reverse();
   let totalAdded = 0;
   let totalRemoved = 0;
   let hasDiffStats = false;
