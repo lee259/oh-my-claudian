@@ -1,5 +1,5 @@
 import type { ChatMessage } from '@/core/types';
-import { collectChangedFiles } from '@/features/chat/ui/changedFilesSummary';
+import { collectChangedFiles, snapshotDiffLines } from '@/features/chat/ui/changedFilesSummary';
 
 function assistantMessage(id: string, toolCalls: ChatMessage['toolCalls']): ChatMessage {
   return {
@@ -44,10 +44,11 @@ describe('collectChangedFiles', () => {
     ])]);
     expect(summary.files).toHaveLength(1);
     const [file] = summary.files;
-    expect(file.diffLines).toHaveLength(lines.length + 1);
-    expect(file.diffLines[0]).toEqual(first);
-    expect(file.diffLines[1]).toEqual(lines[0]);
-    expect(file.diffLines.at(-1)).toEqual(lines.at(-1));
+    const snapshot = snapshotDiffLines(file);
+    expect(snapshot).toHaveLength(lines.length + 1);
+    expect(snapshot[0]).toEqual(first);
+    expect(snapshot[1]).toEqual(lines[0]);
+    expect(snapshot.at(-1)).toEqual(lines.at(-1));
     expect(file.latestToolId).toBe('second');
     expect(summary.totalAdded).toBe(lines.length);
   });
@@ -72,7 +73,7 @@ describe('collectChangedFiles', () => {
     expect(scans).toBe(0);
     expect(summary.files.map(file => file.path)).toEqual([paths[50], ...paths.filter(path => path !== paths[50])]);
     expect(summary.files[0]).toMatchObject({ editCount: 3, latestMessageId: 'm200', latestToolId: 'e200' });
-    expect(summary.files[0].diffLines.map(line => line.text)).toEqual(['50', '149', '200']);
+    expect(snapshotDiffLines(summary.files[0]).map(line => line.text)).toEqual(['50', '149', '200']);
     expect(summary.totalAdded).toBe(201);
   });
 
@@ -113,7 +114,7 @@ describe('collectChangedFiles', () => {
           added: 6,
           removed: 3,
           hasDiffStats: true,
-          diffLines: [],
+          diffChunks: [],
           latestMessageId: 'a2',
           latestToolId: 'e2',
         },
@@ -123,7 +124,7 @@ describe('collectChangedFiles', () => {
           added: 12,
           removed: 0,
           hasDiffStats: true,
-          diffLines: [],
+          diffChunks: [],
           latestMessageId: 'a1',
           latestToolId: 'w1',
         },
@@ -154,7 +155,7 @@ describe('collectChangedFiles', () => {
           added: 0,
           removed: 0,
           hasDiffStats: false,
-          diffLines: [],
+          diffChunks: [],
           latestMessageId: 'a1',
           latestToolId: 'n1',
         },

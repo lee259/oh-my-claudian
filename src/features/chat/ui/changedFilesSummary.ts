@@ -7,9 +7,18 @@ export interface ChangedFileSummary {
   added: number;
   removed: number;
   hasDiffStats: boolean;
-  diffLines: DiffLine[];
+  // Borrow nonempty edit chunks until the user opens this file's preview.
+  diffChunks: (readonly DiffLine[])[];
   latestMessageId: string;
   latestToolId: string;
+}
+
+export function snapshotDiffLines(file: ChangedFileSummary): DiffLine[] {
+  const lines: DiffLine[] = [];
+  for (const chunk of file.diffChunks) {
+    for (const line of chunk) lines.push({ ...line });
+  }
+  return lines;
 }
 
 export interface ChangedFilesCollection {
@@ -55,7 +64,7 @@ export function collectChangedFiles(messages: readonly ChatMessage[]): ChangedFi
       if (!path) continue;
 
       const stats = toolCall.diffData?.stats;
-      const diffLines = toolCall.diffData?.diffLines ?? [];
+      const diffLines = toolCall.diffData?.diffLines;
       const existing = byPath.get(path);
       if (existing) {
         existing.editCount += 1;
@@ -64,8 +73,7 @@ export function collectChangedFiles(messages: readonly ChatMessage[]): ChangedFi
           existing.removed += stats.removed;
           existing.hasDiffStats = true;
         }
-        // A large rewrite can exceed the engine's argument limit if spread into push().
-        for (const line of diffLines) existing.diffLines.push(line);
+        if (diffLines?.length) existing.diffChunks.push(diffLines);
         existing.latestMessageId = msg.id;
         existing.latestToolId = toolCall.id;
         // Move the file to the newest position without scanning the other paths.
@@ -78,7 +86,7 @@ export function collectChangedFiles(messages: readonly ChatMessage[]): ChangedFi
           added: stats?.added ?? 0,
           removed: stats?.removed ?? 0,
           hasDiffStats: Boolean(stats),
-          diffLines: [...diffLines],
+          diffChunks: diffLines?.length ? [diffLines] : [],
           latestMessageId: msg.id,
           latestToolId: toolCall.id,
         });

@@ -100,6 +100,54 @@ describe('ChangedFilesPanel', () => {
     expect(host.querySelectorAll('.claudian-changed-files-entry')).toHaveLength(1);
   });
 
+  it('reads individual diff lines only when opening a preview and uses the latest chunks', () => {
+    panel = new ChangedFilesPanel({ onOpenFile: jest.fn() });
+    panel.mount(host);
+    const messages = makeMessages();
+    const calls = messages[0].toolCalls!;
+    const readLine = jest.fn(() => ({ type: 'insert', text: 'second edit', newLineNum: 2 }));
+    const lines = calls[1].diffData!.diffLines;
+    Object.defineProperty(lines, 0, { get: readLine });
+    panel.update(messages);
+    const view = within(host);
+    fireEvent.click(view.getByRole('button', { name: /Edited 1 file/i }));
+    calls[0].diffData!.diffLines = [{ type: 'insert', text: 'updated first edit', newLineNum: 1 }];
+    panel.update(messages);
+    expect(readLine).not.toHaveBeenCalled();
+
+    fireEvent.click(view.getByRole('button', { name: 'notes/2026-review.md' }));
+    expect(readLine).toHaveBeenCalledTimes(1);
+    const preview = host.querySelector('.claudian-changed-files-diff')!;
+    expect(preview.textContent).toMatch(/updated first edit.*second edit/);
+    expect(preview.textContent).not.toContain('old line');
+  });
+
+  it('switches between opening a note and previewing its diff as lines arrive and disappear', () => {
+    const onOpenFile = jest.fn();
+    panel = new ChangedFilesPanel({ onOpenFile });
+    panel.mount(host);
+    const messages = makeMessages();
+    const lines = messages[0].toolCalls![0].diffData!.diffLines;
+    lines.length = 0;
+    panel.update(messages);
+    const view = within(host);
+    fireEvent.click(view.getByRole('button', { name: /Edited 1 file/i }));
+    const file = () => view.getByRole('button', { name: 'notes/2026-review.md' });
+    expect(file().hasAttribute('aria-expanded')).toBe(false);
+
+    lines.push({ type: 'insert', text: 'late line', newLineNum: 1 });
+    panel.update(messages);
+    fireEvent.click(file());
+    expect(host.textContent).toContain('late line');
+    expect(onOpenFile).not.toHaveBeenCalled();
+
+    lines.length = 0;
+    panel.update(messages);
+    expect(host.textContent).not.toContain('late line');
+    fireEvent.click(file());
+    expect(onOpenFile).toHaveBeenCalledWith('notes/2026-review.md');
+  });
+
   it('keeps an expanded preview and focus when another file is edited', () => {
     panel = new ChangedFilesPanel({ onOpenFile: jest.fn() });
     panel.mount(host);
