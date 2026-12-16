@@ -38,7 +38,23 @@ export async function openIndexedVaultFile(
   line?: number,
 ): Promise<void> {
   try {
-    const leaf = app.workspace.getLeaf(pane);
+    const { workspace } = app;
+    if (!pane) {
+      // Read the saved path without loading deferred editors or selecting a sidebar view.
+      const editors = workspace.getLeavesOfType('markdown').filter(leaf => {
+        const root = leaf.getRoot();
+        return root !== workspace.leftSplit && root !== workspace.rightSplit
+          && leaf.getViewState().state?.file === file.path;
+      });
+      const recent = workspace.getMostRecentLeaf?.();
+      const editor = recent && editors.includes(recent) ? recent : editors[0];
+      if (editor) {
+        await workspace.revealLeaf(editor);
+        editor.setEphemeralState({ focus: true, ...(line === undefined ? {} : { line }) });
+        return;
+      }
+    }
+    const leaf = workspace.getLeaf(pane || 'tab');
     await leaf.openFile(file, line === undefined ? undefined : { eState: { line } });
   } catch {
     new Notice(t('chat.composer.fileOpenFailed'));

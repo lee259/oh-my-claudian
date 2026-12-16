@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import { fireEvent, waitFor } from '@testing-library/dom';
-import { type App, type Component, Notice, TFile } from 'obsidian';
+import { type App, type Component, Keymap, Notice, TFile } from 'obsidian';
 
 import { registerFileLinkHandler } from '@/utils/fileLink';
 
@@ -40,6 +40,65 @@ it('opens an indexed vault file from a rendered file URL at the referenced line'
     expect(anchor.firstChild!.dispatchEvent(event)).toBe(false);
     await waitFor(() => expect(openFile).toHaveBeenCalledWith(file, { eState: { line: 9 } }));
   } finally {
+    rmSync(vault, { recursive: true, force: true });
+  }
+});
+
+it('reuses only a matching editor for plain file URLs and respects explicit pane requests', async () => {
+  const vault = mkdtempSync(join(tmpdir(), 'claudian-reuse-link-'));
+  const intent = jest.spyOn(Keymap, 'isModEvent').mockReturnValue(false);
+  try {
+    const file = new TFile();
+    file.path = 'Notes/Plan.md';
+    mkdirSync(join(vault, 'Notes'));
+    const path = join(vault, file.path);
+    writeFileSync(path, '');
+    const leftSplit = {};
+    const leaf = (target: string, root = {}) => ({
+      getRoot: () => root, getViewState: () => ({ state: { file: target } }), setEphemeralState: jest.fn(),
+    });
+    const editor = leaf(file.path);
+    const duplicate = leaf(file.path);
+    const sidebar = leaf(file.path, leftSplit);
+    const other = leaf('Archive/Plan.md');
+    const leaves = [sidebar, other, duplicate, editor];
+    const revealLeaf = jest.fn().mockResolvedValue(undefined);
+    const openFile = jest.fn().mockResolvedValue(undefined);
+    const getLeaf = jest.fn(() => ({ openFile }));
+    const app = {
+      vault: { adapter: { basePath: vault }, getAbstractFileByPath: () => file },
+      workspace: {
+        leftSplit, rightSplit: {}, getLeaf, revealLeaf,
+        getMostRecentLeaf: () => editor,
+        getLeavesOfType: (type: string) => type === 'markdown' ? leaves : [],
+      },
+    } as unknown as App;
+    const container = document.body.createDiv();
+    const anchor = container.createEl('a', { attr: { href: pathToFileURL(path).href + '#L8-L11' } });
+    registerFileLinkHandler(app, container, component);
+    fireEvent.click(anchor);
+    await Promise.resolve();
+    expect(getLeaf).not.toHaveBeenCalled();
+    expect(revealLeaf.mock.calls[0][0]).toBe(editor);
+    expect(editor.setEphemeralState).toHaveBeenCalledWith({ focus: true, line: 7 });
+
+    anchor.href = pathToFileURL(path).href;
+    fireEvent.click(anchor);
+    await Promise.resolve();
+    expect(editor.setEphemeralState).toHaveBeenLastCalledWith({ focus: true });
+    fireEvent(anchor, new MouseEvent('auxclick', { bubbles: true, button: 1, cancelable: true }));
+    expect(getLeaf).toHaveBeenLastCalledWith('tab');
+    intent.mockReturnValue('split');
+    fireEvent.click(anchor);
+    expect(getLeaf).toHaveBeenLastCalledWith('split');
+    expect(openFile).toHaveBeenCalledTimes(2);
+    intent.mockReturnValue(false);
+    leaves.splice(2);
+    fireEvent.click(anchor);
+    expect(getLeaf).toHaveBeenLastCalledWith('tab');
+    expect(revealLeaf).toHaveBeenCalledTimes(2);
+  } finally {
+    intent.mockRestore();
     rmSync(vault, { recursive: true, force: true });
   }
 });
