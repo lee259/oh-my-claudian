@@ -6,6 +6,7 @@ import {
   createPiForkSessionFile,
   findPiReplyCheckpointId,
   getPiTurnStats,
+  hasPiSessionEntry,
   parsePiSessionContent,
   parsePiSessionEntries,
   parsePiSessionModel,
@@ -16,6 +17,42 @@ import {
 } from '@/providers/pi/history/PiHistoryStore';
 
 describe('PiHistoryStore', () => {
+  it('skips parsing unrelated rows while verifying the actual checkpoint id', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pi-lookup-'));
+    const file = path.join(dir, 'history.jsonl');
+    const id = 'target-42';
+    try {
+      const lines = Array.from({ length: 5000 }, (_, i) => JSON.stringify({
+        type: 'message', id: `row-${i}`, message: { role: 'assistant', content: 'Other reply' },
+      }));
+      lines.push(JSON.stringify({ type: 'session', id }), JSON.stringify({ id: 'other', parentId: id }));
+      await fs.writeFile(file, lines.join('\n'));
+      const parse = jest.spyOn(JSON, 'parse');
+      try {
+        expect(await hasPiSessionEntry(file, id)).toBe(false);
+        expect(parse.mock.calls.filter(([line]) => line.includes('"id":"row-'))).toHaveLength(0);
+      } finally {
+        parse.mockRestore();
+      }
+      await fs.appendFile(file, '\n' + JSON.stringify({ type: 'message', id }));
+      expect(await hasPiSessionEntry(file, id)).toBe(true);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('matches Unicode escapes and ids requiring JSON escaping', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pi-escaped-id-'));
+    const file = path.join(dir, 'history.jsonl');
+    try {
+      await fs.writeFile(file, ['{"id":"tar\\u0067et-42"}', JSON.stringify({ id: 'a"b' })].join('\n'));
+      expect(await hasPiSessionEntry(file, 'target-42')).toBe(true);
+      expect(await hasPiSessionEntry(file, 'a"b')).toBe(true);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it('retains a hidden notification inside an active tool continuation', () => {
     const content = [
       { id: 'u', type: 'message', timestamp: 1_000, message: { role: 'user', content: 'Work' } },
