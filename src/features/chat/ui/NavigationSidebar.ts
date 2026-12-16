@@ -430,13 +430,15 @@ export class NavigationSidebar {
   }
 
   private markScrollActivity(): void {
+    if (!this.isVisible) return;
     const view = this.messagesEl.ownerDocument.defaultView;
     const clear = view?.clearTimeout?.bind(view) ?? clearTimeout;
     const schedule = view?.setTimeout?.bind(view) ?? setTimeout;
     if (this.scrollIdleTimer !== null) {
       clear(this.scrollIdleTimer);
+    } else {
+      this.container.classList.add('claudian-nav-sidebar--active');
     }
-    this.container.classList.add('claudian-nav-sidebar--active');
     this.scrollIdleTimer = schedule(() => {
       this.scrollIdleTimer = null;
       this.container.classList.remove('claudian-nav-sidebar--active');

@@ -789,6 +789,7 @@ export class ContextUsageMeter {
   private usage: UsageInfo | null = null;
   private visible = false;
   private files: WorkingContextFile[] = [];
+  private lastFilesSignature = '';
   private onOpenFile: ((path: string) => void) | undefined;
   private destroyed = false;
 
@@ -798,6 +799,7 @@ export class ContextUsageMeter {
   }
 
   setVisible(visible: boolean): void {
+    if (this.visible === visible) return;
     this.visible = visible;
     this.render();
   }
@@ -806,8 +808,16 @@ export class ContextUsageMeter {
     files: WorkingContextFile[],
     callbacks?: { onOpenFile?: (path: string) => void },
   ): void {
+    const nextOnOpenFile = callbacks?.onOpenFile ?? this.onOpenFile;
+    const signature = files.length === 0
+      ? ''
+      : files.map(file => `${file.path}:${file.kind}:${file.editCount}:${file.hasDiffStats}:${file.added}:${file.removed}`).join('|');
+    if (signature === this.lastFilesSignature && nextOnOpenFile === this.onOpenFile) {
+      return;
+    }
+    this.lastFilesSignature = signature;
     this.files = files;
-    if (callbacks?.onOpenFile) this.onOpenFile = callbacks.onOpenFile;
+    this.onOpenFile = nextOnOpenFile;
     this.render();
   }
 

@@ -1190,11 +1190,6 @@ export class MessageRenderer {
     }
     if (hasErrors) {
       primary.addClass('has-errors');
-      if (header && !header.querySelector('.claudian-completed-work-error')) {
-        const errorIcon = header.createSpan({ cls: 'claudian-completed-work-error' });
-        errorIcon.setAttribute('aria-hidden', 'true');
-        setIcon(errorIcon, 'alert-triangle');
-      }
     }
     primary.setAttribute('data-transcript-turn-id', turnEl.dataset.transcriptTurnId ?? '');
   }
@@ -1834,7 +1829,6 @@ export class MessageRenderer {
         historyEl = statusEl.createDiv({ cls: 'claudian-streaming-work-history' });
         this.bindWorkDisclosure(headerEl, historyEl, statusEl);
       }
-      this.renderWorkErrorIndicator(headerEl, 'claudian-completed-work-error', summary.errorCount);
       this.updateWorkCount(headerEl, summary.actionCount);
       const previousViewport = this.streamingWorkViewports.get(statusEl);
       this.streamingWorkViewports.set(statusEl, this.createActivityViewport(historyEl, previousViewport));
@@ -1875,7 +1869,9 @@ export class MessageRenderer {
         else this.moveActivityElement(historyEl, child, reference);
       }
     } else if (statusEl) {
-      this.renderWorkErrorIndicator(statusEl, 'claudian-completed-work-error', summary.errorCount);
+      if (msg.isInterrupt) {
+        this.renderWorkErrorIndicator(statusEl, 'claudian-completed-work-error', summary.errorCount);
+      }
     }
 
     timeline.items.forEach((item, itemIndex) => {
@@ -2016,7 +2012,9 @@ export class MessageRenderer {
     const headerEl = workEl.createEl('button', {
       cls: 'claudian-completed-work-header', attr: { type: 'button' },
     });
-    this.renderWorkErrorIndicator(headerEl, 'claudian-completed-work-error', summary.errorCount);
+    if (msg?.isInterrupt) {
+      this.renderWorkErrorIndicator(headerEl, 'claudian-completed-work-error', summary.errorCount);
+    }
     const label = headerEl.createSpan({ cls: 'claudian-completed-work-label' });
     this.setWorkDuration(label, durationSeconds, msg?.modelName);
     const historyEl = workEl.createDiv({ cls: 'claudian-completed-work-history' });

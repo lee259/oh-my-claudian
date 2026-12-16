@@ -63,7 +63,13 @@ export function createTabStreamController(
         await tab.controllers.conversationController?.save(false);
       }
     },
-    updateToolActivity: (activity) => tab.ui.statusPanel?.updateToolActivity(activity),
+    // Ordinary foreground tool calls already appear in the live timeline header;
+    // keep the bottom status strip reserved for openable running subagents.
+    updateToolActivity: (activity) => {
+      if (activity.kind === 'agent' || activity.subagent) {
+        tab.ui.statusPanel?.updateToolActivity(activity);
+      }
+    },
     removeToolActivity: (id) => tab.ui.statusPanel?.removeToolActivity(id),
     clearToolActivities: () => tab.ui.statusPanel?.clearToolActivities(),
     onQuestionToolUpdate: tool => tab.controllers.inputController?.updateAsyncQuestion(tool),

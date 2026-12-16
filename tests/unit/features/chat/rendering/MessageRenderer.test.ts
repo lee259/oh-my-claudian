@@ -397,7 +397,7 @@ describe('MessageRenderer', () => {
       expect(label).not.toContain('error');
       expect(workEl?.hasClass('has-errors')).toBe(true);
       expect(history?.hidden).toBe(true);
-      expect(workEl?.querySelector('.claudian-completed-work-error')).toBeTruthy();
+      expect(workEl?.querySelector('.claudian-completed-work-error')).toBeNull();
       (workEl?.querySelector('.claudian-completed-work-header') as HTMLButtonElement | null)?.click();
       expect(history?.hidden).toBe(false);
       expect(history?.contains(failedTool)).toBe(true);

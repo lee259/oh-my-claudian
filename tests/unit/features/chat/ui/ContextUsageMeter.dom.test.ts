@@ -148,6 +148,25 @@ describe('ContextUsageMeter', () => {
     expect(container?.getAttribute('data-tooltip')).toBe('160k / 200k');
   });
 
+  it('updates an open popover when only diff availability changes', async () => {
+    const file = {
+      path: 'notes/Draft.md', kind: 'edited' as const, readCount: 1, editCount: 1,
+      added: 0, removed: 0, hasDiffStats: false,
+    };
+    const onOpenFile = jest.fn();
+    meter.update(makeUsage({ contextTokens: 50000, percentage: 25 }));
+    meter.setWorkingContext([file], { onOpenFile });
+    parentEl.querySelector('.claudian-context-meter').click();
+    await Promise.resolve();
+    const stats = () => parentEl.querySelector('.claudian-context-popover-file-stats');
+    expect(stats()).toBeNull();
+
+    meter.setWorkingContext([{ ...file, hasDiffStats: true }], { onOpenFile });
+    expect(stats()?.textContent).toBe('+0-0');
+    meter.setWorkingContext([file], { onOpenFile });
+    expect(stats()).toBeNull();
+  });
+
   it('opens a working context popover with token details and clickable session notes', async () => {
     const onOpenFile = jest.fn();
     meter.update(makeUsage({ contextTokens: 50000, contextWindow: 200000, percentage: 25 }));

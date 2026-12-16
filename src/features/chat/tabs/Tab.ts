@@ -49,6 +49,11 @@ import {
 } from '../../../core/types';
 import { t } from '../../../i18n/i18n';
 import { SlashCommandDropdown } from '../../../shared/components/SlashCommandDropdown';
+import {
+  cancelScheduledAnimationFrame,
+  scheduleAnimationFrame,
+  type ScheduledAnimationFrame,
+} from '../../../utils/animationFrame';
 import { formatDiffNote } from '../../../utils/diffNotes';
 import { getEnhancedPath } from '../../../utils/env';
 import { openVaultFile } from '../../../utils/obsidianCompat';
@@ -1775,21 +1780,35 @@ export function initializeTabUI(
     options.onCommandContextChanged,
   );
 
-  const syncConversationArtifacts = () => {
-    tab.ui.changedFilesPanel?.update(state.messages);
+  const openVaultPath = (path: string) => {
+    void openVaultFile(plugin.app, { path });
+  };
+  let pendingArtifactsFrame: ScheduledAnimationFrame | null = null;
+  const runSyncConversationArtifacts = () => {
+    const messages = state.messages;
+    tab.ui.changedFilesPanel?.update(messages);
     tab.ui.contextUsageMeter?.setWorkingContext(
-      collectWorkingContextFiles(state.messages),
-      {
-        onOpenFile: (path) => {
-          void openVaultFile(plugin.app, { path });
-        },
-      },
+      collectWorkingContextFiles(messages),
+      { onOpenFile: openVaultPath },
     );
   };
+  const scheduleSyncConversationArtifacts = () => {
+    if (pendingArtifactsFrame !== null) return;
+    pendingArtifactsFrame = scheduleAnimationFrame(() => {
+      pendingArtifactsFrame = null;
+      runSyncConversationArtifacts();
+    }, dom.messagesEl.ownerDocument.defaultView ?? null);
+  };
+  dom.eventCleanups.push(() => {
+    if (pendingArtifactsFrame !== null) {
+      cancelScheduledAnimationFrame(pendingArtifactsFrame);
+      pendingArtifactsFrame = null;
+    }
+  });
 
   dom.eventCleanups.push(tab.session.bindPresentationCallbacks('widgets', {
-    onMessagesChanged: syncConversationArtifacts,
-    onStreamingStateChanged: syncConversationArtifacts,
+    onMessagesChanged: scheduleSyncConversationArtifacts,
+    onStreamingStateChanged: scheduleSyncConversationArtifacts,
     onUsageChanged: (usage) => {
       tab.ui.contextUsageMeter?.update(usage);
     },
@@ -1797,7 +1816,7 @@ export function initializeTabUI(
     onAutoScrollChanged: () => tab.ui.navigationSidebar?.updateVisibility(),
   }));
   tab.ui.contextUsageMeter?.update(state.usage);
-  syncConversationArtifacts();
+  runSyncConversationArtifacts();
 
   // ResizeObserver to detect overflow changes (e.g., content growth)
   const resizeObserver = new ResizeObserver(() => {
