@@ -18,6 +18,14 @@ import {
   type MentionItem,
 } from './types';
 
+// Obsidian mutates TFile objects on rename. Share only validated search strings across pickers.
+const fileSearchKeys = new WeakMap<readonly TFile[], Array<{
+  name: string;
+  path: string;
+  lowerName: string;
+  lowerPath: string;
+}>>();
+
 export type { AgentMentionProvider };
 
 export interface MentionDropdownOptions {
@@ -596,17 +604,32 @@ export class MentionDropdownController {
 
     const fileLimit = 100;
     const scoredFiles: ScoredItem[] = [];
-    for (const file of allFiles) {
+    let index = searchLower ? fileSearchKeys.get(allFiles) : undefined;
+    if (searchLower && !index) {
+      index = new Array(allFiles.length);
+      fileSearchKeys.set(allFiles, index);
+    }
+    if (index && index.length > allFiles.length) index.length = allFiles.length;
+    for (let i = 0; i < allFiles.length; i++) {
+      const file = allFiles[i];
       const { name, path } = file;
-      const nameLower = name.toLowerCase();
-      if (!nameLower.includes(searchLower) && !path.toLowerCase().includes(searchLower)) continue;
+      let startsWithQuery = true;
+      if (index) {
+        let keys = index[i];
+        if (!keys || keys.name !== name || keys.path !== path) {
+          keys = { name, path, lowerName: name.toLowerCase(), lowerPath: path.toLowerCase() };
+          index[i] = keys;
+        }
+        if (!keys.lowerName.includes(searchLower) && !keys.lowerPath.includes(searchLower)) continue;
+        startsWithQuery = keys.lowerName.startsWith(searchLower);
+      }
 
       retain(scoredFiles, {
         type: 'file',
         name,
         path,
         file,
-        startsWithQuery: nameLower.startsWith(searchLower),
+        startsWithQuery,
         mtime: file.stat.mtime,
       }, fileLimit);
     }

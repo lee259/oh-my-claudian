@@ -824,6 +824,53 @@ describe('MentionDropdownController', () => {
   });
 
   describe('result limiting', () => {
+    it('reuses normalized file keys but observes in-place moves, renames and live recency', () => {
+      const files = [
+        { name: 'Draft.md', path: 'Notes/Draft.md', stat: { mtime: 1 } },
+        { name: 'Outline.md', path: 'Notes/Outline.md', stat: { mtime: 2 } },
+      ];
+      const input = createMockInput();
+      const picker = new MentionDropdownController(createMockEl(), input, createMockCallbacks({
+        getCachedVaultFiles: jest.fn().mockReturnValue(files),
+        getCachedVaultFolders: () => [],
+        getFolderRecencies: () => new Map(),
+      }));
+      const search = (query: string) => {
+        input.value = '@' + query;
+        input.selectionStart = input.value.length;
+        picker.handleInputChange();
+        jest.advanceTimersByTime(0);
+        return getLatestDropdownRenderOptions().items.map((item: { path: string }) => item.path);
+      };
+      try {
+        expect(search('Not')).toEqual(['Notes/Outline.md', 'Notes/Draft.md']);
+        files[0].stat.mtime = 3;
+        const lower = jest.spyOn(String.prototype, 'toLowerCase');
+        try {
+          const paths = search('Note');
+          const normalized = lower.mock.contexts.map(String);
+          expect(paths).toEqual(['Notes/Draft.md', 'Notes/Outline.md']);
+          expect(normalized).not.toContain('Notes/Draft.md');
+          expect(normalized).not.toContain('Outline.md');
+        } finally {
+          lower.mockRestore();
+        }
+        files[0].path = 'Archive/Draft.md';
+        expect(search('Notes')).toEqual(['Notes/Outline.md']);
+        files[0].name = 'Notebook.md';
+        files[0].path = 'Archive/Notebook.md';
+        expect(search('note')).toEqual(['Archive/Notebook.md', 'Notes/Outline.md']);
+        files.reverse();
+        expect(search('out')).toEqual(['Notes/Outline.md']);
+        const replacement = { ...files[0], stat: { mtime: 4 } };
+        files.splice(0, 2, replacement);
+        expect(search('outline')).toEqual(['Notes/Outline.md']);
+        expect(getLatestDropdownRenderOptions().items[0].file).toBe(replacement);
+      } finally {
+        picker.destroy();
+      }
+    });
+
     it('ranks the best 100 vault files while bounding sort size', () => {
       const files = Array.from({ length: 5000 }, (_, index) => {
         const serial = String(index).padStart(4, '0');
