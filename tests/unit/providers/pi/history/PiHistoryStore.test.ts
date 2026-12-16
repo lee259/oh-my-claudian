@@ -1,6 +1,7 @@
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { zstdCompressSync } from 'node:zlib';
 
 import {
   createPiForkSessionFile,
@@ -17,6 +18,63 @@ import {
 } from '@/providers/pi/history/PiHistoryStore';
 
 describe('PiHistoryStore', () => {
+  it('finds a recent checkpoint without parsing an earlier reference to the same id', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pi-recent-'));
+    const file = path.join(dir, 'history.jsonl');
+    try {
+      const reference = JSON.stringify({ id: 'old', parentId: 'checkpoint' });
+      const padding = JSON.stringify({ id: 'middle', text: '笔记'.repeat(20000) });
+      await fs.writeFile(file, [reference, padding, '{"id":"checkpoint"}', '{"unfinished":'].join('\r\n'));
+      const parse = jest.spyOn(JSON, 'parse');
+      try {
+        expect(await hasPiSessionEntry(file, 'checkpoint')).toBe(true);
+        expect(parse).not.toHaveBeenCalledWith(reference);
+      } finally {
+        parse.mockRestore();
+      }
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('retains earlier and boundary-spanning checkpoints and streams compressed history', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pi-checkpoints-'));
+    const file = path.join(dir, 'history.jsonl');
+    try {
+      const history = [
+        '{"id":"early"}',
+        JSON.stringify({ id: 'oversized', content: 'a'.repeat(100000) }),
+        '{"id":"tar\\u0067et-42"}',
+        '{"type":"session","id":"header"}',
+      ].join('\n');
+      await fs.writeFile(file, history);
+      await fs.writeFile(file + '.zst', zstdCompressSync(history));
+      for (const source of [file, file + '.zst']) {
+        expect(await hasPiSessionEntry(source, 'target-42')).toBe(true);
+        expect(await hasPiSessionEntry(source, 'early')).toBe(true);
+        expect(await hasPiSessionEntry(source, 'oversized')).toBe(true);
+        expect(await hasPiSessionEntry(source, 'header')).toBe(false);
+      }
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('does not accept a JSON-shaped fragment at the start of the tail window', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pi-fragment-'));
+    const file = path.join(dir, 'history.jsonl');
+    try {
+      const fragment = '{"id":"false-match"}\n{"id":"valid"}'.padEnd(64 * 1024);
+      await fs.writeFile(file, 'truncated:' + fragment);
+      expect(await hasPiSessionEntry(file, 'false-match')).toBe(false);
+      expect(await hasPiSessionEntry(file, 'valid')).toBe(true);
+      await fs.writeFile(file, JSON.stringify({ id: 'single', text: 'a'.repeat(100000) }));
+      expect(await hasPiSessionEntry(file, 'single')).toBe(true);
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
+  });
+
   it('skips parsing unrelated rows while verifying the actual checkpoint id', async () => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pi-lookup-'));
     const file = path.join(dir, 'history.jsonl');
