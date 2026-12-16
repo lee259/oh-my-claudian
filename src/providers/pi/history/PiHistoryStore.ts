@@ -227,8 +227,11 @@ export async function readPiSessionEntries(sessionFile: string, options?: JSONLF
 
 /** Checks a candidate fork source without materializing the session entries. */
 export async function hasPiSessionEntry(sessionFile: string, entryId: string): Promise<boolean> {
+  const literalId = /^[\w-]+$/.test(entryId);
   let found = false;
   await forEachJSONLLine(sessionFile, (line) => {
+    // Native IDs appear literally unless a JSON Unicode escape encodes part of the ID.
+    if (literalId && !line.includes(entryId) && !line.includes('\\u')) return;
     const record = parsePiSessionRecord(line);
     if (record && getPiRecordType(record) !== 'session' && getString(record.id) === entryId) {
       found = true;
