@@ -222,8 +222,9 @@ export class ComposerEditor {
     ] });
     Object.defineProperties(host, {
       value: { configurable: true, get: () => this.state.doc.toString(), set: (value: string) => {
+        const insert = this.state.toText(value);
         this.apply(this.state.update({
-          changes: { from: 0, to: this.state.doc.length, insert: value }, selection: { anchor: value.length },
+          changes: { from: 0, to: this.state.doc.length, insert }, selection: { anchor: insert.length },
           effects: [this.historyConfig.reconfigure([]), restorePickedSkills.of([])], annotations: [programmatic.of(true), Transaction.addToHistory.of(false)],
         }));
         this.apply(this.state.update({ effects: this.historyConfig.reconfigure(history()) }));
@@ -239,9 +240,10 @@ export class ComposerEditor {
     this.element.setSelectionRange = (from, to) => this.setSelection(from, to);
     this.element.replaceText = (from, to, text) => this.replaceText(from, to, text);
     this.element.replaceWithPickedSkill = (from, to, text, identity) => {
+      const insert = this.state.toText(text);
       this.apply(this.state.update({
-        changes: { from, to, insert: text },
-        selection: { anchor: from + text.length },
+        changes: { from, to, insert },
+        selection: { anchor: from + insert.length },
         effects: addPickedSkill.of({ ...identity, from, to: from + identity.token.length }),
         annotations: programmatic.of(true),
         userEvent: 'input.complete',
@@ -259,11 +261,11 @@ export class ComposerEditor {
     };
     this.element.setRangeText = (text, from = this.state.selection.main.from, to = this.state.selection.main.to, mode = 'preserve') => {
       const selection = this.state.selection.main;
-      this.replaceText(from, to, text);
-      if (mode === 'select') this.setSelection(from, from + text.length);
+      const end = this.replaceText(from, to, text);
+      if (mode === 'select') this.setSelection(from, end);
       else if (mode === 'start') this.setSelection(from, from);
       else if (mode === 'preserve') {
-        const map = (position: number) => position <= from ? position : position >= to ? position + text.length - (to - from) : from + text.length;
+        const map = (position: number) => position <= from ? position : position >= to ? position + end - to : end;
         this.setSelection(map(selection.from), map(selection.to));
       }
     };
@@ -406,9 +408,16 @@ export class ComposerEditor {
     return true;
   }
 
-  private replaceText(from: number, to: number, text: string): void {
-    this.apply(this.state.update({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, annotations: programmatic.of(true), userEvent: 'input.complete' }));
+  private replaceText(from: number, to: number, text: string): number {
+    const insert = this.state.toText(text);
+    const end = from + insert.length;
+    this.apply(this.state.update({
+      changes: { from, to, insert }, selection: { anchor: end },
+      annotations: programmatic.of(true), userEvent: 'input.complete',
+    }));
+    return end;
   }
+
   private setSelection(from: number, to: number): void {
     const clamp = (position: number) => Math.max(0, Math.min(position, this.state.doc.length));
     this.apply(this.state.update({ selection: EditorSelection.single(clamp(from), clamp(to)) }));
