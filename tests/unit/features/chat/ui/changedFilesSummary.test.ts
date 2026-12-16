@@ -52,6 +52,30 @@ describe('collectChangedFiles', () => {
     expect(summary.totalAdded).toBe(lines.length);
   });
 
+  it('orders repeated edits without scanning the accumulated paths for each edit', () => {
+    const paths = Array.from({ length: 100 }, (_, i) => 'notes/file-' + i + '.md');
+    const edits = [...paths, ...paths.slice().reverse(), paths[50]];
+    const messages = edits.map((filePath, i) => assistantMessage('m' + i, [{
+      id: 'e' + i, name: 'Edit', input: { file_path: filePath }, status: 'completed',
+      diffData: { filePath, diffLines: [{ type: 'insert', text: String(i) }], stats: { added: 1, removed: 0 } },
+    }]));
+
+    const indexOf = jest.spyOn(Array.prototype, 'indexOf');
+    let summary: ReturnType<typeof collectChangedFiles>;
+    let scans: number;
+    try {
+      summary = collectChangedFiles(messages);
+      scans = indexOf.mock.calls.filter(([value]) => typeof value === 'string' && value.startsWith('notes/')).length;
+    } finally {
+      indexOf.mockRestore();
+    }
+    expect(scans).toBe(0);
+    expect(summary.files.map(file => file.path)).toEqual([paths[50], ...paths.filter(path => path !== paths[50])]);
+    expect(summary.files[0]).toMatchObject({ editCount: 3, latestMessageId: 'm200', latestToolId: 'e200' });
+    expect(summary.files[0].diffLines.map(line => line.text)).toEqual(['50', '149', '200']);
+    expect(summary.totalAdded).toBe(201);
+  });
+
   it('aggregates repeated edits to the same file and orders most recent edits first', () => {
     const messages: ChatMessage[] = [
       assistantMessage('a1', [
