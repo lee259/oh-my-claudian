@@ -1,4 +1,4 @@
-import type { App, PaneType, TAbstractFile, TFile } from 'obsidian';
+import type { App, PaneType, TAbstractFile, TFile, WorkspaceLeaf } from 'obsidian';
 import { Notice } from 'obsidian';
 
 import { t } from '@/i18n/i18n';
@@ -16,6 +16,17 @@ export async function revealVaultItem(app: App, target: TAbstractFile | null): P
   }
 }
 
+function findMarkdownEditor({ workspace }: App, path: string): WorkspaceLeaf | undefined {
+  // Read the saved path without loading deferred editors or selecting a sidebar view.
+  const editors = workspace.getLeavesOfType('markdown').filter(leaf => {
+    const root = leaf.getRoot();
+    return root !== workspace.leftSplit && root !== workspace.rightSplit
+      && leaf.getViewState().state?.file === path;
+  });
+  const recent = workspace.getMostRecentLeaf?.();
+  return recent && editors.includes(recent) ? recent : editors[0];
+}
+
 /** Open an ordinary vault link, retaining Obsidian's heading/block resolution. */
 export async function openVaultLink(
   app: App,
@@ -24,7 +35,18 @@ export async function openVaultLink(
   sourcePath = '',
 ): Promise<void> {
   try {
-    await app.workspace.openLinkText(target, sourcePath, pane);
+    if (!pane) {
+      const [linkPath] = target.split('#', 1);
+      const path = linkPath ? app.metadataCache?.getFirstLinkpathDest(linkPath, sourcePath)?.path : sourcePath;
+      const editor = path && findMarkdownEditor(app, path);
+      if (editor) {
+        const subpath = target.slice(linkPath.length);
+        await app.workspace.revealLeaf(editor);
+        editor.setEphemeralState({ focus: true, ...(subpath ? { subpath } : {}) });
+        return;
+      }
+    }
+    await app.workspace.openLinkText(target, sourcePath, pane || 'tab');
   } catch {
     new Notice(t('chat.composer.fileOpenFailed'));
   }
@@ -39,20 +61,11 @@ export async function openIndexedVaultFile(
 ): Promise<void> {
   try {
     const { workspace } = app;
-    if (!pane) {
-      // Read the saved path without loading deferred editors or selecting a sidebar view.
-      const editors = workspace.getLeavesOfType('markdown').filter(leaf => {
-        const root = leaf.getRoot();
-        return root !== workspace.leftSplit && root !== workspace.rightSplit
-          && leaf.getViewState().state?.file === file.path;
-      });
-      const recent = workspace.getMostRecentLeaf?.();
-      const editor = recent && editors.includes(recent) ? recent : editors[0];
-      if (editor) {
-        await workspace.revealLeaf(editor);
-        editor.setEphemeralState({ focus: true, ...(line === undefined ? {} : { line }) });
-        return;
-      }
+    const editor = !pane && findMarkdownEditor(app, file.path);
+    if (editor) {
+      await workspace.revealLeaf(editor);
+      editor.setEphemeralState({ focus: true, ...(line === undefined ? {} : { line }) });
+      return;
     }
     const leaf = workspace.getLeaf(pane || 'tab');
     await leaf.openFile(file, line === undefined ? undefined : { eState: { line } });
