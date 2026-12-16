@@ -62,6 +62,57 @@ describe('ChangedFilesPanel', () => {
     host.remove();
   });
 
+  it('keeps an expanded preview and focus when another file is edited', () => {
+    panel = new ChangedFilesPanel({ onOpenFile: jest.fn() });
+    panel.mount(host);
+    const messages = makeMessages();
+    panel.update(messages);
+    const view = within(host);
+    fireEvent.click(view.getByRole('button', { name: /Edited 1 file/i }));
+    const file = view.getByRole('button', { name: 'notes/2026-review.md' });
+    fireEvent.click(file);
+    file.focus();
+    const preview = host.querySelector('.claudian-changed-files-diff')!;
+    messages[0].toolCalls!.push({
+      id: 'e3', name: 'Edit', status: 'completed', input: { file_path: 'other.md' },
+    });
+    panel.update(messages);
+    expect(view.getByRole('button', { name: 'notes/2026-review.md' })).toBe(file);
+    expect(document.activeElement).toBe(file);
+    expect(host.contains(preview)).toBe(true);
+    expect(file.getAttribute('aria-expanded')).toBe('true');
+    expect(host.querySelector('.claudian-changed-files-file')?.textContent).toContain('other.md');
+  });
+
+  it('refreshes equal-length changes without losing revealed lines and resets on conversation switch', () => {
+    panel = new ChangedFilesPanel({ onOpenFile: jest.fn() });
+    panel.mount(host);
+    const messages = makeMessages();
+    const lines = messages[0].toolCalls![0].diffData!.diffLines;
+    lines.splice(0, lines.length, ...Array.from({ length: 30 }, (_, i) => ({
+      type: 'insert' as const, text: 'line ' + i, newLineNum: i + 1,
+    })));
+    panel.update(messages, 'first');
+    const view = within(host);
+    fireEvent.click(view.getByRole('button', { name: /Edited 1 file/i }));
+    const fileButton = () => view.getByRole('button', { name: 'notes/2026-review.md' });
+    fireEvent.click(fileButton());
+    fireEvent.click(view.getByRole('button', { name: /Show 10 more lines/i }));
+    expect(host.textContent).toContain('line 29');
+    lines[29].text = 'revised';
+    panel.update(messages, 'first');
+    expect(host.textContent).toContain('revised');
+    expect(host.textContent).not.toContain('line 29');
+    expect(fileButton().getAttribute('aria-expanded')).toBe('true');
+    panel.update(messages, 'second');
+    const header = view.getByRole('button', { name: /Edited 1 file/i });
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(header);
+    expect(fileButton().getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(fileButton());
+    expect(host.querySelectorAll('.claudian-diff-line')).toHaveLength(20);
+  });
+
   it('stays hidden when there are no edited files and expands accessibly when edits exist', async () => {
     const onOpenFile = jest.fn();
     const onJumpToMessage = jest.fn();
