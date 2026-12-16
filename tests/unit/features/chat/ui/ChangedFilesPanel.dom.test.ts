@@ -62,6 +62,44 @@ describe('ChangedFilesPanel', () => {
     host.remove();
   });
 
+  it('defers collapsed rows and opens the latest edit even when totals stay the same', () => {
+    const onJumpToMessage = jest.fn();
+    panel = new ChangedFilesPanel({ onOpenFile: jest.fn(), onJumpToMessage });
+    panel.mount(host);
+    panel.update(makeMessages(), 'first');
+    const view = within(host);
+    const header = view.getByRole('button', { name: /Edited 1 file/i });
+    expect(header.textContent).toContain('+6');
+    expect(host.querySelector('.claudian-changed-files-entry')).toBeNull();
+
+    const next = makeMessages();
+    next[0].id = 'a2';
+    next[0].toolCalls![1].id = 'latest';
+    panel.update(next, 'first');
+    fireEvent.click(header);
+    fireEvent.click(view.getByRole('button', { name: 'Jump to source' }));
+    expect(onJumpToMessage).toHaveBeenCalledWith('a2', 'latest');
+
+    fireEvent.click(view.getByRole('button', { name: 'notes/2026-review.md' }));
+    fireEvent.click(header);
+    next[0].toolCalls![0].diffData!.diffLines[1].text = 'revised';
+    panel.update(next, 'first');
+    expect(host.textContent).not.toContain('revised');
+    fireEvent.click(header);
+    expect(host.textContent).toContain('revised');
+  });
+
+  it('clears pending files before the first expansion', () => {
+    panel = new ChangedFilesPanel({ onOpenFile: jest.fn() });
+    panel.mount(host);
+    panel.update(makeMessages());
+    panel.clear();
+    expect(host.querySelector('.claudian-changed-files')?.classList.contains('claudian-hidden')).toBe(true);
+    panel.update(makeMessages());
+    fireEvent.click(within(host).getByRole('button', { name: /Edited 1 file/i }));
+    expect(host.querySelectorAll('.claudian-changed-files-entry')).toHaveLength(1);
+  });
+
   it('keeps an expanded preview and focus when another file is edited', () => {
     panel = new ChangedFilesPanel({ onOpenFile: jest.fn() });
     panel.mount(host);
