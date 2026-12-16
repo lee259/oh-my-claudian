@@ -45,6 +45,7 @@ export class SelectableDropdown<T> {
   private items: T[] = [];
   private itemEls: HTMLElement[] = [];
   private selectedIndex = 0;
+  private renderedIndex: number | null = null;
   private root: PreactRoot | null = null;
 
   constructor(containerEl: HTMLElement, options: SelectableDropdownOptions) {
@@ -98,6 +99,7 @@ export class SelectableDropdown<T> {
     }
 
     this.itemEls = [];
+    this.renderedIndex = null;
     this.releaseInputAttributes();
 
     const groups: SelectableDropdownGroup[] = [];
@@ -113,6 +115,7 @@ export class SelectableDropdown<T> {
 
     if (!this.canMountPreact()) {
       this.renderLegacy(options, groups);
+      this.renderedIndex = this.selectedIndex;
       this.dropdownEl.addClass('visible');
       this.updateInputAccessibility();
       return;
@@ -211,23 +214,31 @@ export class SelectableDropdown<T> {
   }
 
   updateSelection(scrollSelectedIntoView = true): void {
-    this.itemEls.forEach((itemEl, index) => {
-      if (this.options.accessibility) itemEl.setAttribute('aria-selected', String(index === this.selectedIndex));
-      if (index === this.selectedIndex) {
-        itemEl.addClass('selected');
-        if (scrollSelectedIntoView && this.options.scrollSelectedIntoView !== false) {
-          const panel = this.options.scrollContainer ?? this.dropdownEl;
-          if (!panel) return;
-          const bounds = panel.getBoundingClientRect();
-          const row = itemEl.getBoundingClientRect();
-          if (row.top < bounds.top) panel.scrollTop -= bounds.top - row.top;
-          else if (row.bottom > bounds.bottom) panel.scrollTop += row.bottom - bounds.bottom;
-        }
-      } else {
-        itemEl.removeClass('selected');
-      }
-    });
+    const selected = this.itemEls[this.selectedIndex];
+    if (this.renderedIndex === null) {
+      // Preact may reuse rows from a previous result set with different selection.
+      this.itemEls.forEach((row, index) => this.setRowSelected(row, index === this.selectedIndex));
+    } else if (this.renderedIndex !== this.selectedIndex) {
+      const previous = this.itemEls[this.renderedIndex];
+      if (previous) this.setRowSelected(previous, false);
+      if (selected) this.setRowSelected(selected, true);
+    }
+    this.renderedIndex = this.selectedIndex;
+
+    const panel = this.options.scrollContainer ?? this.dropdownEl;
+    if (selected && panel && scrollSelectedIntoView && this.options.scrollSelectedIntoView !== false) {
+      const bounds = panel.getBoundingClientRect();
+      const row = selected.getBoundingClientRect();
+      if (row.top < bounds.top) panel.scrollTop -= bounds.top - row.top;
+      else if (row.bottom > bounds.bottom) panel.scrollTop += row.bottom - bounds.bottom;
+    }
     this.updateInputAccessibility();
+  }
+
+  private setRowSelected(row: HTMLElement, selected: boolean): void {
+    if (this.options.accessibility) row.setAttribute('aria-selected', String(selected));
+    if (selected) row.addClass('selected');
+    else row.removeClass('selected');
   }
 
   private updateInputAccessibility(): void {
