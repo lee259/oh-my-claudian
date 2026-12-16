@@ -16,6 +16,8 @@ export interface SelectableDropdownOptions {
   fixed?: boolean;
   fixedClassName?: string;
   scrollSelectedIntoView?: boolean;
+  /** Ignore pointer entry caused by keyboard scrolling until the pointer actually moves. */
+  shouldSelectOnHover?: () => boolean;
   /** Defaults to the list itself. Grouped menus may scroll a surrounding panel. */
   scrollContainer?: HTMLElement;
   accessibility?: { inputEl: HTMLElement; label: string };
@@ -140,6 +142,7 @@ export class SelectableDropdown<T> {
           options.onItemClick?.(item, index, e);
         },
         onItemHover: (item, index) => {
+          if (this.options.shouldSelectOnHover?.() === false) return;
           this.selectedIndex = index;
           this.updateSelection(false);
           options.onItemHover?.(item, index);
@@ -205,6 +208,7 @@ export class SelectableDropdown<T> {
         options.onItemClick?.(item, i, e);
       });
       itemEl.addEventListener('mouseenter', () => {
+        if (this.options.shouldSelectOnHover?.() === false) return;
         this.selectedIndex = i;
         this.updateSelection(false);
         options.onItemHover?.(item, i);
@@ -246,9 +250,9 @@ export class SelectableDropdown<T> {
     this.setInputAttribute('aria-autocomplete', 'list');
     this.setInputAttribute('aria-haspopup', 'listbox');
     this.setInputAttribute('aria-controls', this.listboxId);
-    const selected = this.itemEls[this.selectedIndex];
-    if (selected) {
-      this.setInputAttribute('aria-activedescendant', selected.id);
+    const selectedId = this.itemEls[this.selectedIndex]?.getAttribute('id');
+    if (selectedId) {
+      this.setInputAttribute('aria-activedescendant', selectedId);
     } else {
       const input = getComposerTextbox(this.options.accessibility.inputEl);
       if (input.getAttribute('aria-activedescendant') === this.writtenAttributes.get('aria-activedescendant')) {
@@ -275,10 +279,10 @@ export class SelectableDropdown<T> {
     this.writtenAttributes.clear();
   }
 
-  moveSelection(delta: number): void {
+  moveSelection(delta: number, scrollSelectedIntoView = true): void {
     const maxIndex = this.items.length - 1;
     this.selectedIndex = Math.max(0, Math.min(maxIndex, this.selectedIndex + delta));
-    this.updateSelection();
+    this.updateSelection(scrollSelectedIntoView);
   }
 
   private createDropdownElement(): HTMLElement {

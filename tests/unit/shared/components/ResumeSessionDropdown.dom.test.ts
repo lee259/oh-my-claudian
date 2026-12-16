@@ -37,6 +37,31 @@ describe('resume picker scrolling', () => {
     Element.prototype.scrollIntoView = originalScrollIntoView;
   });
 
+  it('changes only the two affected rows when navigating a long list', () => {
+    dropdown.updateConversations(Array.from({ length: 150 }, (_, index) => ({
+      id: `conv-${index + 1}`, providerId: 'claude', title: `Chat ${index + 1}`,
+      createdAt: 1000, lastActivityAt: 4000 - index, messageCount: 1, preview: '',
+    })));
+    const rows = list.querySelectorAll<HTMLElement>('[role="option"]');
+    const observer = new MutationObserver(() => undefined);
+    observer.observe(list, { subtree: true, attributes: true, attributeFilter: ['class', 'aria-selected'] });
+    const changed = () => new Set(observer.takeRecords().map(record => record.target));
+    try {
+      dropdown.handleKeydown(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+      const affected = changed();
+      expect(affected.size).toBe(2);
+      expect(affected).toEqual(new Set([rows[0], rows[1]]));
+      fireEvent.mouseEnter(rows[80]);
+      expect(changed().size).toBe(0);
+      fireEvent.mouseMove(rows[80]);
+      expect(changed()).toEqual(new Set([rows[1], rows[80]]));
+      expect(list.querySelectorAll('.selected')).toHaveLength(1);
+      expect(list.querySelector('[aria-selected="true"]')).toBe(rows[80]);
+    } finally {
+      observer.disconnect();
+    }
+  });
+
   it('updates hover selection without scrolling the list or workspace', () => {
     fireEvent.mouseEnter(options[2]);
     expect(options[2].getAttribute('aria-selected')).toBe('true');
@@ -96,4 +121,25 @@ describe('resume picker scrolling', () => {
     expect(ancestor.scrollTop).toBe(120);
     expect(scrollIntoView).not.toHaveBeenCalled();
   });
+});
+
+it('owns and restores the accessible composer textbox while the resume list is open', () => {
+  const container = document.body.createDiv();
+  const textbox = container.createDiv();
+  textbox.setAttribute('aria-autocomplete', 'both');
+  const input = Object.assign(container.createEl('textarea'), { getAccessibleTextbox: () => textbox });
+  const picker = new ResumeSessionDropdown(container, input, [{
+    id: 'note', providerId: 'claude', title: 'Note', createdAt: 1, lastActivityAt: 2, messageCount: 1, preview: '',
+  }], null, { onSelect: jest.fn(), onDismiss: jest.fn() });
+  try {
+    expect(input.hasAttribute('aria-controls')).toBe(false);
+    expect(textbox.getAttribute('aria-controls')).toBe(container.querySelector('[role="listbox"]')?.id);
+    expect(textbox.getAttribute('aria-activedescendant')).toBe(container.querySelector('[role="option"]')?.id);
+  } finally {
+    picker.destroy();
+    container.remove();
+  }
+  expect(textbox.getAttribute('aria-autocomplete')).toBe('both');
+  expect(textbox.hasAttribute('aria-controls')).toBe(false);
+  expect(textbox.hasAttribute('aria-activedescendant')).toBe(false);
 });
