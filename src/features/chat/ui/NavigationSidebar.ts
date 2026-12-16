@@ -43,20 +43,23 @@ export class NavigationSidebar {
       this.closeDirectory(true);
       return;
     }
-    const entries = Array.from(this.tocPopover.querySelectorAll<HTMLButtonElement>('.claudian-nav-toc-item'));
-    const index = entries.indexOf(this.parentEl.ownerDocument.activeElement as HTMLButtonElement);
-    if (index < 0) return;
-    let next: number;
+    const active = this.tocPopover.ownerDocument.activeElement;
+    if (!active?.classList.contains('claudian-nav-toc-item') || !this.tocPopover.contains(active)) return;
+
+    // Directory buttons are direct siblings, including after history inserts and removals.
+    const list = active.parentElement;
+    if (!list) return;
+    let next: Element | null;
     switch (event.key) {
-      case 'ArrowDown': next = Math.min(index + 1, entries.length - 1); break;
-      case 'ArrowUp': next = Math.max(index - 1, 0); break;
-      case 'Home': next = 0; break;
-      case 'End': next = entries.length - 1; break;
+      case 'ArrowDown': next = active.nextElementSibling; break;
+      case 'ArrowUp': next = active.previousElementSibling; break;
+      case 'Home': next = list.firstElementChild; break;
+      case 'End': next = list.lastElementChild; break;
       default: return;
     }
     event.preventDefault();
     event.stopPropagation();
-    entries[next].focus();
+    if (next?.classList.contains('claudian-nav-toc-item')) (next as HTMLButtonElement).focus();
   };
 
   constructor(

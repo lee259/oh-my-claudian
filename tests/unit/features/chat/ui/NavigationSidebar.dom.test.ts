@@ -201,6 +201,39 @@ describe('Conversation directory keyboard interaction', () => {
   });
 });
 
+it('navigates a long directory in live DOM order without enumerating every row on each key', async () => {
+  const { parentEl, messagesEl, view } = mount(true);
+  for (let i = 0; i < 498; i++) {
+    messagesEl.createDiv({ cls: 'claudian-message-user', attr: { 'data-toc-title': 'Question ' + i } });
+  }
+  await Promise.resolve();
+  const trigger = view.getByRole('button', { name: 'Conversation directory' });
+  fireEvent.click(trigger);
+  const popup = parentEl.querySelector<HTMLElement>('.claudian-nav-toc-popover')!;
+  const rows = popup.querySelectorAll<HTMLButtonElement>('.claudian-nav-toc-item');
+  expect(rows).toHaveLength(500);
+  const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
+  const scan = jest.spyOn(popup, 'querySelectorAll');
+  try {
+    for (let i = 0; i < 100; i++) press('ArrowDown');
+    expect(document.activeElement).toBe(rows[100]);
+    expect(scan).not.toHaveBeenCalled();
+    press('End');
+    press('ArrowDown');
+    expect(document.activeElement).toBe(rows[499]);
+    press('Home');
+    press('ArrowUp');
+    expect(document.activeElement).toBe(rows[0]);
+    expect(press('Tab')).toBe(true);
+    expect(fireEvent.keyDown(rows[0], { key: 'ArrowDown', isComposing: true })).toBe(true);
+    trigger.focus();
+    expect(press('ArrowDown')).toBe(true);
+    expect(document.activeElement).toBe(trigger);
+  } finally {
+    scan.mockRestore();
+  }
+});
+
 it('keeps a scrolled directory on the same prompt through title changes and inserts', async () => {
   const { parentEl, messagesEl, view } = mount(true);
   for (let i = 0; i < 98; i++) {
@@ -225,6 +258,10 @@ it('keeps a scrolled directory on the same prompt through title changes and inse
   await Promise.resolve();
   expect(document.activeElement).toBe(items[65]);
   expect(items[65].textContent).toBe('67. Updated');
+  fireEvent.keyDown(items[65], { key: 'ArrowUp' });
+  expect(document.activeElement).toBe(items[64]);
+  fireEvent.keyDown(items[64], { key: 'ArrowDown' });
+  expect(document.activeElement).toBe(items[65]);
   messagesEl.children[66].remove();
   await Promise.resolve();
   expect(document.activeElement).toBe(items[66]);
