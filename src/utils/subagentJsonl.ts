@@ -8,7 +8,7 @@ export function extractFinalResultFromSubagentJsonl(content: string): string | n
   return collector.result();
 }
 
-export function createSubagentFinalResultCollector(): { addLine(line: string): void; result(): string | null } {
+export function createSubagentFinalResultCollector() {
   let lastAssistantText: string | null = null;
   let lastResultText: string | null = null;
 
@@ -20,6 +20,10 @@ export function createSubagentFinalResultCollector(): { addLine(line: string): v
       return;
     }
 
+    addRecord(raw);
+  };
+
+  const addRecord = (raw: unknown): void => {
     if (!raw || typeof raw !== 'object') {
       return;
     }
@@ -51,5 +55,5 @@ export function createSubagentFinalResultCollector(): { addLine(line: string): v
     if (messageText.length > 0) lastAssistantText = messageText.join('\n');
   };
 
-  return { addLine, result: () => lastAssistantText ?? lastResultText };
+  return { addLine, addRecord, result: () => lastAssistantText ?? lastResultText };
 }

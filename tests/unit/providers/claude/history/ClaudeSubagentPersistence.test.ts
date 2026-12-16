@@ -81,6 +81,22 @@ describe('Claude subagent save and reopen', () => {
     expect(service.buildPersistedProviderState(reopened, { getNativeHistory: options().getNativeHistory })).toEqual(saved);
   });
 
+  it('reads a summary-only child transcript once for both tools and the final report', async () => {
+    const { file } = nativeFiles('async', 'summary');
+    const read = jest.spyOn(jest.requireActual<typeof fs>('node:fs'), 'createReadStream');
+    try {
+      const reopened = conversation();
+      await new ClaudeConversationHistoryService().hydrateConversationHistory(reopened, vault, context());
+      const task = reopened.messages.flatMap(message => message.toolCalls ?? []).find(tool => tool.id === taskId);
+      expect(task?.subagent).toMatchObject({
+        result: 'Full child report', toolCalls: [{ id: 'read-1', result: 'Found note' }],
+      });
+      expect(read.mock.calls.filter(([source]) => source === file)).toHaveLength(1);
+    } finally {
+      read.mockRestore();
+    }
+  });
+
   it.each(['summary', 'missing'] as const)('recovers a full report when the completion notice is %s', async notice => {
     nativeFiles('async', notice);
     const service = new ClaudeConversationHistoryService();
