@@ -823,6 +823,36 @@ describe('MentionDropdownController', () => {
   });
 
   describe('result limiting', () => {
+    it('loads recency once only when there are matching folders to rank', () => {
+      const input = createMockInput();
+      const getFolderRecencies = jest.fn(() => new Map([['Projects', 5], ['Proposals', 10]]));
+      const picker = new MentionDropdownController(createMockEl(), input, createMockCallbacks({
+        getCachedVaultFiles: jest.fn().mockReturnValue([
+          { name: 'Draft.md', path: 'Projects/Draft.md', stat: { mtime: 1 } },
+        ]),
+        getCachedVaultFolders: () => [
+          { name: 'Projects', path: 'Projects' },
+          { name: 'Proposals', path: 'Proposals' },
+        ],
+        getFolderRecencies,
+      }));
+      const search = (query: string) => {
+        input.value = '@' + query;
+        input.selectionStart = input.value.length;
+        picker.handleInputChange();
+        jest.advanceTimersByTime(0);
+        return getLatestDropdownRenderOptions().items.map((item: { path: string }) => item.path);
+      };
+      try {
+        expect(search('draft')).toEqual(['Projects/Draft.md']);
+        expect(getFolderRecencies).not.toHaveBeenCalled();
+        expect(search('pro')).toEqual(['Proposals', 'Projects', 'Projects/Draft.md']);
+        expect(getFolderRecencies).toHaveBeenCalledTimes(1);
+      } finally {
+        picker.destroy();
+      }
+    });
+
     it('reuses folder search keys across fresh snapshots but follows moves, renames and recency', () => {
       const folders = [
         { name: 'Drafts', path: 'Notes\\Drafts/' },

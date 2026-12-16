@@ -17,6 +17,7 @@ import {
   type FolderMentionItem,
   type MentionItem,
 } from './types';
+import { collectFolderRecencies } from './VaultMentionCache';
 
 // Obsidian mutates TFile objects on rename. Share only validated search strings across pickers.
 const fileSearchKeys = new WeakMap<readonly TFile[], Array<{
@@ -569,22 +570,6 @@ export class MentionDropdownController {
 
     const allFiles = this.callbacks.getCachedVaultFiles();
 
-    // Derive folder mtime from the most recently modified file within each folder
-    const fallbackRecencies = new Map<string, number>();
-    const folderMtimeMap = this.callbacks.getFolderRecencies?.() ?? fallbackRecencies;
-    if (!this.callbacks.getFolderRecencies) {
-      for (const f of allFiles) {
-        const parts = f.path.split('/');
-        for (let i = 1; i < parts.length; i++) {
-          const folderPath = parts.slice(0, i).join('/');
-          const existing = fallbackRecencies.get(folderPath) ?? 0;
-          if (f.stat.mtime > existing) {
-            fallbackRecencies.set(folderPath, f.stat.mtime);
-          }
-        }
-      }
-    }
-
     // A candidate below the retained cutoff can never re-enter the top results.
     const retain = (items: ScoredItem[], item: ScoredItem, limit: number) => {
       if (items.length >= limit && compare(item, items[limit - 1]) >= 0) return;
@@ -595,6 +580,7 @@ export class MentionDropdownController {
       }
     };
 
+    let folderMtimeMap: ReadonlyMap<string, number> | undefined;
     const folderLimit = 50;
     const scoredFolders: ScoredItem[] = [];
     // Folder snapshots are copied per query. Reuse strings only while both source fields match.
@@ -610,6 +596,8 @@ export class MentionDropdownController {
       }
       const { path, lowerName, lowerPath } = keys;
       if (!path || (!lowerName.includes(searchLower) && !lowerPath.includes(searchLower))) continue;
+      // File-only queries need no ancestor scan after a vault edit.
+      folderMtimeMap ??= this.callbacks.getFolderRecencies?.() ?? collectFolderRecencies(allFiles);
       retain(scoredFolders, {
         type: 'folder',
         name,
