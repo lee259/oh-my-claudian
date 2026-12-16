@@ -59,6 +59,7 @@ export class ChangedFilesPanel {
   private readonly entries = new Map<string, FileEntry>();
   private conversationId: string | null = null;
   private headerSignature = '';
+  private pendingFiles: ChangedFileSummary[] | null = null;
 
   constructor(callbacks: ChangedFilesPanelCallbacks) {
     this.callbacks = callbacks;
@@ -111,8 +112,9 @@ export class ChangedFilesPanel {
     if (!this.panelEl || !this.labelEl || !this.headerStatsEl || !this.listEl) return;
 
     const collection = collectChangedFiles(messages);
-    if (!collection.files.length && !this.entries.size) return;
+    if (!collection.files.length && !this.headerSignature) return;
     if (this.conversationId !== conversationId || collection.files.length === 0) {
+      this.pendingFiles = null;
       this.entries.clear();
       this.listEl.empty();
       this.setExpanded(false);
@@ -135,13 +137,23 @@ export class ChangedFilesPanel {
       if (hasDiffStats) renderStats(this.headerStatsEl, totalAdded, totalRemoved);
     }
 
-    const list = this.listEl;
-    const paths = new Set(files.map(file => file.path));
-    for (const [path, entry] of this.entries) {
-      if (paths.has(path)) continue;
-      entry.el.remove();
-      this.entries.delete(path);
+    if (this.entries.size) {
+      const paths = new Set(files.map(file => file.path));
+      for (const [path, entry] of this.entries) {
+        if (paths.has(path)) continue;
+        entry.el.remove();
+        this.entries.delete(path);
+      }
     }
+    this.pendingFiles = files;
+    if (this.isExpanded) this.renderPendingFiles();
+  }
+
+  private renderPendingFiles(): void {
+    const list = this.listEl;
+    const files = this.pendingFiles;
+    if (!list || !files) return;
+    this.pendingFiles = null;
     files.forEach((file, index) => {
       let entry = this.entries.get(file.path);
       if (!entry || !canReuseEntry(entry, file)) {
@@ -266,12 +278,14 @@ export class ChangedFilesPanel {
     this.listEl = null;
     this.isExpanded = false;
     this.headerSignature = '';
+    this.pendingFiles = null;
     this.entries.clear();
     this.conversationId = null;
   }
 
   private setExpanded(expanded: boolean): void {
     this.isExpanded = expanded;
+    if (expanded) this.renderPendingFiles();
     this.headerEl?.setAttribute('aria-expanded', String(expanded));
     if (this.listEl) this.listEl.hidden = !expanded;
     if (this.chevronEl) {
