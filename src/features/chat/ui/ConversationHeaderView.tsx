@@ -8,6 +8,7 @@ export interface ConversationHeaderViewProps {
   title: string;
   isHome?: boolean;
   onBack?: () => void;
+  onFind?: () => void;
   onOpenHistory?: () => void;
   onOpenSettings?: () => void;
   onNewConversation?: () => void;
@@ -21,6 +22,7 @@ export function ConversationHeaderView({
   title,
   isHome = false,
   onBack,
+  onFind,
   onOpenHistory,
   onOpenSettings,
   onNewConversation,
@@ -186,7 +188,7 @@ export function ConversationHeaderView({
         className="claudian-conversation-header-actions"
         ref={conversationMenuAnchorRef}
       >
-        {(onRenameConversation || onArchiveConversation) && (
+        {(onFind || onRenameConversation || onArchiveConversation) && (
           <div className="claudian-conversation-menu-anchor">
             <IconButton
               className="claudian-conversation-header-action claudian-conversation-header-menu-action"
@@ -244,6 +246,27 @@ export function ConversationHeaderView({
                   }}
                 />
                 <span>{t('chat.history.rename')}</span>
+              </button>
+            )}
+            {onFind && (
+              <button
+                className="claudian-conversation-menu-item"
+                type="button"
+                role="menuitem"
+                aria-label={t('chat.find.label')}
+                onClick={() => {
+                  setIsConversationMenuOpen(false);
+                  onFind();
+                }}
+              >
+                <span
+                  className="claudian-conversation-menu-item-icon"
+                  aria-hidden="true"
+                  ref={element => {
+                    if (element) setIcon(element, 'search');
+                  }}
+                />
+                <span>{t('chat.find.label')}</span>
               </button>
             )}
             {onArchiveConversation && (

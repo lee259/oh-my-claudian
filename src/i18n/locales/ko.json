@@ -41,6 +41,11 @@
     }
   },
   "chat": {
+    "find": {
+      "label": "대화에서 찾기",
+      "previous": "이전 결과",
+      "next": "다음 결과"
+    },
     "backgroundTasks": {
       "agents": "하위 에이전트({count})",
       "clearFinished": "종료된 하위 에이전트 숨기기",

@@ -41,6 +41,11 @@
     }
   },
   "chat": {
+    "find": {
+      "label": "Rechercher dans la conversation",
+      "previous": "Résultat précédent",
+      "next": "Résultat suivant"
+    },
     "backgroundTasks": {
       "agents": "Sous-agents ({count})",
       "clearFinished": "Masquer les sous-agents terminés",

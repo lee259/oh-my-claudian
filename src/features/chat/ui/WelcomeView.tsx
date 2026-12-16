@@ -59,6 +59,7 @@ export interface WelcomeHomeOptions {
   onStopConversation?: (conversationId: string) => void;
   onBack?: () => void;
   onOpenConversation?: (conversationId: string) => void;
+  onFind?: () => void;
   onOpenHistory?: () => void;
   onOpenSettings?: () => void;
   onNewConversation?: () => void;

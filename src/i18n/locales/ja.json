@@ -41,6 +41,11 @@
     }
   },
   "chat": {
+    "find": {
+      "label": "会話内を検索",
+      "previous": "前の一致",
+      "next": "次の一致"
+    },
     "backgroundTasks": {
       "agents": "サブエージェント（{count}）",
       "clearFinished": "終了したサブエージェントを非表示",

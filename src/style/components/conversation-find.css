@@ -1,0 +1,86 @@
+.claudian-find {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 2px;
+  margin: 4px 14px 6px;
+  padding: 3px 5px 3px 10px;
+  background: var(--background-modifier-form-field);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  color: var(--text-muted);
+}
+
+.claudian-find:focus-within {
+  border-color: var(--interactive-accent);
+}
+
+.claudian-find-icon {
+  display: flex;
+}
+
+.claudian-find-icon svg,
+.claudian-find .claudian-find-button svg {
+  width: 16px;
+  height: 16px;
+  color: inherit;
+}
+
+.claudian-find input.claudian-find-input,
+.claudian-find input.claudian-find-input:is(:hover, :focus, :focus-visible, :active, :disabled) {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-normal);
+  font-family: inherit;
+  font-size: var(--font-ui-small);
+}
+
+.claudian-find-input::placeholder {
+  color: var(--text-muted);
+}
+
+.claudian-find-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.claudian-find-count {
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  margin-right: 5px;
+}
+
+.claudian-find button.claudian-find-button,
+.claudian-find button.claudian-find-button:is(:hover, :focus, :focus-visible, :active, :disabled) {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.claudian-find button.claudian-find-button:is(:hover, :focus-visible, :active):enabled {
+  color: var(--text-normal);
+}
+
+.claudian-find button.claudian-find-button:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.claudian-messages ::highlight(claudian-find-match) {
+  background-color: color-mix(in srgb, var(--color-yellow) 48%, transparent);
+}
+
+.claudian-messages ::highlight(claudian-find-current) {
+  background-color: var(--interactive-accent);
+  color: var(--text-on-accent);
+}

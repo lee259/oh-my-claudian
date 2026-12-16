@@ -2771,6 +2771,23 @@ describe('ClaudianPlugin', () => {
     });
   });
 
+  it('offers find only for a visible chat with messages and opens it on execution', async () => {
+    await plugin.onload();
+    const openFind = jest.fn(() => true);
+    const isShown = jest.fn(() => false);
+    const tab = { state: { messages: ['message'] }, dom: { messagesEl: { isShown } } };
+    jest.spyOn(plugin, 'getView').mockReturnValue({ getActiveTab: () => tab, openFind } as any);
+    const command = getRegisteredCommand('find-in-conversation');
+    expect(command.checkCallback(true)).toBe(false);
+    isShown.mockReturnValue(true);
+    expect(command.checkCallback(true)).toBe(true);
+    expect(openFind).not.toHaveBeenCalled();
+    expect(command.checkCallback(false)).toBe(true);
+    expect(openFind).toHaveBeenCalledTimes(1);
+    tab.state.messages = [];
+    expect(command.checkCallback(true)).toBe(false);
+  });
+
   describe('new-tab command', () => {
     it('uses the layout-neutral New label', async () => {
       await plugin.onload();
