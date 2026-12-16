@@ -16,7 +16,10 @@ export async function hydrateOpencodeV2Subagents(
   for (const spawn of messages.flatMap(message => message.toolCalls ?? [])) {
     if (spawn.name !== TOOL_SUBAGENT) continue;
     const sessionId = getChildSessionId(spawn);
-    if (sessionId) spawnsBySession.set(sessionId, [...spawnsBySession.get(sessionId) ?? [], spawn]);
+    if (!sessionId) continue;
+    const group = spawnsBySession.get(sessionId);
+    if (group) group.push(spawn);
+    else spawnsBySession.set(sessionId, [spawn]);
   }
   await Promise.all([...spawnsBySession].map(async ([sessionId, spawns]) => {
     let child: ChatMessage[];
@@ -46,19 +49,36 @@ function splitChildTurns(messages: ChatMessage[]): ChatMessage[][] {
 function assignChildTurns(spawns: ToolCallInfo[], turns: ChatMessage[][]): Array<ChatMessage[] | undefined> {
   let next = 0;
   const prompts = spawns.map(spawn => typeof spawn.input.prompt === 'string' ? spawn.input.prompt.trim() : '');
+  if (spawns.length === 1) {
+    const match = prompts[0] ? turns.find(([head]) => head?.role === 'user' && head.content.trim() === prompts[0]) : undefined;
+    return [match ?? turns[0]];
+  }
+
+  const lastLaunch = new Map<string, number>();
+  prompts.forEach((prompt, position) => lastLaunch.set(prompt, position));
+  const recorded = turns.map(([head]) => head?.role === 'user' ? head.content.trim() : '');
+  // Reverse positions let repeated prompts consume the earliest remaining turn with pop().
+  const positions = new Map<string, number[]>();
+  for (let i = recorded.length - 1; i >= 0; i--) {
+    const prompt = recorded[i];
+    if (!prompt) continue;
+    const matches = positions.get(prompt);
+    if (matches) matches.push(i);
+    else positions.set(prompt, [i]);
+  }
+
   return spawns.map((spawn, position) => {
+    if (next >= turns.length) return undefined;
     const prompt = prompts[position];
-    const head = turns[next]?.[0];
-    const candidate = head?.role === 'user' ? head.content.trim() : '';
+    const candidate = recorded[next];
     // An aborted launch may leave no child turn. Reserve the next recorded
     // prompt for a later matching launch instead of consuming it by position.
     if (candidate && turns.length - next < spawns.length - position
       && (prompt !== candidate || spawn.status === 'error')
-      && prompts.indexOf(candidate, position + 1) !== -1) return undefined;
-    const matched = prompt ? turns.findIndex((turn, index) => index >= next
-      && turn[0]?.role === 'user' && turn[0].content.trim() === prompt) : -1;
-    const index = matched >= 0 ? matched : next;
-    if (index >= turns.length) return undefined;
+      && (lastLaunch.get(candidate) ?? -1) > position) return undefined;
+    const matches = positions.get(prompt);
+    while (matches?.length && matches[matches.length - 1] < next) matches.pop();
+    const index = matches?.pop() ?? next;
     next = index + 1;
     return turns[index];
   });
