@@ -97,6 +97,40 @@ describe('Claude subagent save and reopen', () => {
     }
   });
 
+  it.each(['both', 'tools', 'report'])('reads each cached child segment once when the first has %s', async first => {
+    const { file } = nativeFiles('async');
+    const project = path.join(root, 'projects', encodeVaultPathForSDK(vault));
+    const previous = 'earlier-session';
+    // The parent has no native launch record. Only the persisted child knows its agent id.
+    for (const id of [previous, sessionId]) {
+      fs.writeFileSync(path.join(project, id + '.jsonl'), JSON.stringify({
+        type: 'user', uuid: id, timestamp: time(0), message: { role: 'user', content: 'Review notes' },
+      }));
+    }
+    const earlier = path.join(project, previous, 'subagents', path.basename(file));
+    fs.mkdirSync(path.dirname(earlier), { recursive: true });
+    const lines = fs.readFileSync(file, 'utf8').split('\n');
+    const selected = first === 'both' ? lines : first === 'tools' ? lines.slice(0, 2) : lines.slice(2);
+    fs.writeFileSync(earlier, selected.join('\n').replace('Full child report', 'Earlier report').replace('Found note', 'Earlier note'));
+    const reopened = conversation({
+      previousProviderSessionIds: [previous],
+      subagentData: { [taskId]: { ...child('async'), result: undefined } },
+    });
+    const read = jest.spyOn(jest.requireActual<typeof fs>('node:fs'), 'createReadStream');
+    try {
+      await new ClaudeConversationHistoryService().hydrateConversationHistory(reopened, vault, context());
+      const task = reopened.messages.flatMap(message => message.toolCalls ?? []).find(tool => tool.id === taskId);
+      expect(task?.subagent).toMatchObject({
+        result: first === 'tools' ? 'Full child report' : 'Earlier report',
+        toolCalls: [{ id: 'read-1', result: first === 'report' ? 'Found note' : 'Earlier note' }],
+      });
+      const reads = read.mock.calls.map(([source]) => source).filter(source => source === earlier || source === file);
+      expect(reads).toEqual(first === 'both' ? [earlier] : [earlier, file]);
+    } finally {
+      read.mockRestore();
+    }
+  });
+
   it.each(['summary', 'missing'] as const)('recovers a full report when the completion notice is %s', async notice => {
     nativeFiles('async', notice);
     const service = new ClaudeConversationHistoryService();

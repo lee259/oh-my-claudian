@@ -42,6 +42,7 @@ import {
   recoverSDKSessionIdByTime,
 } from './ClaudeHistoryStore';
 import type { SDKSessionLocation } from './sdkSessionPaths';
+import { loadSubagentSidecar } from './sdkSubagentSidecar';
 
 function chooseRicherResult(sdkResult?: string, cachedResult?: string): string | undefined {
   const sdkText = typeof sdkResult === 'string' ? sdkResult.trim() : '';
@@ -385,40 +386,39 @@ async function enrichAsyncSubagents(
   const nativeSubagents = new Map(messages.flatMap(message => message.toolCalls ?? [])
     .flatMap(toolCall => toolCall.subagent ? [[toolCall.id, toolCall.subagent] as const] : []));
 
-  // Segments are searched in order; later segments load only if earlier ones have no sidecar.
-  const findInSegments = async <T>(
-    load: (sessionId: string) => Promise<T | null>,
-  ): Promise<T | null> => {
-    for (const sessionId of uniqueSessionIds) {
-      const found = await load(sessionId);
-      if (found !== null) return found;
-    }
-    return null;
-  };
-
   await Promise.all(Object.values(subagentData).map(async (subagent) => {
     if (subagent.mode !== 'async' || !subagent.agentId) return;
     const agentId = subagent.agentId;
     const native = nativeSubagents.get(subagent.id);
 
-    if (subagent.toolCalls.length === 0 && !native?.toolCalls.length) {
-      const toolCalls = await findInSegments(async sessionId => {
-        const loaded = await loadSubagentToolCalls(
-          vaultPath, sessionId, agentId, relocatedSessionPaths.get(sessionId), pathContext,
-        );
-        return loaded.length > 0 ? loaded : null;
-      });
-      if (toolCalls) subagent.toolCalls = toolCalls.map(toolCall => ({ ...toolCall, input: { ...toolCall.input } }));
-    }
+    let needsTools = subagent.toolCalls.length === 0 && !native?.toolCalls.length;
+    let needsReport = subagent.result === undefined
+      && isTerminalAsyncStatus(normalizeAsyncStatus(subagent))
+      && !isTerminalAsyncStatus(normalizeAsyncStatus(native));
 
-    // A completion Claudian observed that never reached the transcript keeps its result in the sidecar.
-    const cachedIsTerminal = isTerminalAsyncStatus(normalizeAsyncStatus(subagent));
-    const nativeIsTerminal = isTerminalAsyncStatus(normalizeAsyncStatus(native));
-    if (subagent.result === undefined && cachedIsTerminal && !nativeIsTerminal) {
-      const result = await findInSegments(sessionId => loadSubagentFinalResult(
-        vaultPath, sessionId, agentId, relocatedSessionPaths.get(sessionId), pathContext,
-      ));
-      if (result) subagent.result = result;
+    // The first usable tools and report can come from different session segments.
+    for (const sessionId of uniqueSessionIds) {
+      if (!needsTools && !needsReport) break;
+      const sessionPath = relocatedSessionPaths.get(sessionId);
+      const args = [vaultPath, sessionId, agentId, sessionPath, pathContext] as const;
+      if (!needsTools) {
+        const report = await loadSubagentFinalResult(...args);
+        if (!report) continue;
+        subagent.result = report;
+        break;
+      }
+
+      const { toolCalls, finalResult } = needsReport
+        ? await loadSubagentSidecar(...args, { includeReport: true })
+        : { toolCalls: await loadSubagentToolCalls(...args), finalResult: null };
+      if (toolCalls.length) {
+        subagent.toolCalls = toolCalls.map(tool => ({ ...tool, input: { ...tool.input } }));
+        needsTools = false;
+      }
+      if (finalResult) {
+        subagent.result = finalResult;
+        needsReport = false;
+      }
     }
   }));
 }
