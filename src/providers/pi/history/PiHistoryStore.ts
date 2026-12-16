@@ -225,18 +225,57 @@ export async function readPiSessionEntries(sessionFile: string, options?: JSONLF
   return parsed;
 }
 
+/** Check recent Pi checkpoints in one bounded read. An inconclusive tail falls back to streaming. */
+async function checkPiSessionTail(sessionFile: string, matches: (line: string) => boolean): Promise<boolean | null> {
+  const handle = await fsp.open(sessionFile, 'r');
+  try {
+    const { size } = await handle.stat();
+    const start = Math.max(0, size - 64 * 1024);
+    const buffer = Buffer.alloc(size - start);
+    const { bytesRead } = await handle.read(buffer, 0, buffer.length, start);
+    if (bytesRead !== buffer.length) return null;
+
+    // The first fragment may start in a UTF-8 character or even look like a complete JSON object.
+    const boundary = start === 0 ? -1 : buffer.indexOf(10);
+    if (start > 0 && boundary < 0) return null;
+    const lines = buffer.subarray(boundary + 1).toString('utf8').split('\n');
+    for (let i = lines.length - 1; i >= 0; i--) {
+      if (matches(lines[i])) return true;
+    }
+    return start === 0 ? false : null;
+  } finally {
+    await handle.close();
+  }
+}
+
 /** Checks a candidate fork source without materializing the session entries. */
 export async function hasPiSessionEntry(sessionFile: string, entryId: string): Promise<boolean> {
   const literalId = /^[\w-]+$/.test(entryId);
-  let found = false;
-  await forEachJSONLLine(sessionFile, (line) => {
+  const matches = (line: string): boolean => {
     // Native IDs appear literally unless a JSON Unicode escape encodes part of the ID.
-    if (literalId && !line.includes(entryId) && !line.includes('\\u')) return;
+    if (literalId && !line.includes(entryId) && !line.includes('\\u')) return false;
     const record = parsePiSessionRecord(line);
-    if (record && getPiRecordType(record) !== 'session' && getString(record.id) === entryId) {
-      found = true;
-      return false;
+    return !!record && getPiRecordType(record) !== 'session' && getString(record.id) === entryId;
+  };
+
+  if (!sessionFile.endsWith('.zst')) {
+    let timer: number | undefined;
+    try {
+      const timeout = new Promise<never>((_, reject) => {
+        timer = window.setTimeout(() => reject(new Error('Timed out reading JSONL history.')), 10_000);
+      });
+      const result = await Promise.race([checkPiSessionTail(sessionFile, matches), timeout]);
+      if (result !== null) return result;
+    } finally {
+      window.clearTimeout(timer);
     }
+  }
+
+  let found = false;
+  await forEachJSONLLine(sessionFile, line => {
+    if (!matches(line)) return;
+    found = true;
+    return false;
   });
   return found;
 }
