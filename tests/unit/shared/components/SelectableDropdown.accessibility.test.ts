@@ -113,3 +113,46 @@ it('connects slash-command keyboard navigation and Escape to the rendered textar
     dropdown.destroy(); container.remove();
   }
 });
+
+it('updates only the old and new suggestion rows on keyboard and pointer moves', () => {
+  const container = document.body.createDiv();
+  const input = container.createEl('textarea');
+  const dropdown = new SelectableDropdown<string>(container, {
+    listClassName: 'suggestions', itemClassName: 'suggestion', emptyClassName: 'empty',
+    groupStyle: { groupClassName: 'group', headingClassName: 'heading' },
+    accessibility: { inputEl: input, label: 'Commands' },
+  });
+  const observer = new MutationObserver(() => undefined);
+  const render = (size: number, selectedIndex: number) => dropdown.render({
+    items: Array.from({ length: size }, (_, i) => String(i)), selectedIndex, emptyText: 'Empty',
+    getGroupLabel: item => Number(item) < 50 ? 'First' : 'Second',
+    renderItem: (item, el) => { el.textContent = item; },
+  });
+  try {
+    render(150, 49);
+    const rows = container.querySelectorAll<HTMLElement>('[role="option"]');
+    observer.observe(dropdown.getElement()!, { subtree: true, attributes: true, attributeFilter: ['aria-selected', 'class'] });
+    const changed = () => new Set(observer.takeRecords().map(record => record.target));
+    dropdown.moveSelection(1);
+    const keyboardChanges = changed();
+    expect(keyboardChanges.size).toBe(2);
+    expect(keyboardChanges).toEqual(new Set([rows[49], rows[50]]));
+    expect(input.getAttribute('aria-activedescendant')).toBe(rows[50].id);
+    rows[149].dispatchEvent(new MouseEvent('mouseenter'));
+    expect(changed()).toEqual(new Set([rows[50], rows[149]]));
+    expect(input.getAttribute('aria-activedescendant')).toBe(rows[149].id);
+    dropdown.moveSelection(1);
+    expect(changed().size).toBe(0);
+
+    render(3, 2);
+    expect(container.querySelectorAll('[aria-selected="false"]')).toHaveLength(2);
+    expect(container.querySelector('.selected')?.textContent).toBe('2');
+    dropdown.moveSelection(-1);
+    expect(container.querySelectorAll('.selected')).toHaveLength(1);
+    expect(container.querySelector('[aria-selected="true"]')?.textContent).toBe('1');
+  } finally {
+    observer.disconnect();
+    dropdown.destroy();
+    container.remove();
+  }
+});
