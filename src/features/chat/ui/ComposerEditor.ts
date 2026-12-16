@@ -1,7 +1,7 @@
 import { defaultKeymap, history, historyKeymap, insertNewline, invertedEffects } from '@codemirror/commands';
 import { Annotation, Compartment, EditorSelection, EditorState, StateEffect, StateField, Transaction } from '@codemirror/state';
 import { Decoration, type DecorationSet, EditorView, keymap, placeholder, WidgetType } from '@codemirror/view';
-import { type App, setIcon } from 'obsidian';
+import { type App, Notice, setIcon } from 'obsidian';
 
 import { isPickedComposerSkill, type PickedComposerSkill } from '@/core/bootstrap/ComposerDraft';
 import type { ProviderCommandKind } from '@/core/providers/commands/ProviderCommandEntry';
@@ -10,8 +10,8 @@ import { t } from '@/i18n/i18n';
 import type { ComposerInputElement } from '@/shared/components/ComposerInput';
 import { isImeKeyEvent } from '@/utils/keyboard';
 import { createMarkdownTextTokenFilter } from '@/utils/markdownTextTokens';
-import { isExternalTextFilePath, openAgentSkillByName, openVaultFile } from '@/utils/obsidianCompat';
-import { openVaultLink, revealVaultItem } from '@/utils/vaultNavigation';
+import { getVaultFileByPath, isExternalTextFilePath, openAgentSkillByName, openVaultFile } from '@/utils/obsidianCompat';
+import { linkPaneIntent, openIndexedVaultFile, revealVaultItem } from '@/utils/vaultNavigation';
 
 import { type ComposerFileMention, findComposerFileMentions } from './ComposerMentionTokens';
 
@@ -82,15 +82,26 @@ class FileMentionWidget extends WidgetType {
     icon.setAttribute('aria-hidden', 'true');
     setIcon(icon, this.mention.isFolder ? 'folder' : 'file-text');
     link.createSpan({ cls: 'claudian-composer-file-name', text: this.mention.label });
-    const open = (event: Event) => {
+    const open = (event: MouseEvent | KeyboardEvent) => {
       event.preventDefault();
       event.stopPropagation();
       if (this.mention.isFolder) {
         const folder = this.app.vault.getAbstractFileByPath(this.mention.path);
         void revealVaultItem(this.app, folder);
-      } else void openVaultLink(this.app, this.mention.path);
+        return;
+      }
+      // A resolved file path can contain a literal #. Never reinterpret it as a heading.
+      const file = getVaultFileByPath(this.app, this.mention.path);
+      if (!file) {
+        new Notice(t('chat.composer.fileOpenFailed'));
+        return;
+      }
+      void openIndexedVaultFile(this.app, file, linkPaneIntent(event));
     };
     link.addEventListener('click', open);
+    link.addEventListener('auxclick', event => {
+      if (event.button === 1 && !this.mention.isFolder) open(event);
+    });
     link.addEventListener('keydown', event => {
       if (!event.isComposing && (event.key === 'Enter' || event.key === ' ')) open(event);
     });
