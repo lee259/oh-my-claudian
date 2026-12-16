@@ -41,6 +41,7 @@ import {
 import { TabManager } from './tabs/TabManager';
 import type { TabData, TabId } from './tabs/types';
 import { BackgroundTasksControl } from './ui/BackgroundTasksControl';
+import { ConversationFind } from './ui/ConversationFind';
 import { ConversationRenameModal } from './ui/ConversationRenameModal';
 import { HistorySearchView } from './ui/HistorySearchView';
 import { NATIVE_IMAGE_LIGHTBOX_SELECTOR } from './ui/ImagePreviewModal';
@@ -72,6 +73,7 @@ export class ClaudianView extends ItemView {
   private activeInputTabId: TabId | null = null;
 
   // DOM Elements
+  private conversationFind?: ConversationFind;
   private viewContainerEl: HTMLElement | null = null;
   private newTabButtonEl: HTMLElement | null = null;
 
@@ -263,6 +265,7 @@ export class ClaudianView extends ItemView {
           this.syncProviderBrandColor();
         },
         onActiveTabChanged: () => {
+          this.dismissFind();
           this.updateTabBar();
           this.notifyConversationNavigationChanged();
           this.updateInputLocation();
@@ -301,6 +304,7 @@ export class ClaudianView extends ItemView {
           this.refreshConversationRuntimeState();
         },
         onTabConversationChanged: (tabId) => {
+          if (this.getActiveTab()?.id === tabId) this.dismissFind();
           if (this.tabManager?.getActiveTab()?.id === tabId) this.readActiveConversation();
           this.updateTabBar();
           this.notifyConversationNavigationChanged();
@@ -352,6 +356,7 @@ export class ClaudianView extends ItemView {
   }
 
   async onClose() {
+    this.dismissFind();
     this.releaseZen?.();
     this.releaseZen = null;
     this.backgroundTasksControl?.dispose();
@@ -433,6 +438,7 @@ export class ClaudianView extends ItemView {
           new Notice(t('chat.errors.archiveSession'));
         });
       },
+      onFind: () => this.openFind(),
       onOpenHistory: () => this.toggleHistoryDropdown(),
       onOpenSettings: () => {
         const app = this.plugin.app as typeof this.plugin.app & {
@@ -1273,6 +1279,26 @@ export class ClaudianView extends ItemView {
   // Event Wiring
   // ============================================
 
+  private dismissFind(): void {
+    this.conversationFind?.close(false);
+    this.conversationFind = undefined;
+  }
+
+  openFind(): boolean {
+    const tab = this.getActiveTab();
+    if (!tab?.dom.messagesEl || !tab.state.messages.length || !tab.dom.messagesEl.isConnected) return false;
+    this.conversationFind ??= new ConversationFind(
+      tab.dom.messagesEl,
+      () => tab.renderer?.revealAllMessages(),
+      () => {
+        tab.state.navigationScrollIntent = 'away';
+        tab.state.autoScrollEnabled = false;
+      },
+    );
+    this.conversationFind.open();
+    return true;
+  }
+
   private wireEventHandlers(): void {
     const activeDocument = this.containerEl.ownerDocument;
 
@@ -1286,8 +1312,19 @@ export class ClaudianView extends ItemView {
       this.closeHistoryDropdown();
     });
 
+    const findShortcut = (e: KeyboardEvent) => {
+      if (!e.isComposing && !e.shiftKey && !e.altKey && (e.metaKey || e.ctrlKey)
+        && e.key.toLowerCase() === 'f' && this.viewContainerEl?.contains(e.target as Node)
+        && !this.historyDropdown?.contains(e.target as Node) && this.openFind()) {
+        e.preventDefault();
+        e.stopPropagation();
+        return false;
+      }
+    };
+
     // View-level Shift+Tab cycles the active provider's permission modes.
     this.registerDomEvent(this.viewContainerEl ?? this.containerEl, 'keydown', (e: KeyboardEvent) => {
+      if (findShortcut(e) === false) return;
       if (e.key === 'Tab' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing
         && !(e.target && this.backgroundTasksControl?.contains(e.target as Node))
         && !(e.target && this.historyDropdown?.contains(e.target as Node))) {
@@ -1324,12 +1361,14 @@ export class ClaudianView extends ItemView {
     // View scopes are the Obsidian-owned boundary for main-area tab hotkeys.
     // Returning false consumes Escape before Obsidian uses it for pane navigation.
     this.scope = new Scope(this.app.scope);
+    this.scope.register(['Mod'], 'f', findShortcut);
     this.scope.register([], 'Escape', (e: KeyboardEvent) => {
       // Obsidian's keymap runs before the native lightbox's DOM listener.
       if ((e.target as Element | null)?.closest?.(NATIVE_IMAGE_LIGHTBOX_SELECTOR)) return;
       const activeTab = this.tabManager?.getActiveTab();
       // Composition owns Escape; consuming it keeps Obsidian from refocusing the note.
       if (e.isComposing || activeTab?.dom?.inputEl?.isComposing?.()) return false;
+      if (this.conversationFind?.close()) return false;
       if (activeTab?.controllers.conversationController?.cancelInlineRename()) return false;
       // Obsidian handles scoped hotkeys before the textarea's keydown listener.
       if (

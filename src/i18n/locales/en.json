@@ -41,6 +41,11 @@
     }
   },
   "chat": {
+    "find": {
+      "label": "Find in conversation",
+      "previous": "Previous match",
+      "next": "Next match"
+    },
     "backgroundTasks": {
       "agents": "Subagents ({count})",
       "clearFinished": "Clear finished subagents",

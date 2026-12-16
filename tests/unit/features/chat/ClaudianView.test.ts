@@ -1906,6 +1906,31 @@ describe('ClaudianView Escape handling', () => {
     );
   });
 
+  it('closes scoped conversation search before Escape can interrupt a running turn', () => {
+    const { cancelStreaming, view } = createEscapeHarness({ isStreaming: true });
+    view.conversationFind = { close: jest.fn().mockReturnValueOnce(true).mockReturnValue(false) };
+    view.wireEventHandlers();
+    const escape = view.scope.handlers.find((entry: any) => entry.key === 'Escape').func;
+    expect(escape({ key: 'Escape' })).toBe(false);
+    expect(cancelStreaming).not.toHaveBeenCalled();
+    escape({ key: 'Escape' });
+    expect(cancelStreaming).toHaveBeenCalledTimes(1);
+  });
+
+  it('only consumes the find shortcut inside the chat surface', () => {
+    const { view } = createEscapeHarness({ isStreaming: false });
+    const target = createMockEl();
+    view.viewContainerEl = { contains: (node: unknown) => node === target };
+    view.openFind = jest.fn(() => true);
+    view.wireEventHandlers();
+    const find = view.scope.handlers.find((entry: any) => entry.key === 'f').func;
+    const event = { key: 'f', ctrlKey: true, preventDefault: jest.fn(), stopPropagation: jest.fn() };
+    find({ ...event, target: createMockEl() });
+    expect(view.openFind).not.toHaveBeenCalled();
+    expect(find({ ...event, target })).toBe(false);
+    expect(view.openFind).toHaveBeenCalledTimes(1);
+  });
+
   it('backs out of an open subagent before Escape can stop the main turn', () => {
     const { cancelStreaming, view } = createEscapeHarness({ isStreaming: true });
     const back = jest.fn().mockReturnValueOnce(true).mockReturnValue(false);

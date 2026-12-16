@@ -41,6 +41,11 @@
     }
   },
   "chat": {
+    "find": {
+      "label": "在当前会话中查找",
+      "previous": "上一个匹配项",
+      "next": "下一个匹配项"
+    },
     "backgroundTasks": {
       "agents": "子代理（{count}）",
       "clearFinished": "清除已结束的子代理",

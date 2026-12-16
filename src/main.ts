@@ -322,6 +322,17 @@ export default class ClaudianPlugin extends Plugin {
       });
 
       this.addCommand({
+        id: 'find-in-conversation',
+        name: t('chat.find.label'),
+        checkCallback: (checking: boolean) => {
+          const view = this.getView();
+          const tab = view?.getActiveTab();
+          if (!view || !tab?.state.messages.length || !tab.dom.messagesEl.isShown()) return false;
+          return checking || view.openFind();
+        },
+      });
+
+      this.addCommand({
         id: 'new-tab',
         name: t('commands.new'),
         checkCallback: (checking: boolean) => {
