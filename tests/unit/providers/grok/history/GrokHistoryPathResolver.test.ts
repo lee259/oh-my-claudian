@@ -166,6 +166,36 @@ describe('GrokHistoryPathResolver', () => {
     )).toBe(valid);
   });
 
+  it('skips real path resolution for missing fallback candidates', () => {
+    const sessions = path.join(tempRoot, 'sessions');
+    for (let i = 0; i < 64; i++) {
+      fs.mkdirSync(path.join(sessions, String(i)), { recursive: true });
+    }
+    const resolvePath = jest.spyOn(fs.realpathSync, 'native');
+    try {
+      const missing = resolveGrokSessionDirectory(null, 'missing', null, { environment: { GROK_HOME: tempRoot } });
+      const probes = resolvePath.mock.calls.filter(([value]) => String(value).startsWith(sessions));
+      expect(missing).toBeNull();
+      expect(probes).toHaveLength(0);
+    } finally {
+      resolvePath.mockRestore();
+    }
+  });
+
+  it('accepts an in-root session symlink during fallback but skips a broken link', () => {
+    if (process.platform === 'win32') return;
+    const root = path.join(tempRoot, 'sessions');
+    const cwd = path.join(root, 'old-vault');
+    const target = path.join(root, 'actual');
+    fs.mkdirSync(cwd, { recursive: true });
+    fs.mkdirSync(target);
+    fs.symlinkSync(target, path.join(cwd, 'valid'), 'dir');
+    fs.symlinkSync(path.join(root, 'missing'), path.join(cwd, 'broken'), 'dir');
+    const context = { environment: { GROK_HOME: tempRoot } };
+    expect(resolveGrokSessionDirectory(null, 'valid', null, context)).toBe(path.join(cwd, 'valid'));
+    expect(resolveGrokSessionDirectory(null, 'broken', null, context)).toBeNull();
+  });
+
   it('rejects a session directory symlink that escapes the effective home', () => {
     if (process.platform === 'win32') return;
 
