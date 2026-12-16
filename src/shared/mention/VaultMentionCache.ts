@@ -5,6 +5,18 @@ export interface VaultFileCacheOptions {
   onLoadError?: (error: unknown) => void;
 }
 
+export function collectFolderRecencies(files: readonly TFile[]): ReadonlyMap<string, number> {
+  const recencies = new Map<string, number>();
+  for (const file of files) {
+    const parts = file.path.split('/');
+    for (let index = 1; index < parts.length; index++) {
+      const path = parts.slice(0, index).join('/');
+      if (file.stat.mtime > (recencies.get(path) ?? 0)) recencies.set(path, file.stat.mtime);
+    }
+  }
+  return recencies;
+}
+
 export class VaultFileCache {
   private cachedFiles: TFile[] = [];
   private dirty = true;
@@ -33,16 +45,8 @@ export class VaultFileCache {
   getFolderRecencies(): ReadonlyMap<string, number> {
     const files = this.getFiles();
     if (this.folderRecencies) return this.folderRecencies;
-    const recencies = new Map<string, number>();
-    for (const file of files) {
-      const parts = file.path.split('/');
-      for (let index = 1; index < parts.length; index++) {
-        const path = parts.slice(0, index).join('/');
-        if (file.stat.mtime > (recencies.get(path) ?? 0)) recencies.set(path, file.stat.mtime);
-      }
-    }
-    this.folderRecencies = recencies;
-    return recencies;
+    this.folderRecencies = collectFolderRecencies(files);
+    return this.folderRecencies;
   }
 
   getFiles(): TFile[] {
