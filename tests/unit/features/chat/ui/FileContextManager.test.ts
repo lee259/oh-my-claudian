@@ -772,6 +772,59 @@ describe('FileContextManager', () => {
     });
   });
 
+  describe('literal vault paths', () => {
+    const literal = 'notes/R&amp;D.md';
+    const sibling = 'notes/R&D.md';
+
+    it('attaches the actual focused file on startup and subsequent file opens', () => {
+      const app = createMockApp({ activeFilePath: literal, files: [literal, sibling] });
+      const manager = new FileContextManager(app, containerEl, inputEl, createMockCallbacks());
+      try {
+        manager.autoAttachActiveFile();
+        expect(manager.getCurrentNotePath()).toBe(literal);
+        manager.handleFileOpen(createMockTFile(sibling));
+        expect(manager.getCurrentNotePath()).toBe(sibling);
+        manager.handleFileOpen(createMockTFile(literal));
+        expect([...manager.getAttachedFiles()]).toEqual([literal]);
+      } finally {
+        manager.destroy();
+      }
+    });
+
+    it('restores and reveals the same file even when its decoded sibling exists', () => {
+      const app = createMockApp({ files: [literal, sibling] });
+      const manager = new FileContextManager(app, containerEl, inputEl, createMockCallbacks());
+      try {
+        manager.restoreAttachedVaultFiles([literal]);
+        expect(manager.getManualFiles()).toEqual([literal]);
+        manager.activateContextPath(literal);
+        expect(app.revealInFolder).toHaveBeenCalledWith(app.vault.getAbstractFileByPath(literal));
+      } finally {
+        manager.destroy();
+      }
+    });
+
+    it('renames and deletes only the file identified by the vault event', () => {
+      const app = createMockApp({ files: [literal, sibling] });
+      const manager = new FileContextManager(app, containerEl, inputEl, createMockCallbacks());
+      try {
+        manager.restoreSessionContext({
+          files: [literal, sibling], manualFiles: [literal, sibling], currentNoteSent: false, sessionStarted: false,
+        });
+        const handler = (name: string) => (app.vault.on as jest.Mock).mock.calls.find(([event]) => event === name)![1];
+        const moved = 'notes/Research&amp;Design.md';
+        handler('rename')(createMockTFile(moved), literal);
+        expect(manager.getAttachedFiles()).toEqual(new Set([sibling, moved]));
+        expect(new Set(manager.getManualFiles())).toEqual(new Set([sibling, moved]));
+        handler('delete')(createMockTFile(moved));
+        expect(manager.getAttachedFiles()).toEqual(new Set([sibling]));
+        expect(manager.getManualFiles()).toEqual([sibling]);
+      } finally {
+        manager.destroy();
+      }
+    });
+  });
+
   describe('file rename handling', () => {
     it('should update current note path when file is renamed', () => {
       const app = createMockApp({ files: ['notes/old.md', 'notes/new.md'] });

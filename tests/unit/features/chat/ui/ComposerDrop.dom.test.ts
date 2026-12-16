@@ -10,7 +10,7 @@ jest.mock('@/features/chat/ui/file-context/view/FileChipsView', () => ({ FileChi
 jest.mock('@/utils/path', () => ({ ...jest.requireActual('@/utils/path'), getVaultPath: () => '/vault' }));
 
 describe('composer file drop', () => {
-  it.each([['note.md', 'note.md', false], ['folder', 'folder/', true]])(
+  it.each([['note.md', 'note.md', false], ['R%26amp%3BD.md', 'R&amp;D.md', false], ['folder', 'folder/', true]])(
     'attaches %s and dismisses the overlay when dropped on an input child', (path, expected, isFolder) => {
       const container = document.createElement('div');
       const wrapper = container.createDiv({ cls: 'claudian-input-wrapper' });
