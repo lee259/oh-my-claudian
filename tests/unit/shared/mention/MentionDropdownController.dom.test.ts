@@ -34,7 +34,6 @@ describe('mention picker interactions', () => {
         { name: 'plan.md', path: 'projects/one/plan.md', stat: { mtime: 2 } },
         { name: 'plan.md', path: 'projects/two/plan.md', stat: { mtime: 1 } },
       ] as any,
-      normalizePathForVault: path => path ?? null,
     };
     controller = new MentionDropdownController(container, input, callbacks);
     input.addEventListener('input', () => controller.handleInputChange());

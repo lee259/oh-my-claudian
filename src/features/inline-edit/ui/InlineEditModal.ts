@@ -29,7 +29,6 @@ import { type CursorContext, getEditorView } from '../../../utils/editor';
 import { buildExternalContextDisplayEntries } from '../../../utils/externalContext';
 import { externalContextScanner } from '../../../utils/externalContextScanner';
 import { normalizeInsertionText } from '../../../utils/inlineEdit';
-import { getVaultPath, normalizePathForVault as normalizePathForVaultUtil } from '../../../utils/path';
 import type { FeatureHost } from '../../FeatureHost';
 import { renderInlineEditMarkdownPreview } from './inlineEditMarkdownPreview';
 import { buildMarkdownDiffDocuments, computeMarkdownDiff, type DiffOp, diffOpsEqual } from './markdownLineDiff';
@@ -521,7 +520,6 @@ export class InlineEditSession {
         getCachedVaultFolders: () => this.mentionDataProvider.getCachedVaultFolders(),
         getCachedVaultFiles: () => this.mentionDataProvider.getCachedVaultFiles(),
         getFolderRecencies: () => this.mentionDataProvider.getFolderRecencies(),
-        normalizePathForVault: (rawPath) => this.normalizePathForVault(rawPath),
       },
       { fixed: true }
     );
@@ -1011,23 +1009,12 @@ export class InlineEditSession {
     }
   }
 
-  private normalizePathForVault(rawPath: string | undefined | null): string | null {
-    try {
-      const vaultPath = getVaultPath(this.app);
-      return normalizePathForVaultUtil(rawPath, vaultPath);
-    } catch {
-      new Notice(t('inlineEdit.invalidPath'));
-      return null;
-    }
-  }
-
   private buildVaultPathLookup(): Map<string, string> {
     const pathLookup = new Map<string, string>();
     for (const file of this.mentionDataProvider.getCachedVaultFiles()) {
-      const normalized = this.normalizePathForVault(file.path);
-      if (!normalized) continue;
-      const lookupKey = normalizeForPlatformLookup(normalizeMentionPath(normalized));
-      if (!pathLookup.has(lookupKey)) pathLookup.set(lookupKey, normalized);
+      // Normalize only the match key. Filesystem resolution would probe every vault file.
+      const lookupKey = normalizeForPlatformLookup(normalizeMentionPath(file.path));
+      if (lookupKey && !pathLookup.has(lookupKey)) pathLookup.set(lookupKey, file.path);
     }
     return pathLookup;
   }

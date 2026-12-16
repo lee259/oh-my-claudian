@@ -56,7 +56,6 @@ function createMockCallbacks(overrides: Partial<MentionDropdownCallbacks> = {}):
     getExternalContexts: jest.fn().mockReturnValue([]),
     getCachedVaultFolders: jest.fn().mockReturnValue([]),
     getCachedVaultFiles: jest.fn().mockReturnValue([]),
-    normalizePathForVault: jest.fn((path: string | undefined | null) => path ?? null),
     ...overrides,
   };
 }

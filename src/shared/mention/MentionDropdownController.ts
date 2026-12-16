@@ -42,7 +42,6 @@ export interface MentionDropdownCallbacks {
   getCachedVaultFolders: () => Array<Pick<FolderMentionItem, 'name' | 'path'>>;
   getCachedVaultFiles: () => TFile[];
   getFolderRecencies?: () => ReadonlyMap<string, number>;
-  normalizePathForVault: (path: string | undefined | null) => string | null;
 }
 
 export interface McpMentionProvider {
@@ -877,19 +876,14 @@ export class MentionDropdownController {
         this.insertReplacement(beforeAt, `@${mentionPath} `, afterCursor);
         break;
       }
+      // Vault suggestions already carry vault-relative paths. Keep literal names such as R&amp;D.md.
       case 'folder': {
-        const normalizedPath = this.callbacks.normalizePathForVault(selectedItem.path);
-        this.insertReplacement(beforeAt, `@${normalizedPath ?? selectedItem.path}/ `, afterCursor);
+        this.insertReplacement(beforeAt, `@${selectedItem.path}/ `, afterCursor);
         break;
       }
       default: {
-        const rawPath = selectedItem.file?.path ?? selectedItem.path;
-        const normalizedPath = this.callbacks.normalizePathForVault(rawPath);
-        this.insertReplacement(
-          beforeAt,
-          formatVaultFileMention(normalizedPath ?? selectedItem.name),
-          afterCursor,
-        );
+        const filePath = selectedItem.file?.path ?? selectedItem.path;
+        this.insertReplacement(beforeAt, formatVaultFileMention(filePath), afterCursor);
         break;
       }
     }
