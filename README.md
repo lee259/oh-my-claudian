@@ -24,7 +24,9 @@ Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCod
 
 ### From notes to a linked plan
 
-Attach notes with `@` or drag files and folders into the composer. Open the links in a reply to check the sources. Select a passage in a reply and choose **Save to note** to preview it, edit it, then create a note or append to an existing one. **Quote** brings the selection into your next question.
+Use `@` to pick notes or drag files and folders into the composer. Click a note mention to check the source before sending. After the reply arrives, expand the activity above it to see which files the agent read.
+
+Follow a wikilink in the reply to revisit a source. If the Markdown note is already open, the plugin reuses its tab when possible. Select a passage and choose **Quote** to ask a follow-up, or **Save to note** to preview it before creating a note or appending to an existing one.
 
 <details>
 <summary>Save a reply as Markdown</summary>
@@ -35,7 +37,7 @@ Headings, links, lists, tables and code blocks are converted back to Markdown. C
 
 ![Project Atlas open beside a chat that turns three notes into linked next steps](assets/screenshots/sidebar.png)
 
-*Screenshots show the plugin running in Obsidian with fictional Project Atlas notes and sample agent responses. The GIF above shows a Codex session.*
+*Captured in Obsidian Desktop 1.15.0 with the [Project Atlas demo notes](docs/demo-vault). Replies, tool calls and approval requests use sample data. The GIF above shows a Codex session.*
 
 ### Edit selected text
 
@@ -45,14 +47,21 @@ Select text in a note and run **Oh My Claudian: Inline edit**. Compare the propo
 
 ### Choose a model
 
-Enable the models you want in provider settings. Click the current model to adjust reasoning or speed when available. Click its name in the popover to search, filter by provider, or star a favorite. Start a new chat to switch providers.
+Enable models in provider settings. Start a new chat to switch providers.
 
-<img src="assets/screenshots/models.png" width="360" alt="Model browser with favorites, provider filters, search and the effort slider">
+**Switch models** · Click the model name below the composer to search, filter by provider, or star a favorite.
+
+<img src="assets/screenshots/models.png" width="300" alt="Model list with Opus selected and filters for favorites and providers">
+
+**Adjust reasoning effort** · On supported models, click the effort label next to the model name (such as **High**) to open the slider directly.
+
+<img src="assets/screenshots/effort.png" width="300" alt="Compact effort slider for Opus set to High">
 
 ### Follow tasks and pick up earlier work
 
 - **History.** Search by title or linked note, pin a conversation, or mark it unread. Right-click a related conversation and choose **View branch tree** to switch between forks.
-- **Subagents.** Open the task list to stop supported running tasks or revisit recorded results. A provider may supply a full transcript or only the recorded prompt, tools, and result. Escape goes back one level. Clearing finished entries keeps the original conversation.
+- **Branch during a reply.** With Claude Code, Codex, Grok Build, Pi or OpenCode v2, you can start a branch from a completed turn while the original chat keeps running. The partial reply stays in the original chat.
+- **Subagents.** Open **Subagents** above the composer to stop supported running tasks or revisit recorded results. A provider may supply a full transcript or only the recorded prompt, tools, and result. Escape goes back one level. Clearing finished entries keeps the original conversation.
 - **Long replies.** Expand completed work to inspect tool calls. Auto-scroll stops when your question reaches the top. Scroll up to pause earlier, or return to the bottom to keep following the reply. Copy or quote rendered formulas as TeX.
 
 <img src="assets/screenshots/tasks.png" width="406" alt="Two completed subagents in the task list">
@@ -74,15 +83,24 @@ In **Settings → Hotkeys**, assign **Toggle Zen panel**, **Toggle Zen conversat
 
 </details>
 
-### Use Obsidian-native vault actions
+### Install official Obsidian skills and use vault tools
 
-In **Settings → Oh My Claudian → Skills → Official Obsidian skills**, choose any of the ten built-in agents. Install the recommended Markdown, Bases, Canvas and CLI skills offline, or select individual [official skills](https://github.com/obsidianmd/obsidian-skills). Claude uses `.claude/skills`. The other nine share `.agents/skills` in this vault. Visibility depends on native workspace trust, session state and CLI version. Pi and OMP use the advertised `/skill:` form. DeepSeek may require a native session first. The manager leaves global skills and disabled preferences alone. Check visibility from an active chat. A tool found on PATH may still need setup.
+In **Settings → Oh My Claudian → Skills → Official Obsidian skills**, choose any of the ten built-in agents. Install the recommended Markdown, Bases, Canvas and CLI skills offline, or select individual [official skills](https://github.com/obsidianmd/obsidian-skills). After installing, open a chat with that agent, then return here and select **Check visibility**.
+
+<img src="assets/screenshots/skills.png" width="649" alt="Official skills for Claude Code with the four recommended skills and vault install location">
+
+<details>
+<summary>Installation paths, skill discovery and updates</summary>
+
+Claude uses `.claude/skills`. The other nine share `.agents/skills` in this vault. Visibility depends on native workspace trust, session state and CLI version. Pi and OMP use the advertised `/skill:` form. DeepSeek may require a native session first. The manager leaves global skills and disabled preferences alone. A tool found on PATH may still need setup.
 
 If your vault is a subdirectory of a Git repository, Cursor may discover project skills at the repository root and skip the vault’s own `.agents/skills`. Check visibility in the active Cursor chat. Oh My Claudian keeps installs inside the vault and leaves parent directories untouched.
 
 **Check for updates** contacts GitHub. Updates download Markdown and the license from the displayed commit and verify file hashes. Only unchanged packages installed here are updated. Previous versions stay under `.claudian/official-skills`. External tools are never installed automatically.
 
 **Verify vault CLI** beside `obsidian-cli` asks the desktop launcher for the current vault path. It sends no note content and never changes CLI settings. A successful check applies to the desktop host only. Agents with the vault tool receive guidance to use it first for supported operations and to avoid retrying denied actions through the CLI.
+
+</details>
 
 Type `/` to find commands and skills available to the current agent. MCP configuration depends on the provider. Claude Code, Codex, DeepSeek Harness, OpenCode and Pi can inspect backlinks, edit properties, move notes with link updates and send files to Obsidian trash. See [DeepSeek tool integration](docs/deepseek-obsidian-tools.md) for preset restrictions.
 
