@@ -297,7 +297,8 @@ export function registerFileLinkHandler(
       const resolved = resolveVaultFileUrl(app, href);
       if (resolved) {
         event.preventDefault();
-        void openIndexedVaultFile(app, resolved.file, Keymap.isModEvent(event) || 'tab', resolved.line);
+        const pane = Keymap.isModEvent(event) || (event.button === 1 ? 'tab' : false);
+        void openIndexedVaultFile(app, resolved.file, pane, resolved.line);
       }
       return;
     }
