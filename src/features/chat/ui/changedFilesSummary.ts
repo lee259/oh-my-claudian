@@ -65,9 +65,8 @@ export function collectChangedFiles(messages: readonly ChatMessage[]): ChangedFi
           existing.removed += stats.removed;
           existing.hasDiffStats = true;
         }
-        if (diffLines.length > 0) {
-          existing.diffLines.push(...diffLines);
-        }
+        // A large rewrite can exceed the engine's argument limit if spread into push().
+        for (const line of diffLines) existing.diffLines.push(line);
         existing.latestMessageId = msg.id;
         existing.latestToolId = toolCall.id;
         const prevIndex = order.indexOf(path);
