@@ -24,7 +24,9 @@ Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCod
 
 ### 把几篇笔记整理成带双链的计划
 
-输入 `@` 选择笔记，也可以把文件或文件夹直接拖进输入框。点击回答中的双链核对原文，选中有用的段落，点「保存到笔记」，预览和编辑后新建笔记或追加到已有笔记。想继续追问，选中段落后点「引用」。
+用 `@` 选几篇笔记，或把文件和文件夹拖进输入框。发送前，点击输入框里的笔记引用就能核对原文。发送后，展开回答上方的执行记录，可以看到 Agent 读了哪些文件。
+
+点击回答中的双链回到原文。对应的 Markdown 笔记已经打开时，插件会优先复用现有标签页。选中回答中的一段文字，点「引用」继续追问，或点「保存到笔记」，预览后新建笔记或追加到已有笔记。
 
 <details>
 <summary>把回答保存为笔记</summary>
@@ -35,7 +37,7 @@ Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCod
 
 ![在 Project Atlas 笔记旁对照三篇资料，生成带来源链接的行动清单](assets/screenshots/sidebar.png)
 
-*截图来自 Obsidian 中实际运行的插件，使用虚构的 Project Atlas 笔记和示例回答。上方 GIF 展示的是 Codex 会话。*
+*静态截图来自 Obsidian 桌面版 1.15.0，使用仓库里的 [Project Atlas 示例笔记](docs/demo-vault)。回答、工具调用和审批请求使用示例数据。上方 GIF 演示的是 Codex 会话。*
 
 ### 在笔记里反复改稿
 
@@ -45,14 +47,21 @@ Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCod
 
 ### 选模型，调推理强度
 
-先在提供商设置里启用需要的模型。点击输入框下方的当前模型，可以调整它支持的推理强度或速度。再点弹窗里的模型名，就能搜索、按提供商筛选或收藏模型。需要切换提供商时，请新建会话。
+先在提供商设置里启用需要的模型。要换提供商，请新建会话。
 
-<img src="assets/screenshots/models.png" width="360" alt="模型选择器中的收藏、提供商筛选、搜索和推理滑杆">
+**换模型** · 点击输入框底部的模型名，直接搜索、按提供商筛选或收藏模型。
+
+<img src="assets/screenshots/models.png" width="300" alt="模型列表中选中 Opus，左侧可切换收藏和提供商">
+
+**只调推理强度** · 如果模型支持，点击模型名旁的强度值（如「高」），拖动滑杆即可。
+
+<img src="assets/screenshots/effort.png" width="300" alt="Opus 的推理强度快捷面板，滑杆当前位于高档">
 
 ### 找回会话，查看子代理结果
 
 - **会话历史。** 按标题或关联笔记搜索，置顶常用会话，或把稍后要看的内容标为未读。有分支时，在历史记录里右键选择「查看会话分支树」，可在原会话和分支间跳转。
-- **子代理。** 在任务列表中回看已结束的任务。提供商支持时，也可以单独停止运行中的任务。部分提供商支持完整对话回放，其他情况下显示会话中已记录的任务、工具调用和结果。按 Esc 逐级返回。清除列表不会删除原始消息。
+- **运行中开分支。** 使用 Claude Code、Codex、Grok Build、Pi 或 OpenCode v2 时，可以从已完成的回复创建分支，让原会话继续运行。正在生成的内容不会带入新分支。
+- **子代理。** 点击输入框上方的「子代理」，回看已结束的任务。提供商支持时，也可以单独停止运行中的任务。部分提供商支持完整对话回放，其他情况下显示会话中已记录的任务、工具调用和结果。按 Esc 逐级返回。清除列表不会删除原始消息。
 - **长回答。** 展开已完成的工作摘要查看工具调用。提问到达顶部时，自动滚动会停下。向上滚动可提前暂停，回到底部继续跟随。复制或引用公式时可以保留 TeX 源码。
 
 <img src="assets/screenshots/tasks.png" width="406" alt="任务列表中显示两个已完成的子代理">
@@ -74,15 +83,24 @@ Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCod
 
 </details>
 
-### 使用 Obsidian 原生操作和已有工具
+### 安装 Obsidian 官方技能，使用笔记库工具
 
-在「设置 → Oh My Claudian → 技能 → Obsidian 官方技能」中选择任一内置 Agent。可以离线安装推荐的 Markdown、Bases、Canvas 和 CLI 技能，也能逐个选择[官方技能](https://github.com/obsidianmd/obsidian-skills)。Claude 使用当前库的 `.claude/skills`，其余九端共享 `.agents/skills`。能否发现技能取决于原生工作区信任设置、会话状态和 CLI 版本。Pi 和 OMP 沿用原生的 `/skill:` 格式，DeepSeek 可能需要先建立原生会话。不会改动全局技能和禁用设置。打开对应聊天后可检测运行时可见性。工具检测只检查 PATH，不代表工具已配置完成。
+在「设置 → Oh My Claudian → 技能 → Obsidian 官方技能」中选择任一内置 Agent。可以离线安装推荐的 Markdown、Bases、Canvas 和 CLI 技能，也能逐个选择[官方技能](https://github.com/obsidianmd/obsidian-skills)。安装后，打开该 Agent 的聊天，再回到这里检查它能否找到这些技能。
+
+<img src="assets/screenshots/skills.png" width="649" alt="选择 Claude Code 后，官方技能管理页列出四项推荐技能和当前库的安装目录">
+
+<details>
+<summary>安装位置、技能发现与更新</summary>
+
+Claude 使用当前库的 `.claude/skills`，其余九种 Agent 共享 `.agents/skills`。能否发现技能取决于原生工作区信任设置、会话状态和 CLI 版本。Pi 和 OMP 沿用原生的 `/skill:` 格式，DeepSeek 可能需要先建立原生会话。安装时会保留全局技能和已有的禁用设置。工具检测只检查 PATH，找到工具后可能仍需配置。
 
 如果笔记库位于 Git 仓库的子目录，Cursor 可能只从仓库根目录发现项目技能，忽略笔记库内的 `.agents/skills`。请在当前 Cursor 聊天中检测可见性。Oh My Claudian 仅在当前库内安装技能，不会改动上级目录。
 
 手动检查更新时会连接 GitHub。更新仅下载所示提交的 Markdown 和许可证，校验文件哈希，只替换由此入口安装且未被修改的包。旧版保留在 `.claudian/official-skills`。不会自动安装外部工具。
 
 点击 `obsidian-cli` 旁的「验证当前库」，检查桌面 CLI 返回的路径是否与当前库一致。检查不读取笔记正文，也不修改 CLI 设置。结果仅适用于桌面宿主。提供原生库工具的会话会收到优先使用该工具的指引，避免通过 CLI 重试被拒绝的操作。
+
+</details>
 
 输入 `/` 查看当前 Agent 可用的命令和技能。MCP 的配置方式取决于提供商。Claude Code、Codex、DeepSeek Harness、OpenCode 和 Pi 支持查看反向链接、编辑笔记属性、移动文件并更新链接，以及将文件移入 Obsidian 回收站。[查看 DeepSeek 预设限制](docs/deepseek-obsidian-tools.md)
 
@@ -115,7 +133,7 @@ Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCod
 
 点击名称打开官方资料。[接入指南](docs/providers/README.zh-CN.md)覆盖全部 10 种集成，可直接跳到 [Hermes](docs/providers/README.zh-CN.md#hermes-agent) 和 [DeepSeek](docs/providers/README.zh-CN.md#deepseek-harness)。想使用 Gemini，可以查看 [Antigravity](docs/providers/README.zh-CN.md#antigravity-cli) 账号可用的模型目录。
 
-| Agent | 规划模式 | 分叉 | 回退 | 运行中追加指令 |
+| Agent | 规划模式 | 分支 | 回退 | 运行中追加指令 |
 | --- | :---: | :---: | :---: | :---: |
 | [Claude Code](https://code.claude.com/docs/en/overview) | ✓ | ✓ | ✓ | ✓ |
 | [Antigravity CLI](https://antigravity.google/product/antigravity-cli) | — | 整会话 (1.5.23+) | — | ✓ |
