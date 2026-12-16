@@ -413,6 +413,34 @@ describe('FileContextManager', () => {
     manager.destroy();
   });
 
+  it('defers both vault scans until the first mention and reuses them while typing', () => {
+    const app = createMockApp({ files: ['notes/Draft.md'] });
+    const manager = new FileContextManager(app, containerEl as any, inputEl, createMockCallbacks());
+    const type = (text: string) => {
+      inputEl.value = text;
+      inputEl.selectionStart = inputEl.selectionEnd = text.length;
+      manager.handleInputChange();
+      jest.advanceTimersByTime(200);
+    };
+    try {
+      type('Review this draft');
+      expect(app.vault.getFiles).not.toHaveBeenCalled();
+      expect(app.vault.getAllLoadedFiles).not.toHaveBeenCalled();
+      type('@dra');
+      type('@draft');
+      expect(findByClass(containerEl, 'claudian-mention-name')?.textContent).toBe('@Draft.md');
+      expect(app.vault.getFiles).toHaveBeenCalledTimes(1);
+      expect(app.vault.getAllLoadedFiles).toHaveBeenCalledTimes(1);
+      manager.markFileCacheDirty();
+      manager.markFolderCacheDirty();
+      type('@draft.');
+      expect(app.vault.getFiles).toHaveBeenCalledTimes(2);
+      expect(app.vault.getAllLoadedFiles).toHaveBeenCalledTimes(2);
+    } finally {
+      manager.destroy();
+    }
+  });
+
   it('shows the filename and directory in @ suggestions and inserts the full path on selection', () => {
     const app = createMockApp({
       files: ['clipping/file.md'],

@@ -41,7 +41,7 @@ async function preview(cursor = false) {
     continueConversation: jest.fn(), setModelOverride: jest.fn(), cancel: jest.fn(), resetConversation: jest.fn(),
   };
   jest.spyOn(ProviderRegistry, 'createInlineEditService').mockReturnValue(service as any);
-  const app = { vault: { on: jest.fn(), offref: jest.fn(), getFiles: () => [], getAllLoadedFiles: () => [], getMarkdownFiles: () => [] }, metadataCache: {} };
+  const app = { vault: { on: jest.fn(), offref: jest.fn(), getFiles: jest.fn(() => []), getAllLoadedFiles: jest.fn(() => []), getMarkdownFiles: () => [] }, metadataCache: {} };
   const plugin = { providerHost: {}, settings: { hiddenProviderCommands: {} } };
   const settled = jest.fn();
   const session = new InlineEditSession(app as any, plugin as any, editorView, editor as any,
@@ -57,8 +57,20 @@ async function preview(cursor = false) {
   send('Improve');
   await waitFor(() => expect(dom.querySelector('.claudian-inline-preview-actions')).toBeTruthy());
   expect(dom.querySelector('input')?.value).toBe('');
-  return { dom, editor, editorView, service, settled, send, session };
+  return { dom, editor, editorView, service, settled, send, session, vault: app.vault };
 }
+
+it('does not enumerate vault files for a plain edit or an email in a follow-up', async () => {
+  const { send, service, vault, session } = await preview();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  expect(vault.getFiles).not.toHaveBeenCalled();
+  expect(vault.getAllLoadedFiles).not.toHaveBeenCalled();
+  service.continueConversation.mockResolvedValue({ success: true, editedText: 'Second' });
+  send('Keep author@example.org');
+  await waitFor(() => expect(service.continueConversation).toHaveBeenCalledWith('Keep author@example.org', []));
+  expect(vault.getFiles).not.toHaveBeenCalled();
+  session.reject();
+});
 
 it('keeps the proposal through questions and only writes the revised proposal on acceptance', async () => {
   const { dom, editor, service, send, settled } = await preview();

@@ -88,7 +88,6 @@ export class FileContextManager {
 
     this.state = new FileContextState();
     this.mentionDataProvider = new VaultMentionDataProvider(this.app);
-    this.mentionDataProvider.initializeInBackground();
 
     const resolvedContextTray = contextTray ?? new ComposerContextTray(chipsContainerEl);
     if (!contextTray) {

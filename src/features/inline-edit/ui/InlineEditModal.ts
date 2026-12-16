@@ -355,7 +355,6 @@ export class InlineEditSession {
         new Notice(t('inlineEdit.filesUnavailable'));
       },
     });
-    this.mentionDataProvider.initializeInBackground();
     this.mode = editContext.mode;
     if (editContext.mode === 'cursor') {
       this.cursorContext = editContext.cursorContext;
@@ -1021,21 +1020,21 @@ export class InlineEditSession {
     }
   }
 
-  private resolveContextFilesFromMessage(message: string): string[] {
-    if (!message.includes('@')) return [];
-
-    const vaultFiles = this.mentionDataProvider.getCachedVaultFiles();
-
+  private buildVaultPathLookup(): Map<string, string> {
     const pathLookup = new Map<string, string>();
-    for (const file of vaultFiles) {
+    for (const file of this.mentionDataProvider.getCachedVaultFiles()) {
       const normalized = this.normalizePathForVault(file.path);
       if (!normalized) continue;
       const lookupKey = normalizeForPlatformLookup(normalizeMentionPath(normalized));
-      if (!pathLookup.has(lookupKey)) {
-        pathLookup.set(lookupKey, normalized);
-      }
+      if (!pathLookup.has(lookupKey)) pathLookup.set(lookupKey, normalized);
     }
+    return pathLookup;
+  }
 
+  private resolveContextFilesFromMessage(message: string): string[] {
+    if (!message.includes('@')) return [];
+
+    let pathLookup: Map<string, string> | undefined;
     const resolved = new Set<string>();
     const externalEntries = buildExternalContextDisplayEntries(this.getExternalContexts())
       .sort((a, b) => b.displayNameLower.length - a.displayNameLower.length);
@@ -1055,6 +1054,7 @@ export class InlineEditSession {
         continue;
       }
 
+      pathLookup ??= this.buildVaultPathLookup();
       const vaultMatch = findBestMentionLookupMatch(
         message, index + 1, pathLookup, normalizeMentionPath, normalizeForPlatformLookup
       );
