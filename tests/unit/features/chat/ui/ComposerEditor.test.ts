@@ -26,6 +26,35 @@ describe('short-name composer editor', () => {
     document.body.replaceChildren();
   });
 
+  it('restores a Windows multiline draft with the caret at the document end', () => {
+    const { input } = fixture('');
+    const composer = new RuntimeComposer();
+    composer.value = 'first\r\nsecond\r\n';
+    const detach = composer.attach(input);
+    expect(input.value).toBe('first\nsecond\n');
+    expect(input.selectionStart).toBe(input.value.length);
+    detach();
+    expect(composer.value).toBe(input.value);
+  });
+
+  it.each([
+    ['select', 1, 4], ['preserve', 5, 6], ['start', 1, 1], ['end', 4, 4],
+  ] as const)('maps %s selection through a CRLF replacement', (mode, start, end) => {
+    const { input } = fixture('aXbcd');
+    input.setSelectionRange(3, 4);
+    input.setRangeText('1\r\n2', 1, 2, mode);
+    expect(input.value).toBe('a1\n2bcd');
+    expect([input.selectionStart, input.selectionEnd]).toEqual([start, end]);
+  });
+
+  it('keeps a picked skill and places the caret after its normalized newline', () => {
+    const { input } = fixture('');
+    const identity = { providerId: 'codex', id: 'notes', token: '$notes' } as const;
+    input.replaceWithPickedSkill?.(0, 0, '$notes\r\n', identity);
+    expect(input.getPickedSkills?.()).toEqual([{ ...identity, from: 0, to: 6 }]);
+    expect(input.selectionStart).toBe(7);
+  });
+
   it('localizes the empty input and its accessible name without changing the draft', () => {
     setLocale('zh-CN');
     const { input, parent } = fixture('');
