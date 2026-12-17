@@ -38,7 +38,8 @@ describe('native Host process', () => {
   afterEach(async () => {
     jest.restoreAllMocks();
     await peer.close();
-    await rm(root, { recursive: true, force: true });
+    // Windows can keep the fixture executable locked briefly after the process exits.
+    await rm(root, { recursive: true, force: true, maxRetries: WINDOWS ? 5 : 0, retryDelay: 100 });
   });
 
   const start = (mode: string, extra: NodeJS.ProcessEnv = {}, signal = new AbortController().signal): Promise<DeepSeekHostProcess> => DeepSeekHostProcess.start({
