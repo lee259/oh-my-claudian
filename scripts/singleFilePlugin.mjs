@@ -81,10 +81,13 @@ export async function packPlugin(result, root) {
   const factories = await Promise.all(modules.map(file => makeFactory(file, files.get(file).text, eager.has(file))));
   const notices = new Set(modules.map(file => files.get(file + '.LEGAL.txt')?.text).filter(Boolean));
   const licenses = [...notices].map(text => '/*!\n' + text.replaceAll('*/', '* /') + '\n*/').join('\n');
+  const entry = outputs[splitOptions.outdir + '/main.js'].entryPoint;
+  // esbuild represents a CommonJS entry in an ESM graph as a single default export.
+  const unwrap = result.metafile.inputs[entry].format === 'cjs' ? '.default' : '';
   const contents = `${licenses}
 module.exports=(${startPlugin.toString()})({
 ${factories.join(',\n')}
-},require,__filename,__dirname);
+},require,typeof __filename === 'string' ? __filename : module.filename,typeof __dirname === 'string' ? __dirname : module.path)${unwrap};
 `;
   return { contents, modules };
 }
