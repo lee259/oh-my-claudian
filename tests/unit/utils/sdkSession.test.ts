@@ -1,3 +1,4 @@
+import * as path from 'node:path';
 import type * as streamType from 'node:stream';
 
 import { existsSync } from 'fs';
@@ -40,6 +41,10 @@ jest.mock('os');
 const mockExistsSync = existsSync as jest.MockedFunction<typeof existsSync>;
 const mockFsPromises = fsPromises as jest.Mocked<typeof fsPromises>;
 const mockOs = os as jest.Mocked<typeof os>;
+
+// A rooted path without a drive resolves against the current drive on Windows.
+const drivePrefix = process.platform === 'win32' ? path.parse(process.cwd()).root[0] + '-' : '';
+const encodedVault = drivePrefix + '-Users-test-vault';
 
 describe('sdkSession', () => {
   beforeEach(() => {
@@ -107,26 +112,26 @@ describe('sdkSession', () => {
     it('encodes vault path by replacing all non-alphanumeric chars with dash', () => {
       const encoded = encodeVaultPathForSDK('/Users/test/vault');
       // SDK replaces ALL non-alphanumeric characters with `-`
-      expect(encoded).toBe('-Users-test-vault');
+      expect(encoded).toBe(drivePrefix + '-Users-test-vault');
     });
 
     it('handles paths with spaces and special characters', () => {
       const encoded = encodeVaultPathForSDK("/Users/test/My Vault's~Data");
-      expect(encoded).toBe('-Users-test-My-Vault-s-Data');
+      expect(encoded).toBe(drivePrefix + '-Users-test-My-Vault-s-Data');
     });
 
     it('handles Unicode characters (Chinese, Japanese, etc.)', () => {
       // Unicode characters should be replaced with `-` to match SDK behavior
       const encoded = encodeVaultPathForSDK('/Volumes/[Work]弘毅之鹰/学习/东京大学/2025年 秋');
       // All non-alphanumeric (including Chinese, brackets) become `-`
-      expect(encoded).toBe('-Volumes--Work--------------2025---');
+      expect(encoded).toBe(drivePrefix + '-Volumes--Work--------------2025---');
       // Verify only ASCII alphanumeric and dash remain
       expect(encoded).toMatch(/^[a-zA-Z0-9-]+$/);
     });
 
     it('handles brackets and other special characters', () => {
       const encoded = encodeVaultPathForSDK('/Users/test/[my-vault](notes)');
-      expect(encoded).toBe('-Users-test--my-vault--notes-');
+      expect(encoded).toBe(drivePrefix + '-Users-test--my-vault--notes-');
       expect(encoded).not.toContain('[');
       expect(encoded).not.toContain(']');
       expect(encoded).not.toContain('(');
@@ -164,7 +169,7 @@ describe('sdkSession', () => {
   describe('getSDKProjectsPath', () => {
     it('returns path under home directory', () => {
       const projectsPath = getSDKProjectsPath();
-      expect(projectsPath).toBe('/Users/test/.claude/projects');
+      expect(projectsPath).toBe(path.normalize('/Users/test/.claude/projects'));
     });
 
     it('uses CLAUDE_CONFIG_DIR from the effective SDK environment', () => {
@@ -173,7 +178,7 @@ describe('sdkSession', () => {
         vaultPath: '/Users/test/vault',
       });
 
-      expect(projectsPath).toBe('/custom/claude/projects');
+      expect(projectsPath).toBe(path.normalize('/custom/claude/projects'));
     });
 
     it('resolves a relative CLAUDE_CONFIG_DIR from the SDK working directory', () => {
@@ -182,7 +187,7 @@ describe('sdkSession', () => {
         vaultPath: '/Users/test/vault',
       });
 
-      expect(projectsPath).toBe('/Users/test/vault/.claude-custom/projects');
+      expect(projectsPath).toBe(path.resolve('/Users/test/vault/.claude-custom/projects'));
     });
 
     it('falls back to the default directory when CLAUDE_CONFIG_DIR is unset', () => {
@@ -191,7 +196,7 @@ describe('sdkSession', () => {
         vaultPath: '/Users/test/vault',
       });
 
-      expect(projectsPath).toBe('/Users/test/.claude/projects');
+      expect(projectsPath).toBe(path.normalize('/Users/test/.claude/projects'));
     });
 
     it('uses the effective SDK HOME when CLAUDE_CONFIG_DIR is unset', () => {
@@ -201,7 +206,7 @@ describe('sdkSession', () => {
         vaultPath: '/Users/test/vault',
       });
 
-      expect(projectsPath).toBe('/custom/home/.claude/projects');
+      expect(projectsPath).toBe(path.normalize('/custom/home/.claude/projects'));
     });
 
     it('uses the effective SDK USERPROFILE on Windows', () => {
@@ -211,7 +216,7 @@ describe('sdkSession', () => {
         vaultPath: '/Users/test/vault',
       });
 
-      expect(projectsPath).toBe('/custom/windows-home/.claude/projects');
+      expect(projectsPath).toBe(path.normalize('/custom/windows-home/.claude/projects'));
     });
 
     it('resolves an empty SDK HOME from the SDK working directory', () => {
@@ -221,7 +226,7 @@ describe('sdkSession', () => {
         vaultPath: '/Users/test/vault',
       });
 
-      expect(projectsPath).toBe('/Users/test/vault/.claude/projects');
+      expect(projectsPath).toBe(path.resolve('/Users/test/vault/.claude/projects'));
     });
 
     it('preserves an explicitly empty CLAUDE_CONFIG_DIR like the SDK', () => {
@@ -230,7 +235,7 @@ describe('sdkSession', () => {
         vaultPath: '/Users/test/vault',
       });
 
-      expect(projectsPath).toBe('/Users/test/vault/projects');
+      expect(projectsPath).toBe(path.resolve('/Users/test/vault/projects'));
     });
   });
 
@@ -265,7 +270,7 @@ describe('sdkSession', () => {
   describe('getSDKSessionPath', () => {
     it('constructs correct session file path', () => {
       const sessionPath = getSDKSessionPath('/Users/test/vault', 'session-123');
-      expect(sessionPath).toContain('.claude/projects');
+      expect(sessionPath).toContain(path.join('.claude', 'projects'));
       expect(sessionPath).toContain('session-123.jsonl');
     });
 
@@ -285,7 +290,7 @@ describe('sdkSession', () => {
         vaultPath: '/Users/test/vault',
       });
 
-      expect(sessionPath).toBe('/custom/claude/projects/-Users-test-vault/session-123.jsonl');
+      expect(sessionPath).toBe(path.join('/custom/claude/projects', encodedVault, 'session-123.jsonl'));
     });
   });
 
@@ -326,7 +331,7 @@ describe('sdkSession', () => {
         'session-abc',
       )).resolves.toBe('available');
       expect(mockFsPromises.access).toHaveBeenCalledWith(
-        '/Users/test/.claude/projects/-Users-test-vault/session-abc.jsonl',
+        path.join('/Users/test/.claude/projects', encodedVault, 'session-abc.jsonl'),
       );
     });
 
@@ -481,7 +486,7 @@ describe('sdkSession', () => {
 
       expect(result.messages).toHaveLength(1);
       expect(mockFsPromises.readFile).toHaveBeenCalledWith(
-        '/custom/claude/projects/-Users-test-vault/session-custom.jsonl',
+        path.join('/custom/claude/projects', encodedVault, 'session-custom.jsonl'),
         'utf-8',
       );
     });
@@ -540,7 +545,7 @@ describe('sdkSession', () => {
       );
 
       expect(mockFsPromises.readFile).toHaveBeenCalledWith(
-        '/Users/test/.claude/projects/-Users-test-vault/session-abc/subagents/agent-a123.jsonl',
+        path.join('/Users/test/.claude/projects', encodedVault, 'session-abc/subagents/agent-a123.jsonl'),
         'utf-8'
       );
       expect(toolCalls).toHaveLength(1);
@@ -598,7 +603,7 @@ describe('sdkSession', () => {
 
       expect(result).toBe('Final answer\nFurther details');
       expect(mockFsPromises.readFile).toHaveBeenCalledWith(
-        '/Users/test/.claude/projects/-Users-test-vault/session-abc/subagents/agent-a123.jsonl',
+        path.join('/Users/test/.claude/projects', encodedVault, 'session-abc/subagents/agent-a123.jsonl'),
         'utf-8'
       );
     });
@@ -2695,7 +2700,7 @@ describe('sdkSession', () => {
       mockExistsSync.mockReturnValue(true);
       mockFsPromises.readFile.mockImplementation(async (filePath: any) => {
         const p = String(filePath);
-        if (p.includes('subagents/agent-ae5eb9a.jsonl')) {
+        if (p.includes(path.join('subagents', 'agent-ae5eb9a.jsonl'))) {
           return [
             '{"type":"assistant","timestamp":"2024-01-15T10:02:00Z","message":{"content":[{"type":"tool_use","id":"sub-tool-1","name":"Grep","input":{"pattern":"TODO"}}]}}',
             '{"type":"user","timestamp":"2024-01-15T10:02:01Z","message":{"content":[{"type":"tool_result","tool_use_id":"sub-tool-1","content":"3 matches found"}]}}',
@@ -2734,7 +2739,7 @@ describe('sdkSession', () => {
             '{"type":"user","uuid":"u2","timestamp":"2024-01-15T10:01:01Z","toolUseResult":{"isAsync":true,"agentId":"ae5eb9a"},"message":{"content":[{"type":"tool_result","tool_use_id":"task-1","content":"Launched"}]}}',
           ].join('\n');
         }
-        if (p === '/old-project/session-sidecar/subagents/agent-ae5eb9a.jsonl') {
+        if (p === path.join('/old-project/session-sidecar', 'subagents', 'agent-ae5eb9a.jsonl')) {
           return [
             '{"type":"assistant","timestamp":"2024-01-15T10:02:00Z","message":{"content":[{"type":"tool_use","id":"sub-tool-1","name":"Grep","input":{"pattern":"TODO"}}]}}',
             '{"type":"user","timestamp":"2024-01-15T10:02:01Z","message":{"content":[{"type":"tool_result","tool_use_id":"sub-tool-1","content":"3 matches found"}]}}',
@@ -2753,7 +2758,7 @@ describe('sdkSession', () => {
       const assistantMsg = result.messages.find(m => m.toolCalls?.some(tc => tc.name === 'Task'));
       const taskToolCall = assistantMsg!.toolCalls!.find(tc => tc.name === 'Task')!;
       expect(mockFsPromises.readFile).toHaveBeenCalledWith(
-        '/old-project/session-sidecar/subagents/agent-ae5eb9a.jsonl',
+        path.join('/old-project/session-sidecar', 'subagents', 'agent-ae5eb9a.jsonl'),
         'utf-8',
       );
       expect(taskToolCall.subagent!.toolCalls).toEqual([

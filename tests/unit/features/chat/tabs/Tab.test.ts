@@ -1,5 +1,7 @@
 /** @jest-environment jsdom */
 
+import { tmpdir } from 'node:os';
+
 import { createMockEl } from '@test/helpers/MockElement';
 import { Menu, setIcon } from 'obsidian';
 import { act } from 'preact/test-utils';
@@ -659,12 +661,12 @@ describe('Tab provider execution ownership', () => {
     });
     initializeTabUI(tab, plugin);
 
-    const result = tab.ui.externalContextSelector?.addExternalContext('/tmp');
+    const result = tab.ui.externalContextSelector?.addExternalContext(tmpdir());
     await new Promise<void>(resolve => window.setTimeout(resolve, 0));
 
     expect(result?.success).toBe(true);
     expect(updateConversation).toHaveBeenCalledWith(conversation.id, {
-      externalContextPaths: ['/tmp'],
+      externalContextPaths: [tmpdir()],
     });
     globalThis.ResizeObserver = originalResizeObserver;
   });

@@ -16,7 +16,7 @@ function writeAgentSidecar(
   agentId: string,
   lines: string[],
 ): void {
-  const encodedVault = VAULT_PATH.replace(/[^a-zA-Z0-9]/g, '-');
+  const encodedVault = path.resolve(VAULT_PATH).replace(/[^a-zA-Z0-9]/g, '-');
   const subagentsDir = path.join(
     tempConfigDir,
     'projects',
