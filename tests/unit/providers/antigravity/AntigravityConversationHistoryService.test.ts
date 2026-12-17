@@ -125,6 +125,29 @@ describe('Antigravity conversation forks', () => {
     expect(grandchild.messages.map(message => message.content)).toEqual(['Original question', 'Original reply']);
   });
 
+  it('keeps the selected prefix when the running turn advances during a targeted fork', async () => {
+    await writeTranscript('parent', 0, 'First', 'Answer', 'Running');
+    const service = new AntigravityConversationHistoryService(async () => {
+      await writeTranscript('parent', 0, 'First', 'Answer', 'Running', 'Finished');
+      return 'child';
+    });
+    const state = await service.buildForkProviderState('parent', 'step-1', { checkpointForks: true }, null, historyPath);
+    expect(state.inheritedHistory).toEqual([{ sessionId: 'parent', endStep: 2 }]);
+    const child = conversation(state);
+    await service.hydrateConversationHistory(child, null, historyPath);
+    expect(child.messages.map(message => message.content)).toEqual(['First', 'Answer']);
+  });
+
+  it('rejects changes inside an inherited prefix even when the target step number survives', async () => {
+    await writeTranscript('parent', 0, 'First', 'Answer', 'Running');
+    const service = new AntigravityConversationHistoryService(async () => {
+      await writeTranscript('parent', 0, 'Other', 'Answer', 'Running', 'Finished');
+      return 'child';
+    });
+    await expect(service.buildForkProviderState('parent', 'step-1', { checkpointForks: true }, null, historyPath))
+      .rejects.toThrow();
+  });
+
   it('rejects the child if the native source advances during the fork', async () => {
     await writeTranscript('parent', 0, 'Original question', 'Original reply');
     const service = new AntigravityConversationHistoryService(async () => {

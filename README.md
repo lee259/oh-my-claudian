@@ -60,7 +60,7 @@ Enable models in provider settings. Start a new chat to switch providers.
 ### Follow tasks and pick up earlier work
 
 - **History.** Search by title or linked note, pin a conversation, or mark it unread. Right-click a related conversation and choose **View branch tree** to switch between forks.
-- **Branch during a reply.** With Claude Code, Codex, Grok Build, Pi or OpenCode v2, you can start a branch from a completed turn while the original chat keeps running. The partial reply stays in the original chat.
+- **Branch during a reply.** With Claude Code, Codex, Grok Build, Pi, OpenCode v2 or Antigravity CLI 1.5.28+, you can start a branch from a completed turn while the original chat keeps running. The partial reply stays in the original chat.
 - **Subagents.** Open **Subagents** above the composer to stop supported running tasks or revisit recorded results. A provider may supply a full transcript or only the recorded prompt, tools, and result. Escape goes back one level. Clearing finished entries keeps the original conversation.
 - **Long replies.** Expand completed work to inspect tool calls. Auto-scroll stops when your question reaches the top. Scroll up to pause earlier, or return to the bottom to keep following the reply. Copy or quote rendered formulas as TeX.
 

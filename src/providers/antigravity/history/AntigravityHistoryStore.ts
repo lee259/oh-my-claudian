@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -184,15 +185,20 @@ export async function loadAntigravityHistory(
  */
 export async function resolveReplyHistory(
   root: string,
-  lineage: readonly AntigravityInheritedHistory[],
+  inherited: readonly AntigravityInheritedHistory[],
+  sessionId: string,
   resumeAt: string,
-): Promise<AntigravityInheritedHistory[] | null> {
+): Promise<{ inheritedHistory: AntigravityInheritedHistory[]; digest: string } | null> {
   const match = /^step-(0|[1-9]\d*)$/.exec(resumeAt);
   if (!match) return null;
   const target = Number(match[1]);
   if (!Number.isSafeInteger(target)) return null;
   let start = 0;
+  // The running session may append during fork. Only the selected prefix must stay identical.
+  const hash = createHash('sha256');
   const result: AntigravityInheritedHistory[] = [];
+  const lineage = [...inherited, { sessionId, endStep: Infinity }];
+  const finish = () => ({ inheritedHistory: result, digest: hash.update(JSON.stringify(result)).digest('hex') });
   for (const segment of lineage) {
     const transcript = await readAntigravityTranscript(root, segment.sessionId);
     if (!transcript || segment.endStep <= start) return null;
@@ -204,16 +210,18 @@ export async function resolveReplyHistory(
       if (at >= segment.endStep) break;
       previous = at;
       if (found && step.type === 'USER_INPUT') {
-        return [...result, { sessionId: segment.sessionId, endStep: at }];
+        result.push({ sessionId: segment.sessionId, endStep: at });
+        return finish();
       }
+      hash.update(JSON.stringify(step)).update('\n');
       if (at === target) {
         if (step.type !== 'PLANNER_RESPONSE' || step.status !== 'DONE' || step.tool_calls?.length) return null;
         found = true;
       }
     }
-    if (previous + 1 !== segment.endStep) return null;
-    result.push(segment);
-    if (found) return result;
+    if (segment.endStep !== Infinity && previous + 1 !== segment.endStep) return null;
+    result.push({ sessionId: segment.sessionId, endStep: previous + 1 });
+    if (found) return finish();
     start = segment.endStep;
   }
   return null;
