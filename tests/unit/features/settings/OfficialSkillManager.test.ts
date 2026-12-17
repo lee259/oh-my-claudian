@@ -1,7 +1,7 @@
 import '@/providers';
 
-import type { SettingsFeatureHost } from '@/features/settings/SettingsFeatureHost';
 import { OfficialSkillManager } from '@/features/settings/OfficialSkillManager';
+import type { SettingsFeatureHost } from '@/features/settings/SettingsFeatureHost';
 
 function setup(providerId: string, names: string[], status = 'ready') {
   const tab = { id: 'test', providerId };
