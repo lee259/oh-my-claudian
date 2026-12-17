@@ -1,6 +1,16 @@
 name: CI
 
 on:
+  workflow_call:
+    inputs:
+      candidate:
+        type: boolean
+        default: false
+    outputs:
+      id:
+        value: ${{ jobs.build.outputs.id }}
+      checksum:
+        value: ${{ jobs.build.outputs.checksum }}
   push:
     branches: [main]
   pull_request:
@@ -179,6 +189,9 @@ jobs:
         run: pnpm run build
 
   build:
+    outputs:
+      id: ${{ steps.bundle.outputs.artifact-id }}
+      checksum: ${{ steps.digest.outputs.checksum }}
     needs: [lint, typecheck, test]
     runs-on: ubuntu-latest
     steps:
@@ -200,3 +213,22 @@ jobs:
 
       - name: Build
         run: pnpm run build && pnpm run check:performance
+
+      - name: Record production checksums
+        if: inputs.candidate
+        id: digest
+        run: |
+          checksum=$(shasum -a 256 main.js manifest.json styles.css | shasum -a 256 | cut -d' ' -f1)
+          echo "checksum=$checksum" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        if: inputs.candidate
+        id: bundle
+        with:
+          name: plugin-${{ github.sha }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            main.js
+            manifest.json
+            styles.css
