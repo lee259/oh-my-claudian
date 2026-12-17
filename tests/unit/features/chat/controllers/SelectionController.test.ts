@@ -272,7 +272,7 @@ describe('SelectionController', () => {
       startLine: 1,
     });
     expect(contextTray.setItems).toHaveBeenLastCalledWith('editor-selection', [
-      expect.objectContaining({ label: '1 line selected' }),
+      expect.objectContaining({ label: 'test.md · L1', preview: expect.objectContaining({ content: 'selected text' }) }),
     ]);
     expect(contextTray.setItems.mock.calls[0][1][0]).not.toHaveProperty('title');
 
@@ -658,7 +658,7 @@ describe('SelectionController', () => {
         lineCount: 1,
       });
       expect(contextTray.setItems).toHaveBeenLastCalledWith('editor-selection', [
-        expect.objectContaining({ label: '1 line selected' }),
+        expect.objectContaining({ label: 'reading.md' }),
       ]);
     });
 
@@ -681,7 +681,7 @@ describe('SelectionController', () => {
         lineCount: 2,
       });
       expect(contextTray.setItems).toHaveBeenLastCalledWith('editor-selection', [
-        expect.objectContaining({ label: '2 lines selected' }),
+        expect.objectContaining({ label: 'reading.md' }),
       ]);
     });
 

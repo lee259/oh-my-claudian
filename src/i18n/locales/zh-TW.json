@@ -1925,6 +1925,7 @@
     "viewUnavailable": "行內編輯無法使用：無法存取目前 Markdown 檢視。"
   },
   "commands": {
+    "quoteSelection": "引用選取範圍到聊天",
     "openPlugin": "開啟 Oh My Claudian",
     "openChat": "開啟對話檢視",
     "inlineEdit": "行內編輯",
