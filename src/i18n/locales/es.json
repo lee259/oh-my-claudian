@@ -1933,6 +1933,7 @@
     "viewUnavailable": "Edición en línea no disponible: vista Markdown inaccesible."
   },
   "commands": {
+    "quoteSelection": "Citar selección en el chat",
     "openPlugin": "Abrir Oh My Claudian",
     "openChat": "Abrir vista de chat",
     "inlineEdit": "Edición en línea",

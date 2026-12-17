@@ -1933,6 +1933,7 @@
     "viewUnavailable": "Inline-Bearbeitung nicht verfügbar: Markdown-Ansicht nicht erreichbar."
   },
   "commands": {
+    "quoteSelection": "Auswahl im Chat zitieren",
     "openPlugin": "Oh My Claudian öffnen",
     "openChat": "Chatansicht öffnen",
     "inlineEdit": "Inline-Bearbeitung",

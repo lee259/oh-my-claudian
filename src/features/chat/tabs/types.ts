@@ -149,6 +149,7 @@ export interface TabServices {
 export interface TabUIComponents {
   contextTray: ComposerContextTray | null;
   quotedMessages: QuotedMessage[];
+  quoteNoteSelection?: (text: string) => void;
   scopePreview: ScopePreview | null;
   fileContextManager: FileContextManager | null;
   imageContextManager: ImageContextManager | null;

@@ -2408,6 +2408,14 @@ function initializeTabRuntimeControllersImpl(
     }));
   };
 
+  tab.ui.quoteNoteSelection = text => {
+    commitProvisionalTab(tab);
+    tab.controllers.selectionController?.clear();
+    tab.ui.quotedMessages.push({ id: `note-quote-${generateMessageId()}`, text });
+    updateQuotedMessageContext();
+    updateSendButton(tab);
+  };
+
   const messageQuoteController = new MessageQuoteController({
     messagesEl: dom.messagesEl,
     label: t('chat.quote.buttonLabel'),
