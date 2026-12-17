@@ -51,23 +51,29 @@ Provider contributions should preserve provider isolation, use provider-native b
 Oh My Claudian requires the Node.js version declared in `.node-version`.
 
 ```bash
-npm install
-npm run dev
+pnpm install --frozen-lockfile
+pnpm run dev
 ```
 
 For a bug fix or new behavior, add or update a failing test first, then make the narrowest implementation change that passes it. Use focused checks while iterating. Before submitting a pull request, run the full verification suite:
 
 ```bash
-npm run typecheck
-npm run lint
-npm run test
-npm run build
+pnpm run typecheck
+pnpm run lint
+pnpm run test
+pnpm run check:open-handles
+pnpm run build
+pnpm run check:performance
 ```
+
+For a short feedback loop, use `pnpm run test:affected` or pass a comparison ref such as `pnpm run test:affected HEAD~1`. The default base is the merge base with `fork/main`. The command includes unstaged and untracked files, asks Jest for related suites, and always runs the engineering checks. It falls back to full testing for missing refs, deletions, configuration changes, unmapped files or more than eight changed paths. Dynamic imports may escape Jest dependency analysis. Keep the full pre-PR checks.
+
+`pnpm run check:open-handles` checks process, ACP, settings, chat session and execution tests serially. Pass a Jest path pattern to investigate another suite. The platform regression workflow runs weekly and can be dispatched manually.
 
 For user-facing settings changes, manually check every provider tab (Claude Code, Codex, Cursor, Grok Build, OpenCode, OMP, and Pi) when the provider is available. Confirm that readiness status reflects the provider's own CLI and model configuration, and that refreshing the panel does not mutate provider-native files. For Cursor, usage counts are currently unavailable from upstream ACP and should not be treated as a Claudian regression; persisted transcript hydration is read-only and only applies to Claudian conversations with a saved Cursor session ID.
 
 When changing provider settings, also verify that enabling or disabling a provider immediately refreshes its readiness panel. For model catalog changes, check the cached/stale/failed state, default model label, and all-versus-explicit selection behavior for the affected provider.
 
-During development, `npm run dev` also watches styles and `manifest.json`. Set `OBSIDIAN_VAULT` in `.env.local` to copy rebuilt resources into a test vault automatically.
+During development, `pnpm run dev` also watches styles and `manifest.json`. Set `OBSIDIAN_VAULT` in `.env.local` to copy rebuilt resources into a test vault automatically.
 
 The project architecture and area-specific development rules are documented in `AGENTS.md` and the scoped `AGENTS.md` files under `src/`.

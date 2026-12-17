@@ -1,6 +1,9 @@
 name: Platform regression
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/platform-regression.yml'
   workflow_dispatch:
   schedule:
     - cron: '17 2 * * 1'

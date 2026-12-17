@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import { rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
@@ -11,11 +12,13 @@ if (!targets.length) {
   targets.push('tests/unit/core/process/|tests/unit/features/chat/(sessions|execution)/|tests/unit/providers/acp/|tests/unit/app/settings/');
 }
 // Jest can report leaked resources with a successful status. Bound the child and fail on its diagnostics.
+const storage = path.join(os.tmpdir(), 'claudian-handles-' + process.pid);
 const result = spawnSync(process.execPath, [
-  '--localstorage-file=' + path.join(os.tmpdir(), 'claudian-handles-' + process.pid),
+  '--localstorage-file=' + storage,
   require.resolve('jest/bin/jest'), '--runInBand', '--detectOpenHandles', '--forceExit', '--no-color', ...targets,
 ], { cwd: path.resolve(import.meta.dirname, '..'), timeout: 300000, killSignal: 'SIGKILL',
   encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+rmSync(storage, { force: true });
 if (result.error) throw result.error;
 process.stdout.write(result.stdout);
 process.stderr.write(result.stderr);
