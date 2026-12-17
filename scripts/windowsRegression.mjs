@@ -35,6 +35,7 @@ function run(root, name) {
     'scripts/run-jest.js', '--maxWorkers=2', '--json', '--outputFile', output,
   ], { cwd: root, stdio: 'inherit' });
   if (result.error) throw result.error;
+  if (![0, 1].includes(result.status)) throw new Error(`Unexpected Jest exit in ${root}: ${result.status}`);
   const failed = failures(JSON.parse(readFileSync(output, 'utf8')), root);
   assert.equal(result.status, failed.length ? 1 : 0, 'Unexpected test process exit');
   return failed;
@@ -43,7 +44,7 @@ function run(root, name) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const root = process.cwd();
   const current = run(root, 'windows-current');
-  const baseline = current.length ? run(path.resolve('.context/reference'), 'windows-reference') : [];
+  const baseline = current.length ? run(path.resolve('windows-reference'), 'windows-reference') : [];
   const added = regressions(baseline, current);
   const summary = [
     '## Windows full-suite comparison',

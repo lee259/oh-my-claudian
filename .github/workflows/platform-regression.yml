@@ -35,10 +35,10 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: 7c357a91bc54ad54a54e9e9eff7fc7b054c10164
-          path: .context/reference
+          path: windows-reference
           persist-credentials: false
       - if: runner.os == 'Windows'
-        working-directory: .context/reference
+        working-directory: windows-reference
         run: pnpm install --frozen-lockfile
       - name: Windows full suite and reference comparison
         if: runner.os == 'Windows'
