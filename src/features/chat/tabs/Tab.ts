@@ -1526,6 +1526,7 @@ function initializeInputToolbar(
     getSettings: () => getTabSettingsSnapshot(tab, plugin),
     getEnvironmentVariables: () => plugin.getActiveEnvironmentVariables(),
     onAddContext: () => tab.ui.fileContextManager?.openMentionPicker(),
+    onAddPdf: () => tab.ui.fileContextManager?.openPdfPicker(),
     onExternalFilesSelected: (paths) => tab.ui.fileContextManager?.addExternalFiles(paths),
     onContextPathActivate: (contextPath) => tab.ui.fileContextManager?.activateContextPath(contextPath),
     onModelChange: async (model: string, selectedProviderId?: ProviderId) => {

@@ -24,10 +24,14 @@ import {
   normalizePathForFilesystem,
   rewriteVaultPathAfterRename,
 } from '../../../utils/path';
+import { formatSelectionQuote } from '../controllers/MessageQuoteController';
 import { ComposerContextTray } from './ComposerContextTray';
 import { isImageDrop } from './ComposerDrop';
+import { dispatchComposerInputEvent } from './ComposerInputEvents';
 import { FileContextState } from './file-context/state/FileContextState';
 import { FileChipsView } from './file-context/view/FileChipsView';
+import { isPdfFile } from './PdfText';
+import { PdfTextModal } from './PdfTextModal';
 
 /**
  * Metadata-driven exclusion verdict for a note. `unknown` means the cache has
@@ -59,6 +63,8 @@ export class FileContextManager {
   private ownedContextTray: ComposerContextTray | null = null;
   private deleteEventRef: EventRef | null = null;
   private renameEventRef: EventRef | null = null;
+  private pdfGeneration = 0;
+  private dragDepth = 0;
   private dropTargetEl: HTMLElement | null = null;
   private dropOverlayEl: HTMLElement | null = null;
   private dragEnterHandler: ((event: DragEvent) => void) | null = null;
@@ -225,6 +231,47 @@ export class FileContextManager {
     this.callbacks.onUserChipsChanged?.();
   }
 
+  openPdfPicker(): void {
+    const picker = this.inputEl.ownerDocument.body.createEl('input', {
+      attr: { type: 'file', accept: '.pdf,application/pdf', hidden: '' },
+    });
+    const generation = this.pdfGeneration;
+    picker.addEventListener('change', () => {
+      const file = picker.files?.[0];
+      if (file && generation === this.pdfGeneration) this.previewPdf(file);
+    }, { once: true });
+    picker.click();
+    picker.remove();
+  }
+
+  private previewPdf(file: File): void {
+    const generation = this.pdfGeneration;
+    new PdfTextModal(this.app, file, text => {
+      const input = this.inputEl;
+      if (generation !== this.pdfGeneration || !input.isConnected || !input.isShown()) return false;
+      const end = input.value.length;
+      input.setRangeText((end ? '\n\n' : '') + formatSelectionQuote(text) + '\n\n', end, end, 'end');
+      dispatchComposerInputEvent(input);
+      input.focus();
+      return true;
+    }).open();
+  }
+
+  private readonly onPdfTransfer = (event: ClipboardEvent | DragEvent) => {
+    const data = 'clipboardData' in event ? event.clipboardData : event.dataTransfer;
+    const files = Array.from(data?.files ?? []);
+    if (!files.some(isPdfFile)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.dragDepth = 0;
+    this.dropOverlayEl?.addClass('claudian-hidden');
+    if (files.length !== 1) {
+      new Notice(t('chat.composer.pdfLimit'));
+      return;
+    }
+    this.previewPdf(files[0]);
+  };
+
   openMentionPicker(): void {
     const selectionStart = this.inputEl.selectionStart ?? this.inputEl.value.length;
     const selectionEnd = this.inputEl.selectionEnd ?? selectionStart;
@@ -263,6 +310,7 @@ export class FileContextManager {
 
   /** Resets state for a new conversation. */
   resetForNewConversation() {
+    this.pdfGeneration++;
     // Reactivating an unsent handoff reinitializes the welcome surface.
     if (this.suppressFocusedNote && this.inputEl.value.trim()) return;
     this.suppressFocusedNote = false;
@@ -275,6 +323,7 @@ export class FileContextManager {
 
   /** Resets state for loading an existing conversation. */
   resetForLoadedConversation(hasMessages: boolean) {
+    this.pdfGeneration++;
     this.suppressFocusedNote = false;
     this.manualFiles.clear();
     this.currentNotePath = null;
@@ -403,6 +452,9 @@ export class FileContextManager {
 
   /** Cleans up event listeners (call on view close). */
   destroy() {
+    this.pdfGeneration++;
+    this.dropTargetEl?.removeEventListener('paste', this.onPdfTransfer, true);
+    this.dropTargetEl?.removeEventListener('drop', this.onPdfTransfer, true);
     if (this.deleteEventRef) this.app.vault.offref(this.deleteEventRef);
     if (this.renameEventRef) this.app.vault.offref(this.renameEventRef);
     this.mentionDropdown.destroy();
@@ -435,26 +487,27 @@ export class FileContextManager {
       cls: 'claudian-file-drop-overlay claudian-hidden',
       text: t('chat.composer.dropFiles'),
     });
-    let dragDepth = 0;
     this.dragEnterHandler = (event) => {
       event.preventDefault();
-      dragDepth += 1;
+      this.dragDepth += 1;
       overlay.removeClass('claudian-hidden');
     };
     this.dragOverHandler = (event) => event.preventDefault();
     this.dragLeaveHandler = (event) => {
       event.preventDefault();
-      dragDepth = Math.max(0, dragDepth - 1);
-      if (dragDepth === 0) overlay.addClass('claudian-hidden');
+      this.dragDepth = Math.max(0, this.dragDepth - 1);
+      if (this.dragDepth === 0) overlay.addClass('claudian-hidden');
     };
     this.dropHandler = (event) => {
       event.preventDefault();
-      dragDepth = 0;
+      this.dragDepth = 0;
       overlay.addClass('claudian-hidden');
       if (isImageDrop(event)) return;
       const paths = this.resolveDroppedPaths(event.dataTransfer);
       for (const path of paths) this.attachDroppedPath(path);
     };
+    target.addEventListener('paste', this.onPdfTransfer, true);
+    target.addEventListener('drop', this.onPdfTransfer, true);
     target.addEventListener('dragenter', this.dragEnterHandler as EventListener);
     target.addEventListener('dragover', this.dragOverHandler as EventListener);
     target.addEventListener('dragleave', this.dragLeaveHandler as EventListener);

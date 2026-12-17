@@ -199,6 +199,14 @@
       "newConversation": "New conversation"
     },
     "composer": {
+      "pdfInput": "Insert PDF text",
+      "pdfPages": "Pages (1–{count})",
+      "pdfInsert": "Insert into draft",
+      "pdfHint": "Text only, extracted locally. No PDF or image upload.",
+      "pdfEmpty": "No selectable text. OCR unavailable.",
+      "pdfError": "Cannot read this PDF. Check for encryption or damage.",
+      "pdfStale": "Draft changed. Reopen the PDF.",
+      "pdfLimit": "One PDF up to 25 MB, 1–10 consecutive pages, up to 24,000 characters.",
       "addContext": "Add context",
       "modes": "Modes",
       "shiftKey": "Shift",

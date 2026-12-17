@@ -199,6 +199,14 @@
       "newConversation": "Neue Unterhaltung"
     },
     "composer": {
+      "pdfInput": "PDF-Text einfügen",
+      "pdfPages": "Seiten (1–{count})",
+      "pdfInsert": "In Entwurf einfügen",
+      "pdfHint": "Nur lokal extrahierter Text, kein Datei-Upload.",
+      "pdfEmpty": "Kein Text. OCR nicht verfügbar.",
+      "pdfError": "PDF verschlüsselt oder beschädigt.",
+      "pdfStale": "Entwurf gewechselt. PDF erneut öffnen.",
+      "pdfLimit": "Eine PDF bis 25 MB, 1–10 aufeinanderfolgende Seiten, bis 24.000 Zeichen.",
       "addContext": "Kontext hinzufügen",
       "modes": "Modi",
       "shiftKey": "Umschalt",

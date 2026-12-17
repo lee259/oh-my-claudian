@@ -199,6 +199,14 @@
       "newConversation": "新建对话"
     },
     "composer": {
+      "pdfInput": "插入 PDF 文本",
+      "pdfPages": "页码（1–{count}）",
+      "pdfInsert": "插入草稿",
+      "pdfHint": "本地提取文字，不上传原件或图片。",
+      "pdfEmpty": "没有可提取的文字，暂不支持 OCR。",
+      "pdfError": "无法读取 PDF，请检查是否加密或损坏。",
+      "pdfStale": "草稿已切换，请重新打开 PDF。",
+      "pdfLimit": "每次一个 PDF，最大 25 MB，连续 1–10 页，最多 24,000 字符。",
       "addContext": "添加上下文",
       "modes": "模式",
       "shiftKey": "Shift",

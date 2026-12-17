@@ -1,0 +1,85 @@
+.claudian-pdf-input {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: var(--font-ui-small);
+}
+
+.claudian-pdf-input strong {
+  overflow-wrap: anywhere;
+}
+
+.claudian-pdf-input label,
+.claudian-pdf-input > div:last-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.claudian-pdf-input > div:last-child {
+  justify-content: flex-end;
+}
+
+.claudian-pdf-input [role="status"] {
+  color: var(--text-muted);
+  min-height: 1.5em;
+}
+
+.claudian-pdf-input :is(input[type="text"], textarea),
+.claudian-pdf-input :is(input[type="text"], textarea):is(:hover, :focus, :disabled) {
+  min-width: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-form-field);
+  box-shadow: none;
+  color: var(--text-normal);
+  font: inherit;
+}
+
+.claudian-pdf-input input[type="text"] {
+  width: 8em;
+}
+
+.claudian-pdf-input textarea {
+  width: 100%;
+  height: clamp(150px, 36vh, 340px);
+  padding: 12px;
+  resize: none;
+  overflow-y: auto;
+}
+
+.claudian-pdf-input :is(input[type="text"], textarea):focus {
+  outline: none;
+  border-color: var(--interactive-accent);
+}
+
+.claudian-pdf-input input::placeholder {
+  color: var(--text-muted);
+}
+
+.claudian-pdf-input button,
+.claudian-pdf-input button:is(:hover, :focus, :focus-visible, :active, :disabled) {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  box-shadow: none;
+}
+
+.claudian-pdf-input button:enabled:is(:hover, :focus-visible, :active) {
+  color: var(--text-normal);
+}
+
+.claudian-pdf-input button.mod-cta:enabled {
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+}
+
+.claudian-pdf-input button.mod-cta:enabled:is(:hover, :focus-visible) {
+  background: var(--interactive-accent-hover);
+}
+
+.claudian-pdf-input :is(input[type="text"], textarea, button):disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
