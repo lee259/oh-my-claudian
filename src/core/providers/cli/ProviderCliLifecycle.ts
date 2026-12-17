@@ -17,13 +17,13 @@ export interface ProviderCliTarget {
   identityPattern?: RegExp;
 }
 
-export interface ProviderCliLifecycleAdapter {
+export interface ProviderCliLifecycleAdapter<Host = ProviderHost> {
   metadata: CliProviderMetadata;
   resolveTarget(
-    host: ProviderHost,
+    host: Host,
     context?: ProviderTransitionOwnerContext,
   ): Promise<ProviderCliTarget | null>;
-  resolveInstallCommand(host: ProviderHost): Promise<{
+  resolveInstallCommand(host: Host): Promise<{
     command: CliCommand;
     environment: NodeJS.ProcessEnv;
     cwd: string;

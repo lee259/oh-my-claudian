@@ -8,18 +8,21 @@ export interface ProviderSelectionInputs {
   readonly referencedModelIds: readonly string[];
 }
 
-/**
- * Provider-scoped runtime view used by provider-owned configuration and metadata
- * services. It exposes committed settings only; callers never mutate the host.
- */
-export interface ProviderRuntimeHost {
+/** A single provider's live launch inputs. No document, workspace or mutation authority. */
+export interface ProviderLaunchHost {
+  readonly vaultPath: string | null;
+  readonly additionalArguments: readonly string[];
   readonly config: Readonly<Record<string, unknown>>;
-  readonly selection: ProviderSelectionInputs;
   readonly environmentText: string;
   readonly clientVersion?: string;
   readonly workingDirectory: string;
 
   resolveCliPath(context?: ProviderCliResolutionContext): Promise<string | null>;
+}
+
+/** The smallest writable view for provider-owned catalog and configuration changes. */
+export interface ProviderRuntimeHost extends Omit<ProviderLaunchHost, 'additionalArguments' | 'vaultPath'> {
+  readonly selection: ProviderSelectionInputs;
   updateConfig(
     mutation: (
       config: Record<string, unknown>,

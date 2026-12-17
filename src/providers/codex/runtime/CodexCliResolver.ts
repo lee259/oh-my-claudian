@@ -1,3 +1,5 @@
+import { getProviderConfig } from '@/core/providers/providerConfig';
+
 import { getRuntimeEnvironmentText } from '../../../core/providers/providerEnvironment';
 import type { ProviderCliResolutionContext } from '../../../core/providers/types';
 import type { HostnameCliPaths } from '../../../core/types/settings';
@@ -29,7 +31,7 @@ export class CodexCliResolver {
       return this.resolveAndCache(hostnamePath, legacyPath, envText, executionTarget);
     }
 
-    return resolveCodexExecutionTargetAsync({ settings }).then((resolvedTarget) => (
+    return resolveCodexExecutionTargetAsync({ config: getProviderConfig(settings, 'codex') }).then((resolvedTarget) => (
       this.resolveAndCache(hostnamePath, legacyPath, envText, resolvedTarget)
     ));
   }

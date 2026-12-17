@@ -8,6 +8,8 @@
 
 import { createHash } from 'node:crypto';
 
+import { getProviderConfig } from '@/core/providers/providerConfig';
+
 import { getRuntimeEnvironmentText } from '../../../core/providers/providerEnvironment';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import type { ProviderTransitionOwnerContext } from '../../../core/providers/types';
@@ -45,7 +47,7 @@ export async function computeCodexCatalogFingerprint(
   const settings = plugin.settings;
   const hostVaultPath = getVaultPath(plugin.app) ?? null;
   const executionTarget = await resolveCodexExecutionTargetAsync({
-    settings,
+    config: getProviderConfig(settings, 'codex'),
     hostVaultPath,
   });
   const resolvedCliCommand = await plugin.getResolvedProviderCliPath('codex', {

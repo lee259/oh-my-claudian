@@ -528,22 +528,30 @@ export function getCodexProviderSettings(
   settings: Record<string, unknown>,
 ): CodexProviderSettings {
   const config = getProviderConfig(settings, 'codex');
+  const stored = getCodexStoredConfig(settings);
+  return { ...stored, ...decodeCodexInstallation(config, stored) };
+}
+
+export function decodeCodexInstallation(
+  config: Readonly<Record<string, unknown>>,
+  stored?: CodexProviderConfig,
+): Pick<CodexProviderSettings, 'installationMethod' | 'wslDistroOverride'> {
   const hostnameKey = getHostnameKey();
-  const storedConfig = getCodexStoredConfig(settings);
-  const hasHostScopedInstallationMethods = Object.keys(storedConfig.installationMethodsByHost).length > 0;
-  const hasHostScopedWslDistroOverrides = Object.keys(storedConfig.wslDistroOverridesByHost).length > 0;
+  const installationMethodsByHost = stored?.installationMethodsByHost ?? normalizeInstallationMethodsByHost(config.installationMethodsByHost);
+  const wslDistroOverridesByHost = stored?.wslDistroOverridesByHost ?? normalizeHostnameStringMap(config.wslDistroOverridesByHost);
+  const hasHostScopedInstallationMethods = Object.keys(installationMethodsByHost).length > 0;
+  const hasHostScopedWslDistroOverrides = Object.keys(wslDistroOverridesByHost).length > 0;
   const legacyInstallationMethod = normalizeCodexInstallationMethod(config.installationMethod);
   const legacyWslDistroOverride = normalizeOptionalString(config.wslDistroOverride);
 
   return {
-    ...storedConfig,
-    installationMethod: storedConfig.installationMethodsByHost[hostnameKey]
+    installationMethod: installationMethodsByHost[hostnameKey]
       ?? (
         hasHostScopedInstallationMethods
           ? DEFAULT_CODEX_PROVIDER_SETTINGS.installationMethod
           : legacyInstallationMethod
       ),
-    wslDistroOverride: storedConfig.wslDistroOverridesByHost[hostnameKey]
+    wslDistroOverride: wslDistroOverridesByHost[hostnameKey]
       ?? (
         hasHostScopedWslDistroOverrides
           ? DEFAULT_CODEX_PROVIDER_SETTINGS.wslDistroOverride

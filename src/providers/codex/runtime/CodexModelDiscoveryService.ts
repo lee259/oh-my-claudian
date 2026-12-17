@@ -1,3 +1,5 @@
+import { createProviderLaunchHost } from '@/core/providers/createProviderLaunchHost';
+
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import type { ProviderTransitionOwnerContext } from '../../../core/providers/types';
 import {
@@ -58,8 +60,7 @@ export class CodexModelDiscoveryService implements CodexModelDiscoveryServiceLik
 
     try {
       const launchSpec = await resolveCodexAppServerLaunchSpec(
-        this.plugin,
-        'codex',
+        createProviderLaunchHost(this.plugin, 'codex'),
         context,
       );
       if (signal?.aborted) {
