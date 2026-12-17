@@ -5,8 +5,34 @@ on:
     tags:
       - '*'
 
+  pull_request:
+    paths:
+      - '.github/workflows/release.yml'
+      - '.github/actions/stage-release/**'
+
+permissions:
+  contents: read
+
 jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+    with:
+      candidate: true
+
+  rehearse:
+    if: github.event_name == 'pull_request'
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/stage-release
+        with:
+          id: ${{ needs.verify.outputs.id }}
+          checksum: ${{ needs.verify.outputs.checksum }}
+
   release:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    needs: verify
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -20,25 +46,10 @@ jobs:
         with:
           fetch-depth: 0  # Full history for changelog generation
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+      - uses: ./.github/actions/stage-release
         with:
-          version: 10.34.5
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: .node-version
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Validate release version
-        run: node scripts/check-release-version.mjs "${{ github.ref_name }}"
-
-      - name: Build
-        run: pnpm run build && pnpm run check:performance
+          id: ${{ needs.verify.outputs.id }}
+          checksum: ${{ needs.verify.outputs.checksum }}
 
       - name: Generate artifact attestations
         uses: actions/attest@v4
@@ -55,17 +66,20 @@ jobs:
           echo "tag=$PREV_TAG" >> $GITHUB_OUTPUT
 
       - name: Generate changelog
+        env:
+          PREVIOUS: ${{ steps.prev_tag.outputs.tag }}
         id: changelog
         run: |
-          if [ -n "${{ steps.prev_tag.outputs.tag }}" ]; then
-            CHANGELOG=$(git log ${{ steps.prev_tag.outputs.tag }}..HEAD --pretty=format:"- %s" --no-merges | grep -v "^- ${{ github.ref_name }}$" || true)
+          if [ -n "$PREVIOUS" ]; then
+            CHANGELOG=$(git log "refs/tags/$PREVIOUS..HEAD" --pretty=format:"- %s" --no-merges | grep -Fvx -- "- $GITHUB_REF_NAME" || true)
           else
             CHANGELOG=$(git log --pretty=format:"- %s" --no-merges | head -20)
           fi
           # Handle multiline output
-          echo "notes<<EOF" >> $GITHUB_OUTPUT
+          delimiter=$(node -p "crypto.randomUUID()")
+          echo "notes<<$delimiter" >> $GITHUB_OUTPUT
           echo "$CHANGELOG" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
+          echo "$delimiter" >> $GITHUB_OUTPUT
 
       - name: Read release highlights
         id: highlights
@@ -81,7 +95,7 @@ jobs:
           fi
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
           body: |
             ${{ steps.highlights.outputs.notes }}
@@ -90,6 +104,7 @@ jobs:
             ${{ steps.changelog.outputs.notes }}
 
             **Full Changelog**: https://github.com/${{ github.repository }}/compare/${{ steps.prev_tag.outputs.tag }}...${{ github.ref_name }}
+          fail_on_unmatched_files: true
           files: |
             main.js
             manifest.json
