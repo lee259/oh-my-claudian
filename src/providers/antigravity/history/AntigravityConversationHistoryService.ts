@@ -16,14 +16,18 @@ import {
   loadAntigravityHistory,
   readAntigravityHistoryRevision,
   readAntigravityTranscriptEnd,
+  resolveReplyHistory,
 } from './AntigravityHistoryStore';
 
 export class AntigravityConversationHistoryService implements ProviderConversationHistoryService {
-  constructor(private readonly forkSession: (sessionId: string) => Promise<string>) {}
+  constructor(
+    private readonly forkSession: (sessionId: string, step?: string) => Promise<string>,
+    private readonly detectCheckpoints?: (settings: Record<string, unknown>, cwd: string) => Promise<boolean>,
+  ) {}
 
   async hydrateConversationHistory(
     conversation: Conversation,
-    _vaultPath: string | null,
+    vaultPath: string | null,
     pathContext?: ProviderHistoryPathContext,
   ): Promise<void> {
     const state = parseAntigravityProviderState(conversation.providerState);
@@ -32,12 +36,20 @@ export class AntigravityConversationHistoryService implements ProviderConversati
       ? resolveAntigravityStoreRoot(pathContext.environment, pathContext.hostPlatform)
       : null;
     if (!sessionId || !storeRoot) return;
+    if (vaultPath && pathContext?.settings && this.detectCheckpoints) {
+      const supported = await this.detectCheckpoints(pathContext.settings, vaultPath).catch(() => false);
+      if (supported) state.checkpointForks = true;
+      else delete state.checkpointForks;
+      conversation.providerState = mergePersistedProviderState(
+        conversation.providerState, ANTIGRAVITY_PROVIDER_STATE_KEYS, { ...state },
+      );
+    }
     const inherited = await Promise.all((state.inheritedHistory ?? []).map(
-      segment => loadAntigravityHistory(storeRoot, segment.sessionId, segment.endStep),
+      segment => loadAntigravityHistory(storeRoot, segment.sessionId, segment.endStep, state.checkpointForks),
     ));
     // Keep the last readable local projection if an ancestor transcript went missing.
     if (inherited.some(segment => segment.length === 0)) return;
-    const messages = [...inherited.flat(), ...await loadAntigravityHistory(storeRoot, sessionId)];
+    const messages = [...inherited.flat(), ...await loadAntigravityHistory(storeRoot, sessionId, undefined, state.checkpointForks)];
     if (messages.length === 0) return;
     conversation.messages = messages;
     if (conversation.sessionId && state.nativeConversationContextEstablished === false) {
@@ -77,7 +89,7 @@ export class AntigravityConversationHistoryService implements ProviderConversati
 
   async buildForkProviderState(
     sourceSessionId: string,
-    _resumeAt: string,
+    resumeAt: string,
     sourceProviderState?: Record<string, unknown>,
     _vaultPath?: string | null,
     pathContext?: ProviderHistoryPathContext,
@@ -90,17 +102,25 @@ export class AntigravityConversationHistoryService implements ProviderConversati
     const endStep = revision ? await readAntigravityTranscriptEnd(storeRoot, sourceSessionId) : null;
     const unpromptedFork = !revision && source.forkSessionId === sourceSessionId && inherited.length > 0;
     if (endStep === null && !unpromptedFork) throw new Error(t('chat.fork.errorHistoryUnavailable'));
+    const lineage = endStep === null ? inherited : [...inherited, { sessionId: sourceSessionId, endStep }];
+    const inheritedHistory = source.checkpointForks
+      ? await resolveReplyHistory(storeRoot, lineage, resumeAt)
+      : lineage;
+    if (!inheritedHistory) throw new Error(t('chat.fork.errorHistoryUnavailable'));
     if (await readAntigravityHistoryRevision(storeRoot, sourceSessionId) !== revision) {
       throw new Error(t('chat.fork.unavailableNotLatest'));
     }
 
-    const forkSessionId = await this.forkSession(sourceSessionId);
+    const forkSessionId = source.checkpointForks
+      ? await this.forkSession(sourceSessionId, resumeAt)
+      : await this.forkSession(sourceSessionId);
     if (await readAntigravityHistoryRevision(storeRoot, sourceSessionId) !== revision) {
       throw new Error(t('chat.fork.unavailableNotLatest'));
     }
     return {
       forkSessionId,
-      inheritedHistory: endStep === null ? inherited : [...inherited, { sessionId: sourceSessionId, endStep }],
+      inheritedHistory,
+      ...(source.checkpointForks ? { checkpointForks: true } : {}),
       nativeConversationContextEstablished: true,
     };
   }

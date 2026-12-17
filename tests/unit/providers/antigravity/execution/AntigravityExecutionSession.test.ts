@@ -15,6 +15,7 @@ if (typeof globalThis.structuredClone !== 'function') {
   globalThis.structuredClone = value => JSON.parse(JSON.stringify(value)) as typeof value;
 }
 
+let mockVersion = '1.5.25';
 const mockNativeConnections: Array<{
   cancels: number;
   emit(update: Record<string, unknown>): void;
@@ -45,7 +46,7 @@ jest.mock('@/providers/antigravity/execution/AntigravityNativeConnection', () =>
       mockNativeConnections.push(this);
     }
 
-    async initialize(): Promise<void> {}
+    async initialize() { return { agentInfo: { version: mockVersion } }; }
     async newSession(): Promise<Record<string, unknown>> {
       return { configOptions: [], models: null, sessionId: 'session-1' };
     }
@@ -197,6 +198,25 @@ async function collect(events: AsyncIterable<ProviderExecutionEvent>): Promise<P
 describe('AntigravityExecutionSession agy 1.5.10 streaming', () => {
   beforeEach(() => {
     mockNativeConnections.length = 0;
+    mockVersion = '1.5.25';
+  });
+
+  it('uses the last native step as the checkpoint without splitting a multi-step reply', async () => {
+    mockVersion = '1.5.31';
+    const { session } = createSession();
+    const events = collect(session.execute(request()).events);
+    await until(() => mockNativeConnections[0]?.prompts === 1);
+    for (const messageId of ['step-1', 'step-3']) {
+      mockNativeConnections[0].emit({
+        content: { text: 'Part', type: 'text' }, messageId, sessionUpdate: 'agent_message_chunk',
+      });
+    }
+    mockNativeConnections[0].finishPrompt();
+    const output = await events;
+    expect(output.filter(event => event.type === 'assistant_message_started')).toHaveLength(1);
+    expect(output.at(-1)).toMatchObject({ type: 'turn_completed', nativeAssistantId: 'step-3' });
+    expect(session.getSnapshot().providerState).toMatchObject({ checkpointForks: true });
+    await session.dispose();
   });
 
   it('streams the prompt reply without waiting for an echo', async () => {

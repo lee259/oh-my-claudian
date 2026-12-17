@@ -5,6 +5,7 @@ export interface AntigravityInheritedHistory {
 }
 
 export interface AntigravityProviderState {
+  checkpointForks?: boolean;
   /** A native fork not yet bound as the session; execution resumes it in place of creating one. */
   forkSessionId?: string;
   /** Recovery-only locator of a retired native session; never a resume seed. */
@@ -16,6 +17,7 @@ export interface AntigravityProviderState {
 }
 
 export const ANTIGRAVITY_PROVIDER_STATE_KEYS = [
+  'checkpointForks',
   'forkSessionId',
   'historySessionId',
   'inheritedHistory',
@@ -46,6 +48,7 @@ export function parseAntigravityProviderState(value: unknown): AntigravityProvid
   const historySessionId = readSessionId(record.historySessionId);
   const inheritedHistory = parseInheritedHistory(record.inheritedHistory);
   return {
+    ...(record.checkpointForks === true ? { checkpointForks: true } : {}),
     ...(forkSessionId ? { forkSessionId } : {}),
     ...(historySessionId ? { historySessionId } : {}),
     ...(inheritedHistory ? { inheritedHistory } : {}),

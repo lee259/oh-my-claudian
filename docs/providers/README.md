@@ -24,7 +24,7 @@ Configure [Hermes Agent](https://github.com/NousResearch/hermes-agent) and its m
 
 Install `agy` 1.5.1 or later. Configure native authentication with `agy acp --login` before enabling Antigravity. The plugin uses `agy acp` for chat, images, steering, approvals, questions, model selection and native history. Model choices depend on the configured account.
 
-- With `agy` 1.5.23+, Fork and `/side` branch the entire session from the latest completed answer once background work has settled. Earlier checkpoints and rewind are unavailable.
+- With `agy` 1.5.28 or later, wait for the current reply and background tasks to finish, then fork from any completed reply with a native checkpoint. Versions 1.5.23–1.5.27 can only copy the whole session at the latest reply. `/side` still starts at the latest reply. Forking during a turn and rewind remain unavailable.
 - During history replay, the plugin can restore a finished subagent’s tools when the child transcript confirms the parent. Missing or incomplete transcripts may show only the report. Antigravity retains recent history only.
 - A subagent can hold a turn open while awaiting approval. This integration does not expose ephemeral sessions, plan mode, WSL or fast mode.
 - Title generation and inline editing write plugin-owned files under `.agents/agents/claudian-*` in the vault. Inline editing limits the prompt and tools. Antigravity provides no native read-only sandbox.

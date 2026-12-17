@@ -207,6 +207,7 @@ export interface AcpNewSessionResponse {
 }
 
 export interface AcpForkSessionRequest {
+  _meta?: AcpMetadata | null;
   additionalDirectories?: string[];
   cwd: string;
   mcpServers?: AcpMcpServer[];

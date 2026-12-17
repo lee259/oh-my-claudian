@@ -17,3 +17,20 @@ export const ANTIGRAVITY_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> =
   supportsTurnSteer: true,
   reasoningControl: 'effort',
 });
+
+const CHECKPOINT_CAPABILITIES: Readonly<ProviderCapabilities> = Object.freeze({
+  ...ANTIGRAVITY_PROVIDER_CAPABILITIES,
+  forkMode: 'checkpoint',
+  supportsForkDuringTurn: false,
+});
+
+export function supportsAntigravityCheckpoints(version?: string | null): boolean {
+  const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version?.trim() ?? '');
+  if (!match) return false;
+  const [major, minor, patch] = match.slice(1).map(Number);
+  return major > 1 || (major === 1 && (minor > 5 || (minor === 5 && patch >= 28)));
+}
+
+export function getAntigravityConversationCapabilities(state?: Record<string, unknown>): ProviderCapabilities {
+  return state?.checkpointForks === true ? CHECKPOINT_CAPABILITIES : ANTIGRAVITY_PROVIDER_CAPABILITIES;
+}

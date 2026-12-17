@@ -51,6 +51,7 @@ import {
   buildPromptWithHistoryContext,
 } from '../../../utils/session';
 import { isAntigravityAccessFailure } from '../AntigravityErrors';
+import { supportsAntigravityCheckpoints } from '../capabilities';
 import { filterAntigravityCommands } from '../commands/AntigravityCommandCatalog';
 import {
   ANTIGRAVITY_MODE_CONFIG_ID,
@@ -130,6 +131,7 @@ interface PromptRecord {
 }
 
 interface ActiveExecution {
+  replyStep?: string;
   readonly abortController: AbortController;
   /** Set once the run starts native work; cancelling before any prompt then retires the process. */
   nativeTouched: boolean;
@@ -538,8 +540,13 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
         unsubscribeNotifications();
         unsubscribeClose();
       };
-      await native.initialize();
+      const initialized = await native.initialize();
       if (this.disposed || !this.#isCurrentOwner(owner)) throw new AntigravityExecutionCancellationError();
+      if (supportsAntigravityCheckpoints(initialized?.agentInfo?.version)) {
+        this.state.setProviderStateValue('checkpointForks', true);
+      } else if ('checkpointForks' in this.state.providerState) {
+        this.state.deleteProviderStateValue('checkpointForks');
+      }
       owner.initialized = true;
       return owner;
     } catch (error) {
@@ -753,7 +760,7 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
       return;
     }
     if (notification.sessionId !== this.providerSessionId) return;
-    const update = notification.update as ACPSessionNotification['update'] & { name?: unknown };
+    let update = notification.update as ACPSessionNotification['update'] & { name?: unknown };
     switch (update.sessionUpdate) {
       // Claudian emits its own user boundaries and owns conversation titles.
       case 'user_message_chunk':
@@ -786,6 +793,12 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
           active.providerFailure = content.text;
           return;
         }
+      }
+      // agy assigns ids to model calls. Keep one ACP reply and publish its final step on completion.
+      if (this.state.providerState.checkpointForks && (update.sessionUpdate === 'agent_message_chunk'
+        || update.sessionUpdate === 'agent_thought_chunk')) {
+        if (update.sessionUpdate === 'agent_message_chunk') active.replyStep = update.messageId ?? undefined;
+        update = { ...update, messageId: undefined };
       }
       metadata = active.turn.handleUpdate(presentAntigravityUpdate(active.toolCallIds, update));
     }
@@ -903,6 +916,7 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
     this.#emitCurrentSnapshot();
     active.abortController.abort();
     this.#endRun(active, {
+      ...(active.replyStep && response.stopReason === 'end_turn' ? { nativeAssistantId: active.replyStep } : {}),
       providerPayload: response,
       reason: response.stopReason === 'max_tokens' ? 'max-tokens' : response.stopReason === 'end_turn' ? 'completed' : 'provider-ended',
       type: 'turn_completed',
