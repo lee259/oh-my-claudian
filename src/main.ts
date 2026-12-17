@@ -1,3 +1,5 @@
+import type { ConversationUpdate } from '@/core/types/chat';
+
 import { StartupProfiler } from './core/performance/StartupProfiler';
 // Must run before any SDK imports to patch Electron/Node.js realm incompatibility
 import { patchSetMaxListenersForElectron } from './utils/electronCompat';
@@ -1105,7 +1107,7 @@ export default class ClaudianPlugin extends Plugin {
     this.notifyConversationViewsChanged();
   }
 
-  async updateConversation(id: string, updates: Partial<Conversation>): Promise<void> {
+  async updateConversation(id: string, updates: ConversationUpdate): Promise<void> {
     await this.conversationRepository.update(id, updates);
     this.notifyConversationViewsChanged();
   }

@@ -231,6 +231,14 @@ export interface Conversation {
   resumeAtMessageId?: string;
 }
 
+export const CONVERSATION_UPDATE_FIELDS = [
+  'title', 'lastActivityAt', 'sessionId', 'selectedModel', 'providerState', 'task',
+  'messages', 'currentNote', 'externalContextPaths', 'usage', 'titleGenerationStatus',
+  'enabledMcpServers', 'resumeAtMessageId',
+] as const satisfies readonly (keyof Conversation)[];
+
+export type ConversationUpdate = Partial<Pick<Conversation, typeof CONVERSATION_UPDATE_FIELDS[number]>>;
+
 /** Native session locator that must never make an invalidated session resumable. */
 export interface ConversationModelRecoverySource {
   sessionId: string | null;

@@ -21,7 +21,7 @@ import {
   DEFAULT_CHAT_PROVIDER_ID,
   type ProviderId,
 } from '../../core/providers/types';
-import { type Conversation, type ConversationMeta, type ConversationOrigin } from '../../core/types';
+import { type Conversation, CONVERSATION_UPDATE_FIELDS, type ConversationMeta, type ConversationOrigin, type ConversationUpdate } from '../../core/types';
 import { mapWithConcurrency } from '../../utils/concurrency';
 import { extractUserDisplayContent } from '../../utils/context';
 import { rewriteVaultPathAfterRename } from '../../utils/path';
@@ -35,6 +35,9 @@ import {
 import { captureTurnModels, restoreTurnModels } from './ConversationTurnModels';
 import { ConversationWriteQueue } from './ConversationWriteQueue';
 import { attachRecordToInMemoryMessages, cloneJson, correlateInputLedger } from './inputLedgerProjection';
+
+const mutableFields = new Set<string>(CONVERSATION_UPDATE_FIELDS);
+type MetadataPatch = ConversationUpdate & Pick<Conversation, 'isUnread' | 'isPinned' | 'isArchived'>;
 
 interface ConversationRepositoryBaseDeps {
   getSettings: () => Record<string, unknown>;
@@ -288,12 +291,6 @@ export class ConversationRepository {
     const providerId = options?.providerId ?? DEFAULT_CHAT_PROVIDER_ID;
     const sessionId = options?.sessionId;
     const id = sessionId ?? this.generateId();
-    if (
-      this.deletedConversationIds.has(id)
-      || await this.persistence.isDeleted(id)
-    ) {
-      throw new Error(`Conversation ID is permanently deleted: ${id}`);
-    }
     const providerSettings =
       ProviderSettingsCoordinator.getProviderSettingsSnapshot(
         settings,
@@ -317,11 +314,17 @@ export class ConversationRepository {
       currentNote: options?.currentNote,
     };
 
-    this.conversations.unshift(conversation);
-    if (!sessionId) {
-      this.hydratedConversationIds.add(conversation.id);
-    }
-    await this.save(conversation);
+    await this.writes.enqueue(id, async () => {
+      if (this.deletedConversationIds.has(id) || await this.persistence.isDeleted(id)) {
+        throw new Error(`Conversation ID is permanently deleted: ${id}`);
+      }
+      if (this.getSync(id)) {
+        throw new Error(`Conversation ID unavailable: ${id}`);
+      }
+      await this.persistence.saveMetadata(this.metadata.serialize(conversation));
+      this.conversations.unshift(conversation);
+      if (!sessionId) this.hydratedConversationIds.add(id);
+    });
     return conversation;
   }
 
@@ -423,159 +426,135 @@ export class ConversationRepository {
     );
     if (!historyService.resolveMissingConversationSession) return 'preserved';
 
-    const previousSessionId = conversation.sessionId;
-    const previousProviderState = conversation.providerState;
-    const previousResumeAtMessageId = conversation.resumeAtMessageId;
+    const generation = this.getConversationGeneration(id);
+    const { sessionId, providerState, resumeAtMessageId, messages } = conversation;
+    const stillCurrent = () => this.isConversationCurrent(conversation, generation)
+      && conversation.sessionId === sessionId && conversation.providerState === providerState
+      && conversation.resumeAtMessageId === resumeAtMessageId && conversation.messages === messages;
+    const draft = structuredClone(conversation);
     const vaultPath = this.deps.getVaultPath();
     let resolution: 'delete' | 'reset' | 'preserve';
     try {
       resolution = await historyService.resolveMissingConversationSession(
-        conversation,
-        vaultPath,
-        missingProviderSessionId,
+        draft, vaultPath, missingProviderSessionId,
         this.metadata.getHistoryPathContext(conversation.providerId, vaultPath),
       );
     } catch {
-      conversation.sessionId = previousSessionId;
-      conversation.providerState = previousProviderState;
-      conversation.resumeAtMessageId = previousResumeAtMessageId;
       return 'preserved';
     }
+    if (!stillCurrent()) return 'preserved';
     if (resolution === 'delete') {
       await this.delete(id);
       return 'deleted';
     }
     if (resolution === 'reset') {
-      await this.save(conversation);
-      return 'reset';
+      const reset = await this.commitMetadata(id, () => stillCurrent() ? {
+        sessionId: draft.sessionId,
+        providerState: draft.providerState,
+        resumeAtMessageId: draft.resumeAtMessageId,
+        messages: draft.messages,
+      } : null, () => {
+        this.hydratedConversationIds.delete(id);
+        this.invalidateConversation(id);
+      });
+      return reset ? 'reset' : 'preserved';
     }
     return 'preserved';
   }
 
-  async rename(id: string, title: string): Promise<void> {
-    const conversation = this.getSync(id);
-    if (!conversation) return;
-
-    conversation.title = title.trim() || this.generateDefaultTitle();
-    await this.save(conversation);
+  /** Derive each patch from the last successful write. Never expose a speculative edit. */
+  private commitMetadata(
+    id: string,
+    change: (current: Readonly<Conversation>) => MetadataPatch | null,
+    published?: (current: Conversation) => void,
+  ): Promise<boolean> {
+    const record = this.getSync(id);
+    if (!record) return Promise.resolve(false);
+    return this.writes.enqueue(id, async () => {
+      if (!await this.canWriteConversation(record) || this.getSync(id) !== record) return false;
+      const generation = this.getConversationGeneration(id);
+      const patch = change(record);
+      if (!patch) return false;
+      await this.persistence.saveMetadata(this.metadata.serialize({ ...record, ...patch }));
+      if (!this.isConversationCurrent(record, generation)) return false;
+      Object.assign(record, patch);
+      published?.(record);
+      return true;
+    });
   }
 
-  async update(id: string, updates: Partial<Conversation>): Promise<void> {
+  async rename(id: string, title: string): Promise<void> {
+    await this.commitMetadata(id, () => ({ title: title.trim() || this.generateDefaultTitle() }));
+  }
+
+  async update(id: string, updates: ConversationUpdate): Promise<void> {
     const conversation = this.getSync(id);
     if (!conversation) return;
-
-    const safeUpdates = { ...updates };
-    delete safeUpdates.providerId;
-    // Only the dedicated pin and archive operations own placement and undo state.
-    delete safeUpdates.isPinned;
-    delete safeUpdates.isArchived;
-    const selectedModel = 'selectedModel' in safeUpdates
-      ? normalizeProviderModelSelection(conversation.providerId, this.deps.getSettings(), safeUpdates.selectedModel)
-      : null;
-    delete safeUpdates.selectedModel;
-    if (selectedModel) this.markSelectedModelMutation(conversation);
-    Object.assign(conversation, safeUpdates);
-    if (
-      'sessionId' in safeUpdates
-      || 'providerState' in safeUpdates
-      || 'resumeAtMessageId' in safeUpdates
-    ) {
-      this.hydratedConversationIds.delete(id);
-      this.invalidateConversation(id);
+    const fields = Object.entries(updates).filter(([key]) => key !== 'isPinned' && key !== 'isArchived');
+    for (const [key] of fields) {
+      if (!mutableFields.has(key)) throw new Error(`Conversation update cannot change ${key}`);
     }
-    await this.save(conversation, selectedModel ?? undefined);
+    const patch = structuredClone(Object.fromEntries(fields)) as ConversationUpdate;
+    if ('selectedModel' in patch) {
+      const model = normalizeProviderModelSelection(conversation.providerId, this.deps.getSettings(), patch.selectedModel);
+      if (model) {
+        patch.selectedModel = model;
+        this.markSelectedModelMutation(conversation);
+      } else {
+        delete patch.selectedModel;
+      }
+    }
+    if (!Object.keys(patch).length) return;
+    await this.commitMetadata(id, () => patch, () => {
+      if ('sessionId' in patch || 'providerState' in patch || 'resumeAtMessageId' in patch) {
+        this.hydratedConversationIds.delete(id);
+        this.invalidateConversation(id);
+      }
+    });
   }
 
   async setUnread(id: string, unread: boolean): Promise<void> {
-    const conversation = this.getSync(id);
-    if (!conversation || !!conversation.isUnread === unread) return;
-    const previous = conversation.isUnread;
-    conversation.isUnread = unread;
-    try {
-      await this.save(conversation);
-    } catch (error) {
-      if (this.getSync(id) === conversation && conversation.isUnread === unread) {
-        conversation.isUnread = previous;
-      }
-      throw error;
-    }
+    await this.commitMetadata(id, current => !!current.isUnread === unread ? null : { isUnread: unread });
   }
 
   async setPinned(id: string, isPinned: boolean): Promise<void> {
-    const conversation = this.getSync(id);
-    if (
-      !conversation
-      || (isPinned && conversation.isArchived)
-      || conversation.isPinned === isPinned
-    ) return;
-
-    await this.persistPlacement(conversation, conversation.isArchived, isPinned);
+    await this.commitMetadata(id, current =>
+      (isPinned && current.isArchived) || current.isPinned === isPinned ? null : { isPinned },
+    current => this.placementMutations.set(current, Symbol()));
   }
 
   async setArchived(id: string, isArchived: boolean): Promise<{ undo?: () => Promise<boolean> } | undefined> {
-    const conversation = this.getSync(id);
-    if (!conversation) return;
-    if (
-      conversation.isArchived === isArchived
-      && (!isArchived || conversation.isPinned === false)
-    ) return;
-
-    const changed = conversation.isArchived !== isArchived;
-    const previousPin = conversation.isPinned;
-    const mutation = await this.persistPlacement(conversation, isArchived, isArchived ? false : previousPin);
-    if (!mutation || !changed) return;
+    const mutation = Symbol();
+    let previousPin: boolean | undefined;
+    let changed = false;
+    const committed = await this.commitMetadata(id, current => {
+      previousPin = current.isPinned;
+      changed = current.isArchived !== isArchived;
+      if (!changed && (!isArchived || previousPin === false)) return null;
+      return { isArchived, isPinned: isArchived ? false : previousPin };
+    }, current => this.placementMutations.set(current, mutation));
+    if (!committed || !changed) return;
     if (!isArchived) return {};
-
     return {
-      undo: async () => {
-        if (this.getSync(id) !== conversation || this.placementMutations.get(conversation) !== mutation) return false;
-        return !!await this.persistPlacement(conversation, false, previousPin);
-      },
+      undo: () => this.commitMetadata(id, current =>
+        this.placementMutations.get(current) === mutation ? { isArchived: false, isPinned: previousPin } : null,
+      current => this.placementMutations.delete(current)),
     };
   }
 
-  private async persistPlacement(
-    conversation: Conversation,
-    isArchived: boolean | undefined,
-    isPinned: boolean | undefined,
-  ): Promise<symbol | undefined> {
-    const previousArchive = conversation.isArchived;
-    const previousPin = conversation.isPinned;
-    const previousMutation = this.placementMutations.get(conversation);
-    const mutation = Symbol();
-    this.placementMutations.set(conversation, mutation);
-    conversation.isArchived = isArchived;
-    conversation.isPinned = isPinned;
-    const isCurrent = () => (
-      this.getSync(conversation.id) === conversation && this.placementMutations.get(conversation) === mutation
-    );
-    try {
-      await this.save(conversation);
-    } catch (error) {
-      if (isCurrent() && conversation.isPinned === isPinned) {
-        conversation.isArchived = previousArchive;
-        conversation.isPinned = previousPin;
-        if (previousMutation) this.placementMutations.set(conversation, previousMutation);
-        else this.placementMutations.delete(conversation);
-      }
-      throw error;
-    }
-    return isCurrent() ? mutation : undefined;
-  }
-
-  /** Archive the still-eligible members of a candidate batch, rechecking before each write. */
+  /** Recheck eligibility inside the write queue, including work started while waiting. */
   async archiveConversationsIf(
     ids: readonly string[],
     isEligible: (conversation: Readonly<ConversationMeta>) => boolean,
   ): Promise<string[]> {
     const archivedIds: string[] = [];
     for (const id of new Set(ids)) {
-      const conversation = this.getSync(id);
-      if (!conversation || conversation.isArchived === true) continue;
-      const metadata = this.getMetadata(id);
-      if (!metadata || !isEligible(metadata)) continue;
-
-      if (await this.persistPlacement(conversation, true, false)) archivedIds.push(id);
+      const archived = await this.commitMetadata(id, current => {
+        const metadata = this.getMetadata(id);
+        if (current.isArchived || !metadata || !isEligible(metadata)) return null;
+        return { isArchived: true, isPinned: false };
+      }, current => this.placementMutations.delete(current));
+      if (archived) archivedIds.push(id);
     }
     return archivedIds;
   }
@@ -747,10 +726,12 @@ export class ConversationRepository {
       includeDescendants: options.includeDescendants ?? false,
     };
     this.notePathRenames.push(rename);
-    const changed = this.conversations.filter(conversation => (
-      this.applyNotePathRename(conversation, rename)
-    ));
-    await this.persistConversations(changed);
+    await Promise.all(this.conversations
+      .filter(({ currentNote }) => currentNote && this.rewriteNotePath(currentNote, rename))
+      .map(({ id }) => this.commitMetadata(id, current => {
+        const next = current.currentNote && this.rewriteNotePath(current.currentNote, rename);
+        return next ? { currentNote: next } : null;
+      })));
   }
 
   registerExecutionBinding(
@@ -839,8 +820,16 @@ export class ConversationRepository {
       if (this.getSync(conversationId) !== current) return false;
 
       const latest = binding.latestSnapshot;
-      this.applySnapshot(current, latest);
-      await this.persistence.saveMetadata(this.metadata.serialize(current));
+      const draft = { ...current };
+      const invalidate = this.applySnapshot(draft, latest);
+      await this.persistence.saveMetadata(this.metadata.serialize(draft));
+      if (this.getSync(conversationId) !== current || this.executionBindings.get(conversationId) !== binding) return false;
+      current.sessionId = draft.sessionId;
+      current.providerState = draft.providerState;
+      if (invalidate) {
+        current.modelRecoverySource = undefined;
+        this.invalidateConversation(conversationId);
+      }
       binding.lastPersistedRevision = latest.revision;
       return true;
     });
@@ -1245,18 +1234,6 @@ export class ConversationRepository {
     return true;
   }
 
-  private applyNotePathRename(
-    conversation: Conversation,
-    rename: NotePathRename,
-  ): boolean {
-    if (!conversation.currentNote) return false;
-    const rewrittenPath = this.rewriteNotePath(conversation.currentNote, rename);
-    if (!rewrittenPath || rewrittenPath === conversation.currentNote) return false;
-
-    conversation.currentNote = rewrittenPath;
-    return true;
-  }
-
   private rewriteNotePath(
     notePath: string,
     rename: NotePathRename,
@@ -1606,21 +1583,17 @@ export class ConversationRepository {
   private applySnapshot(
     conversation: Conversation,
     snapshot: ProviderSessionSnapshot,
-  ): void {
+  ): boolean {
     const establishesFreshProviderSession = snapshot.status !== 'invalidated'
       && typeof snapshot.providerSessionId === 'string'
       && snapshot.providerSessionId.trim().length > 0;
-    if (
-      establishesFreshProviderSession
+    const invalidate = establishesFreshProviderSession
       && (
-        conversation.modelRecoverySource
+        !!conversation.modelRecoverySource
         || this.historicalModelRecoverySources.has(conversation.id)
         || this.historicalModelRecoveryPromises.has(conversation.id)
-      )
-    ) {
-      conversation.modelRecoverySource = undefined;
-      this.invalidateConversation(conversation.id);
-    }
+      );
+    if (invalidate) conversation.modelRecoverySource = undefined;
     if (snapshot.providerSessionId !== undefined) {
       conversation.sessionId = snapshot.providerSessionId;
     } else if (snapshot.status === 'invalidated') {
@@ -1642,24 +1615,14 @@ export class ConversationRepository {
         ? nextProviderState
         : undefined;
     }
+    return invalidate;
   }
 
-  private save(conversation: Conversation, selectedModel?: string): Promise<void> {
+  private save(conversation: Conversation): Promise<void> {
     const generation = this.getConversationGeneration(conversation.id);
     return this.writes.enqueue(conversation.id, async () => {
-      if (
-        !this.isConversationCurrent(conversation, generation)
-        || !await this.canWriteConversation(conversation)
-      ) {
-        return;
-      }
-      // Publish a picker choice inside the queue only after its own write succeeds.
-      // A later failed choice must leave the last successful selection in place.
-      const snapshot = selectedModel ? { ...conversation, selectedModel } : conversation;
-      await this.persistence.saveMetadata(this.metadata.serialize(snapshot));
-      if (selectedModel && this.isConversationCurrent(conversation, generation)) {
-        conversation.selectedModel = selectedModel;
-      }
+      if (!await this.canWriteConversation(conversation) || !this.isConversationCurrent(conversation, generation)) return;
+      await this.persistence.saveMetadata(this.metadata.serialize(conversation));
     });
   }
 
