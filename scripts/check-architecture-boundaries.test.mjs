@@ -347,3 +347,13 @@ test('the common feature host does not depend on chat internals', () => {
     return target && isPathWithin(target, chat);
   }), []);
 });
+
+test('evaluating the plugin entry does not initialize editors, SDKs or transports', () => {
+  const eager = new Set([path.join(sourceRoot, 'main.ts')]);
+  for (const file of eager) {
+    for (const edge of graph.get(file) ?? []) if (!edge.dynamic) eager.add(edge.target);
+  }
+  assert.deepEqual([...eager].filter(name =>
+    /^@(codemirror|anthropic-ai|modelcontextprotocol)\//.test(name) || name === 'zod/v4'), []);
+  assert.ok(!eager.has(path.join(featuresRoot, 'chat/ClaudianView.ts')));
+});
