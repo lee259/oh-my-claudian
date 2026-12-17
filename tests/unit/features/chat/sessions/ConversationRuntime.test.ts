@@ -351,3 +351,32 @@ describe('incomplete history retry', () => {
     expect(runtime.state.messages[0].content).toBe('New work');
   });
 });
+
+it('reopens new edits without overwriting a valid draft that failed its first read', async () => {
+  const files = new Map<string, string>();
+  const read = jest.fn(async (path: string) => files.get(path)!);
+  const open = () => new ComposerDraftStorage({
+    verifyManagedPath: async (path: string) => files.has(path),
+    ensureManagedFolder: async () => undefined,
+    readManagedFile: read,
+    writeManagedFile: async (path: string, data: string) => { files.set(path, data); },
+    removeManagedFile: async (path: string) => { files.delete(path); },
+    listManagedFolder: async () => ({ files: [...files.keys()], folders: [] }),
+  } as never);
+  const storage = open();
+  await storage.write('tab', 'tab-1', 'old-unsent');
+  const [path, original] = [...files][0];
+  read.mockRejectedValueOnce(new Error('temporary outage'));
+  const error = jest.fn();
+  const runtime = new ConversationRuntime(createState());
+  await runtime.initializeComposerDraft(storage, error);
+  expect(error).toHaveBeenCalledTimes(1);
+  runtime.composer.value = 'new-unsent';
+  await runtime.disposeComposerDraft();
+  const reopened = new ConversationRuntime(createState());
+  await reopened.initializeComposerDraft(open(), error);
+  expect(reopened.composer.value).toBe('new-unsent');
+  expect(files.get(path)).toBe(original);
+  await reopened.discardComposerDraft();
+  expect(files.size).toBe(0);
+});
