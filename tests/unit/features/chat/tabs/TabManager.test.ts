@@ -217,7 +217,10 @@ describe('TabManager provider execution orchestration', () => {
     const blank = await manager.createTab();
     const busy = await manager.createTab();
     await manager.createTab();
-    const retire = jest.fn();
+    const retire = jest.fn(() => {
+      // The registry publishes a synchronous refresh to every remaining tab.
+      expect(manager.getTab(blank!.id)).toBeNull();
+    });
     plugin.conversationRuntimes = { retire, getAttachment: () => null };
     Object.defineProperty(busy!.session, 'hasWork', { value: true });
     await manager.closeTab(busy!.id);

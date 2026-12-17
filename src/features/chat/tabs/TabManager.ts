@@ -517,21 +517,8 @@ export class TabManager implements TabManagerInterface {
 
     // Destroy tab resources (async for proper cleanup)
     const registry = this.plugin.conversationRuntimes;
-    if (registry) {
-      await detachTabPresentation(tab);
-      // Explicit close abandons only an idle blank draft. Layout teardown retains it.
-      if (!didSaveFail && !tab.session.conversationId && !tab.session.hasWork && !registry.getAttachment(tabId)) {
-        try {
-          tab.session.lifecycleState = 'closing';
-          try { await tab.session.discardComposerDraft(); } finally { await registry.retire(tab.session); }
-        } catch (error) {
-          didSaveFail = true;
-          saveError = error;
-        }
-      }
-    } else {
-      await destroyTab(tab);
-    }
+    if (registry) await detachTabPresentation(tab);
+    else await destroyTab(tab);
     this.providerRuntimeCommandCache.delete(tabId);
     this.catalogSubscriptions.get(tabId)?.unsubscribe();
     this.catalogSubscriptions.delete(tabId);
@@ -548,6 +535,18 @@ export class TabManager implements TabManagerInterface {
     const wasActiveTab = this.activeTabId === tabId;
     if (wasActiveTab) {
       this.activeTabId = null;
+    }
+    // Retirement refreshes every view. Remove the detached tab before publishing it.
+    // Layout teardown and ongoing turns retain their drafts.
+    if (registry && removed && !didSaveFail && !tab.session.conversationId
+      && !tab.session.hasWork && !registry.getAttachment(tabId)) {
+      try {
+        tab.session.lifecycleState = 'closing';
+        try { await tab.session.discardComposerDraft(); } finally { await registry.retire(tab.session); }
+      } catch (error) {
+        didSaveFail = true;
+        saveError = error;
+      }
     }
     this.callbacks.onTabClosed?.(tabId);
 
