@@ -1114,7 +1114,15 @@ export class TabManager implements TabManagerInterface {
 
   private isForkSourceSnapshotCurrent(context: ForkContext, sourceTab: TabData): boolean {
     const providerId = context.providerId ?? sourceTab.providerId;
-    if (ProviderRegistry.getCapabilities(providerId, context.sourceProviderState).forkMode !== 'full-session') {
+    const capabilities = ProviderRegistry.getCapabilities(providerId, context.sourceProviderState);
+    if (capabilities.forkMode === 'checkpoint' && capabilities.supportsForkDuringTurn === false) {
+      const target = context.messages.at(-1);
+      return !sourceTab.state.isStreaming && !sourceTab.state.isRewinding && !sourceTab.session.activeTurn
+        && !sourceTab.session.hasBackgroundWork && sourceTab.executionCoordinator?.state !== 'active'
+        && !!target && sourceTab.state.messages.some(message => message.id === target.id
+          && message.role === 'assistant' && !message.isInterrupt && message.assistantMessageId === context.resumeAt);
+    }
+    if (capabilities.forkMode !== 'full-session') {
       if (context.requireNewTab) {
         const last = context.messages.at(-1);
         return !sourceTab.state.isRewinding && !!last && sourceTab.state.messages.some(message =>

@@ -16,6 +16,7 @@ import {
   normalizeAntigravityToolResult,
   stripAntigravityResultHeader,
 } from '../normalization/antigravityToolNormalization';
+import type { AntigravityInheritedHistory } from '../types';
 import { readCommandOutputs } from './AntigravityCommandOutput';
 import { readAntigravityCompletionTimes } from './AntigravityCompletionTime';
 import { resolveAntigravityTranscriptPaths } from './AntigravityHistoryPaths';
@@ -126,6 +127,7 @@ export async function loadAntigravityHistory(
   storeRoot: string,
   sessionId: string,
   endStep?: number,
+  checkpointForks = false,
 ): Promise<ChatMessage[]> {
   const transcript = await readAntigravityTranscript(storeRoot, sessionId);
   if (!transcript) return [];
@@ -143,7 +145,7 @@ export async function loadAntigravityHistory(
   // Inherited transcripts are frozen at the fork. A later result must not cross that boundary.
   const outputs = endStep === undefined ? readCommandOutputs(storeRoot, sessionId, steps) : undefined;
   const reported = new Map<string, ToolCallInfo>();
-  const messages = parseSteps(steps, sessionId, transcript.argumentsEncoded, times, outputs, reported);
+  const messages = parseSteps(steps, sessionId, transcript.argumentsEncoded, times, outputs, reported, checkpointForks);
   // Child transcripts have no inherited step cutoff. Never follow them from a fork prefix.
   if (endStep === undefined) {
     for (const [childId, call] of reported) {
@@ -175,6 +177,46 @@ export async function loadAntigravityHistory(
   }
   await attachUploadedImages(messages, steps, storeRoot, sessionId);
   return messages;
+}
+
+/** agy keeps the complete turn up to (but excluding) the next user input.
+ * Child transcripts continue the ancestor's numbering and omit inherited steps.
+ */
+export async function resolveReplyHistory(
+  root: string,
+  lineage: readonly AntigravityInheritedHistory[],
+  resumeAt: string,
+): Promise<AntigravityInheritedHistory[] | null> {
+  const match = /^step-(0|[1-9]\d*)$/.exec(resumeAt);
+  if (!match) return null;
+  const target = Number(match[1]);
+  if (!Number.isSafeInteger(target)) return null;
+  let start = 0;
+  const result: AntigravityInheritedHistory[] = [];
+  for (const segment of lineage) {
+    const transcript = await readAntigravityTranscript(root, segment.sessionId);
+    if (!transcript || segment.endStep <= start) return null;
+    let found = false;
+    let previous = start - 1;
+    for (const step of transcript.steps) {
+      const at = step.step_index;
+      if (at === undefined || !Number.isSafeInteger(at) || at < start || at < previous) return null;
+      if (at >= segment.endStep) break;
+      previous = at;
+      if (found && step.type === 'USER_INPUT') {
+        return [...result, { sessionId: segment.sessionId, endStep: at }];
+      }
+      if (at === target) {
+        if (step.type !== 'PLANNER_RESPONSE' || step.status !== 'DONE' || step.tool_calls?.length) return null;
+        found = true;
+      }
+    }
+    if (previous + 1 !== segment.endStep) return null;
+    result.push(segment);
+    if (found) return result;
+    start = segment.endStep;
+  }
+  return null;
 }
 
 /** Returns the exclusive step boundary of a readable native transcript. */
@@ -219,6 +261,7 @@ function parseSteps(
   completionTimes?: ReadonlyMap<number, number>,
   commandOutputs?: ReadonlyMap<number, string>,
   reported?: Map<string, ToolCallInfo>,
+  checkpointForks = false,
 ): ChatMessage[] {
   const messages: ChatMessage[] = [];
   const launches = new Map<string, ToolCallInfo>();
@@ -245,6 +288,12 @@ function parseSteps(
     const end = lastStep?.type === 'PLANNER_RESPONSE' && lastStep.step_index !== undefined
       ? completionTimes?.get(lastStep.step_index) : undefined;
     const lastStepAt = lastStep?.type === 'CHECKPOINT' ? 0 : end ?? parseTimestamp(lastStep?.created_at);
+    if (checkpointForks) {
+      const index = lastStep?.step_index;
+      assistant.assistantMessageId = completed && lastStep?.type === 'PLANNER_RESPONSE'
+        && lastStep.status === 'DONE' && index !== undefined && Number.isSafeInteger(index) && index >= 0
+        ? `step-${index}` : undefined;
+    }
     if (completed && requestedAt && lastStepAt && lastStepAt >= requestedAt) {
       assistant.completedAt = lastStepAt;
       assistant.durationSeconds = Math.floor((lastStepAt - requestedAt) / 1_000);

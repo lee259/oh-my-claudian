@@ -1927,7 +1927,8 @@ function getSideChatCheckpoint(tab: TabData, plugin: FeatureHost): { index: numb
     || state.followUps.editingMessage) return null;
 
   const active = state.isStreaming || tab.executionCoordinator?.state === 'active';
-  if (capabilities.forkMode === 'full-session') {
+  if (capabilities.forkMode === 'full-session'
+    || (capabilities.forkMode === 'checkpoint' && capabilities.supportsForkDuringTurn === false)) {
     const index = state.messages.length - 1;
     const latest = state.messages[index];
     return !active && !tab.session.activeTurn && !tab.session.hasBackgroundWork
@@ -1984,6 +1985,8 @@ function lastSettledCheckpoint(messages: ChatMessage[]): { index: number; id: st
 }
 
 function getForkHistory(tab: TabData, capabilities: ProviderCapabilities): ChatMessage[] | null {
+  if (capabilities.forkMode === 'checkpoint' && capabilities.supportsForkDuringTurn === false
+    && (tab.session.activeTurn || tab.session.hasBackgroundWork || tab.executionCoordinator?.state === 'active')) return null;
   if (capabilities.supportsForkDuringTurn && (tab.session.hasBackgroundWork || backgroundTurnBuffers.has(tab.session))) {
     return null;
   }

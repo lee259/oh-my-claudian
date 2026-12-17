@@ -11,11 +11,12 @@ import {
   antigravityWorkspaceRegistration,
   getAntigravityWorkspaceServices,
 } from './app/AntigravityWorkspaceServices';
-import { ANTIGRAVITY_PROVIDER_CAPABILITIES } from './capabilities';
+import { ANTIGRAVITY_PROVIDER_CAPABILITIES, getAntigravityConversationCapabilities } from './capabilities';
 import { getAntigravityMigratedVisibleModelIds } from './config';
 import { antigravitySettingsReconciler } from './env/AntigravitySettingsReconciler';
 import { AntigravityExecutionBackend } from './execution/AntigravityExecutionBackend';
 import { AntigravityConversationHistoryService } from './history/AntigravityConversationHistoryService';
+import { detectAntigravityCheckpoints } from './runtime/AntigravityCLIResolver';
 import {
   ANTIGRAVITY_PROVIDER_ID,
   getAntigravityProviderSettings,
@@ -32,6 +33,7 @@ export const antigravityProviderRegistration: ProviderModule = {
   id: ANTIGRAVITY_PROVIDER_ID,
   blankTabOrder: 14,
   capabilities: ANTIGRAVITY_PROVIDER_CAPABILITIES,
+  getConversationCapabilities: getAntigravityConversationCapabilities,
   chatUIConfig: antigravityChatUIConfig,
   createExecutionBackend: plugin => new AntigravityExecutionBackend(plugin.getRuntimeHost(ANTIGRAVITY_PROVIDER_ID), {
     buildDefaultPrompt: vaultPath => buildSystemPrompt({
@@ -50,7 +52,10 @@ export const antigravityProviderRegistration: ProviderModule = {
   }),
   displayName: 'Antigravity',
   environmentKeyPatterns: [/^AGY_/i, /^ANTIGRAVITY_/i, /^GEMINI_/i],
-  historyService: new AntigravityConversationHistoryService(sessionId => getAntigravityWorkspaceServices().sessionForker.fork(sessionId)),
+  historyService: new AntigravityConversationHistoryService(
+    (sessionId, step) => getAntigravityWorkspaceServices().sessionForker.fork(sessionId, step),
+    detectAntigravityCheckpoints,
+  ),
   isEnabled: settings => getAntigravityProviderSettings(settings).enabled,
   setEnabled: (settings, enabled) => updateAntigravityProviderSettings(settings, { enabled }),
   settingsReconciler: antigravitySettingsReconciler,

@@ -35,6 +35,62 @@ describe('Antigravity conversation forks', () => {
     return { id: 'local-fork', title: 'Fork', providerId: 'antigravity', createdAt: 1, lastActivityAt: 1, messages: [], sessionId, providerState };
   }
 
+  it('cuts at the next prompt and can fork an inherited reply after a child sends', async () => {
+    const forkSession = jest.fn().mockResolvedValueOnce('child').mockResolvedValueOnce('grandchild');
+    const service = new AntigravityConversationHistoryService(forkSession);
+    await writeTranscript('parent', 0, 'One', 'First', 'Two', 'Second', 'Three', 'Third');
+    const state = await service.buildForkProviderState('parent', 'step-3', { checkpointForks: true }, null, historyPath);
+    expect(forkSession).toHaveBeenCalledWith('parent', 'step-3');
+    expect(state.inheritedHistory).toEqual([{ sessionId: 'parent', endStep: 4 }]);
+    await writeTranscript('child', 4, 'Replacement', 'New answer');
+    const child = conversation(state, 'child');
+    await service.hydrateConversationHistory(child, null, historyPath);
+    expect(child.messages.map(m => m.content)).toEqual(['One', 'First', 'Two', 'Second', 'Replacement', 'New answer']);
+    expect(child.messages.filter(m => m.role === 'assistant').map(m => m.assistantMessageId))
+      .toEqual(['step-1', 'step-3', 'step-5']);
+    const nested = await service.buildForkProviderState('child', 'step-1', state, null, historyPath);
+    expect(nested.inheritedHistory).toEqual([{ sessionId: 'parent', endStep: 2 }]);
+    expect(forkSession).toHaveBeenLastCalledWith('child', 'step-1');
+  });
+
+  it.each(['step-0', 'step-99', 'missing', 'step-01'])('never falls back to full history for %s', async resumeAt => {
+    const forkSession = jest.fn().mockResolvedValue('child');
+    const service = new AntigravityConversationHistoryService(forkSession);
+    await writeTranscript('parent', 0, 'One', 'First');
+    await expect(service.buildForkProviderState('parent', resumeAt, { checkpointForks: true }, null, historyPath))
+      .rejects.toThrow();
+    expect(forkSession).not.toHaveBeenCalled();
+  });
+
+  it('rechecks the CLI on history reload, including downgrade and failed detection', async () => {
+    const detect = jest.fn().mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+      .mockRejectedValueOnce(new Error('unavailable'));
+    const service = new AntigravityConversationHistoryService(jest.fn(), detect);
+    await writeTranscript('parent', 0, 'One', 'First');
+    const parent = conversation({ other: 'keep' }, 'parent');
+    const context = { ...historyPath, settings: {} };
+    await service.hydrateConversationHistory(parent, home, context);
+    expect(parent.providerState).toMatchObject({ other: 'keep', checkpointForks: true });
+    expect(parent.messages[1].assistantMessageId).toBe('step-1');
+    for (let i = 0; i < 2; i++) {
+      parent.providerState = { other: 'keep', checkpointForks: true };
+      await service.hydrateConversationHistory(parent, home, context);
+      expect(parent.providerState).toEqual({ other: 'keep' });
+      expect(parent.messages[1].assistantMessageId).toBe('parent:0:assistant');
+    }
+  });
+
+  it('keeps a fork of an unsent child inside its inherited boundary', async () => {
+    const forkSession = jest.fn().mockResolvedValue('nested');
+    const service = new AntigravityConversationHistoryService(forkSession);
+    await writeTranscript('parent', 0, 'One', 'First', 'Two', 'Second');
+    const state = { checkpointForks: true, forkSessionId: 'child', inheritedHistory: [{ sessionId: 'parent', endStep: 2 }] };
+    await expect(service.buildForkProviderState('child', 'step-3', state, null, historyPath)).rejects.toThrow();
+    expect(forkSession).not.toHaveBeenCalled();
+    const nested = await service.buildForkProviderState('child', 'step-1', state, null, historyPath);
+    expect(nested.inheritedHistory).toEqual(state.inheritedHistory);
+  });
+
   it('resumes a native child and preserves only the ancestor steps present at the fork', async () => {
     const forkSession = jest.fn(async () => 'child');
     const service = new AntigravityConversationHistoryService(forkSession);

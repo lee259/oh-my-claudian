@@ -1038,6 +1038,24 @@ describe('TabManager provider execution orchestration', () => {
       expect.objectContaining({ providerState: { fork: true } }),
     );
   });
+  it('rejects an idle-only checkpoint fork while background work is active', async () => {
+    const capabilities = jest.mocked(ProviderRegistry.getCapabilities);
+    capabilities.mockReturnValue({ supportsFork: true, forkMode: 'checkpoint', supportsForkDuringTurn: false } as never);
+    try {
+      const { manager, plugin } = createManager();
+      const source = (await manager.createTab())!;
+      source.state.messages = [{ id: 'reply', role: 'assistant', content: 'done', timestamp: 1, assistantMessageId: 'checkpoint' }];
+      Object.assign(source.session, { hasBackgroundWork: true });
+      const forkRequest = mockInitializeTabControllers.mock.calls[0][3];
+      await expect(forkRequest({
+        messages: source.state.messages, resumeAt: 'checkpoint', sourceSessionId: 'native', requireNewTab: true,
+      })).resolves.toBe(false);
+      expect(plugin.createConversation).not.toHaveBeenCalled();
+    } finally {
+      capabilities.mockReturnValue({ providerId: 'claude', supportsProviderCommands: true } as never);
+    }
+  });
+
   it('copies all inputs for a full-session fork without a native checkpoint', async () => {
     const getCapabilities = jest.mocked(ProviderRegistry.getCapabilities);
     getCapabilities.mockReturnValue({ providerId: 'hermes', supportsFork: true, forkMode: 'full-session' } as never);
