@@ -1,3 +1,4 @@
+import { Cleanup } from '@/core/Cleanup';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 
 import type { ComposerDraftStorage } from '../../../core/bootstrap/ComposerDraftStorage';
@@ -229,16 +230,15 @@ export class ConversationRuntime {
     if (this.stopping) return this.stopping;
     const activeTurn = this.activeTurn;
     this.state.pendingNewSessionPlan = null;
-    this.controllers.inputController?.cancelStreaming();
-    const sessionStop = this.coordinator?.stopSessionWork(activeTurn);
-    this.state.dismissInteractions('cancelled');
+    const cleanup = new Cleanup();
+    cleanup.attempt(() => this.controllers.inputController?.cancelStreaming());
+    const sessionStop = cleanup.run(() => this.coordinator?.stopSessionWork(activeTurn));
+    cleanup.attempt(() => this.state.dismissInteractions('cancelled'));
     this.stopping = (async () => {
-      const results = await Promise.allSettled([activeTurn, sessionStop]);
+      await Promise.all([cleanup.run(() => activeTurn ?? undefined), sessionStop]);
       await this.awaitBackgroundWork();
       this.state.pendingNewSessionPlan = null;
-      for (const result of results) {
-        if (result.status === 'rejected') throw result.reason;
-      }
+      cleanup.throwIfFailed('Conversation stop failed.');
     })().finally(() => { this.stopping = null; });
     return this.stopping;
   }

@@ -1,3 +1,5 @@
+import { Cleanup } from '@/core/Cleanup';
+
 import type { ConversationRuntime } from './ConversationRuntime';
 
 export interface ConversationRuntimeAttachment {
@@ -41,22 +43,25 @@ export class ConversationRuntimeRegistry {
   ) {}
 
   private async closeRuntime(runtime: ConversationRuntime): Promise<void> {
-    runtime.state.dismissInteractions('session-disposed');
-    runtime.services.titleGenerationService?.cancel();
-    runtime.services.instructionRefineService?.cancel();
-    try {
-      await runtime.hydrationWork?.catch(() => undefined);
-      if (!this.evicting.has(runtime)) {
-        await runtime.stop();
-        await runtime.controllers.conversationController?.save(false);
-      }
-    } finally {
-      try { await runtime.disposeExecutionCoordinator(); } finally {
-        try {
-          await Promise.all([runtime.disposeComposerDraft(), runtime.disposeFollowUps()]);
-        } finally { runtime.disposeModels(); }
+    const cleanup = new Cleanup();
+    cleanup.attempt(() => runtime.state.dismissInteractions('session-disposed'));
+    cleanup.attempt(() => runtime.services.titleGenerationService?.cancel());
+    cleanup.attempt(() => runtime.services.instructionRefineService?.cancel());
+    await runtime.hydrationWork?.catch(() => undefined);
+    if (!this.evicting.has(runtime)) {
+      const stopped = await cleanup.run(() => runtime.stop());
+      // Cancellation can fail after the last turn settled. Never snapshot a live turn on failure.
+      if (stopped || !runtime.hasWork) {
+        await cleanup.run(() => runtime.controllers.conversationController?.save(false));
       }
     }
+    await cleanup.run(() => runtime.disposeExecutionCoordinator());
+    await Promise.all([
+      cleanup.run(() => runtime.disposeComposerDraft()),
+      cleanup.run(() => runtime.disposeFollowUps()),
+    ]);
+    cleanup.attempt(() => runtime.disposeModels());
+    cleanup.throwIfFailed('Conversation retirement failed.');
   }
 
   get(id: string): ConversationRuntime | null {
