@@ -1,6 +1,5 @@
 import type { ProviderCommandCatalog } from '../../../core/providers/commands/ProviderCommandCatalog';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
-import { ProviderWorkspaceRegistry } from '../../../core/providers/ProviderWorkspaceRegistry';
 import type {
   ProviderTabWarmupPolicy,
   ProviderWorkspaceRegistration,
@@ -69,10 +68,4 @@ export const opencodeWorkspaceRegistration: ProviderWorkspaceRegistration<Openco
   ),
 };
 
-export function maybeGetOpencodeWorkspaceServices(): OpencodeWorkspaceServices | null {
-  return ProviderWorkspaceRegistry.getServices('opencode') as OpencodeWorkspaceServices | null;
-}
-
-export function getOpencodeWorkspaceServices(): OpencodeWorkspaceServices {
-  return ProviderWorkspaceRegistry.requireServices('opencode') as OpencodeWorkspaceServices;
-}
+export { getOpencodeWorkspaceServices,maybeGetOpencodeWorkspaceServices } from './workspaceAccess';

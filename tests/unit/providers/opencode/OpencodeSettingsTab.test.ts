@@ -159,7 +159,7 @@ jest.mock('@/providers/opencode/ui/OpencodeAgentSettings', () => ({
   },
 }));
 
-jest.mock('@/providers/opencode/app/OpencodeWorkspaceServices', () => ({
+jest.mock('@/providers/opencode/app/workspaceAccess', () => ({
   maybeGetOpencodeWorkspaceServices: jest.fn(() => ({
     agentStorage: mockAgentStorage,
     cliResolver: {

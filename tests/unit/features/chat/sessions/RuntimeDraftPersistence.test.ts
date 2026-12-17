@@ -132,3 +132,20 @@ it('restores and writes picked skill ranges with the draft', async () => {
   await owner.dispose();
   expect(storage.write).toHaveBeenCalledWith('tab', 'one', 'Use $notes ', [{ ...skill, from: 4, to: 10 }]);
 });
+
+it.each(['discard', 'dispose'] as const)('ignores a restore that completes after %s', async action => {
+  let finish!: (text: string) => void;
+  const read = new Promise<string>(resolve => { finish = resolve; });
+  const storage = {
+    readDraft: async () => ({ text: await read, pickedSkills: [] }),
+    write: jest.fn(async () => undefined),
+  };
+  const composer = new RuntimeComposer();
+  const owner = new RuntimeDraftPersistence(composer, storage, { scope: 'tab', id: 'old' });
+  const loading = owner.initialize();
+  await owner[action]();
+  composer.value = 'replacement';
+  finish('stale');
+  await loading;
+  expect(composer.value).toBe('replacement');
+});

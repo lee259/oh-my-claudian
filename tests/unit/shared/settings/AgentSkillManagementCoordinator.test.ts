@@ -1,7 +1,7 @@
 import type { AgentSkillDocument, AgentSkillInput } from '@/core/skills/AgentSkill';
 import type { AgentSkillRepository } from '@/core/skills/AgentSkillRepository';
 import { AgentSkillRevisionConflictError } from '@/core/skills/AgentSkillRepository';
-import { AgentSkillManagementCoordinator } from '@/features/settings/AgentSkillManagementCoordinator';
+import { AgentSkillManagementCoordinator } from '@/shared/settings/AgentSkillManagementCoordinator';
 
 function makeSkill(name = 'shared-skill', revision = 'revision-1'): AgentSkillDocument {
   return {

@@ -160,7 +160,7 @@ jest.mock('@/shared/settings/McpSettingsManager', () => ({
   McpSettingsManager: jest.fn((...args: unknown[]) => mockMcpSettingsManager(...args)),
 }));
 
-jest.mock('@/providers/claude/app/ClaudeWorkspaceServices', () => ({
+jest.mock('@/providers/claude/app/workspaceAccess', () => ({
   getClaudeWorkspaceServices: jest.fn(() => ({
     cliResolver: {
       reset: mockCliResolverReset,

@@ -16,7 +16,7 @@ import { renderLastEnabledProviderWarning, renderProviderModelEnablementWarning 
 import { renderProviderReadinessPanel } from '../../../shared/settings/ProviderReadinessPanel';
 import { getHostnameKey } from '../../../utils/env';
 import { normalizeConfiguredCliPath } from '../../../utils/path';
-import { getClaudeWorkspaceServices } from '../app/ClaudeWorkspaceServices';
+import { getClaudeWorkspaceServices } from '../app/workspaceAccess';
 import {
   getClaudeModelCatalog,
   getClaudeModelOptions,

@@ -20,12 +20,12 @@ import {
   ManagedResourcePathError,
   ManagedResourceRelocationError,
 } from '../../core/storage/VaultFileAdapter';
+import { t } from '../../i18n/i18n';
+import { createPreactRoot, type PreactRoot } from '../ui/PreactRoot';
 import type {
   AgentSkillManagementCoordinator,
   AgentSkillMutationResult,
-} from '../../features/settings/AgentSkillManagementCoordinator';
-import { t } from '../../i18n/i18n';
-import { createPreactRoot, type PreactRoot } from '../ui/PreactRoot';
+} from './AgentSkillManagementCoordinator';
 import { type AgentSkillSettingsStatus, AgentSkillSettingsView } from './AgentSkillSettingsView';
 
 type AgentSkillSaveHandler = (

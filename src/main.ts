@@ -6,9 +6,10 @@ patchSetMaxListenersForElectron();
 StartupProfiler.finishModuleEvaluation();
 
 import { EditorView } from '@codemirror/view';
-import type { Editor, TAbstractFile, WorkspaceLeaf } from 'obsidian';
-import { MarkdownView, Notice, Plugin, TFolder } from 'obsidian';
+import type { TAbstractFile, WorkspaceLeaf } from 'obsidian';
+import { Notice, Plugin, TFolder } from 'obsidian';
 
+import { ConversationArchiveCoordinator } from './app/conversations/ConversationArchiveCoordinator';
 import { ConversationRepository } from './app/conversations/ConversationRepository';
 import { NativeSessionArchiveSync } from './app/conversations/NativeSessionArchiveSync';
 import {
@@ -48,6 +49,7 @@ import { terminateAppProcesses } from './core/process/appLifetimeProcesses';
 import { loadLoginShellPath } from './core/process/LoginShellPath';
 import { ManagedCommandRunner } from './core/process/ManagedCommandRunner';
 import { fetchLatestNpmVersion } from './core/providers/cli/CliVersionUtils';
+import { resolveConversationModel } from './core/providers/conversationModel';
 import { stringifyDiagnosticError } from './core/providers/ProviderDiagnostics';
 import {
   getEnvironmentVariablesForScope as getScopedEnvironmentVariables,
@@ -75,9 +77,7 @@ import {
 } from './core/types';
 import type { ChatViewPlacement, EnvironmentScope } from './core/types/settings';
 import { ClaudianView } from './features/chat/ClaudianView';
-import { createChatFocusCommand } from './features/chat/controllers/ChatFocusCommand';
 import { editorSelectionEvents } from './features/chat/controllers/EditorSelectionEvents';
-import { captureNoteSelection } from './features/chat/controllers/NoteSelection';
 import type { ChatExecutionPersistence } from './features/chat/execution/ChatExecutionCoordinator';
 import {
   DEFAULT_MAX_WARM_AGENT_PROCESSES,
@@ -88,10 +88,9 @@ import { registerFileMenu } from './features/chat/fileMenu';
 import { InactiveSessionArchiver } from './features/chat/session-manager/InactiveSessionArchiver';
 import { ConversationRuntimeRegistry } from './features/chat/sessions/ConversationRuntimeRegistry';
 import { ZenModeController } from './features/chat/zen/ZenModeController';
-import { type InlineEditContext, InlineEditModal } from './features/inline-edit/ui/InlineEditModal';
+import { registerPluginCommands } from './features/registerPluginCommands';
 import { ClaudianSettingTab } from './features/settings/ClaudianSettings';
 import { resolveLocale, setLocale, t } from './i18n/i18n';
-import { buildCursorContext } from './utils/editor';
 import { getObsidianLanguage, revealWorkspaceLeaf } from './utils/obsidianCompat';
 import { getVaultPath, rewriteVaultPathAfterRename } from './utils/path';
 
@@ -136,6 +135,7 @@ export default class ClaudianPlugin extends Plugin {
   private settingsCoordinator!: SettingsCoordinator<ClaudianSettings>;
   private chatModelSelectionCoordinator!: ChatModelSelectionCoordinator;
   private conversationRepository!: ConversationRepository;
+  private conversationArchives!: ConversationArchiveCoordinator;
   private nativeSessionArchives!: NativeSessionArchiveSync;
   private inactiveSessionArchiver!: InactiveSessionArchiver;
   private sessionMetadataCoordinator!: SessionMetadataCoordinator;
@@ -254,188 +254,9 @@ export default class ClaudianPlugin extends Plugin {
         });
       }));
 
-      this.addRibbonIcon('bot', t('commands.openPlugin'), () => {
-        void this.activateView();
-      });
-
-      this.addCommand({
-        id: 'open-view',
-        name: t('commands.openChat'),
-        callback: () => {
-          void this.activateView();
-        },
-      });
-
-      this.addCommand(createChatFocusCommand({
-        getInputs: () => this.getAllViews().flatMap(view => {
-          const input = view.getActiveTab()?.dom.inputEl;
-          return input ? [input] : [];
-        }),
-        getActiveDocument: () => typeof activeDocument === 'undefined' ? null : activeDocument,
-        getPreferredInput: () => this.getView()?.getActiveTab()?.dom.inputEl ?? null,
-      }));
-      for (const command of this.zenMode.createCommands()) this.addCommand(command);
-
-      this.addCommand({
-        id: 'quote-selection',
-        name: t('commands.quoteSelection'),
-        checkCallback: (checking: boolean) => {
-          const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-          const quote = view && captureNoteSelection(view);
-          if (!quote) return false;
-          if (!checking) {
-            void this.activateView().then(() => {
-              const tab = this.getView()?.getActiveTab();
-              if (!tab?.ui.quoteNoteSelection) throw new Error('Chat unavailable');
-              tab.ui.quoteNoteSelection(quote);
-              tab.session.composer.focus();
-            }).catch(() => new Notice(t('chat.errors.openConversation')));
-          }
-          return true;
-        },
-      });
-
-      this.addCommand({
-        id: 'inline-edit',
-        name: t('commands.inlineEdit'),
-        editorCallback: async (editor: Editor, ctx) => {
-          const view = ctx instanceof MarkdownView
-            ? ctx
-            : this.app.workspace.getActiveViewOfType(MarkdownView);
-          if (!view) {
-            new Notice(t('inlineEdit.viewUnavailable'));
-            return;
-          }
-
-          const selectedText = editor.getSelection();
-          const notePath = view.file?.path || 'unknown';
-
-          let editContext: InlineEditContext;
-          if (selectedText.trim()) {
-            editContext = { mode: 'selection', selectedText };
-          } else {
-            const cursor = editor.getCursor();
-            const cursorContext = buildCursorContext(
-              (line) => editor.getLine(line),
-              editor.lineCount(),
-              cursor.line,
-              cursor.ch
-            );
-            editContext = { mode: 'cursor', cursorContext };
-          }
-
-          const modal = new InlineEditModal(
-            this.app,
-            this,
-            editor,
-            view,
-            editContext,
-            notePath,
-            () => this.getView()?.getActiveTab()?.ui.externalContextSelector?.getExternalContexts() ?? []
-          );
-          const result = await modal.openAndWait();
-
-          if (result.decision === 'accept' && result.editedText !== undefined) {
-            new Notice(editContext.mode === 'cursor' ? 'Inserted' : 'Edit applied');
-          }
-        },
-      });
-
-      this.addCommand({
-        id: 'find-in-conversation',
-        name: t('chat.find.label'),
-        checkCallback: (checking: boolean) => {
-          const view = this.getView();
-          const tab = view?.getActiveTab();
-          if (!view || !tab?.state.messages.length || !tab.dom.messagesEl.isShown()) return false;
-          return checking || view.openFind();
-        },
-      });
-
-      this.addCommand({
-        id: 'new-tab',
-        name: t('commands.new'),
-        checkCallback: (checking: boolean) => {
-          if (!this.canCreateNewTab()) return false;
-
-          if (!checking) {
-            void this.openNewTab();
-          }
-          return true;
-        },
-      });
-
-      this.addCommand({
-        id: 'new-session',
-        name: t('commands.replace'),
-        checkCallback: (checking: boolean) => {
-          const view = this.getView();
-          if (!view) return false;
-
-          const tabManager = view.getTabManager();
-          if (!tabManager) return false;
-
-          const activeTab = tabManager.getActiveTab();
-          if (!activeTab) return false;
-
-          if (activeTab.state.isStreaming) return false;
-
-          if (!checking) {
-            void tabManager.createNewConversation();
-          }
-          return true;
-        },
-      });
-
-      this.addCommand({
-        id: 'close-current-tab',
-        name: t('commands.closeTab'),
-        checkCallback: (checking: boolean) => {
-          const tabManager = this.getView()?.getTabManager();
-          if (!tabManager) return false;
-
-          if (!checking) {
-            void tabManager.closeActiveTab().catch((error: unknown) => {
-              new Notice(error instanceof Error ? error.message : t('commands.closeTab'));
-            });
-          }
-          return true;
-        },
-      });
-
-      this.addCommand({
-        id: 'reopen-closed-tab',
-        name: t('commands.reopenTab'),
-        checkCallback: (checking: boolean) => {
-          const tabManager = this.getView()?.getTabManager();
-          if (!tabManager?.canReopenClosedTab()) return false;
-
-          if (!checking) {
-            void tabManager.reopenClosedTab().catch((error: unknown) => {
-              new Notice(error instanceof Error ? error.message : t('chat.status.loadFailed'));
-            });
-          }
-          return true;
-        },
-      });
-
-      this.addCommand({
-        id: 'copy-startup-diagnostics',
-        name: t('commands.copyDiagnostics'),
-        callback: async () => {
-          const copied = await StartupProfiler.copyToClipboard();
-          new Notice(copied ? 'Startup diagnostics copied to clipboard.' : 'Failed to copy startup diagnostics.');
-        },
-      });
-
-      this.addCommand({
-        id: 'open-provider-diagnostic-logs',
-        name: t('settings.diagnostics.openCommandName'),
-        callback: () => {
-          void this.openProviderDiagnosticLogDirectory().catch(() => {
-            new Notice(t('settings.diagnostics.openFolder.error'));
-          });
-        },
+      registerPluginCommands(this, {
+        canCreateNewTab: () => this.canCreateNewTab(),
+        openNewTab: () => this.openNewTab(),
       });
 
       this.addSettingTab(new ClaudianSettingTab(this.app, this));
@@ -670,6 +491,14 @@ export default class ClaudianPlugin extends Plugin {
         }));
       },
     });
+    this.conversationArchives = new ConversationArchiveCoordinator({
+      repository: this.conversationRepository,
+      hasWork: id => this.conversationRuntimes.hasWork(id),
+      cool: id => this.conversationRuntimes.get(id)?.executionCoordinator?.cool(),
+      busyError: () => new Error(t('chat.errors.runningArchive')),
+      notify: () => this.notifyConversationViewsChanged(),
+      sync: ids => this.nativeSessionArchives.sync(ids),
+    });
     this.inactiveSessionArchiver = new InactiveSessionArchiver({
       getSettings: () => this.settings,
       getConversationList: () => this.conversationRepository.list(),
@@ -689,8 +518,8 @@ export default class ClaudianPlugin extends Plugin {
       repository: this.conversationRepository,
       sessionInvalidation: this.sessionInvalidationCoordinator,
       mutateSettings: (mutation, onCommitted) => this.mutateSettings(mutation, onCommitted),
-      reconcileModelWithEnvironment: (providerIds, invalidateConversations) => (
-        this.reconcileModelWithEnvironment(providerIds, invalidateConversations)
+      reconcileModelWithEnvironment: (settings, providerIds, invalidateConversations) => (
+        this.reconcileModelWithEnvironment(settings, providerIds, invalidateConversations)
       ),
       isSessionMetadataLoaded: () => this.hasLoadedAllSessionMetadata,
       isUnloading: () => this.isUnloading,
@@ -1133,11 +962,12 @@ export default class ClaudianPlugin extends Plugin {
   }
 
   private reconcileModelWithEnvironment(
+    settings: ClaudianSettings = this.settings,
     providerIds: ProviderId[] = ProviderRegistry.getRegisteredProviderIds(),
     invalidateConversations = true,
   ): SettingsReconciliationResult {
     return ProviderSettingsCoordinator.reconcileProviders(
-      this.settings,
+      settings,
       this.conversationRepository.getAll(),
       providerIds,
       { invalidateConversations },
@@ -1248,44 +1078,15 @@ export default class ClaudianPlugin extends Plugin {
     this.notifyConversationViewsChanged();
   }
 
-  async setConversationArchived(id: string, isArchived: boolean): Promise<(() => Promise<boolean>) | void> {
-    if (isArchived && this.conversationRuntimes.hasWork(id)) {
-      throw new Error(t('chat.errors.runningArchive'));
-    }
-    if (isArchived) await this.conversationRuntimes.get(id)?.executionCoordinator?.cool();
-    const change = await this.conversationRepository.setArchived(id, isArchived);
-    this.notifyConversationViewsChanged();
-    if (change) await this.nativeSessionArchives.sync([id]);
-    const undo = change?.undo;
-    if (!undo) return;
-    return async () => {
-      const restored = await undo();
-      if (restored) {
-        this.notifyConversationViewsChanged();
-        await this.nativeSessionArchives.sync([id]);
-      }
-      return restored;
-    };
+  setConversationArchived(id: string, isArchived: boolean): Promise<(() => Promise<boolean>) | void> {
+    return this.conversationArchives.setConversationArchived(id, isArchived);
   }
 
-  async archiveConversationsIf(
+  archiveConversationsIf(
     ids: readonly string[],
     isEligible: (conversation: Readonly<ConversationMeta>) => boolean,
   ): Promise<readonly string[]> {
-    const conversations = new Map(this.conversationRepository.list().map(conversation => [conversation.id, conversation]));
-    for (const id of ids) {
-      const runtime = this.conversationRuntimes.get(id);
-      const conversation = conversations.get(id);
-      if (runtime && conversation && isEligible(conversation) && !runtime.hasWork) await runtime.executionCoordinator?.cool();
-    }
-    const archivedIds = await this.conversationRepository.archiveConversationsIf(ids, conversation => (
-      !this.conversationRuntimes.hasWork(conversation.id) && isEligible(conversation)
-    ));
-    if (archivedIds.length > 0) {
-      this.notifyConversationViewsChanged();
-      await this.nativeSessionArchives.sync(archivedIds);
-    }
-    return archivedIds;
+    return this.conversationArchives.archiveConversationsIf(ids, isEligible);
   }
 
   private async handleLinkedNoteRename(
@@ -1404,6 +1205,20 @@ export default class ClaudianPlugin extends Plugin {
   private focusedChatLeaf(leaves: WorkspaceLeaf[]): WorkspaceLeaf | undefined {
     const active = this.app.workspace.getActiveViewOfType?.(ClaudianView);
     return active ? leaves.find(leaf => leaf.view === active) : undefined;
+  }
+
+  getActiveModelSelection() {
+    const tab = this.getView()?.getActiveTab();
+    if (!tab) return null;
+    const conversation = tab.conversationId ? this.getConversationSync(tab.conversationId) : null;
+    if (!conversation) return { providerId: tab.providerId, model: tab.draftModel };
+    const providerId = conversation.providerId;
+    return {
+      providerId,
+      model: ProviderRegistry.isEnabled(providerId, this.settings)
+        ? resolveConversationModel(this.settings, providerId, conversation).model
+        : null,
+    };
   }
 
   getView(): ClaudianView | null {

@@ -2,6 +2,8 @@ import type { App, Plugin, SettingDefinitionItem } from 'obsidian';
 import { Notice, Platform, PluginSettingTab, Setting } from 'obsidian';
 import { type ComponentChild,h } from 'preact';
 
+import type { SettingsFeatureHost } from '@/features/settings/SettingsFeatureHost';
+
 import { checkObsidianCli, getBundledObsidianCli } from '../../core/obsidian/ObsidianCliCheck';
 import {
   getHiddenProviderCommands,
@@ -22,6 +24,7 @@ import {
   t,
 } from '../../i18n/i18n';
 import type { Locale, TranslationKey } from '../../i18n/types';
+import { AgentSkillManagementCoordinator } from '../../shared/settings/AgentSkillManagementCoordinator';
 import {
   AgentSkillSettings,
   destroyAgentSkillSettings,
@@ -67,8 +70,6 @@ import {
   MAX_WARM_AGENT_PROCESSES,
   MIN_WARM_AGENT_PROCESSES,
 } from '../chat/execution/WarmExecutionPool';
-import type { FeatureHost } from '../FeatureHost';
-import { AgentSkillManagementCoordinator } from './AgentSkillManagementCoordinator';
 import { buildNavMappingText, parseNavMappings } from './keyboardNavigation';
 import { OfficialSkillManager } from './OfficialSkillManager';
 import { OfficialSkillsView } from './OfficialSkillsView';
@@ -178,7 +179,7 @@ function getHotkeyForCommand(app: App, commandId: string): string | null {
 }
 
 export class ClaudianSettingTab extends PluginSettingTab {
-  plugin: FeatureHost;
+  plugin: SettingsFeatureHost;
   private activeTab: SettingsTabId = 'general';
   private activeProviderTab: ProviderId | null = null;
   private refreshTitleModelOptions: (() => void) | null = null;
@@ -204,7 +205,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
   private disposeCliUpdates: (() => void) | null = null;
   private readonly customModelOverrideRoots = new Map<HTMLElement, PreactRoot>();
 
-  constructor(app: App, plugin: FeatureHost & Plugin) {
+  constructor(app: App, plugin: SettingsFeatureHost & Plugin) {
     super(app, plugin);
     this.plugin = plugin;
     this.agentSkillCoordinator = new AgentSkillManagementCoordinator(

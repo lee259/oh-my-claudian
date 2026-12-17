@@ -1,16 +1,16 @@
 import { Notice } from 'obsidian';
 
+import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 import { t } from '@/i18n/i18n';
 
 import { stringifyDiagnosticError } from '../../../core/providers/ProviderDiagnostics';
 import type { InstructionRefineService } from '../../../core/providers/types';
 import { InstructionModal } from '../../../shared/modals/InstructionConfirmModal';
 import { appendMarkdownSnippet } from '../../../utils/markdown';
-import type { FeatureHost } from '../../FeatureHost';
 import type { InstructionModeManager } from '../ui/InstructionModeManager';
 
 export interface InstructionSubmissionControllerDeps {
-  plugin: FeatureHost;
+  plugin: ChatFeatureHost;
   getInstructionRefineService: () => InstructionRefineService | null;
   getInstructionModeManager: () => InstructionModeManager | null;
   getModelOverride: () => string | null;

@@ -18,6 +18,7 @@ export interface ProviderRuntimeSettingsCoordinatorOptions {
     onCommitted?: SettingsCommit<ClaudianSettings>,
   ) => Promise<void>;
   reconcileModelWithEnvironment: (
+    settings: ClaudianSettings,
     providerIds: ProviderId[],
     invalidateConversations: boolean,
   ) => SettingsReconciliationResult;
@@ -73,7 +74,7 @@ export class ProviderRuntimeSettingsCoordinator {
     try {
       await this.mutateSettings(async (settings) => {
         await mutation(settings);
-        reconciliation = this.reconcileModelWithEnvironment(providerIds, false);
+        reconciliation = this.reconcileModelWithEnvironment(settings, providerIds, false);
         invalidationGenerations = this.sessionInvalidation.stage(
           settings,
           reconciliation.sessionInvalidationProviderIds,

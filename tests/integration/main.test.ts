@@ -1301,6 +1301,24 @@ describe('ClaudianPlugin', () => {
 
   });
 
+  it('rechecks work that starts while archive waits for an idle session to cool', async () => {
+    await plugin.onload();
+    const conversation = await plugin.createConversation();
+    const runtime = new ConversationRuntime({
+      id: 'cooling', conversationId: conversation.id, providerId: 'claude', lifecycleState: 'warm', draftModel: null,
+    });
+    runtime.setExecutionCoordinator({
+      cool: async () => { runtime.state.isStreaming = true; },
+    } as any);
+    const release = plugin.conversationRuntimes.register(runtime);
+    try {
+      await expect(plugin.setConversationArchived(conversation.id, true)).rejects.toThrow('Running');
+      expect(plugin.getCachedConversation(conversation.id)?.isArchived).not.toBe(true);
+    } finally {
+      release();
+    }
+  });
+
   it('protects an unpresented runtime awaiting approval from manual and automatic archive', async () => {
     await plugin.onload();
     const conversation = await plugin.createConversation();
@@ -2769,6 +2787,15 @@ describe('ClaudianPlugin', () => {
 
       expect(mockApp.workspace.revealLeaf).toHaveBeenCalledWith(mockLeaf);
     });
+  });
+
+  it('exposes the active draft model without leaking the tab to inline edit', async () => {
+    await plugin.onload();
+    const tab = { conversationId: null, providerId: 'codex', draftModel: 'codex:test' };
+    const view = jest.spyOn(plugin, 'getView').mockReturnValue({ getActiveTab: () => tab } as any);
+    expect(plugin.getActiveModelSelection()).toEqual({ providerId: 'codex', model: 'codex:test' });
+    view.mockReturnValue(null);
+    expect(plugin.getActiveModelSelection()).toBeNull();
   });
 
   it('captures the selected passage before chat activation and never sends it', async () => {

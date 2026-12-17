@@ -1,5 +1,4 @@
 import { buildHostCliEnvironment } from '@/core/providers/cli/HostCliLifecycleAdapter';
-import { ProviderWorkspaceRegistry } from '@/core/providers/ProviderWorkspaceRegistry';
 import type { ProviderWorkspaceRegistration, ProviderWorkspaceServices } from '@/core/providers/types';
 
 import { HermesSkillCatalog } from '../commands/HermesSkillCatalog';
@@ -99,6 +98,5 @@ export const hermesWorkspaceRegistration: ProviderWorkspaceRegistration<HermesWo
     };
   },
 };
-export function maybeGetHermesWorkspaceServices(): HermesWorkspaceServices | null {
-  return ProviderWorkspaceRegistry.getServices('hermes') as HermesWorkspaceServices | null;
-}
+
+export { maybeGetHermesWorkspaceServices } from './workspaceAccess';

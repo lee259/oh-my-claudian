@@ -2,7 +2,6 @@ import type { ProviderCommandCatalog } from '../../../core/providers/commands/Pr
 import type {
   ProviderHost,
 } from '../../../core/providers/ProviderHost';
-import { ProviderWorkspaceRegistry } from '../../../core/providers/ProviderWorkspaceRegistry';
 import type {
   ProviderTabWarmupPolicy,
   ProviderWorkspaceRegistration,
@@ -83,10 +82,4 @@ export const piWorkspaceRegistration: ProviderWorkspaceRegistration<PiWorkspaceS
   initialize: async ({ plugin }) => createPiWorkspaceServices(plugin),
 };
 
-export function maybeGetPiWorkspaceServices(): PiWorkspaceServices | null {
-  return ProviderWorkspaceRegistry.getServices('pi') as PiWorkspaceServices | null;
-}
-
-export function getPiWorkspaceServices(): PiWorkspaceServices {
-  return ProviderWorkspaceRegistry.requireServices('pi') as PiWorkspaceServices;
-}
+export { getPiWorkspaceServices,maybeGetPiWorkspaceServices } from './workspaceAccess';

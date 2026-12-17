@@ -148,3 +148,39 @@ it('still stops native background work when the foreground turn fails', async ()
   await expect(registry.stop('conversation-1')).rejects.toThrow('Turn persistence failed');
   expect(stopSessionWork).toHaveBeenCalledTimes(1);
 });
+
+it('shares retirement with unload and refuses new work or attachments while closing', async () => {
+  let finish!: () => void;
+  const gate = new Promise<void>(resolve => { finish = resolve; });
+  const dispose = jest.fn(() => gate);
+  const registry = new ConversationRuntimeRegistry(dispose);
+  const runtime = new ConversationRuntime({ id: 'r', conversationId: 'c', providerId: 'claude', lifecycleState: 'warm', draftModel: null });
+  registry.register(runtime);
+  const first = registry.retire(runtime);
+  const second = registry.retire(runtime);
+  runtime.lifecycleState = 'warm';
+  expect(runtime.lifecycleState).toBe('closing');
+  expect(runtime.enqueueBackgroundWork(async () => undefined)).toBeNull();
+  expect(() => registry.attach('r', 'pane')).toThrow();
+  await expect(registry.getOrCreate('c', jest.fn())).rejects.toThrow();
+  const unloading = registry.dispose();
+  finish();
+  await Promise.all([first, second, unloading]);
+  expect(dispose).toHaveBeenCalledTimes(1);
+  expect(runtime.releaseRegistration).toBeNull();
+});
+
+it('drains queued background work even when session cancellation fails', async () => {
+  const runtime = new ConversationRuntime({ id: 'r', conversationId: 'c', providerId: 'claude', lifecycleState: 'warm', draftModel: null });
+  let finish!: () => void;
+  const gate = new Promise<void>(resolve => { finish = resolve; });
+  const events: string[] = [];
+  runtime.enqueueBackgroundWork(async () => { await gate; events.push('drained'); });
+  runtime.setExecutionCoordinator({ stopSessionWork: async () => { throw new Error('stop failed'); } } as any);
+  const stopped = runtime.stop().finally(() => { events.push('stopped'); });
+  const rejection = stopped.catch((error: Error) => error.message);
+  await new Promise<void>(resolve => setImmediate(resolve));
+  finish();
+  await expect(rejection).resolves.toBe('stop failed');
+  expect(events).toEqual(['drained', 'stopped']);
+});

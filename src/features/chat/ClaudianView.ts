@@ -2,6 +2,8 @@ import type { EventRef, TFile, WorkspaceLeaf } from 'obsidian';
 import { ItemView, Notice, Scope, setIcon } from 'obsidian';
 import { h } from 'preact';
 
+import type { ChatFeatureHost, FeatureTabManagerHost } from '@/features/chat/ChatFeatureHost';
+
 import { StartupProfiler } from '../../core/performance/StartupProfiler';
 import { getHiddenProviderCommandSet } from '../../core/providers/commands/hiddenCommands';
 import {
@@ -26,7 +28,6 @@ import {
   type ScheduledAnimationFrame,
   scheduleDelayedFrame,
 } from '../../utils/animationFrame';
-import type { FeatureHost, FeatureTabManagerHost } from '../FeatureHost';
 import type { HistoryConversationStatus } from './controllers/ConversationController';
 import { buildAgentHandoff } from './controllers/SessionHandoff';
 import { refreshWelcomeContent } from './rendering/WelcomeRenderer';
@@ -61,7 +62,7 @@ type LoadableView = {
 const HISTORY_SURFACE_REFRESH_DELAY_MS = 200;
 
 export class ClaudianView extends ItemView {
-  private plugin: FeatureHost;
+  private plugin: ChatFeatureHost;
 
   // Tab management
   private releaseZen: (() => void) | null = null;
@@ -95,7 +96,7 @@ export class ClaudianView extends ItemView {
 
   private tabStatePersistence: TabStatePersistenceCoordinator;
 
-  constructor(leaf: WorkspaceLeaf, plugin: FeatureHost) {
+  constructor(leaf: WorkspaceLeaf, plugin: ChatFeatureHost) {
     super(leaf);
     this.plugin = plugin;
     this.tabStatePersistence = new TabStatePersistenceCoordinator(
@@ -1529,7 +1530,11 @@ export class ClaudianView extends ItemView {
       const draftTabs = await this.plugin.storage.composerDrafts.listTabDrafts();
       for (const id of draftTabs) {
         if (id === currentTab?.tabId) continue;
-        if (this.plugin.conversationRuntimes?.getByRuntimeId(id)) continue;
+        const registry = this.plugin.conversationRuntimes;
+        const runtime = registry?.getByRuntimeId(id);
+        // A layout change can leave an unsent draft alive without a pane.
+        if (runtime && (runtime.conversationId || runtime.lifecycleState === 'closing'
+          || registry.getAttachment(id))) continue;
         await this.tabManager.createTab(null, id, { activate: false });
       }
     } catch {
