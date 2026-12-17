@@ -45,6 +45,7 @@ export const antigravityProviderRegistration: ProviderModule = {
       capabilities: { obsidianVaultTool: Boolean(plugin.obsidianWorkspaceToolBridge) },
       toolGuidanceProfile: 'provider-native',
     }),
+    forkSession: (id, step) => getAntigravityWorkspaceServices().sessionForker.fork(id, step),
     modelSink: getAntigravityWorkspaceServices().modelCatalogOwner,
     obsidianWorkspaceToolBridge: plugin.obsidianWorkspaceToolBridge,
     onBackgroundTurnCompletionDropped: report =>

@@ -136,7 +136,7 @@ Choose a provider by the actions you need. Each name links to official resources
 | Agent | Plan mode | Fork | Rewind | Steer while running |
 | --- | :---: | :---: | :---: | :---: |
 | [Claude Code](https://code.claude.com/docs/en/overview) | ✓ | ✓ | ✓ | ✓ |
-| [Antigravity CLI](https://antigravity.google/product/antigravity-cli) | — | Full session (1.5.23+) · by reply (1.5.28+) | — | ✓ |
+| [Antigravity CLI](https://antigravity.google/product/antigravity-cli) | — | Full session (1.5.23+) · by reply (1.5.28+) | 1.5.28+ | ✓ |
 | [Codex](https://github.com/openai/codex) | ✓ | ✓ | ✓ | ✓ |
 | [Cursor Agent](https://cursor.com/docs/cli/overview) | ✓ | — | — | — |
 | [Grok Build](https://github.com/xai-org/grok-build) | ✓ | ✓ | ✓ | ✓ |

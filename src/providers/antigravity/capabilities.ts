@@ -1,6 +1,6 @@
 import type { ProviderCapabilities } from '../../core/providers/types';
 
-/** agy 1.5.23+ can fork a whole session. Rewind and non-persistent sessions remain unavailable. */
+/** agy 1.5.23+ can fork a whole session. Only native checkpoint sessions support conversation rewind. */
 export const ANTIGRAVITY_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> = Object.freeze({
   providerId: 'antigravity',
   supportsResponseThroughput: false,
@@ -21,6 +21,8 @@ export const ANTIGRAVITY_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> =
 const CHECKPOINT_CAPABILITIES: Readonly<ProviderCapabilities> = Object.freeze({
   ...ANTIGRAVITY_PROVIDER_CAPABILITIES,
   forkMode: 'checkpoint',
+  supportsRewind: true,
+  rewindConversationOnly: true,
   supportsForkDuringTurn: true,
 });
 

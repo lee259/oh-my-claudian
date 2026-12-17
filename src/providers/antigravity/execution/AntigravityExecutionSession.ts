@@ -3,7 +3,9 @@ import { randomUUID } from 'node:crypto';
 import { OBSIDIAN_WORKSPACE_MCP_SERVER_NAME } from '@/core/obsidian/ObsidianWorkspaceTool';
 import type { ObsidianWorkspaceToolBridge } from '@/core/obsidian/ObsidianWorkspaceToolBridge';
 import { ObsidianWorkspaceToolSession } from '@/core/obsidian/ObsidianWorkspaceToolSession';
+import { runProcessProbe } from '@/core/process/ProcessProbe';
 import { buildSystemPrompt } from '@/core/prompt/mainAgent';
+import { t } from '@/i18n/i18n';
 import {
   type ACPContentBlock,
   type ACPCreateElicitationRequest,
@@ -28,6 +30,9 @@ import {
 import {
   type BackgroundTurnCompletionDropCause,
   type BackgroundTurnCompletionDropReport,
+  type ChatRewindMode,
+  type ChatRewindOptions,
+  type ChatRewindResult,
   type ProviderExecutionRequest,
   type ProviderExecutionRun,
   type ProviderExecutionSession,
@@ -37,6 +42,7 @@ import {
   type ProviderSessionSnapshot,
   type ProviderSessionStatus,
   RequestedRunChannel,
+  type RewindableExecutionSession,
   SessionSnapshotState,
   type SteerableExecutionSession,
 } from '../../../core/execution';
@@ -53,6 +59,8 @@ import {
 import { isAntigravityAccessFailure } from '../AntigravityErrors';
 import { supportsAntigravityCheckpoints } from '../capabilities';
 import { filterAntigravityCommands } from '../commands/AntigravityCommandCatalog';
+import { resolveAntigravityStoreRoot } from '../history/AntigravityHistoryPaths';
+import { readAntigravityTranscriptEnd } from '../history/AntigravityHistoryStore';
 import {
   ANTIGRAVITY_MODE_CONFIG_ID,
   ANTIGRAVITY_MODEL_CONFIG_ID,
@@ -82,12 +90,14 @@ import {
   AntigravityNativeConnection,
 } from './AntigravityNativeConnection';
 import { AntigravityQuestionRouter } from './AntigravityQuestionRouter';
+import { resolveAntigravityRewind } from './AntigravityRewind';
 
 export interface AntigravityLiveModelSink {
   mergeLiveModels(models: AntigravityModel[], defaultModelId: string | null): Promise<unknown>;
 }
 
 export interface AntigravityExecutionSessionOptions {
+  readonly forkSession?: (sessionId: string, step: string) => Promise<string>;
   readonly buildDefaultPrompt?: (vaultPath: string) => string;
   readonly obsidianWorkspaceToolBridge?: ObsidianWorkspaceToolBridge;
   readonly modelSink?: AntigravityLiveModelSink;
@@ -131,6 +141,7 @@ interface PromptRecord {
 }
 
 interface ActiveExecution {
+  promptId?: string;
   replyStep?: string;
   readonly abortController: AbortController;
   /** Set once the run starts native work; cancelling before any prompt then retires the process. */
@@ -165,6 +176,7 @@ interface NativeCreation {
 }
 
 interface NativeOwner {
+  nextPromptStep?: number;
   /** Latest filtered `available_commands_update` per native session; it can precede session capture. */
   readonly commandsBySession: Map<string, SlashCommand[]>;
   configOptions: ACPSessionConfigOption[];
@@ -184,7 +196,8 @@ const PASSIVE_TOOL_INSTRUCTION = [
   'Answer only from information supplied directly in the prompt.',
 ].join(' ');
 
-export class AntigravityExecutionSession implements ProviderExecutionSession, SteerableExecutionSession {
+export class AntigravityExecutionSession implements ProviderExecutionSession, SteerableExecutionSession, RewindableExecutionSession {
+  private rewinding = false;
   readonly providerId = 'antigravity' as const;
   readonly sessionInstanceId = randomUUID();
 
@@ -249,7 +262,86 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
     );
   }
 
+  async previewRewind(
+    userMessageId: string,
+    assistantMessageId: string | undefined,
+    mode: ChatRewindMode = 'conversation',
+  ): Promise<ChatRewindResult> {
+    return this.#rewind(userMessageId, assistantMessageId, mode, false);
+  }
+
+  async rewind(
+    userMessageId: string,
+    assistantMessageId: string | undefined,
+    mode: ChatRewindMode = 'conversation',
+    options?: ChatRewindOptions,
+  ): Promise<ChatRewindResult> {
+    if (options?.automaticWithdrawal) return { canRewind: false, error: t('chat.rewind.targetMissing') };
+    return this.#rewind(userMessageId, assistantMessageId, mode, true);
+  }
+
+  async #rewind(
+    userMessageId: string,
+    assistantMessageId: string | undefined,
+    mode: ChatRewindMode,
+    confirmed: boolean,
+  ): Promise<ChatRewindResult> {
+    if (mode !== 'conversation') return { canRewind: false, error: t('chat.rewind.conversationOnly') };
+    const busy = { canRewind: false, error: t('chat.rewind.busy') };
+    const missing = { canRewind: false, error: t('chat.rewind.targetMissing') };
+    const sessionId = this.providerSessionId;
+    const state = parseAntigravityProviderState(this.state.providerState);
+    if (!sessionId || !state.checkpointForks) return missing;
+    const idle = () => !this.disposed && !this.active && !this.cancellationFlight
+      && !this.#backgroundTurn() && this.providerSessionId === sessionId;
+    if (this.rewinding || !idle()) return busy;
+    this.rewinding = true;
+    try {
+      const launch = await resolveAntigravityLaunchSpec(this.host, ['--version'], this.config.vaultWorkingDirectory);
+      const root = resolveAntigravityStoreRoot(launch.env);
+      if (!root || !supportsAntigravityCheckpoints(await runProcessProbe(launch, 2000))) return missing;
+      const resolve = () => resolveAntigravityRewind(
+        root, sessionId, state.inheritedHistory ?? [], userMessageId, assistantMessageId,
+      );
+      const target = await resolve();
+      if (!target) return missing;
+      if (!idle()) return busy;
+      if (!confirmed) return { canRewind: true };
+
+      let child: string | undefined;
+      if (target.kind === 'fork') {
+        if (!this.options.forkSession) return missing;
+        child = await this.options.forkSession(sessionId, target.step);
+        const current = await resolve();
+        if (current?.kind !== 'fork' || current.digest !== target.digest) return missing;
+        if (!idle()) return busy;
+      }
+
+      // Keep the source intact until the replacement is ready. Retire only our own loaded process.
+      const owner = this.nativeSlot.current;
+      if (owner?.loaded?.sessionId === sessionId) await owner.native.closeSession(sessionId);
+      if (!idle()) return busy;
+      await this.nativeSlot.shutdown();
+      if (!idle()) return busy;
+      this.latestPolicy = null;
+      this.lateWork = { phase: 'idle' };
+      if (target.kind === 'fresh') {
+        return { canRewind: true, sessionStrategy: 'checkpoint-resume', resumeAtMessageId: null };
+      }
+      this.providerSessionId = child;
+      this.state.setProviderStateValue('inheritedHistory', target.inheritedHistory);
+      this.state.setProviderStateValue('forkSessionId', child);
+      this.state.deleteProviderStateValue('historySessionId');
+      this.#setNativeConversationContextEstablished(true);
+      this.#updateSnapshot('idle');
+      return { canRewind: true, sessionStrategy: 'preserve-provider-session' };
+    } finally {
+      this.rewinding = false;
+    }
+  }
+
   execute(request: ProviderExecutionRequest): ProviderExecutionRun {
+    if (this.rewinding) throw new Error(t('chat.rewind.busy'));
     if (this.disposed) throw new Error('Antigravity execution session is disposed.');
     if (this.active) throw new Error('Antigravity execution session is already executing.');
     const run = new RequestedRunChannel({
@@ -267,6 +359,7 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
       steers: [],
       toolCallIds: new Set(),
       turn: new ACPRequestedTurn({
+        nativeUserMessageId: () => active.promptId,
         onAccept: () => {
           const wasUnpromptedFork = this.state.providerState.forkSessionId !== undefined;
           if (wasUnpromptedFork) this.state.deleteProviderStateValue('forkSessionId');
@@ -312,7 +405,7 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
 
   /** Releasing the idle session would end agy's process, and the work it is still doing with it. */
   blocksIdleRelease(): boolean {
-    return this.lateWork.phase === 'replying';
+    return this.rewinding || this.lateWork.phase === 'replying';
   }
 
   getStatus(): ProviderSessionStatus {
@@ -416,6 +509,18 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
       const compact = parseCompactCommand(getInputText(active.request));
       if (compact && !this.nativeConversationContextEstablished && active.request.conversationHistory?.length) {
         throw new Error('Send a normal message to restore the native conversation before using /compact.');
+      }
+      if (this.state.providerState.checkpointForks) {
+        const root = resolveAntigravityStoreRoot(owner.native.launch.env);
+        const state = parseAntigravityProviderState(this.state.providerState);
+        // A warm owner can be ahead of the transcript on disk. Consume its last confirmed boundary once.
+        const end = owner.nextPromptStep ?? (root && this.nativeConversationContextEstablished
+          ? await readAntigravityTranscriptEnd(root, sessionId).catch(() => null) : null);
+        owner.nextPromptStep = undefined;
+        const index = !this.nativeConversationContextEstablished ? 0
+          : end ?? (state.forkSessionId === sessionId ? state.inheritedHistory?.at(-1)?.endStep : undefined);
+        if (index !== undefined) active.promptId = `${sessionId}:${index}:user`;
+        if (this.#isCancellationRequested(active)) return;
       }
       active.turn.beginLiveOutput();
       const closed = new Promise<never>((_resolve, reject) => {
@@ -835,6 +940,7 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
       this.#reportCompletionDrop('auxiliary-session');
       return null;
     }
+    this.nativeSlot.current.nextPromptStep = undefined;
     const background = new AntigravityBackgroundTurn({
       notify: event => this.state.notify(event),
       onSettled: () => this.#closeBackground('completed'),
@@ -894,6 +1000,11 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
     if (active.providerFailure) {
       this.#failRecoverable(active, new Error(active.providerFailure));
       return;
+    }
+    const owner = this.nativeSlot.current;
+    if (owner && active.replyStep && response.stopReason === 'end_turn' && !compacted) {
+      const step = /^step-(\d+)$/.exec(active.replyStep);
+      if (step && Number.isSafeInteger(Number(step[1]) + 1)) owner.nextPromptStep = Number(step[1]) + 1;
     }
     // A successful response proves acceptance even when agy streamed no output for it.
     active.turn.accept();

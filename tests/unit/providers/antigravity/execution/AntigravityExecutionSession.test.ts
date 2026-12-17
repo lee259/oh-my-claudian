@@ -201,6 +201,61 @@ describe('AntigravityExecutionSession agy 1.5.10 streaming', () => {
     mockVersion = '1.5.25';
   });
 
+  it('binds the live user id only when agy accepts the first prompt', async () => {
+    mockVersion = '1.5.31';
+    const { session } = createSession();
+    const events = collect(session.execute(request()).events);
+    await until(() => mockNativeConnections[0]?.prompts === 1);
+    mockNativeConnections[0].finishPrompt();
+    expect(await events).toContainEqual(expect.objectContaining({
+      type: 'turn_started', accepted: true, nativeUserMessageId: 'session-1:0:user',
+    }));
+    await session.dispose();
+  });
+
+  it('blocks rewind during an active turn without cancelling it', async () => {
+    mockVersion = '1.5.31';
+    const { session } = createSession();
+    const events = collect(session.execute(request()).events);
+    await until(() => mockNativeConnections[0]?.prompts === 1);
+    expect((await session.rewind('session-1:0:user', undefined, 'conversation')).canRewind).toBe(false);
+    expect(mockNativeConnections[0].cancels).toBe(0);
+    mockNativeConnections[0].finishPrompt();
+    await events;
+    await session.dispose();
+  });
+
+  it('uses the final reply step to identify the next live prompt', async () => {
+    mockVersion = '1.5.31';
+    const { session } = createSession();
+    const first = collect(session.execute(request()).events);
+    await until(() => mockNativeConnections[0]?.prompts === 1);
+    const native = mockNativeConnections[0];
+    native.emit({ sessionUpdate: 'agent_message_chunk', messageId: 'step-3', content: { type: 'text', text: 'Done' } });
+    native.finishPrompt();
+    await first;
+    const next = collect(session.execute(request('follow up')).events);
+    await until(() => native.prompts === 2);
+    native.finishPrompt();
+    expect(await next).toContainEqual(expect.objectContaining({ type: 'turn_started', nativeUserMessageId: 'session-1:4:user' }));
+    await session.dispose();
+  });
+
+  it('rejects rewind when an automatic reply is streaming', async () => {
+    mockVersion = '1.5.31';
+    const { session } = createSession();
+    const first = collect(session.execute(request()).events);
+    await until(() => mockNativeConnections[0]?.prompts === 1);
+    const native = mockNativeConnections[0];
+    native.finishPrompt();
+    await first;
+    native.emit({ sessionUpdate: 'agent_message_chunk', messageId: 'step-5', content: { type: 'text', text: 'Later' } });
+    expect(session.blocksIdleRelease()).toBe(true);
+    expect((await session.rewind('session-1:0:user', undefined)).canRewind).toBe(false);
+    expect(native.cancels).toBe(0);
+    await session.dispose();
+  });
+
   it('uses the last native step as the checkpoint without splitting a multi-step reply', async () => {
     mockVersion = '1.5.31';
     const { session } = createSession();

@@ -41,11 +41,12 @@ describe('AntigravitySessionForker', () => {
     }));
   });
 
-  it('allows live branching only for checkpoint sessions and leaves rewind disabled', () => {
+  it('enables conversation-only rewind and live forks only on checkpoint sessions', () => {
     expect(getAntigravityConversationCapabilities().supportsForkDuringTurn).not.toBe(true);
+    expect(getAntigravityConversationCapabilities().supportsRewind).toBe(false);
     expect(getAntigravityConversationCapabilities().forkMode).toBe('full-session');
     expect(getAntigravityConversationCapabilities({ checkpointForks: true })).toMatchObject({
-      forkMode: 'checkpoint', supportsForkDuringTurn: true, supportsRewind: false,
+      forkMode: 'checkpoint', supportsForkDuringTurn: true, supportsRewind: true, rewindConversationOnly: true,
     });
   });
 });

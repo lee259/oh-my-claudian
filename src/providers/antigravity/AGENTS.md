@@ -10,7 +10,8 @@
 - A newly created auxiliary session is already ready when it has no native MCP setup: do not resume it again. Main chat still resumes so the current system-prompt append is delivered, and any session with MCP servers resumes to install them. Publish the created id before resume; mark it loaded only after preparation succeeds so failures can retry the same id. Claudian does not expose its session-tool MCP server to agy; every request carries only explicitly configured native MCP servers.
 - Claudian owns only marked generated `agent.md` files, not their directories. Refuse foreign or malformed files; file failures must prevent native creation rather than silently use agy's default agent.
 - Only agy 1.5.28+ honors a reply step in `session/fork`. Recheck the actual ACP server before sending a targeted fork. Older servers silently copy the whole session even when they advertise fork support. Keep legacy forks and `/side` idle and latest-only. During a turn use only pre-turn checkpoints. A live append beyond the next user input must not invalidate the inherited prefix. Child transcripts omit inherited steps and continue their numbering, so cap every ancestor before resolving a nested fork. Never extend a cut after the parent continues.
-- Rewind, ephemeral sessions, and fast mode remain unavailable.
+- Conversation rewind requires a confirmed checkpoint-capable CLI. Validate the user step against the frozen lineage and preceding reply. The first prompt starts fresh, later prompts continue in a native fork. Never edit the original transcript or rewind vault files. Do not close the old owner until the target is ready and the session is idle.
+- Ephemeral sessions and fast mode remain unavailable.
 
 ## Models and discovery
 

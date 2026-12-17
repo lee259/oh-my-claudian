@@ -13,6 +13,7 @@ export type AcpSessionMetadataUpdate = Extract<
 export interface AcpRequestedTurnOptions {
   readonly run: RequestedRunChannel;
   readonly toolStreamAdapter?: AcpToolStreamAdapter;
+  readonly nativeUserMessageId?: () => string | undefined;
   readonly onAccept?: () => void;
 }
 
@@ -55,6 +56,7 @@ export class AcpRequestedTurn {
 
   accept(nativeUserMessageId?: string | null): void {
     if (this.accepted || this.options.run.isTerminal) return;
+    nativeUserMessageId ??= this.options.nativeUserMessageId?.();
     this.accepted = true;
     this.options.onAccept?.();
     this.options.run.emit({
