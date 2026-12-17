@@ -10,13 +10,12 @@ import {
   computeSystemPromptKey,
   type SystemPromptSettings,
 } from '../../../core/prompt/mainAgent';
-import { getProviderAdditionalArguments } from '../../../core/providers/ProviderAdditionalArguments';
 import type { AppPluginManager } from '../../../core/providers/types';
-import type { ClaudianSettings, PermissionMode } from '../../../core/types/settings';
+import type { PermissionMode } from '../../../core/types/settings';
 import { toClaudeRuntimeModelId } from '../modelSelection';
 import {
+  type ClaudeProviderSettings,
   type ClaudeSafeMode,
-  getClaudeProviderSettings,
   resolveClaudeSettingSources,
 } from '../settings';
 import {
@@ -29,10 +28,22 @@ import {
   UNSUPPORTED_SDK_TOOLS,
 } from './types';
 
+export interface ClaudeQuerySettings {
+  mediaFolder: string;
+  systemPrompt: string;
+  userName: string;
+  permissionMode: PermissionMode;
+  model: string;
+  effortLevel: string;
+  additionalArguments: readonly string[];
+  claude: Pick<ClaudeProviderSettings,
+    'loadUserSettings' | 'safeMode' | 'enableChrome' | 'promptSuggestions' | 'agentProgressSummaries'>;
+}
+
 export interface QueryOptionsContext {
   vaultPath: string;
   cliPath: string;
-  settings: ClaudianSettings;
+  settings: ClaudeQuerySettings;
   customEnv: Record<string, string>;
   enhancedPath: string;
   mcpManager: McpServerManager;
@@ -98,7 +109,7 @@ export class QueryOptionsBuilder {
     ctx: QueryOptionsContext,
     externalContextPaths?: string[]
   ): PersistentQueryConfig {
-    const claudeSettings = getClaudeProviderSettings(ctx.settings);
+    const claudeSettings = ctx.settings.claude;
     const systemPromptSettings: SystemPromptSettings = {
       mediaFolder: ctx.settings.mediaFolder,
       customPrompt: ctx.settings.systemPrompt,
@@ -269,8 +280,8 @@ export class QueryOptionsBuilder {
     ctx: QueryOptionsContext,
     model: string,
     abortController?: AbortController,
-  ): { options: Options; claudeSettings: ReturnType<typeof getClaudeProviderSettings> } {
-    const claudeSettings = getClaudeProviderSettings(ctx.settings);
+  ): { options: Options; claudeSettings: ClaudeQuerySettings['claude'] } {
+    const claudeSettings = ctx.settings.claude;
     const systemPromptSettings: SystemPromptSettings = {
       mediaFolder: ctx.settings.mediaFolder,
       customPrompt: ctx.settings.systemPrompt,
@@ -300,7 +311,7 @@ export class QueryOptionsBuilder {
     QueryOptionsBuilder.applyExtraArgs(options, claudeSettings);
     options.spawnClaudeCodeProcess = createCustomSpawnFunction(
       ctx.enhancedPath,
-      getProviderAdditionalArguments(ctx.settings, 'claude'),
+      ctx.settings.additionalArguments,
     );
 
     return { options, claudeSettings };
@@ -308,7 +319,7 @@ export class QueryOptionsBuilder {
 
   private static applyThinking(
     options: Options,
-    settings: ClaudianSettings,
+    settings: ClaudeQuerySettings,
     model: string
   ): void {
     const effortLevel = resolveEffortLevel(model, settings.effortLevel);

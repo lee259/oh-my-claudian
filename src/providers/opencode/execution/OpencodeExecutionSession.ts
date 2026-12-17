@@ -54,11 +54,11 @@ import {
 } from '../modes';
 import { createOpencodeToolStreamAdapter } from '../normalization/opencodeToolNormalization';
 import { buildOpencodePrompt } from '../runtime/buildOpencodePrompt';
-import { getSystemPromptSettings } from '../runtime/OpencodeExecutionAgents';
 import { ensureOpencodeModelAvailable } from '../runtime/OpencodeModelAvailability';
 import { buildOpencodeRuntimeEnv } from '../runtime/OpencodeRuntimeEnvironment';
 import { getOpencodeProviderSettings } from '../settings';
 import { getOpencodeState, hasMalformedOpencodeForkSource, hasMalformedOpencodeHistorySources, type OpencodeForkSource } from '../types';
+import { getSystemPromptSettings } from './getSystemPromptSettings';
 import { rewindOpencodeConversation } from './OpencodeConversationRewind';
 import type {
   OpencodeExecutionProfile,

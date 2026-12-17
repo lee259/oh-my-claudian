@@ -18,6 +18,10 @@ function normalizeRepositoryPath(filePath) {
   return filePath.replaceAll('\\', '/');
 }
 
+const wideHostMembers = new Set([
+  'ClaudianSettings', 'ProviderHost', 'ProviderSettingsCoordinator',
+  'mutateSettings', 'mutateSettingsConditionally', 'getRuntimeConfigWriter', 'saveSettings',
+]);
 const parsedSources = new Map();
 
 function filesWith(flag) {
@@ -76,7 +80,8 @@ function inspectSource(file, sourceText) {
     if (ts.isNewExpression(node) && memberName(node.expression) === 'ConversationRuntime') flags.add('construct');
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
       && memberName(node.left) === 'releaseRegistration') flags.add('release');
-    if (ts.isIdentifier(node) && node.text === 'ClaudianSettings') flags.add('settings');
+    if ((ts.isIdentifier(node) || ts.isElementAccessExpression(node))
+      && wideHostMembers.has(memberName(node))) flags.add('wideHost');
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
       addImport(node.moduleSpecifier);
     } else if (
@@ -265,7 +270,7 @@ test('ownership checks inspect expressions and ignore comments and strings', () 
     handle['releaseRegistration'] = callback;
     host['saveSettings']?.();
   `);
-  assert.deepEqual([...sample.flags].sort(), ['construct', 'release', 'save']);
+  assert.deepEqual([...sample.flags].sort(), ['construct', 'release', 'save', 'wideHost']);
   assert.equal(inspectSource('sample.ts', "const sample = 'new ConversationRuntime()';").flags.size, 0);
 });
 
@@ -336,11 +341,21 @@ test('provider runtime imports do not reach the Obsidian SDK', () => {
     /^providers\/[^/]+\/runtime\//.test(relative(file)) && bound.has(file)).map(relative), []);
 });
 
-test('runtime modules do not introduce new full settings document dependencies', () => {
-  // The Claude query builder still accepts the legacy document for prompt and model options.
-  const runtimeFiles = [...graph.keys()].filter(file => /^providers\/[^/]+\/runtime\//.test(relative(file)));
-  const consumers = runtimeFiles.filter(file => inspectSource(file).flags.has('settings'));
-  assert.deepEqual(consumers.map(relative), ['providers/claude/runtime/ClaudeQueryOptionsBuilder.ts']);
+test('runtime boundaries catch renamed imports, qualified types and settings writes', () => {
+  for (const snippet of [
+    "import type { ProviderHost as Plugin } from './host';",
+    "type State = import('./settings').ClaudianSettings;",
+    "type Host = services.ProviderHost;",
+    "plugin['mutateSettings'](change);",
+    "ProviderSettingsCoordinator.getProviderSettingsSnapshot(doc, id);",
+  ]) {
+    assert.ok(inspectSource('fixture.ts', snippet).flags.has('wideHost'), snippet);
+  }
+  assert.ok(!inspectSource('fixture.ts', 'const label = "ProviderHost";').flags.has('wideHost'));
+});
+
+test('provider runtime modules cannot request the application host or settings document', () => {
+  assert.deepEqual(filesWith('wideHost').filter(file => /^src\/providers\/[^/]+\/runtime\//.test(file)), []);
 });
 
 test('architecture scans include JSX files and distinguish lazy from static edges', () => {
