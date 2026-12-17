@@ -1925,6 +1925,7 @@
     "viewUnavailable": "インライン編集を利用できません。Markdown ビューにアクセスできませんでした。"
   },
   "commands": {
+    "quoteSelection": "選択範囲をチャットに引用",
     "openPlugin": "Oh My Claudian を開く",
     "openChat": "チャットビューを開く",
     "inlineEdit": "インライン編集",

@@ -9,7 +9,7 @@ function listTypeScriptFiles(root) {
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     const entryPath = path.join(root, entry.name);
     if (entry.isDirectory()) files.push(...listTypeScriptFiles(entryPath));
-    else if (entry.isFile() && entry.name.endsWith('.ts')) files.push(entryPath);
+    else if (entry.isFile() && /\.tsx?$/.test(entry.name)) files.push(entryPath);
   }
   return files;
 }
@@ -30,23 +30,22 @@ function findMatches(roots, pattern) {
   return matches;
 }
 
-function listSourceImports(file) {
-  const sourceText = fs.readFileSync(file, 'utf8');
+function listSourceImports(file, sourceText = fs.readFileSync(file, 'utf8')) {
   const sourceFile = ts.createSourceFile(
     file,
     sourceText,
     ts.ScriptTarget.Latest,
     true,
-    ts.ScriptKind.TS,
+    file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
   const imports = [];
 
-  function addImport(moduleSpecifier) {
+  function addImport(moduleSpecifier, dynamic = false) {
     if (!moduleSpecifier || !ts.isStringLiteralLike(moduleSpecifier)) return;
     const { line } = sourceFile.getLineAndCharacterOfPosition(moduleSpecifier.getStart(sourceFile));
     imports.push({
       line: line + 1,
-      specifier: moduleSpecifier.text,
+      specifier: moduleSpecifier.text, dynamic,
     });
   }
 
@@ -61,7 +60,7 @@ function listSourceImports(file) {
     } else if (ts.isCallExpression(node)) {
       const isDynamicImport = node.expression.kind === ts.SyntaxKind.ImportKeyword;
       const isRequire = ts.isIdentifier(node.expression) && node.expression.text === 'require';
-      if (isDynamicImport || isRequire) addImport(node.arguments[0]);
+      if (isDynamicImport || isRequire) addImport(node.arguments[0], isDynamicImport);
     }
     ts.forEachChild(node, visit);
   }
@@ -257,4 +256,85 @@ test('renderer source does not import Node async hooks', () => {
     .filter(file => listSourceImports(file).some(sourceImport => /^(?:node:)?async_hooks$/.test(sourceImport.specifier)))
     .map(file => normalizeRepositoryPath(path.relative(process.cwd(), file)));
   assert.deepEqual(matches, []);
+});
+
+test('shared UI does not import application or feature orchestration', () => {
+  assert.deepEqual(findResolvedImportViolations([path.join(sourceRoot, 'shared')],
+    target => isPathWithin(target, featuresRoot) || isPathWithin(target, appRoot)), []);
+});
+
+test('only the runtime factory constructs sessions and only the registry assigns their release', () => {
+  assert.deepEqual(findMatches([sourceRoot], /new\s+ConversationRuntime\s*\(/),
+    ['src/features/chat/tabs/TabRuntimeFactory.ts']);
+  assert.deepEqual(findMatches([sourceRoot], /\.releaseRegistration\s*=(?!=)/),
+    ['src/features/chat/sessions/ConversationRuntimeRegistry.ts']);
+});
+
+function emittedGraph() {
+  const files = listTypeScriptFiles(sourceRoot).filter(file => !file.endsWith('.d.ts'));
+  const sources = new Set(files);
+  const graph = new Map();
+  for (const file of files) {
+    const emitted = ts.transpileModule(fs.readFileSync(file, 'utf8'), {
+      fileName: file,
+      compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX },
+    }).outputText;
+    const edges = [];
+    for (const { specifier, dynamic } of listSourceImports(file, emitted)) {
+      const base = resolveSourceImport(file, specifier);
+      const target = base ? [base, base + '.ts', base + '.tsx', path.join(base, 'index.ts'),
+        path.join(base, 'index.tsx')].find(candidate => sources.has(candidate)) : specifier;
+      if (target) edges.push({ target, dynamic });
+    }
+    graph.set(file, edges);
+  }
+  return graph;
+}
+
+const graph = emittedGraph();
+const relative = file => normalizeRepositoryPath(path.relative(sourceRoot, file));
+
+test('static runtime imports are acyclic', () => {
+  const stack = [];
+  const visited = new Set();
+  const cycles = [];
+  function visit(file) {
+    const start = stack.indexOf(file);
+    if (start >= 0) cycles.push([...stack.slice(start), file].map(relative).join(' -> '));
+    if (visited.has(file)) return;
+    visited.add(file);
+    stack.push(file);
+    for (const { target, dynamic } of graph.get(file) ?? []) if (!dynamic) visit(target);
+    stack.pop();
+  }
+  for (const file of graph.keys()) visit(file);
+  assert.deepEqual(cycles, []);
+});
+
+test('provider runtime imports do not reach the Obsidian SDK', () => {
+  const bound = new Set(['obsidian']);
+  let previous;
+  do {
+    previous = bound.size;
+    for (const [file, edges] of graph) {
+      if (edges.some(edge => bound.has(edge.target))) bound.add(file);
+    }
+  } while (previous !== bound.size);
+  assert.deepEqual([...graph.keys()].filter(file =>
+    /^providers\/[^/]+\/runtime\//.test(relative(file)) && bound.has(file)).map(relative), []);
+});
+
+test('runtime modules do not introduce new full settings document dependencies', () => {
+  // The Claude query builder still accepts the legacy document for prompt and model options.
+  const runtimeFiles = [...graph.keys()].filter(file => /^providers\/[^/]+\/runtime\//.test(relative(file)));
+  const consumers = runtimeFiles.filter(file => /\bClaudianSettings\b/.test(fs.readFileSync(file, 'utf8')));
+  assert.deepEqual(consumers.map(relative), ['providers/claude/runtime/ClaudeQueryOptionsBuilder.ts']);
+});
+
+test('architecture scans include JSX files and distinguish lazy from static edges', () => {
+  const view = path.join(featuresRoot, 'chat/ui/WelcomeView.tsx');
+  assert.ok(graph.has(view));
+  const imports = listSourceImports(view, "import './side'; export const view = <div/>; void import('./lazy');");
+  assert.deepEqual(imports.map(({ specifier, dynamic }) => [specifier, dynamic]),
+    [['./side', false], ['./lazy', true]]);
 });

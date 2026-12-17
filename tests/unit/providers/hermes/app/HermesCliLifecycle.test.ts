@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 import * as obsidian from 'obsidian';
 
-import { fetchHermesLatestRelease, hermesCliMetadata } from '@/providers/hermes/runtime/HermesCliLifecycle';
+import { fetchHermesLatestRelease, hermesCliMetadata } from '@/providers/hermes/app/HermesCliLifecycle';
 
 describe('Hermes CLI lifecycle', () => {
   it('reads the latest official release and uses the native updater', async () => {

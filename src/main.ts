@@ -77,6 +77,7 @@ import type { ChatViewPlacement, EnvironmentScope } from './core/types/settings'
 import { ClaudianView } from './features/chat/ClaudianView';
 import { createChatFocusCommand } from './features/chat/controllers/ChatFocusCommand';
 import { editorSelectionEvents } from './features/chat/controllers/EditorSelectionEvents';
+import { captureNoteSelection } from './features/chat/controllers/NoteSelection';
 import type { ChatExecutionPersistence } from './features/chat/execution/ChatExecutionCoordinator';
 import {
   DEFAULT_MAX_WARM_AGENT_PROCESSES,
@@ -274,6 +275,25 @@ export default class ClaudianPlugin extends Plugin {
         getPreferredInput: () => this.getView()?.getActiveTab()?.dom.inputEl ?? null,
       }));
       for (const command of this.zenMode.createCommands()) this.addCommand(command);
+
+      this.addCommand({
+        id: 'quote-selection',
+        name: t('commands.quoteSelection'),
+        checkCallback: (checking: boolean) => {
+          const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+          const quote = view && captureNoteSelection(view);
+          if (!quote) return false;
+          if (!checking) {
+            void this.activateView().then(() => {
+              const tab = this.getView()?.getActiveTab();
+              if (!tab?.ui.quoteNoteSelection) throw new Error('Chat unavailable');
+              tab.ui.quoteNoteSelection(quote);
+              tab.session.composer.focus();
+            }).catch(() => new Notice(t('chat.errors.openConversation')));
+          }
+          return true;
+        },
+      });
 
       this.addCommand({
         id: 'inline-edit',
@@ -669,8 +689,8 @@ export default class ClaudianPlugin extends Plugin {
       repository: this.conversationRepository,
       sessionInvalidation: this.sessionInvalidationCoordinator,
       mutateSettings: (mutation, onCommitted) => this.mutateSettings(mutation, onCommitted),
-      reconcileModelWithEnvironment: (providerIds, invalidateConversations) => (
-        this.reconcileModelWithEnvironment(providerIds, invalidateConversations)
+      reconcileModelWithEnvironment: (settings, providerIds, invalidateConversations) => (
+        this.reconcileModelWithEnvironment(settings, providerIds, invalidateConversations)
       ),
       isSessionMetadataLoaded: () => this.hasLoadedAllSessionMetadata,
       isUnloading: () => this.isUnloading,
@@ -1113,11 +1133,12 @@ export default class ClaudianPlugin extends Plugin {
   }
 
   private reconcileModelWithEnvironment(
+    settings: ClaudianSettings = this.settings,
     providerIds: ProviderId[] = ProviderRegistry.getRegisteredProviderIds(),
     invalidateConversations = true,
   ): SettingsReconciliationResult {
     return ProviderSettingsCoordinator.reconcileProviders(
-      this.settings,
+      settings,
       this.conversationRepository.getAll(),
       providerIds,
       { invalidateConversations },

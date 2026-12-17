@@ -176,7 +176,7 @@ jest.mock('@/shared/settings/EnvironmentSettingsSection', () => ({
   renderEnvironmentSettingsSection: (...args: unknown[]) => mockRenderEnvironmentSettingsSection(...args),
 }));
 
-jest.mock('@/providers/codex/app/CodexWorkspaceServices', () => ({
+jest.mock('@/providers/codex/app/workspaceAccess', () => ({
   getCodexWorkspaceServices: jest.fn(() => ({
     commandCatalog: null,
     subagentStorage: {},

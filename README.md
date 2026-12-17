@@ -39,6 +39,8 @@ Headings, links, lists, tables and code blocks are converted back to Markdown. C
 
 *Captured in Obsidian Desktop 1.15.0 with the [Project Atlas demo notes](docs/demo-vault). Replies, tool calls and approval requests use sample data. The GIF above shows a Codex session.*
 
+Select a passage and run **Oh My Claudian: Quote selection in chat** to keep a snapshot while you edit or switch notes. In editing mode the quote includes the note path and line range. Reading mode keeps the selected text and path without guessing line numbers. Assign a shortcut in **Settings → Hotkeys**.
+
 ### Edit selected text
 
 Select text in a note and run **Oh My Claudian: Inline edit**. Compare the proposed wording with the original. Ask a follow-up or request another draft in the same preview. **Accept** applies the change. **Reject** leaves the note untouched.

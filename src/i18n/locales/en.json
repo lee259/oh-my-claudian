@@ -1925,6 +1925,7 @@
     "viewUnavailable": "Inline edit unavailable: could not access the active Markdown view."
   },
   "commands": {
+    "quoteSelection": "Quote selection in chat",
     "openPlugin": "Open Oh My Claudian",
     "openChat": "Open chat view",
     "inlineEdit": "Inline edit",

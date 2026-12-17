@@ -22,7 +22,7 @@ import {
 import { renderProviderReadinessPanel } from '../../../shared/settings/ProviderReadinessPanel';
 import { getHostnameKey } from '../../../utils/env';
 import { normalizeConfiguredCliPath } from '../../../utils/path';
-import { maybeGetCursorWorkspaceServices } from '../app/CursorWorkspaceServices';
+import { maybeGetCursorWorkspaceServices } from '../app/workspaceAccess';
 import { normalizeCursorVisibleModels } from '../models';
 import { cursorCliMetadata } from '../runtime/CursorCliMetadata';
 import {

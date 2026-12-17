@@ -27,7 +27,7 @@ import {
 import { renderProviderReadinessPanel } from '../../../shared/settings/ProviderReadinessPanel';
 import { getHostnameKey } from '../../../utils/env';
 import { normalizeConfiguredCliPath } from '../../../utils/path';
-import { maybeGetPiWorkspaceServices } from '../app/PiWorkspaceServices';
+import { maybeGetPiWorkspaceServices } from '../app/workspaceAccess';
 import { sameDiscoveredModels, sameStringList } from '../internal/compareCollections';
 import { decodePiModelId, type PiDiscoveredModel } from '../models';
 import { piCliMetadata } from '../runtime/PiCliMetadata';

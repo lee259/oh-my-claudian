@@ -22,7 +22,7 @@ import {
 import { renderProviderReadinessPanel } from '../../../shared/settings/ProviderReadinessPanel';
 import { getHostnameKey } from '../../../utils/env';
 import { normalizeConfiguredCliPath } from '../../../utils/path';
-import { maybeGetOmpWorkspaceServices } from '../app/OmpWorkspaceServices';
+import { maybeGetOmpWorkspaceServices } from '../app/workspaceAccess';
 import { isOmpRoleSelector, normalizeOmpVisibleModels } from '../models';
 import { ompCliMetadata } from '../runtime/OmpCliMetadata';
 import {
