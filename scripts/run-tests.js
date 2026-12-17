@@ -1,3 +1,4 @@
+const { globSync } = require('node:fs');
 const { spawnSync } = require('child_process');
 const path = require('path');
 
@@ -22,15 +23,7 @@ run([
   path.join(__dirname, 'run-jest.js'),
   ...process.argv.slice(2),
 ]);
-run([
-  '--test',
-  path.join(__dirname, 'testSelection.test.mjs'),
-  path.join(__dirname, 'singleFilePlugin.test.mjs'),
-  path.join(__dirname, 'check-architecture-boundaries.test.mjs'),
-  path.join(__dirname, 'dependency-compatibility.test.mjs'),
-  path.join(__dirname, 'check-eslint-config.test.mjs'),
-  path.join(__dirname, 'check-release-version.test.mjs'),
-  path.join(__dirname, 'check-startup-performance.test.mjs'),
-  path.join(__dirname, 'compressedStaticAssets.test.mjs'),
-  path.join(__dirname, 'workspaceToolBundle.test.mjs'),
-]);
+const checks = globSync('**/*.test.mjs', { cwd: __dirname })
+  .sort().map(file => path.join(__dirname, file));
+if (!checks.length) throw new Error('No engineering checks discovered');
+run(['--test', ...checks]);

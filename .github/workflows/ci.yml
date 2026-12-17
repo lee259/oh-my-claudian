@@ -123,6 +123,9 @@ jobs:
       - name: Check process and session handles
         run: pnpm run check:open-handles
 
+      - name: Exercise state mutations
+        run: pnpm run test:mutations
+
   windows-provider-runtime:
     runs-on: windows-latest
     steps:
