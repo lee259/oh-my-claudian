@@ -1301,7 +1301,7 @@ export class TabManager implements TabManagerInterface {
     }
 
     const providerId = getTabProviderId(targetTab, this.plugin);
-    if (!ProviderWorkspaceRegistry.getIfInitialized(providerId)) {
+    if (!ProviderWorkspaceRegistry.getIfInitialized(providerId, this.plugin.providerHost)) {
       await ProviderWorkspaceRegistry.ensureInitialized(this.plugin.providerHost, providerId, 'command-picker');
       throwIfAborted(signal, 'Provider command discovery aborted');
     }
@@ -1408,7 +1408,7 @@ export class TabManager implements TabManagerInterface {
     providerId: ProviderId,
     reason: string,
   ): Promise<boolean> {
-    if (!ProviderWorkspaceRegistry.getIfInitialized(providerId)) {
+    if (!ProviderWorkspaceRegistry.getIfInitialized(providerId, this.plugin.providerHost)) {
       await ProviderWorkspaceRegistry.ensureInitialized(
         this.plugin.providerHost,
         providerId,

@@ -215,7 +215,7 @@ export default class ClaudianPlugin extends Plugin {
         }),
         resolveTarget: (id, context) => ProviderRegistry.getCliLifecycleAdapter(id)!.resolveTarget(this.providerHost, context),
         resolveInstall: id => ProviderRegistry.getCliLifecycleAdapter(id)!.resolveInstallCommand(this.providerHost),
-        resetResolver: async id => { ProviderWorkspaceRegistry.getCliResolver(id)?.reset(); },
+        resetResolver: async id => { ProviderWorkspaceRegistry.getCliResolver(id, this.providerHost)?.reset(); },
         latestVersion: fetchLatestNpmVersion,
         run: request => new ManagedCommandRunner().run(request),
         transition: (id, work) => this.executionLifecycleRegistry.runTransition(
@@ -324,7 +324,7 @@ export default class ClaudianPlugin extends Plugin {
     void Promise.all([log, views, runtimes]).then(async () => {
       await cleanup.run(() => this.nativeSessionArchives?.dispose());
       await cleanup.run(() => this.executionLifecycleRegistry.dispose());
-      await cleanup.run(() => ProviderWorkspaceRegistry.disposeInitialized());
+      await cleanup.run(() => ProviderWorkspaceRegistry.disposeInitialized(this.providerHost));
       await cleanup.run(() => this.obsidianWorkspaceToolBridge.dispose());
       cleanup.throwIfFailed('Plugin shutdown failed.');
     }).catch(() => { new Notice(t('chat.errors.runtimeCleanup')); });
@@ -483,12 +483,12 @@ export default class ClaudianPlugin extends Plugin {
       getConversation: (id) => this.conversationRepository.getSync(id),
       getSessionArchive: async (providerId) => {
         if (!ProviderWorkspaceRegistry.providesSessionArchive(providerId)) return null;
-        await ProviderWorkspaceRegistry.ensureInitialized(
+        const workspace = await ProviderWorkspaceRegistry.ensureInitialized(
           this.providerHost,
           providerId,
           'session-archive',
         );
-        return ProviderWorkspaceRegistry.getIfInitialized(providerId)?.sessionArchive ?? null;
+        return workspace.sessionArchive ?? null;
       },
       onFailure: (providerId, error) => {
         const reason = error instanceof Error ? error.message : String(error);
@@ -948,14 +948,9 @@ export default class ClaudianPlugin extends Plugin {
     providerId: ProviderId,
     context?: ProviderCliResolutionContext,
   ): Promise<string | null> {
-    if (context?.providerTransitionOwner !== true) {
-      await ProviderWorkspaceRegistry.ensureInitialized(
-        this.providerHost,
-        providerId,
-        'cli-resolution',
-      );
-    }
-    const cliResolver = ProviderWorkspaceRegistry.getCliResolver(providerId);
+    const cliResolver = context?.providerTransitionOwner
+      ? ProviderWorkspaceRegistry.getCliResolver(providerId, this.providerHost)
+      : (await ProviderWorkspaceRegistry.ensureInitialized(this.providerHost, providerId, 'cli-resolution')).cliResolver;
     if (!cliResolver) {
       if (context?.providerTransitionOwner === true) {
         throw new Error(
