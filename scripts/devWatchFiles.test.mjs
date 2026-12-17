@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import test from 'node:test';
 
 import { getDevelopmentWatchFiles } from './devWatchFiles.mjs';
 
-test('includes manifest and every CSS source in the development watch set', () => {
+test('includes manifest and every CSS source in the development watch set', t => {
   const root = mkdtempSync(join(tmpdir(), 'claudian-dev-watch-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
   const styleRoot = join(root, 'src', 'style');
   mkdirSync(join(styleRoot, 'nested'), { recursive: true });
   writeFileSync(join(root, 'manifest.json'), '{}');
