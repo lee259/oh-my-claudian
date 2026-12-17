@@ -184,3 +184,18 @@ it.each(BUILT_IN_PROVIDER_MODULES)('exposes $id model rules without UI or host h
   expect(policy.getModelOptions(settings)).toEqual(module.chatUIConfig.getModelOptions(settings));
   expect(policy.getDefaultModel?.(settings)).toEqual(module.chatUIConfig.getDefaultModel?.(settings));
 });
+
+it.each(BUILT_IN_PROVIDER_MODULES)('only delivers device, executable and scoped environment inputs to $id CLI resolution', module => {
+  const input = module.projectCliInputs({
+    systemPrompt: 'unrelated',
+    sharedEnvironmentVariables: 'SHARED=common',
+    providerConfigs: {
+      another: { environmentVariables: 'PRIVATE=hidden' },
+      [module.id]: { cliPath: '/chosen', environmentVariables: 'ACTIVE=here', unrelated: 'unrelated' },
+    },
+  });
+  expect(input.legacyCliPath).toBe('/chosen');
+  expect(input.environmentText).toContain('ACTIVE=here');
+  expect(input.environmentText).toContain('SHARED=common');
+  expect(JSON.stringify(input)).not.toMatch(/unrelated|PRIVATE|providerConfigs/);
+});

@@ -960,7 +960,7 @@ export default class ClaudianPlugin extends Plugin {
       return null;
     }
 
-    return cliResolver.resolveFromSettings(this.settings, context);
+    return cliResolver.resolveFromInputs(ProviderRegistry.projectCliInputs(providerId, this.settings), context);
   }
 
   private reconcileModelWithEnvironment(

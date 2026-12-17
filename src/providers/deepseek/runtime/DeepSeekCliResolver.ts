@@ -1,16 +1,11 @@
+import type { ProviderCliSettingsProjection } from '@/core/providers/cli/CachedProviderCliResolver';
 import { CachedProviderCliResolver } from '@/core/providers/cli/CachedProviderCliResolver';
-import { getRuntimeEnvironmentText } from '@/core/providers/providerEnvironment';
 
-import { getDeepSeekProviderSettings } from '../settings';
 import { findDeepSeekDesktopCli, resolveDeepSeekCliPath } from './DeepSeekInstallation';
 
 export class DeepSeekCliResolver {
   private readonly resolver = new CachedProviderCliResolver({
     providerId: 'deepseek', binaryName: 'dsh',
-    getSettingsProjection: settings => {
-      const current = getDeepSeekProviderSettings(settings);
-      return { cliPathsByHost: current.cliPathsByHost, legacyCliPath: current.cliPath, environmentText: getRuntimeEnvironmentText(settings, 'deepseek') };
-    },
     resolve: (context, resolveDefault) => {
       const configured = context.hostnamePath || context.legacyCliPath;
       if (configured) return resolveDeepSeekCliPath(configured);
@@ -20,6 +15,6 @@ export class DeepSeekCliResolver {
     // Install, move and uninstall can change Auto resolution without a settings edit.
   });
 
-  resolveFromSettings(settings: Record<string, unknown>): string | null { this.resolver.reset(); return this.resolver.resolveFromSettings(settings); }
+  resolveFromInputs(inputs: ProviderCliSettingsProjection): string | null { this.resolver.reset(); return this.resolver.resolve(inputs); }
   reset(): void { this.resolver.reset(); }
 }

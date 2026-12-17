@@ -17,7 +17,11 @@ import { OpencodeConversationHistoryService } from './history/OpencodeConversati
 import { decodeOpencodeModelId } from './models';
 import { opencodeCliLifecycle } from './runtime/OpencodeCliLifecycle';
 import { opencodeTaskResultInterpreter } from './runtime/OpencodeTaskResultInterpreter';
-import { getOpencodeProviderSettings, updateOpencodeProviderSettings } from './settings';
+import {
+  getOpencodeProviderSettings,
+  projectOpencodeCliInputs,
+  updateOpencodeProviderSettings,
+} from './settings';
 import { opencodeSubagentAdapter } from './subagentAdapter';
 import { opencodeChatUIConfig } from './ui/OpencodeChatUIConfig';
 
@@ -36,6 +40,7 @@ export const opencodeProviderRegistration: ProviderModule = {
   blankTabOrder: 10,
   capabilities: OPENCODE_PROVIDER_CAPABILITIES,
   getConversationCapabilities: getOpencodeConversationCapabilities,
+  projectCliInputs: projectOpencodeCliInputs,
   modelPolicy: createModelPolicy(opencodeChatUIConfig),
   chatUIConfig: opencodeChatUIConfig,
   createExecutionBackend: (plugin) => {

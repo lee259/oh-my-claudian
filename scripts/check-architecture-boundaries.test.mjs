@@ -420,3 +420,29 @@ test('app and core use provider model policy instead of the chat UI', () => {
   }
   assert.deepEqual(filesWith('chatConfig').filter(file => /^src\/(app|core)\//.test(file)), []);
 });
+
+test('runtime document readers are restricted to the existing environment adapters', () => {
+  const probe = path.join(providersRoot, 'codex/runtime/Probe.ts');
+  for (const code of [
+    "import { getProviderConfig as read } from '@/core/providers/providerConfig';",
+    "export * from '../../../core/providers/providerEnvironment';",
+    "const doc = require('@/core/providers/ProviderSettingsCoordinator');",
+    "type Host = import('@/core/providers/ProviderHost').ProviderHost;",
+  ]) {
+    assert.equal(documentEdges(probe, listSourceImports(probe, code)).length, 1);
+  }
+  const exceptions = listTypeScriptFiles(providersRoot)
+    .filter(file => relative(file).includes('/runtime/'))
+    .flatMap(file => documentEdges(file, listSourceImports(file)).map(edge =>
+      relative(file) + ' -> ' + relative(resolveSourceImport(file, edge.specifier)))).sort();
+  assert.deepEqual(exceptions, [
+    'providers/grok/runtime/GrokRuntimeEnvironment.ts -> core/providers/providerEnvironment',
+    'providers/opencode/runtime/OpencodeRuntimeEnvironment.ts -> core/providers/providerEnvironment',
+  ]);
+});
+
+function documentEdges(file, imports) {
+  const modules = new Set(['ProviderHost', 'ProviderSettingsCoordinator', 'providerConfig', 'providerEnvironment']);
+  return forbiddenEdges(file, imports, target =>
+    path.dirname(target) === path.join(sourceRoot, 'core/providers') && modules.has(path.basename(target)));
+}

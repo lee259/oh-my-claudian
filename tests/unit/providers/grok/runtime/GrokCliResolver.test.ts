@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import { GrokCliResolver } from '@/providers/grok/runtime/GrokCliResolver';
+import { projectGrokCliInputs } from '@/providers/grok/settings';
 
 jest.mock('fs');
 jest.mock('@/utils/env', () => ({
@@ -66,13 +67,13 @@ describe('GrokCliResolver', () => {
     };
     const resolver = new GrokCliResolver();
 
-    expect(resolver.resolveFromSettings(settings)).toBe('/configured/grok');
-    expect(resolver.resolveFromSettings(settings)).toBe('/configured/grok');
+    expect(resolver.resolveFromInputs(projectGrokCliInputs(settings))).toBe('/configured/grok');
+    expect(resolver.resolveFromInputs(projectGrokCliInputs(settings))).toBe('/configured/grok');
     expect(mockedStat.mock.calls.filter(([filePath]) => filePath === '/configured/grok'))
       .toHaveLength(1);
 
     resolver.reset();
-    expect(resolver.resolveFromSettings(settings)).toBe('/configured/grok');
+    expect(resolver.resolveFromInputs(projectGrokCliInputs(settings))).toBe('/configured/grok');
     expect(mockedStat.mock.calls.filter(([filePath]) => filePath === '/configured/grok'))
       .toHaveLength(2);
   });
@@ -84,14 +85,14 @@ describe('GrokCliResolver', () => {
     const resolver = new GrokCliResolver();
     const settings = { providerConfigs: { grok: {} } };
 
-    expect(resolver.resolveFromSettings(settings)).toBeNull();
+    expect(resolver.resolveFromInputs(projectGrokCliInputs(settings))).toBeNull();
     const firstCallCount = mockedStat.mock.calls.length;
     expect(firstCallCount).toBeGreaterThan(0);
-    expect(resolver.resolveFromSettings(settings)).toBeNull();
+    expect(resolver.resolveFromInputs(projectGrokCliInputs(settings))).toBeNull();
     expect(mockedStat).toHaveBeenCalledTimes(firstCallCount);
 
     resolver.reset();
-    expect(resolver.resolveFromSettings(settings)).toBeNull();
+    expect(resolver.resolveFromInputs(projectGrokCliInputs(settings))).toBeNull();
     expect(mockedStat.mock.calls.length).toBeGreaterThan(firstCallCount);
   });
 });

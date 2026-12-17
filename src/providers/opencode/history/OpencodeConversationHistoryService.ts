@@ -10,6 +10,7 @@ import type {
 import type { ChatMessage, Conversation, ToolCallInfo } from '../../../core/types';
 import { OpencodeCliResolver } from '../runtime/OpencodeCliResolver';
 import { buildOpencodeRuntimeEnv } from '../runtime/OpencodeRuntimeEnvironment';
+import { projectOpencodeCliInputs } from '../settings';
 import { getOpencodeState, hasMalformedOpencodeForkSource, hasMalformedOpencodeHistorySources, type OpencodeHistorySource, retireOpencodeSession } from '../types';
 import { resolveOpencodeDatabasePathHint } from './OpencodeHistoryPathResolver';
 import {
@@ -213,7 +214,7 @@ export class OpencodeConversationHistoryService implements ProviderConversationH
       };
     }
     const settings = pathContext?.settings ?? {};
-    const cliPath = new OpencodeCliResolver().resolveFromSettings(settings) ?? 'opencode';
+    const cliPath = new OpencodeCliResolver().resolveFromInputs(projectOpencodeCliInputs(settings)) ?? 'opencode';
     const environment = {
       ...buildOpencodeRuntimeEnv(settings, cliPath, databasePath),
       ...pathContext?.environment,

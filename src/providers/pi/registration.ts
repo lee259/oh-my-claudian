@@ -16,7 +16,12 @@ import { piSettingsReconciler } from './env/PiSettingsReconciler';
 import { PiExecutionBackend } from './execution/PiExecutionBackend';
 import { PiConversationHistoryService } from './history/PiConversationHistoryService';
 import { piCliLifecycle } from './runtime/PiCliLifecycle';
-import { getPiProviderSettings, isPiProviderEnabled, updatePiProviderSettings } from './settings';
+import {
+  getPiProviderSettings,
+  isPiProviderEnabled,
+  projectPiCliInputs,
+  updatePiProviderSettings,
+} from './settings';
 import { ObsidianPiExtensionUiRenderer } from './ui/ObsidianPiExtensionUiRenderer';
 import { piChatUIConfig } from './ui/PiChatUIConfig';
 
@@ -35,6 +40,7 @@ export const piProviderRegistration: ProviderModule = {
   id: 'pi',
   blankTabOrder: 11,
   capabilities: PI_PROVIDER_CAPABILITIES,
+  projectCliInputs: projectPiCliInputs,
   modelPolicy: createModelPolicy(piChatUIConfig),
   chatUIConfig: piChatUIConfig,
   createExecutionBackend: (plugin) => new PiExecutionBackend(

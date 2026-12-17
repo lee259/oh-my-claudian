@@ -1,3 +1,6 @@
+import type { ProviderCliSettingsProjection } from '@/core/providers/cli/CachedProviderCliResolver';
+import { projectCliInputs } from '@/core/providers/cli/projectCliInputs';
+
 import { getProviderConfig, setProviderConfig } from '../../core/providers/providerConfig';
 import { getProviderEnvironmentVariables } from '../../core/providers/providerEnvironment';
 import { normalizeHostnameStringMap } from '../../core/providers/settings/HostnameStringMap';
@@ -91,4 +94,9 @@ function normalizeModelAliases(value: unknown): Record<string, string> {
     .filter((entry): entry is [string, string] => entry[0].trim().length > 0
       && typeof entry[1] === 'string' && entry[1].trim().length > 0)
     .map(([id, alias]) => [id, alias.trim()]));
+}
+
+export function projectCursorCliInputs(settings: Record<string, unknown>): ProviderCliSettingsProjection {
+  const config = getCursorProviderSettings(settings);
+  return projectCliInputs(settings, 'cursor', config);
 }

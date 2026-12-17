@@ -1,3 +1,6 @@
+import type { ProviderCliSettingsProjection } from '@/core/providers/cli/CachedProviderCliResolver';
+import { projectCliInputs } from '@/core/providers/cli/projectCliInputs';
+
 import { getProviderConfig, setProviderConfig } from '../../core/providers/providerConfig';
 import { getProviderEnvironmentVariables } from '../../core/providers/providerEnvironment';
 import { normalizeHostnameStringMap } from '../../core/providers/settings/HostnameStringMap';
@@ -197,4 +200,9 @@ export function updateClaudeProviderSettings(
   };
   setProviderConfig(settings, 'claude', next);
   return next;
+}
+
+export function projectClaudeCliInputs(settings: Record<string, unknown>): ProviderCliSettingsProjection {
+  const config = getClaudeProviderSettings(settings);
+  return projectCliInputs(settings, 'claude', config);
 }

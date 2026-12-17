@@ -101,11 +101,10 @@ describe('CachedProviderCliResolver', () => {
     expect(resolution).toHaveBeenCalledTimes(5);
   });
 
-  it('projects settings before resolving and ignores unrelated settings fields', () => {
+  it('reuses the same projection across unrelated settings edits', () => {
     const resolution = jest.fn(() => '/resolved/provider');
     const resolver = new CachedProviderCliResolver({
       binaryName: 'provider',
-      getSettingsProjection: settings => settings.cli as ProviderCliSettingsProjection,
       hostnameKey: 'current',
       providerId: 'test-provider',
       resolve: resolution,
@@ -115,8 +114,8 @@ describe('CachedProviderCliResolver', () => {
       unrelated: 'one',
     };
 
-    expect(resolver.resolveFromSettings(settings)).toBe('/resolved/provider');
-    expect(resolver.resolveFromSettings({ ...settings, unrelated: 'two' }))
+    expect(resolver.resolve(settings.cli)).toBe('/resolved/provider');
+    expect(resolver.resolve({ ...settings, unrelated: 'two' }.cli))
       .toBe('/resolved/provider');
     expect(resolution).toHaveBeenCalledTimes(1);
   });
@@ -127,7 +126,6 @@ function createResolver(
 ): CachedProviderCliResolver {
   return new CachedProviderCliResolver({
     binaryName: 'provider',
-    getSettingsProjection: settings => settings as unknown as ProviderCliSettingsProjection,
     hostnameKey: 'current',
     providerId: 'test-provider',
     resolve,

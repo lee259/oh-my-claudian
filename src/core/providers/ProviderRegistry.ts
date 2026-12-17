@@ -13,6 +13,7 @@ import type { SkillMigrationService } from '../skills/SkillMigration';
 import type { VaultFileAdapter } from '../storage/VaultFileAdapter';
 import type { AskUserAnswers, ToolCallInfo } from '../types';
 import { findAvailableModel } from './availableModel';
+import type { ProviderCliSettingsProjection } from './cli/CachedProviderCliResolver';
 import type { ProviderCliLifecycleAdapter } from './cli/ProviderCliLifecycle';
 import { decodeProviderModelSelectionId } from './modelSelection';
 import type {
@@ -212,6 +213,10 @@ export class ProviderRegistry {
 
   static getEnvironmentKeyPatterns(providerId: ProviderId): RegExp[] {
     return this.getProviderRegistration(providerId).environmentKeyPatterns ?? [];
+  }
+
+  static projectCliInputs(providerId: ProviderId, settings: Record<string, unknown>): ProviderCliSettingsProjection {
+    return this.getProviderRegistration(providerId).projectCliInputs(settings);
   }
 
   static getModelPolicy(providerId: ProviderId = DEFAULT_CHAT_PROVIDER_ID): ProviderModelPolicy {

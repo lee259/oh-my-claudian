@@ -21,6 +21,7 @@ import { codexCliLifecycle } from './runtime/CodexCliLifecycle';
 import {
   getCodexProviderSettings,
   normalizeCodexStoredConfig,
+  projectCodexCliInputs,
   updateCodexProviderSettings,
 } from './settings';
 import { codexChatUIConfig } from './ui/CodexChatUIConfig';
@@ -41,6 +42,7 @@ export const codexProviderRegistration: ProviderModule = {
   setEnabled: (settings, enabled) => updateCodexProviderSettings(settings, { enabled }),
   capabilities: CODEX_PROVIDER_CAPABILITIES,
   environmentKeyPatterns: [/^OPENAI_/i, /^CODEX_/i],
+  projectCliInputs: projectCodexCliInputs,
   modelPolicy: createModelPolicy(codexChatUIConfig),
   chatUIConfig: codexChatUIConfig,
   collectDiagnostics: async (context) => {

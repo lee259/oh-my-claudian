@@ -3,6 +3,7 @@ import * as path from 'path';
 
 import { runProcessProbe } from '@/core/process/ProcessProbe';
 import { CodexCliResolver } from '@/providers/codex/runtime/CodexCliResolver';
+import { projectCodexCliInputs } from '@/providers/codex/settings';
 import { getHostnameKey } from '@/utils/env';
 
 jest.mock('fs');
@@ -111,8 +112,8 @@ describe('CodexCliResolver', () => {
     mockedExists.mockReturnValue(false);
 
     const resolver = new CodexCliResolver();
-    const resolved = resolver.resolveFromSettings(
-      {
+    const resolved = resolver.resolveFromInputs(
+      projectCodexCliInputs({
         providerConfigs: {
           codex: {
             installationMethodsByHost: {
@@ -123,7 +124,7 @@ describe('CodexCliResolver', () => {
             },
           },
         },
-      },
+      }),
       {
         executionTarget: {
           method: 'wsl',
@@ -169,17 +170,17 @@ describe('native Windows desktop discovery', () => {
   it('prefers the registered runnable app over a retained install and refreshes after an update', async () => {
     const resolver = new CodexCliResolver();
     probe.mockResolvedValueOnce(registration).mockResolvedValueOnce('codex-cli 0.120.0');
-    expect(await resolver.resolveFromSettings({}, context)).toBe(desktop);
+    expect(await resolver.resolveFromInputs(projectCodexCliInputs({}), context)).toBe(desktop);
     expect(probe.mock.calls[0][0].args?.join(' ')).toContain("Get-AppxPackage -Name 'OpenAI.Codex'");
     expect(probe.mock.calls[0][0].args?.join(' ')).toContain("PublisherId -eq '2p2nqsd0c76g0'");
     expect(probe.mock.calls[1][0]).toMatchObject({ command: desktop, args: ['--version'] });
     probe.mockResolvedValueOnce(null);
-    expect(await resolver.resolveFromSettings({}, context)).toBe(path.join(stale, 'codex.exe'));
+    expect(await resolver.resolveFromInputs(projectCodexCliInputs({}), context)).toBe(path.join(stale, 'codex.exe'));
   });
 
   it.each([null, 'unrelated 1.2.3'])('falls back when the package cannot identify itself (%s)', async version => {
     probe.mockResolvedValueOnce(registration).mockResolvedValueOnce(version);
-    expect(await new CodexCliResolver().resolveFromSettings({}, context)).toBe(path.join(stale, 'codex.exe'));
+    expect(await new CodexCliResolver().resolveFromInputs(projectCodexCliInputs({}), context)).toBe(path.join(stale, 'codex.exe'));
     expect(probe).toHaveBeenCalledTimes(2);
   });
 
@@ -187,7 +188,7 @@ describe('native Windows desktop discovery', () => {
     files.delete(path.join(registration, 'app', 'resources', 'codex-code-mode-host.exe'));
     probe.mockResolvedValueOnce(['\\\\server\\share', registration].join('\r\n'));
     mockedStat.mockClear();
-    expect(await new CodexCliResolver().resolveFromSettings({}, context)).toBe(path.join(stale, 'codex.exe'));
+    expect(await new CodexCliResolver().resolveFromInputs(projectCodexCliInputs({}), context)).toBe(path.join(stale, 'codex.exe'));
     expect(probe).toHaveBeenCalledTimes(1);
     expect(mockedStat).not.toHaveBeenCalledWith(expect.stringContaining('server'));
   });
@@ -197,14 +198,14 @@ describe('native Windows desktop discovery', () => {
     const manual = 'C:\\Manual\\codex.exe';
     files.add(manual);
     const settings = { providerConfigs: { codex: { cliPathsByHost: { 'current-host': manual } } } };
-    expect(await resolver.resolveFromSettings(settings, context)).toBe(manual);
+    expect(await resolver.resolveFromInputs(projectCodexCliInputs(settings), context)).toBe(manual);
     process.env.CODEX_INSTALL_DIR = stale;
-    expect(await resolver.resolveFromSettings({}, context)).toBe(path.join(stale, 'codex.exe'));
+    expect(await resolver.resolveFromInputs(projectCodexCliInputs({}), context)).toBe(path.join(stale, 'codex.exe'));
     delete process.env.CODEX_INSTALL_DIR;
     process.env.PATH = 'C:\\Bin';
     const onPath = path.join(process.env.PATH, 'codex.exe');
     files.add(onPath);
-    expect(await resolver.resolveFromSettings({}, context)).toBe(onPath);
+    expect(await resolver.resolveFromInputs(projectCodexCliInputs({}), context)).toBe(onPath);
     expect(probe).not.toHaveBeenCalled();
   });
 });
