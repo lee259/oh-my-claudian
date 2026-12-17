@@ -8,11 +8,11 @@ import path from 'node:path';
 import { Menu } from 'obsidian';
 
 import { DEFAULT_CLAUDIAN_SETTINGS } from '@/app/settings/defaultSettings';
+import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 import { ClaudianView } from '@/features/chat/ClaudianView';
 import { ConversationController } from '@/features/chat/controllers/ConversationController';
 import { unmountWelcomeElement } from '@/features/chat/rendering/WelcomeRenderer';
 import { createTabRuntime } from '@/features/chat/tabs/TabRuntimeFactory';
-import type { FeatureHost } from '@/features/FeatureHost';
 
 HTMLElement.prototype.empty = function empty(): void {
   this.replaceChildren();
@@ -44,7 +44,7 @@ function createHistoryHarness() {
   };
   const view = Object.create(ClaudianView.prototype) as any;
   const tab = createTabRuntime({
-    plugin: { settings: DEFAULT_CLAUDIAN_SETTINGS } as FeatureHost,
+    plugin: { settings: DEFAULT_CLAUDIAN_SETTINGS } as ChatFeatureHost,
     containerEl: tabContainer,
     onAttentionChanged: () => view.notifyConversationRuntimeStateChanged(),
     onStreamingChanged: () => view.notifyConversationRuntimeStateChanged(),
@@ -230,14 +230,14 @@ describe('ClaudianView history runtime status', () => {
       pendingHistorySurfaceUpdate: null,
     });
     const homeTab = createTabRuntime({
-      plugin: { settings: DEFAULT_CLAUDIAN_SETTINGS } as FeatureHost,
+      plugin: { settings: DEFAULT_CLAUDIAN_SETTINGS } as ChatFeatureHost,
       containerEl: homeContainer,
       getWelcomeHomeOptions: () => view.getWelcomeHomeOptions(),
     });
     const homeWelcomeEl = homeTab.dom.welcomeEl;
     if (!homeWelcomeEl) throw new Error('Expected the home tab to render its welcome view');
     const conversationTab = createTabRuntime({
-      plugin: { settings: DEFAULT_CLAUDIAN_SETTINGS } as FeatureHost,
+      plugin: { settings: DEFAULT_CLAUDIAN_SETTINGS } as ChatFeatureHost,
       containerEl: conversationContainer,
       onStreamingChanged: () => view.notifyConversationRuntimeStateChanged(),
     });

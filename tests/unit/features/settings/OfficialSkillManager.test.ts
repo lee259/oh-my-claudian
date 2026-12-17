@@ -1,6 +1,6 @@
 import '@/providers';
 
-import type { FeatureHost } from '@/features/FeatureHost';
+import type { SettingsFeatureHost } from '@/features/settings/SettingsFeatureHost';
 import { OfficialSkillManager } from '@/features/settings/OfficialSkillManager';
 
 function setup(providerId: string, names: string[], status = 'ready') {
@@ -11,7 +11,7 @@ function setup(providerId: string, names: string[], status = 'ready') {
   const host = {
     settings: {},
     getView: () => ({ getActiveTab: () => tab, getTabManager: () => ({ getProviderCommandDiscovery }) }),
-  } as unknown as FeatureHost;
+  } as unknown as SettingsFeatureHost;
   return new OfficialSkillManager(host);
 }
 
@@ -48,6 +48,6 @@ it('does not label a built-in command or disabled entry as an invocable skill', 
       getActiveTab: () => tab,
       getTabManager: () => ({ getProviderCommandDiscovery: async () => ({ status: 'ready', items }) }),
     }),
-  } as unknown as FeatureHost;
+  } as unknown as SettingsFeatureHost;
   expect((await new OfficialSkillManager(host).discover('pi', new AbortController().signal))?.size).toBe(0);
 });
