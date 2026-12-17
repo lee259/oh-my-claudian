@@ -14,7 +14,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 test('bundled workspace tool validates and executes operations without unused schema exports', async () => {
   const result = await esbuild.build({
-    entryPoints: [path.join(root, 'src/core/obsidian/ObsidianWorkspaceTool.ts')],
+    stdin: {
+      contents: "export * from './ObsidianWorkspaceTool'; export * from './workspaceToolSchema';",
+      resolveDir: path.join(root, 'src/core/obsidian'),
+    },
     bundle: true,
     format: 'cjs',
     platform: 'node',
@@ -75,5 +78,23 @@ test('bundled Claude workspace server handles real MCP requests', async () => {
   } finally {
     await client.close();
     await server.instance.close();
+  }
+});
+
+test('workspace bridges and Claude request encoding defer their SDKs until needed', async () => {
+  for (const entry of ['src/app/obsidian/ObsidianWorkspaceToolBridgeServer.ts',
+    'src/providers/claude/execution/ClaudeExecutionRequestEncoder.ts']) {
+    const { metafile } = await esbuild.build({
+      entryPoints: [entry], bundle: true, platform: 'node', packages: 'external',
+      write: false, metafile: true, logLevel: 'silent',
+    });
+    const eager = new Set([entry]);
+    for (const file of eager) {
+      for (const edge of metafile.inputs[file].imports) {
+        if (edge.kind === 'dynamic-import') continue;
+        if (!edge.external) eager.add(edge.path);
+        assert.doesNotMatch(edge.path, /(?:^|\/)@(?:modelcontextprotocol|anthropic-ai)\//, file);
+      }
+    }
   }
 });

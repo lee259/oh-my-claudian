@@ -25,6 +25,14 @@ async function connectClient(endpoint: string, token: string): Promise<Client> {
 }
 
 describe('ObsidianWorkspaceToolBridgeServer', () => {
+  it('never issues credentials when disposed during first connection startup', async () => {
+    const bridge = new ObsidianWorkspaceToolBridgeServer(createAdapter());
+    const opening = bridge.createConnection();
+    const closed = bridge.dispose();
+    await expect(opening).rejects.toThrow('disposed');
+    await closed;
+  });
+
   it('isolates tool discovery metadata per connection without granting operations', async () => {
     const bridge = new ObsidianWorkspaceToolBridgeServer(createAdapter());
     const hinted = await bridge.createConnection({ 'example/eager': true });
