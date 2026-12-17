@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import {
   CONVERSATION_INPUT_LEDGER_SCHEMA_VERSION,
   type ConversationInputLedger,
@@ -115,6 +117,13 @@ export class ConversationInputStageRejectedError extends Error {
 
 export class ConversationRepository {
   private conversations: Conversation[] = [];
+  private readonly replayedMessages = new WeakSet<Conversation['messages']>();
+  private readonly coldHistory = new WeakMap<Conversation, {
+    messageCount: number;
+    preview: string;
+    backup?: Buffer;
+  }>();
+  private readonly dirtyLedgers = new WeakSet<ConversationInputLedger>();
   private hydratedConversationIds = new Set<string>();
   private hydrationPromises = new Map<string, Promise<Conversation | null>>();
   private conversationGenerations = new Map<string, number>();
@@ -476,8 +485,17 @@ export class ConversationRepository {
       const generation = this.getConversationGeneration(id);
       const patch = change(record);
       if (!patch) return false;
-      await this.persistence.saveMetadata(this.metadata.serialize({ ...record, ...patch }));
+      const unchangedReplay = patch.messages && this.replayedMessages.has(record.messages)
+        && isDeepStrictEqual(record.messages, patch.messages);
+      const cold = this.coldHistory.has(record) && !patch.messages;
+      await this.persistence.saveMetadata(this.metadata.serialize({ ...record, ...patch }, {
+        preserveProviderState: cold,
+      }));
       if (!this.isConversationCurrent(record, generation)) return false;
+      if (patch.messages) {
+        this.coldHistory.delete(record);
+        if (unchangedReplay) this.replayedMessages.add(patch.messages);
+      }
       Object.assign(record, patch);
       if ('title' in patch || 'titleGenerationStatus' in patch) this.titleGenerations.delete(record);
       published?.(record);
@@ -906,7 +924,7 @@ export class ConversationRepository {
         ledger.records.push(insertedRecord);
       }
       try {
-        await this.persistence.saveInputLedger(conversationId, ledger);
+        await this.writeLedger(conversationId, ledger);
       } catch (error) {
         if (insertedRecord) {
           const insertedIndex = ledger.records.indexOf(insertedRecord);
@@ -950,7 +968,7 @@ export class ConversationRepository {
 
     await this.writes.enqueue(conversationId, async () => {
       if (!await this.canWriteLedger(conversationId, ledger)) return;
-      await this.persistence.saveInputLedger(conversationId, ledger);
+      await this.writeLedger(conversationId, ledger);
       const current = this.getSync(conversationId);
       if (current && await this.canWriteConversation(current)) {
         await this.persistence.saveMetadata(this.metadata.serialize(current));
@@ -1055,6 +1073,7 @@ export class ConversationRepository {
       throw new Error('Native history could not be reloaded.');
     }
     restoreTurnModels(projected);
+    this.coldHistory.delete(conversation);
     conversation.messages = projected.messages;
     conversation.providerState = projected.providerState;
     conversation.turnModels = projected.turnModels;
@@ -1077,8 +1096,8 @@ export class ConversationRepository {
       title: conversation.title,
       createdAt: conversation.createdAt,
       lastActivityAt: conversation.lastActivityAt,
-      messageCount: conversation.messages.length,
-      preview: this.getPreview(conversation),
+      messageCount: this.coldHistory.get(conversation)?.messageCount ?? conversation.messages.length,
+      preview: this.coldHistory.get(conversation)?.preview ?? this.getPreview(conversation),
       ...(conversation.origin ? { origin: conversation.origin } : {}),
       currentNote: conversation.currentNote,
       isPinned: conversation.isPinned,
@@ -1086,6 +1105,38 @@ export class ConversationRepository {
       isArchived: conversation.isArchived,
       titleGenerationStatus: conversation.titleGenerationStatus,
     };
+  }
+
+  /** Release only a detached, settled projection. Recheck after asynchronous compression. */
+  async releaseHistory(id: string, canRelease: () => boolean): Promise<boolean> {
+    const record = this.getSync(id);
+    if (!record) return false;
+    const eligible = () => this.getSync(id) === record && canRelease()
+      && !this.hydrationPromises.has(id) && !this.ledgerLoadPromises.has(id)
+      && !this.historicalModelRecoveryPromises.has(id) && !this.titleGenerations.has(record)
+      && !this.writes.pending(id);
+    if (!eligible()) return false;
+    const ledger = this.ledgerStates.get(id);
+    if (ledger?.status === 'loaded' && this.dirtyLedgers.has(ledger.ledger)) return false;
+    const messages = record.messages;
+    if (messages.length) {
+      const generation = this.getConversationGeneration(id);
+      const backup = this.replayedMessages.has(messages)
+        ? undefined
+        : await (await import('./ColdTranscript')).packTranscript(messages);
+      if (!eligible() || record.messages !== messages || !this.isConversationCurrent(record, generation)) return false;
+      const metadata = this.metadata.serialize(record);
+      this.coldHistory.set(record, {
+        messageCount: messages.length, preview: structuredClone(this.getPreview(record)), backup,
+      });
+      record.turnModels = metadata.turnModels;
+      record.providerState = metadata.providerState;
+      record.messages = [];
+      this.hydratedConversationIds.delete(id);
+    }
+    this.ledgerStates.delete(id);
+    if (this.executionBindings.get(id)?.closed) this.executionBindings.delete(id);
+    return true;
   }
 
   async ensureHydrated(id: string): Promise<Conversation | null> {
@@ -1140,12 +1191,23 @@ export class ConversationRepository {
       return null;
     }
 
+    const cold = this.coldHistory.get(conversation);
+    if (cold?.backup) {
+      const restored = await (await import('./ColdTranscript')).unpackTranscript(cold.backup);
+      if (this.coldHistory.get(conversation) !== cold || !this.isConversationCurrent(conversation, generation)) return null;
+      conversation.messages = restored;
+      this.coldHistory.delete(conversation);
+      this.hydratedConversationIds.add(id);
+      return this.reconcileHydratedConversation(conversation, generation);
+    }
     await this.reconcileProviderSession(conversation);
     if (!this.isConversationCurrent(conversation, generation)) return null;
     await this.ensureSelectedModel(conversation);
     if (!this.isConversationCurrent(conversation, generation)) return null;
     await this.hydrateProviderHistory(conversation);
     if (!this.isConversationCurrent(conversation, generation)) return null;
+    if (cold && !conversation.messages.length) throw new Error('Native history could not be reloaded.');
+    this.coldHistory.delete(conversation);
     await this.hydrateInputLedger(conversation);
     if (!this.isConversationCurrent(conversation, generation)) return null;
     restoreTurnModels(conversation);
@@ -1161,7 +1223,7 @@ export class ConversationRepository {
 
   findEmpty(): Conversation | null {
     return this.conversations.find(
-      (conversation) => conversation.messages.length === 0,
+      (conversation) => conversation.messages.length === 0 && !this.coldHistory.has(conversation),
     ) ?? null;
   }
 
@@ -1189,8 +1251,8 @@ export class ConversationRepository {
       title: conversation.title,
       createdAt: conversation.createdAt,
       lastActivityAt: conversation.lastActivityAt,
-      messageCount: conversation.messages.length,
-      preview: this.getPreview(conversation),
+      messageCount: this.coldHistory.get(conversation)?.messageCount ?? conversation.messages.length,
+      preview: this.coldHistory.get(conversation)?.preview ?? this.getPreview(conversation),
       ...(conversation.origin ? { origin: conversation.origin } : {}),
       currentNote: conversation.currentNote,
       isPinned: conversation.isPinned,
@@ -1478,11 +1540,16 @@ export class ConversationRepository {
       const captured = captureTurnModels(conversation.messages);
       if (captured) conversation.turnModels = captured;
     }
+    const empty = conversation.messages.length === 0;
     await history.hydrateConversationHistory(
       conversation,
       vaultPath,
       this.metadata.getHistoryPathContext(conversation.providerId, vaultPath),
     );
+    if (empty && conversation.messages.length && conversation.sessionId
+      && !history.needsConversationHistoryHydration?.(conversation, { projectionOnly: true })) {
+      this.replayedMessages.add(conversation.messages);
+    }
   }
 
   private async hydrateInputLedger(
@@ -1572,13 +1639,23 @@ export class ConversationRepository {
     return state.ledger;
   }
 
+  private async writeLedger(id: string, ledger: ConversationInputLedger): Promise<void> {
+    try {
+      await this.persistence.saveInputLedger(id, ledger);
+      this.dirtyLedgers.delete(ledger);
+    } catch (error) {
+      this.dirtyLedgers.add(ledger);
+      throw error;
+    }
+  }
+
   private async persistLedgerOnly(
     conversationId: string,
     ledger: ConversationInputLedger,
   ): Promise<void> {
     await this.writes.enqueue(conversationId, async () => {
       if (!await this.canWriteLedger(conversationId, ledger)) return;
-      await this.persistence.saveInputLedger(conversationId, ledger);
+      await this.writeLedger(conversationId, ledger);
     });
   }
 
