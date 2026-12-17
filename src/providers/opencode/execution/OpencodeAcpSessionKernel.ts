@@ -10,8 +10,8 @@ import type {
   ProviderSessionConfig,
   ProviderSystemInstructions,
 } from '@/core/execution';
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import { getProviderAdditionalArguments } from '@/core/providers/ProviderAdditionalArguments';
-import type { ProviderHost } from '@/core/providers/ProviderHost';
 import {
   AcpClientConnection,
   AcpInteractionController,
@@ -64,7 +64,7 @@ export interface OpencodeAcpSessionKernelOptions {
   readonly onClosed: (error: Error) => void;
   readonly onNotification: (notification: AcpSessionNotification) => void;
   readonly onPermissionDenied?: (toolCallId: string) => void;
-  readonly plugin: ProviderHost;
+  readonly plugin: ProviderWorkerHost;
   readonly sessionInstanceId: string;
 }
 
@@ -445,7 +445,7 @@ export class DefaultOpencodeAcpSessionKernel
 
 function toOpencodeSystemPrompt(
   instructions: ProviderSystemInstructions,
-  plugin: ProviderHost,
+  plugin: ProviderWorkerHost,
   vaultWorkingDirectory: string,
 ): OpencodeSystemPrompt {
   switch (instructions.kind) {

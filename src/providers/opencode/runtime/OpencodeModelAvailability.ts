@@ -23,18 +23,18 @@ export function assertOpencodeModelAvailable(
 }
 
 export function ensureOpencodeModelAvailable(
-  settings: Record<string, unknown>,
+  readSettings: () => Record<string, unknown>,
   requestedModel: string | undefined,
   refreshCatalog?: () => Promise<boolean>,
 ): void | Promise<void> {
   try {
-    assertOpencodeModelAvailable(settings, requestedModel);
+    assertOpencodeModelAvailable(readSettings(), requestedModel);
     return undefined;
   } catch (error) {
     if (!refreshCatalog) throw error;
     return refreshCatalog().then((refreshed) => {
       if (!refreshed) throw error;
-      assertOpencodeModelAvailable(settings, requestedModel);
+      assertOpencodeModelAvailable(readSettings(), requestedModel);
     });
   }
 }

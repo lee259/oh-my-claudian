@@ -1,3 +1,4 @@
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 const mockLoadGrokPromptIndexAfterAssistant = jest.fn();
 const mockResolveGrokSessionDirectory = jest.fn();
 
@@ -102,6 +103,10 @@ function grok45Request(reasoning: string): ProviderExecutionRequest {
       reasoning,
     },
   };
+}
+
+function grokWorker(source = { settings: {} } as ProviderHost) {
+  return createProviderWorkerHost({ ...source, getResolvedProviderCliPath: async () => null }, 'grok');
 }
 
 function createGrok45Host(): ProviderHost {
@@ -400,7 +405,7 @@ describe('GrokExecutionBackend', () => {
     const killTask = jest.fn(() => taskStop.promise);
     const cancelSubagent = jest.fn(async () => true);
     Object.assign(native, { killTask, cancelSubagent });
-    const session = new GrokExecutionBackend({ settings: {} } as ProviderHost, {
+    const session = new GrokExecutionBackend(grokWorker(), {
       nativeFactory: { create: () => native },
     }).createSession(sessionConfig);
     const changed = jest.fn();
@@ -471,7 +476,7 @@ describe('GrokExecutionBackend', () => {
         return () => connectionClosures.delete(listener);
       },
     });
-    const session = new GrokExecutionBackend({ settings: {} } as ProviderHost, {
+    const session = new GrokExecutionBackend(grokWorker(), {
       nativeFactory: { create: () => native },
     }).createSession(sessionConfig);
     await collect(session.execute(executionRequest()).events);
@@ -500,7 +505,7 @@ describe('GrokExecutionBackend', () => {
       return { stopReason: 'end_turn' };
     };
     const nativeFactory: GrokExecutionNativeFactory = { create: jest.fn(() => native) };
-    const backend = new GrokExecutionBackend({ settings: {} } as ProviderHost, { nativeFactory });
+    const backend = new GrokExecutionBackend(grokWorker(), { nativeFactory });
     const session = backend.createSession(sessionConfig);
 
     const run = session.execute(executionRequest());
@@ -567,7 +572,7 @@ describe('GrokExecutionBackend', () => {
       persistGrok45Catalog(host, models);
       return { changed: true };
     });
-    const session = new GrokExecutionBackend(host, {
+    const session = new GrokExecutionBackend(grokWorker(host), {
       modelCatalogCoordinator: { mergeLiveModels },
       nativeFactory: { create: () => native },
     }).createSession(sessionConfig);
@@ -584,7 +589,7 @@ describe('GrokExecutionBackend', () => {
   it('omits the requested reasoning effort when the selected model metadata is unknown', async () => {
     const native = new FakeNativeConnection();
     const session = new GrokExecutionBackend(
-      createGrok45Host(),
+      grokWorker(createGrok45Host()),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
 
@@ -623,7 +628,7 @@ describe('GrokExecutionBackend', () => {
       persistGrok45Catalog(host, models);
       return { changed: true };
     });
-    const session = new GrokExecutionBackend(host, {
+    const session = new GrokExecutionBackend(grokWorker(host), {
       modelCatalogCoordinator: { mergeLiveModels },
       nativeFactory: { create: () => native },
     }).createSession(sessionConfig);
@@ -665,7 +670,7 @@ describe('GrokExecutionBackend', () => {
     const host = createGrok45Host();
     persistGrok45Catalog(host);
     const mergeLiveModels = jest.fn();
-    const session = new GrokExecutionBackend(host, {
+    const session = new GrokExecutionBackend(grokWorker(host), {
       modelCatalogCoordinator: { mergeLiveModels },
       nativeFactory: { create: () => native },
     }).createSession(sessionConfig);
@@ -701,7 +706,7 @@ describe('GrokExecutionBackend', () => {
     const mergeLiveModels = jest.fn(async () => {
       throw new Error('settings persistence failed');
     });
-    const session = new GrokExecutionBackend(host, {
+    const session = new GrokExecutionBackend(grokWorker(host), {
       modelCatalogCoordinator: { mergeLiveModels },
       nativeFactory: { create: () => native },
     }).createSession(sessionConfig);
@@ -727,7 +732,7 @@ describe('GrokExecutionBackend', () => {
     const mergeLiveModels = jest.fn(async () => {
       throw new Error('settings persistence failed');
     });
-    const session = new GrokExecutionBackend(host, {
+    const session = new GrokExecutionBackend(grokWorker(host), {
       modelCatalogCoordinator: { mergeLiveModels },
       nativeFactory: { create: () => native },
     }).createSession(sessionConfig);
@@ -743,12 +748,13 @@ describe('GrokExecutionBackend', () => {
     const native = new FakeNativeConnection();
     native.promptImplementation = () => new Promise(() => {});
     const mergeLiveModels = jest.fn(async () => ({ changed: true }));
-    const session = new GrokExecutionBackend(createGrok45Host(), {
+    const session = new GrokExecutionBackend(grokWorker(createGrok45Host()), {
       modelCatalogCoordinator: { mergeLiveModels },
       nativeFactory: { create: () => native },
     }).createSession(sessionConfig);
     const run = session.execute(grok45Request('max'));
-    while (native.promptRequests.length === 0) await Promise.resolve();
+    for (let i = 0; i < 100 && !native.promptRequests.length; i++) await Promise.resolve();
+    expect(native.promptRequests.length).toBeGreaterThan(0);
     const models: AcpSessionModelState = {
       availableModels: [{
         _meta: {
@@ -792,7 +798,7 @@ describe('GrokExecutionBackend', () => {
       preferredReasoningByModel: { 'grok-4.5': 'low' },
     });
     const session = new GrokExecutionBackend(
-      host,
+      grokWorker(host),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
 
@@ -815,7 +821,7 @@ describe('GrokExecutionBackend', () => {
     const request = grok45Request('high');
     const { reasoning: _reasoning, ...configuration } = request.configuration;
     const session = new GrokExecutionBackend(
-      host,
+      grokWorker(host),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
 
@@ -832,7 +838,7 @@ describe('GrokExecutionBackend', () => {
     const host = createGrok45Host();
     persistGrok45Catalog(host);
     const session = new GrokExecutionBackend(
-      host,
+      grokWorker(host),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
 
@@ -862,7 +868,7 @@ describe('GrokExecutionBackend', () => {
       return { stopReason: 'end_turn' };
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
 
@@ -884,7 +890,7 @@ describe('GrokExecutionBackend', () => {
       create: jest.fn(() => native),
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory },
     ).createSession(sessionConfig);
     const firstRequest = executionRequest('first');
@@ -921,7 +927,7 @@ describe('GrokExecutionBackend', () => {
         .mockReturnValueOnce(secondNative),
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory },
     ).createSession(sessionConfig);
     const firstRequest = executionRequest('first');
@@ -952,7 +958,7 @@ describe('GrokExecutionBackend', () => {
   it('bootstraps canonical history only when creating a new native session', async () => {
     const native = new FakeNativeConnection();
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession({
       ...sessionConfig,
@@ -987,7 +993,7 @@ describe('GrokExecutionBackend', () => {
       throw new Error('model configuration failed before prompt handoff');
     };
     const backend = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => firstNative } },
     );
     const firstSession = backend.createSession({
@@ -1012,7 +1018,7 @@ describe('GrokExecutionBackend', () => {
 
     const secondNative = new FakeNativeConnection();
     const secondSession = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => secondNative } },
     ).createSession({
       ...sessionConfig,
@@ -1033,7 +1039,7 @@ describe('GrokExecutionBackend', () => {
   it('does not bootstrap canonical history when loading native context', async () => {
     const native = new FakeNativeConnection();
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
 
@@ -1052,7 +1058,7 @@ describe('GrokExecutionBackend', () => {
     async (permissionMode) => {
       const native = new FakeNativeConnection();
       const session = new GrokExecutionBackend(
-        { settings: {} } as ProviderHost,
+        grokWorker(),
         { nativeFactory: { create: () => native } },
       ).createSession(sessionConfig);
 
@@ -1076,7 +1082,7 @@ describe('GrokExecutionBackend', () => {
   ])('applies the native %s mode without broadening tool permission', async (permissionMode, expectedMeta) => {
     const native = new FakeNativeConnection();
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
 
@@ -1093,7 +1099,7 @@ describe('GrokExecutionBackend', () => {
     native.promptImplementation = () => new Promise(() => {});
     let nativeOptions: GrokExecutionNativeCreateOptions | undefined;
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       {
         nativeFactory: {
           create: options => {
@@ -1104,7 +1110,8 @@ describe('GrokExecutionBackend', () => {
       },
     ).createSession(sessionConfig);
     const run = session.execute(featurePermissionRequest('acceptEdits'));
-    while (native.promptRequests.length === 0) await Promise.resolve();
+    for (let i = 0; i < 100 && !native.promptRequests.length; i++) await Promise.resolve();
+    expect(native.promptRequests.length).toBeGreaterThan(0);
 
     await expect(nativeOptions?.requestPermission({
       options: [{ kind: 'allow_once', name: 'Allow', optionId: 'allow' }],
@@ -1121,7 +1128,7 @@ describe('GrokExecutionBackend', () => {
   it('enters native Plan mode from permission selection when explicit mode is absent', async () => {
     const native = new FakeNativeConnection();
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
 
@@ -1135,7 +1142,7 @@ describe('GrokExecutionBackend', () => {
   it('emits newly established native session state before terminal completion', async () => {
     const native = new FakeNativeConnection();
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession({
       ...sessionConfig,
@@ -1190,7 +1197,7 @@ describe('GrokExecutionBackend', () => {
       create: jest.fn(() => new FakeNativeConnection()),
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory },
     ).createSession({
       ...sessionConfig,
@@ -1226,7 +1233,7 @@ describe('GrokExecutionBackend', () => {
         .mockReturnValueOnce(second),
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory },
     ).createSession(sessionConfig);
 
@@ -1258,11 +1265,12 @@ describe('GrokExecutionBackend', () => {
     const native = new FakeNativeConnection();
     native.promptImplementation = () => new Promise(() => {});
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
     const run = session.execute(executionRequest());
-    while (native.promptRequests.length === 0) await Promise.resolve();
+    for (let i = 0; i < 100 && !native.promptRequests.length; i++) await Promise.resolve();
+    expect(native.promptRequests.length).toBeGreaterThan(0);
 
     run.cancel();
     native.emit({
@@ -1292,11 +1300,12 @@ describe('GrokExecutionBackend', () => {
       rejectPrompt?.(new Error('transport closed while prompting'));
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
     const run = session.execute(executionRequest());
-    while (native.promptRequests.length === 0) await Promise.resolve();
+    for (let i = 0; i < 100 && !native.promptRequests.length; i++) await Promise.resolve();
+    expect(native.promptRequests.length).toBeGreaterThan(0);
 
     run.cancel();
     const events = await collect(run.events);
@@ -1323,7 +1332,7 @@ describe('GrokExecutionBackend', () => {
       rejectInitialize?.(new Error('transport closed while initializing'));
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
     const run = session.execute(executionRequest());
@@ -1361,7 +1370,7 @@ describe('GrokExecutionBackend', () => {
         .mockReturnValueOnce(retryNative),
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory },
     ).createSession(sessionConfig);
 
@@ -1415,7 +1424,7 @@ describe('GrokExecutionBackend', () => {
       native.initializeImplementation = () => initialize.promise;
       native.shutdownImplementation = () => cleanup.promise;
       const session = new GrokExecutionBackend(
-        { settings: {} } as ProviderHost,
+        grokWorker(),
         { nativeFactory: { create: () => native } },
       ).createSession(sessionConfig);
       const run = session.execute(executionRequest());
@@ -1469,12 +1478,13 @@ describe('GrokExecutionBackend', () => {
     };
     const sessionEvents = jest.fn();
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
     session.onEvent(sessionEvents);
     const run = session.execute(executionRequest());
-    while (native.promptRequests.length === 0) await Promise.resolve();
+    for (let i = 0; i < 100 && !native.promptRequests.length; i++) await Promise.resolve();
+    expect(native.promptRequests.length).toBeGreaterThan(0);
 
     const disposing = session.dispose();
     native.emit({
@@ -1518,7 +1528,7 @@ describe('GrokExecutionBackend', () => {
       return { stopReason: 'end_turn' };
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       {
         commandCatalog: { setCommandSnapshot },
         nativeFactory: { create: () => native },
@@ -1553,7 +1563,7 @@ describe('GrokExecutionBackend', () => {
       return { stopReason: 'end_turn' };
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
 
@@ -1611,7 +1621,7 @@ describe('GrokExecutionBackend', () => {
       return { stopReason: 'end_turn' };
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
 
@@ -1640,7 +1650,7 @@ describe('GrokExecutionBackend', () => {
     native.promptImplementation = () => prompt.promise;
     native.interjectImplementation = () => interjection.promise;
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
 
@@ -1650,7 +1660,8 @@ describe('GrokExecutionBackend', () => {
         finished = true;
         return events;
       });
-      while (native.promptRequests.length === 0) await Promise.resolve();
+      for (let i = 0; i < 100 && !native.promptRequests.length; i++) await Promise.resolve();
+    expect(native.promptRequests.length).toBeGreaterThan(0);
       if (!isSteerableExecutionSession(session)) throw new Error('Missing steering');
       const steering = session.steer(executionRequest('redirect'));
       native.emit({ sessionUpdate: 'turn_completed', prompt_id: 'original' }, 'extension');
@@ -1711,7 +1722,7 @@ describe('GrokExecutionBackend', () => {
       return { stopReason: 'end_turn' };
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
 
@@ -1744,7 +1755,7 @@ describe('GrokExecutionBackend', () => {
       };
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
 
@@ -1773,7 +1784,7 @@ describe('GrokExecutionBackend', () => {
       return { stopReason: 'end_turn' };
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
 
@@ -1804,7 +1815,7 @@ describe('GrokExecutionBackend', () => {
       return { stopReason: 'end_turn' };
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
 
@@ -1826,14 +1837,15 @@ describe('GrokExecutionBackend', () => {
     const native = new FakeNativeConnection();
     native.promptImplementation = () => new Promise(() => {});
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       {
         nativeFactory: { create: () => native },
         resolvePromptIndex: async () => 3,
       },
     ).createSession(sessionConfig);
     const run = session.execute(executionRequest());
-    while (native.promptRequests.length === 0) await Promise.resolve();
+    for (let i = 0; i < 100 && !native.promptRequests.length; i++) await Promise.resolve();
+    expect(native.promptRequests.length).toBeGreaterThan(0);
     if (!isSteerableExecutionSession(session) || !isRewindableExecutionSession(session)) {
       throw new Error('Expected Grok Build execution capabilities.');
     }
@@ -1857,11 +1869,12 @@ describe('GrokExecutionBackend', () => {
       throw new Error('transport closed after interjection was written');
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
     const run = session.execute(executionRequest());
-    while (native.promptRequests.length === 0) await Promise.resolve();
+    for (let i = 0; i < 100 && !native.promptRequests.length; i++) await Promise.resolve();
+    expect(native.promptRequests.length).toBeGreaterThan(0);
     if (!isSteerableExecutionSession(session)) {
       throw new Error('Expected Grok Build steer capability.');
     }
@@ -1885,11 +1898,12 @@ describe('GrokExecutionBackend', () => {
       rejectInterject?.(new Error('transport closed during lifecycle disposal'));
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
     const run = session.execute(executionRequest());
-    while (native.promptRequests.length === 0) await Promise.resolve();
+    for (let i = 0; i < 100 && !native.promptRequests.length; i++) await Promise.resolve();
+    expect(native.promptRequests.length).toBeGreaterThan(0);
     if (!isSteerableExecutionSession(session)) {
       throw new Error('Expected Grok Build steer capability.');
     }
@@ -1915,11 +1929,12 @@ describe('GrokExecutionBackend', () => {
       resolveInterject?.();
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
     const run = session.execute(executionRequest());
-    while (native.promptRequests.length === 0) await Promise.resolve();
+    for (let i = 0; i < 100 && !native.promptRequests.length; i++) await Promise.resolve();
+    expect(native.promptRequests.length).toBeGreaterThan(0);
     if (!isSteerableExecutionSession(session)) {
       throw new Error('Expected Grok Build steer capability.');
     }
@@ -1938,7 +1953,7 @@ describe('GrokExecutionBackend', () => {
     const native = new FakeNativeConnection();
     native.promptImplementation = () => new Promise(() => {});
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
     if (!isSteerableExecutionSession(session)) {
@@ -1948,7 +1963,8 @@ describe('GrokExecutionBackend', () => {
     await expect(session.steer(executionRequest('before turn'))).resolves.toBe(false);
 
     const run = session.execute(executionRequest());
-    while (native.promptRequests.length === 0) await Promise.resolve();
+    for (let i = 0; i < 100 && !native.promptRequests.length; i++) await Promise.resolve();
+    expect(native.promptRequests.length).toBeGreaterThan(0);
     const abortController = new AbortController();
     abortController.abort();
     await expect(session.steer({
@@ -1967,7 +1983,7 @@ describe('GrokExecutionBackend', () => {
   it('resolves fresh-session rewind through the current target session by default', async () => {
     const native = new FakeNativeConnection();
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession({
       ...sessionConfig,
@@ -2028,7 +2044,7 @@ describe('GrokExecutionBackend', () => {
       };
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native }, cliBuild: { detect: async () => 'unified' } },
     ).createSession({
       ...seed,
@@ -2080,7 +2096,7 @@ describe('GrokExecutionBackend', () => {
         _meta: { messageId: 'saved-prompt', promptIndex: 4 } }, 'standard', { isReplay: true }, sessionId);
       return { sessionId, _meta: { 'x.ai/resumeQuality': { replay_disposition: 'full' } } };
     };
-    const session = new GrokExecutionBackend({ settings: {} } as ProviderHost, {
+    const session = new GrokExecutionBackend(grokWorker(), {
       nativeFactory: { create: () => native }, cliBuild: { detect: async () => 'unified' },
     }).createSession(sessionConfig);
     if (!isRewindableExecutionSession(session)) throw new Error('Expected Grok Build rewind capability.');
@@ -2112,7 +2128,7 @@ describe('GrokExecutionBackend', () => {
     const prompt = createDeferred<{ stopReason: string }>();
     runningNative.promptImplementation = () => prompt.promise;
     const create = jest.fn().mockReturnValueOnce(runningNative).mockReturnValueOnce(rewindNative);
-    const session = new GrokExecutionBackend({ settings: {} } as ProviderHost, {
+    const session = new GrokExecutionBackend(grokWorker(), {
       nativeFactory: { create }, cliBuild: { detect: async () => 'unified' },
     }).createSession(scenario === 'empty' ? { ...sessionConfig, resumeSeed: undefined } : {
       ...sessionConfig,
@@ -2188,7 +2204,7 @@ describe('GrokExecutionBackend', () => {
 
   it('keeps a Unified automatic task reply separate from the completed requested turn', async () => {
     const native = new FakeNativeConnection();
-    const session = new GrokExecutionBackend({ settings: {} } as ProviderHost, {
+    const session = new GrokExecutionBackend(grokWorker(), {
       nativeFactory: { create: () => native }, cliBuild: { detect: async () => 'unified' },
     }).createSession(sessionConfig);
     const events = jest.fn();
@@ -2225,7 +2241,7 @@ describe('GrokExecutionBackend', () => {
   it('forks from provider-owned checkpoint metadata instead of loading the source', async () => {
     const native = new FakeNativeConnection();
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       {
         nativeFactory: { create: () => native },
       },
@@ -2320,7 +2336,7 @@ describe('GrokExecutionBackend', () => {
         .mockReturnValueOnce(second),
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory },
     ).createSession(forkSessionConfig());
 
@@ -2380,7 +2396,7 @@ describe('GrokExecutionBackend', () => {
     }>();
     native.forkImplementation = () => fork.promise;
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(forkSessionConfig());
     const eventsPromise = collect(session.execute(executionRequest('fork then dispose')).events);
@@ -2430,7 +2446,7 @@ describe('GrokExecutionBackend', () => {
       parentSessionId: 'unexpected-parent',
     });
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(forkSessionConfig());
 
@@ -2471,7 +2487,7 @@ describe('GrokExecutionBackend', () => {
       toolPolicy: { kind: 'passive' as const },
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       {
         modelCatalogCoordinator: { mergeLiveModels },
         nativeFactory: {
@@ -2483,7 +2499,8 @@ describe('GrokExecutionBackend', () => {
       },
     ).createSession(sessionConfig);
     const run = session.execute(request);
-    while (native.promptRequests.length === 0) await Promise.resolve();
+    for (let i = 0; i < 100 && !native.promptRequests.length; i++) await Promise.resolve();
+    expect(native.promptRequests.length).toBeGreaterThan(0);
 
     await expect(nativeOptions?.requestPermission({
       options: [{ kind: 'allow_once', name: 'Allow', optionId: 'allow' }],
@@ -2510,7 +2527,7 @@ describe('GrokExecutionBackend', () => {
     native.promptImplementation = () => new Promise(() => {});
     let nativeOptions: GrokExecutionNativeCreateOptions | undefined;
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       {
         nativeFactory: {
           create: options => {
@@ -2524,7 +2541,8 @@ describe('GrokExecutionBackend', () => {
       ...executionRequest(),
       toolPolicy: { kind: 'read-only' },
     });
-    while (native.promptRequests.length === 0) await Promise.resolve();
+    for (let i = 0; i < 100 && !native.promptRequests.length; i++) await Promise.resolve();
+    expect(native.promptRequests.length).toBeGreaterThan(0);
 
     await expect(nativeOptions?.requestPermission({
       options: [{ kind: 'allow_once', name: 'Allow', optionId: 'allow' }],
@@ -2549,7 +2567,7 @@ describe('GrokExecutionBackend', () => {
       interactionId: request.interactionId,
     }));
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       {
         nativeFactory: {
           create: options => {
@@ -2560,7 +2578,8 @@ describe('GrokExecutionBackend', () => {
       },
     ).createSession(sessionConfig);
     const run = session.execute(executionRequest());
-    while (native.promptRequests.length === 0) await Promise.resolve();
+    for (let i = 0; i < 100 && !native.promptRequests.length; i++) await Promise.resolve();
+    expect(native.promptRequests.length).toBeGreaterThan(0);
 
     await expect(nativeOptions?.requestExtension('x.ai/ask_user_question', {
       mode: 'default',
@@ -2593,7 +2612,7 @@ describe('GrokExecutionBackend', () => {
       create: jest.fn(() => new FakeNativeConnection()),
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory },
     ).createSession(sessionConfig);
     const request: ProviderExecutionRequest = {
@@ -2643,7 +2662,7 @@ describe('GrokExecutionBackend', () => {
       throw new Error('transport closed while prompting');
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
 
@@ -2672,7 +2691,7 @@ describe('GrokExecutionBackend', () => {
       throw new Error('session not found');
     };
     const session = new GrokExecutionBackend(
-      { settings: {} } as ProviderHost,
+      grokWorker(),
       { nativeFactory: { create: () => native } },
     ).createSession(sessionConfig);
 
@@ -2712,7 +2731,7 @@ describe('Grok Build provider execution contract', () => {
         return { stopReason: 'end_turn' };
       };
       return new GrokExecutionBackend(
-        { settings: {} } as ProviderHost,
+        grokWorker(),
         { nativeFactory: { create: () => native } },
       ).createSession(sessionConfig);
     },

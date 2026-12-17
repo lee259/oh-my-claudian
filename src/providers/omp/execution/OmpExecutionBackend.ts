@@ -3,7 +3,7 @@ import type {
   ProviderExecutionSession,
   ProviderSessionConfig,
 } from '@/core/execution';
-import type { ProviderHost } from '@/core/providers/ProviderHost';
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 
 import type { DefaultOmpAcpSessionKernel} from './OmpAcpSessionKernel';
 import { type OmpAcpSessionKernel } from './OmpAcpSessionKernel';
@@ -17,7 +17,7 @@ export class OmpExecutionBackend implements ProviderExecutionBackend {
   readonly providerId = 'omp' as const;
 
   constructor(
-    private readonly plugin: ProviderHost,
+    private readonly plugin: ProviderWorkerHost,
     private readonly options: OmpExecutionBackendOptions = {},
   ) {}
 

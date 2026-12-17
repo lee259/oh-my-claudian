@@ -1,6 +1,6 @@
 import type { ProviderAsyncSubagentCompletedEvent, ProviderBackgroundOutputEvent, ProviderBackgroundTask, ProviderSessionConfig, ProviderSystemInstructions } from '@/core/execution';
 import type { ObsidianWorkspaceToolBridgeConnection } from '@/core/obsidian/ObsidianWorkspaceToolBridge';
-import type { ProviderHost } from '@/core/providers/ProviderHost';
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import type { SubagentProgress } from '@/core/types';
 import type { AcpPromptRequest, AcpPromptResponse, AcpSessionConfigOption, AcpSessionModelState, AcpSessionModeState, AcpSessionNotification } from '@/providers/acp';
 
@@ -45,7 +45,7 @@ export interface OpencodeSessionKernelOptions {
   readonly onClosed: (error: Error) => void;
   readonly onNotification: (notification: AcpSessionNotification) => void;
   readonly onPermissionDenied?: (toolCallId: string) => void;
-  readonly plugin: ProviderHost;
+  readonly plugin: ProviderWorkerHost;
   readonly sessionInstanceId: string;
 }
 

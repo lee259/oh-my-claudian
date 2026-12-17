@@ -1,4 +1,3 @@
-import type { ProviderHost } from '@/core/providers/ProviderHost';
 import type {
   AcpSessionConfigOption,
   AcpSessionModelState,
@@ -18,8 +17,8 @@ import {
 import { normalizeOpencodeAvailableModes } from '../modes';
 import {
   getOpencodeProviderSettings,
-  updateOpencodeProviderSettings,
 } from '../settings';
+import type { OpencodeWorkerHost } from './OpencodeWorkerHost';
 
 export interface OpencodeMetadataProjectionInput {
   readonly configOptions?: AcpSessionConfigOption[] | null;
@@ -30,7 +29,7 @@ export interface OpencodeMetadataProjectionInput {
 }
 
 export async function projectOpencodeMetadata(
-  plugin: ProviderHost,
+  plugin: OpencodeWorkerHost,
   input: OpencodeMetadataProjectionInput,
   signal?: AbortSignal,
 ): Promise<boolean> {
@@ -96,18 +95,12 @@ export async function projectOpencodeMetadata(
   if (!modelsChanged && !modesChanged && !selectedModeChanged && !thinkingChanged) return false;
 
   signal?.throwIfAborted();
-  await plugin.mutateSettings((settings) => {
-    signal?.throwIfAborted();
-    updateOpencodeProviderSettings(settings, {
-      ...(modesChanged ? { availableModes } : {}),
-      ...(selectedModeChanged && selectedMode ? { selectedMode } : {}),
-      ...(modelsChanged ? { discoveredModels } : {}),
-      ...(thinkingChanged
-        ? { thinkingOptionsByModel: nextThinking }
-        : {}),
-    });
-  });
-  plugin.notifyProviderChatOptionsChanged('opencode');
+  await plugin.commitMetadata({
+    ...(modesChanged ? { availableModes } : {}),
+    ...(selectedModeChanged && selectedMode ? { selectedMode } : {}),
+    ...(modelsChanged ? { discoveredModels } : {}),
+    ...(thinkingChanged ? { thinkingOptionsByModel: nextThinking } : {}),
+  }, signal);
   return true;
 }
 

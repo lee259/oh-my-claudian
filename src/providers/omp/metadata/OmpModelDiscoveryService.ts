@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
+
 import type { ProviderInteractionPort, ProviderSessionConfig } from '../../../core/execution';
 import { ManagedCommandRunner, type ManagedCommandTermination } from '../../../core/process/ManagedCommandRunner';
 import { getRuntimeEnvironmentVariables } from '../../../core/providers/providerEnvironment';
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
-import { getVaultPath } from '../../../utils/path';
 import {
   DefaultOmpAcpSessionKernel,
   type OmpAcpSessionKernel,
@@ -60,7 +60,7 @@ export class OmpModelDiscoveryService {
   private readonly runner: OmpCatalogCommandRunner;
 
   constructor(
-    private readonly plugin: ProviderHost,
+    private readonly plugin: ProviderWorkerHost,
     options: OmpModelDiscoveryServiceOptions = {},
   ) {
     this.createKernel = options.createKernel
@@ -182,7 +182,7 @@ export class OmpModelDiscoveryService {
     const result = await this.runner.run({
       args,
       command,
-      cwd: getVaultPath(this.plugin.app) ?? process.cwd(),
+      cwd: this.plugin.vaultPath || process.cwd(),
       env,
       signal,
       timeoutMs: MODEL_COMMAND_TIMEOUT_MS,
@@ -247,15 +247,12 @@ export class SpawnOmpCatalogCommandRunner implements OmpCatalogCommandRunner {
   }
 }
 
-export function getOmpMetadataSessionConfig(plugin: ProviderHost): ProviderSessionConfig {
-  const adapter = plugin.app.vault.adapter as { basePath?: unknown };
+export function getOmpMetadataSessionConfig(plugin: ProviderWorkerHost): ProviderSessionConfig {
   return {
     interactionPort: DENY_INTERACTION_PORT,
     lifecycle: 'ephemeral',
     nativePersistence: 'disabled-if-supported',
-    vaultWorkingDirectory: typeof adapter.basePath === 'string' && adapter.basePath
-      ? adapter.basePath
-      : process.cwd(),
+    vaultWorkingDirectory: plugin.vaultPath || process.cwd(),
   };
 }
 

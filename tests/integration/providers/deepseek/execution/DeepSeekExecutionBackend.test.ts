@@ -5,6 +5,7 @@ import { jobsOf, NATIVE_RESET, NativePeer, type NativePeerLifecycle, rootFollow 
 import { testDate } from '@test/helpers/testClock';
 
 import { isSteerableExecutionSession, type ProviderExecutionEvent, type ProviderExecutionRequest, type ProviderExecutionSession, type ProviderInteractionPort, type ProviderSessionConfig, type ProviderSessionEvent } from '@/core/execution';
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import type { ProviderHost } from '@/core/providers/ProviderHost';
 import type { SlashCommand } from '@/core/types';
 import { DeepSeekExecutionBackend } from '@/providers/deepseek/execution/DeepSeekExecutionBackend';
@@ -77,7 +78,7 @@ function savedState(overrides: Record<string, unknown> = {}): Record<string, unk
 }
 function create(resume: boolean | NonNullable<ProviderSessionConfig['resumeSeed']> = false, lifecycle: ProviderSessionConfig['lifecycle'] = 'persistent'): void {
   const resumeSeed = resume === true ? { providerSessionId: 'root', providerState: savedState() } : resume || undefined;
-  session = new DeepSeekExecutionBackend(host, () => deepseek).createSession({
+  session = new DeepSeekExecutionBackend(createProviderWorkerHost(host, 'deepseek', 'bridge'), () => deepseek).createSession({
     lifecycle, nativePersistence: lifecycle === 'ephemeral' ? 'disabled-if-supported' : 'enabled', vaultWorkingDirectory: '/vault', interactionPort: port,
     ...(resumeSeed ? { resumeSeed } : {}),
   }) as typeof session;
@@ -1223,7 +1224,7 @@ it('recovers the saved native preset before resuming an unbound conversation', a
     const value = await ordinary(method, args) as any;
     return method === 'session/projections' ? { ...value, values: { ...value.values, agentPreset: 'claudian-code' } } : value;
   };
-  session = new DeepSeekExecutionBackend(host, () => deepseek).createSession({
+  session = new DeepSeekExecutionBackend(createProviderWorkerHost(host, 'deepseek', 'bridge'), () => deepseek).createSession({
     lifecycle: 'persistent', nativePersistence: 'enabled', vaultWorkingDirectory: '/vault', interactionPort: port, resumeSeed: { providerSessionId: 'root' },
   });
   const run = session.execute(request()); const events: ProviderExecutionEvent[] = []; const done = collect(run.events, events);
@@ -1773,7 +1774,7 @@ it('authorizes the claimed chat before admission and revokes its Obsidian creden
     setAllowedOperations: jest.fn(), releaseConnection: jest.fn(),
   };
   const toolsHost = { ...host, obsidianWorkspaceToolBridge: bridge };
-  session = new DeepSeekExecutionBackend(toolsHost, () => deepseek).createSession({
+  session = new DeepSeekExecutionBackend(createProviderWorkerHost(toolsHost, 'deepseek', 'bridge'), () => deepseek).createSession({
     lifecycle: 'persistent', nativePersistence: 'enabled', vaultWorkingDirectory: '/vault', interactionPort: port,
   }) as typeof session;
   await completeRequest();

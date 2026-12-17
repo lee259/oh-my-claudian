@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { parse } from 'yaml';
 
 import { createModelPolicy } from '@/core/providers/createModelPolicy';
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import { NOOP_TASK_RESULT_INTERPRETER } from '@/core/providers/NoopTaskResultInterpreter';
 import { getProviderConfig } from '@/core/providers/providerConfig';
 import { hasStoredConfigNormalization } from '@/core/providers/settings/storedSettings';
@@ -45,7 +46,7 @@ export const hermesProviderRegistration: ProviderModule = {
   projectCliInputs: projectHermesCliInputs,
   modelPolicy: createModelPolicy(hermesChatUIConfig),
   chatUIConfig: hermesChatUIConfig,
-  cliLifecycle: hermesCliLifecycle, createExecutionBackend: plugin => new HermesExecutionBackend(plugin, {
+  cliLifecycle: hermesCliLifecycle, createExecutionBackend: plugin => new HermesExecutionBackend(createProviderWorkerHost(plugin, 'hermes', 'execution'), {
     commandCatalog: maybeGetHermesWorkspaceServices()?.commandCatalog ?? undefined,
   }),
   historyService: new HermesConversationHistoryService(),

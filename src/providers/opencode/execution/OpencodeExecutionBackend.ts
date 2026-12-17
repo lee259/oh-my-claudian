@@ -3,9 +3,9 @@ import type {
   ProviderExecutionSession,
   ProviderSessionConfig,
 } from '@/core/execution';
-import type { ProviderHost } from '@/core/providers/ProviderHost';
 
 import type { OpencodeCommandCatalog } from '../commands/OpencodeCommandCatalog';
+import type { OpencodeWorkerHost } from '../metadata/OpencodeWorkerHost';
 import {
   type OpencodeAcpSessionKernelFactory,
   OpencodeExecutionSession,
@@ -21,7 +21,7 @@ export class OpencodeExecutionBackend implements ProviderExecutionBackend {
   readonly providerId = 'opencode' as const;
 
   constructor(
-    private readonly plugin: ProviderHost,
+    private readonly plugin: OpencodeWorkerHost,
     private readonly options: OpencodeExecutionBackendOptions = {},
   ) {}
 

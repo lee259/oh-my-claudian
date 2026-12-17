@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { createModelPolicy } from '@/core/providers/createModelPolicy';
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 
 import { NOOP_TASK_RESULT_INTERPRETER } from '../../core/providers/NoopTaskResultInterpreter';
 import { getProviderConfig } from '../../core/providers/providerConfig';
@@ -44,7 +45,7 @@ export const piProviderRegistration: ProviderModule = {
   modelPolicy: createModelPolicy(piChatUIConfig),
   chatUIConfig: piChatUIConfig,
   createExecutionBackend: (plugin) => new PiExecutionBackend(
-    plugin,
+    createProviderWorkerHost(plugin, 'pi', 'bridge'),
     getPiWorkspaceServices(),
     { extensionUiRenderer: new ObsidianPiExtensionUiRenderer(plugin.app) },
   ),

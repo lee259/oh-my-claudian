@@ -4,6 +4,8 @@ import type {
 } from '@anthropic-ai/claude-agent-sdk';
 import { randomUUID } from 'crypto';
 
+import type { WorkspaceToolHost } from '@/core/providers/createProviderWorkerHost';
+
 import {
   type ChatRewindMode,
   type ChatRewindPreview,
@@ -24,7 +26,6 @@ import {
   type RewindableExecutionSession,
   type SteerableExecutionSession,
 } from '../../../core/execution';
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import type { PermissionMode, TurnStats } from '../../../core/types';
 import { parseEnvironmentVariables } from '../../../utils/env';
 import {
@@ -142,7 +143,7 @@ ClaudeExecutionStrategySink {
   } | null = null;
 
   constructor(
-    private readonly host: ProviderHost,
+    private readonly host: WorkspaceToolHost,
     private readonly services: ClaudeExecutionSessionServices,
     private readonly config: ProviderSessionConfig,
   ) {

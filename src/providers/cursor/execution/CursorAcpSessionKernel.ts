@@ -4,8 +4,8 @@ import * as path from 'node:path';
 import type { ProviderSessionConfig } from '@/core/execution';
 import { ManagedCommandRunner } from '@/core/process/ManagedCommandRunner';
 import { buildHostCliEnvironment } from '@/core/providers/cli/HostCliLifecycleAdapter';
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import { getProviderAdditionalArguments } from '@/core/providers/ProviderAdditionalArguments';
-import type { ProviderHost } from '@/core/providers/ProviderHost';
 import { resolveAllowedFileOperationPath } from '@/core/storage/pathAccessPolicy';
 import { t } from '@/i18n/i18n';
 import {
@@ -36,7 +36,7 @@ export interface CursorAcpSessionKernelOptions {
   readonly getActiveTurnId: () => string | null;
   readonly onClosed: (error: Error) => void;
   readonly onNotification: (notification: AcpSessionNotification) => void;
-  readonly plugin: ProviderHost;
+  readonly plugin: ProviderWorkerHost;
   readonly sessionInstanceId: string;
 }
 

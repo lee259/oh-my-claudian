@@ -1,3 +1,4 @@
+import { createOpencodeWorkerHost } from '@/providers/opencode/app/OpencodeWorkerHost';
 import { projectOpencodeMetadata } from '@/providers/opencode/metadata/OpencodeMetadataProjection';
 import { getOpencodeProviderSettings } from '@/providers/opencode/settings';
 
@@ -21,7 +22,7 @@ describe('OpenCode metadata projection', () => {
   it('preserves a usable model catalog when an early snapshot is empty', async () => {
     const plugin = createPlugin();
 
-    await expect(projectOpencodeMetadata(plugin, {
+    await expect(projectOpencodeMetadata(createOpencodeWorkerHost(plugin, 'metadata'), {
       models: { availableModels: [], currentModelId: '' },
     })).resolves.toBe(false);
 
@@ -35,7 +36,7 @@ describe('OpenCode metadata projection', () => {
   it('preserves the model catalog when an update omits model metadata', async () => {
     const plugin = createPlugin();
 
-    await projectOpencodeMetadata(plugin, {
+    await projectOpencodeMetadata(createOpencodeWorkerHost(plugin, 'metadata'), {
       modes: { availableModes: [], currentModeId: '' },
     });
 
@@ -63,8 +64,8 @@ describe('OpenCode metadata projection', () => {
       },
     };
 
-    await expect(projectOpencodeMetadata(plugin, metadata)).resolves.toBe(true);
-    await expect(projectOpencodeMetadata(plugin, {
+    await expect(projectOpencodeMetadata(createOpencodeWorkerHost(plugin, 'metadata'), metadata)).resolves.toBe(true);
+    await expect(projectOpencodeMetadata(createOpencodeWorkerHost(plugin, 'metadata'), {
       ...metadata,
       modes: { ...metadata.modes, availableModes: [...metadata.modes.availableModes].reverse() },
       models: { ...metadata.models, availableModels: [...metadata.models.availableModels].reverse() },
@@ -73,4 +74,21 @@ describe('OpenCode metadata projection', () => {
     expect(plugin.mutateSettings).toHaveBeenCalledTimes(1);
     expect(plugin.notifyProviderChatOptionsChanged).toHaveBeenCalledTimes(1);
   });
+});
+
+it('only permits catalog fields and checks cancellation at commit time', async () => {
+  const plugin = createPlugin();
+  const host = createOpencodeWorkerHost(plugin, 'metadata');
+  const original = getOpencodeProviderSettings(plugin.settings);
+  await host.commitMetadata({
+    discoveredModels: [{ rawId: 'new', label: 'New' }], enabled: !original.enabled, cliPath: '/blocked',
+  } as never);
+  const current = getOpencodeProviderSettings(plugin.settings);
+  expect(current.enabled).toBe(original.enabled);
+  expect(current.cliPath).toBe(original.cliPath);
+  expect(current.discoveredModels[0].rawId).toBe('new');
+  const controller = new AbortController();
+  controller.abort();
+  await expect(host.commitMetadata({ discoveredModels: [] }, controller.signal)).rejects.toThrow();
+  expect(plugin.notifyProviderChatOptionsChanged).toHaveBeenCalledTimes(1);
 });

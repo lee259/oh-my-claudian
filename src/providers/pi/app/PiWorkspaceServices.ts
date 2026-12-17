@@ -1,3 +1,4 @@
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import { createPiDiscoveryHost } from '@/providers/pi/app/PiDiscoveryHost';
 
 import type { ProviderCommandCatalog } from '../../../core/providers/commands/ProviderCommandCatalog';
@@ -37,7 +38,7 @@ export async function createPiWorkspaceServices(
   options: PiWorkspaceServicesOptions = {},
 ): Promise<PiWorkspaceServices> {
   const commandMetadataProbe = options.commandMetadataProbe
-    ?? new PiCommandMetadataProbe(plugin);
+    ?? new PiCommandMetadataProbe(createProviderWorkerHost(plugin, 'pi', 'metadata'));
   const unregisterTransitionHook = plugin.executionLifecycleRegistry
     .registerTransitionHook('pi', {
       beforeTransition: () => {

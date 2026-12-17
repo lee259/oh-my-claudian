@@ -24,7 +24,6 @@ import {
 } from '@/core/execution';
 import { ObsidianWorkspaceToolSession } from '@/core/obsidian/ObsidianWorkspaceToolSession';
 import { computeSystemPromptKey } from '@/core/prompt/mainAgent';
-import type { ProviderHost } from '@/core/providers/ProviderHost';
 import type { ChatMessage } from '@/core/types';
 import {
   AcpExecutionEventNormalizer,
@@ -46,6 +45,7 @@ import { resolveOpencodeDatabasePathHint } from '../history/OpencodeHistoryPathR
 import { isOpencodeHydrationDiagnosticMessage } from '../history/OpencodeHistoryStore';
 import { loadOpencodeTurnStats } from '../history/OpencodeTurnStats';
 import { projectOpencodeMetadata } from '../metadata/OpencodeMetadataProjection';
+import type { OpencodeWorkerHost } from '../metadata/OpencodeWorkerHost';
 import { decodeOpencodeModelId } from '../models';
 import {
   isOpencodePlanModeId,
@@ -218,7 +218,7 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
   private sessionEventSequence = 0;
 
   constructor(
-    private readonly plugin: ProviderHost,
+    private readonly plugin: OpencodeWorkerHost,
     private readonly config: ProviderSessionConfig,
     private readonly options: OpencodeExecutionSessionOptions = {},
   ) {
@@ -691,7 +691,7 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
 
   private ensureModelAvailable(request: ProviderExecutionRequest): void | Promise<void> {
     return ensureOpencodeModelAvailable(
-      this.plugin.settings,
+      () => this.plugin.settings,
       request.configuration.model,
       this.options.refreshModelCatalog
         ? () => this.options.refreshModelCatalog!(request.signal)
@@ -1311,7 +1311,7 @@ function buildKernelConfigurationKey(
   request: ProviderExecutionRequest,
   settings: ReturnType<typeof getOpencodeProviderSettings>,
   enableObsidianWorkspaceTool: boolean,
-  plugin: ProviderHost,
+  plugin: OpencodeWorkerHost,
   vaultWorkingDirectory: string,
 ): string {
   const instructions = request.configuration.systemInstructions;

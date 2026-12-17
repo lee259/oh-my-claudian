@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import * as path from 'node:path';
 
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
+
 import {
   type BranchableExecutionSession,
   type ConversationBranchRecoveryRequest,
@@ -32,7 +34,6 @@ import {
 } from '../../../core/prompt/mainAgent';
 import { getProviderAdditionalArguments } from '../../../core/providers/ProviderAdditionalArguments';
 import { getRuntimeEnvironmentText } from '../../../core/providers/providerEnvironment';
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import type {
   ChatMessage,
   StreamChunk,
@@ -212,7 +213,7 @@ implements ProviderExecutionSession, SteerableExecutionSession, BranchableExecut
   private branchMutationConfirmed = false;
 
   constructor(
-    private readonly host: ProviderHost,
+    private readonly host: ProviderWorkerHost,
     private readonly services: PiExecutionServices,
     private readonly config: ProviderSessionConfig,
     private readonly options: PiExecutionSessionOptions,
