@@ -1,0 +1,66 @@
+{
+  "commit": "d9ab3d5f1",
+  "host": "macOS arm64, Obsidian 1.15.0",
+  "samples": [
+    {
+      "done": true,
+      "enabledMs": 196.19999998807907,
+      "readyMs": 242.19999998807907,
+      "retained": 4,
+      "heapBytes": {
+        "before": 12908348,
+        "opened": 25259644,
+        "peak": 38799632,
+        "unloaded": 35909740
+      }
+    },
+    {
+      "done": true,
+      "enabledMs": 153.5,
+      "readyMs": 201.39999997615814,
+      "retained": 4,
+      "heapBytes": {
+        "before": 12868856,
+        "opened": 24756344,
+        "peak": 38905452,
+        "unloaded": 36051816
+      }
+    },
+    {
+      "done": true,
+      "enabledMs": 164.4000000357628,
+      "readyMs": 211.4000000357628,
+      "retained": 4,
+      "heapBytes": {
+        "before": 12876616,
+        "opened": 25291980,
+        "peak": 38790696,
+        "unloaded": 37111532
+      }
+    },
+    {
+      "done": true,
+      "enabledMs": 162.39999997615814,
+      "readyMs": 203.10000002384186,
+      "retained": 4,
+      "heapBytes": {
+        "before": 12863200,
+        "opened": 24664240,
+        "peak": 38720816,
+        "unloaded": 37116840
+      }
+    },
+    {
+      "done": true,
+      "enabledMs": 153.39999997615814,
+      "readyMs": 196.39999997615814,
+      "retained": 4,
+      "heapBytes": {
+        "before": 12858940,
+        "opened": 24555500,
+        "peak": 38553100,
+        "unloaded": 36877536
+      }
+    }
+  ]
+}

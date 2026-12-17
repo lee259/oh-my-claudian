@@ -15,6 +15,7 @@
     "analyze:bundle": "node scripts/analyze-bundle.mjs",
     "check:lockfile": "pnpm install --frozen-lockfile --ignore-scripts",
     "check:performance": "node scripts/check-startup-performance.mjs --production",
+    "check:desktop": "node scripts/desktop/benchmark.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint \"{src,tests}/**/*.{ts,tsx}\"",
     "lint:fix": "pnpm run lint -- --fix",
