@@ -2,7 +2,7 @@ import '@/providers';
 
 import { createMockVaultFileAdapter } from '@test/helpers/MockVaultFileAdapter';
 
-import { ConversationRepository } from '@/app/conversations/ConversationRepository';
+import { ConversationMetadata } from '@/app/conversations/ConversationMetadata';
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import type { ProviderId } from '@/core/providers/types';
 import type { VaultFileAdapter } from '@/core/storage/VaultFileAdapter';
@@ -18,17 +18,11 @@ describe('SessionStorage', () => {
   let storage: SessionStorage;
 
   function toSessionMetadata(conversation: Conversation): SessionMetadata {
-    const repository = new ConversationRepository({
+    const metadata = new ConversationMetadata({
       getSettings: () => ({}),
       getVaultPath: () => '/vault',
-      persistence: {} as never,
-      onConversationDeleted: jest.fn(),
-    });
-    return (
-      repository as unknown as {
-        toSessionMetadata(value: Conversation): SessionMetadata;
-      }
-    ).toSessionMetadata(conversation);
+    }, () => false);
+    return metadata.serialize(conversation);
   }
 
   beforeEach(() => {
