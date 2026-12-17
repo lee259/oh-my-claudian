@@ -45,65 +45,30 @@ if (mainBytes > mainBudgetBytes) {
   throw new Error(`main.js is ${mainBytes} bytes; budget is ${mainBudgetBytes} bytes.`);
 }
 
-const childScript = String.raw`
-const Module = require('node:module');
-const { performance } = require('node:perf_hooks');
-const mainPath = process.argv[1];
-let universal;
-universal = new Proxy(function () { return universal; }, {
-  construct() { return {}; },
-  get(_target, property) {
-    if (property === 'isWin' || property === 'isMacOS' || property === 'isLinux') return false;
-    if (property === 'then') return undefined;
-    return universal;
-  },
-});
-const obsidian = new Proxy({}, {
-  get(_target, property) {
-    if (property === 'Platform') return { isWin: false, isMacOS: true, isLinux: false };
-    if (property === 'normalizePath') return value => value;
-    if (property === 'setIcon') return () => {};
-    return universal;
-  },
-});
-const originalLoad = Module._load;
-let markdownRequire;
-Module._load = function (request, parent, isMain) {
-  if (request === 'obsidian') return obsidian;
-  if (request === 'electron') return { shell: universal };
-  if (request === '@lezer/common' || request === '@lezer/highlight') {
-    // Obsidian supplies these externals; strict pnpm installs keep them under Markdown.
-    markdownRequire ??= Module.createRequire(require.resolve('@lezer/markdown'));
-    return originalLoad.call(this, markdownRequire.resolve(request), parent, isMain);
-  }
-  return originalLoad.call(this, request, parent, isMain);
-};
-const startedAt = performance.now();
-require(mainPath);
-process.stdout.write(String(performance.now() - startedAt));
-`;
-
-const samples = [];
-for (let index = 0; index < 7; index += 1) {
-  const result = spawnSync(process.execPath, ['-e', childScript, mainPath], {
-    cwd: root,
-    encoding: 'utf8',
+function probe(mode) {
+  const result = spawnSync(process.execPath, [path.join(root, 'scripts/probe-plugin.cjs'), mainPath, mode], {
+    cwd: root, encoding: 'utf8', timeout: 15000,
   });
-  if (result.status !== 0) {
-    throw new Error(`Module evaluation harness failed: ${result.stderr || result.stdout}`);
-  }
-  const sample = Number(result.stdout.trim());
-  if (!Number.isFinite(sample)) {
-    throw new Error(`Module evaluation harness returned an invalid duration: ${JSON.stringify(result.stdout)}`);
-  }
-  samples.push(sample);
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error('Module evaluation harness failed: ' + result.stderr);
+  const value = Number(result.stdout);
+  if (!result.stdout.trim() || !Number.isFinite(value)) throw new Error('Invalid probe output: ' + result.stdout);
+  return value;
 }
-samples.sort((left, right) => left - right);
-const medianMs = samples[Math.floor(samples.length / 2)];
 
+function median(mode) {
+  return Array.from({ length: 7 }, () => probe(mode)).sort((a, b) => a - b)[3];
+}
+
+const medianMs = median('cold');
 console.log(`main.js ${(mainBytes / 1024 / 1024).toFixed(2)} MiB; median cold evaluation ${medianMs.toFixed(1)} ms`);
 if (medianMs > evaluationIndicatorMs) {
   console.warn(
     `Performance warning: median cold module evaluation is ${medianMs.toFixed(1)} ms; indicator is ${evaluationIndicatorMs} ms.`,
   );
+}
+
+if (process.argv.includes('--production')) {
+  console.log('Median with host dependencies preloaded: ' + median('preloaded').toFixed(1) + ' ms');
+  console.log('Loaded plugin factories: ' + probe('factories'));
 }
