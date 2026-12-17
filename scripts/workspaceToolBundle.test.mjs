@@ -9,6 +9,7 @@ import esbuild from 'esbuild';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import sdkImportMeta from './sdkImportMeta.js';
+import { packPlugin, splitOptions } from './singleFilePlugin.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -40,12 +41,20 @@ test('bundled workspace tool validates and executes operations without unused sc
 
 test('bundled Claude workspace server handles real MCP requests', async () => {
   const result = await esbuild.build({
-    entryPoints: [path.join(root, 'src/providers/claude/runtime/ClaudeObsidianWorkspaceMcpServer.ts')],
+    ...splitOptions,
+    stdin: {
+      contents: `
+        export { loadClaudeAgentQuery } from './loadClaudeAgentSdk';
+        export const workspace = () => import('./runtime/ClaudeObsidianWorkspaceMcpServer');
+      `,
+      sourcefile: 'main.ts',
+      resolveDir: path.join(root, 'src/providers/claude'),
+    },
+    entryNames: 'main',
     bundle: true,
-    format: 'cjs',
     platform: 'node',
+    target: 'es2022',
     minify: true,
-    write: false,
     plugins: [{
       name: 'patch-sdk-import-meta',
       setup(build) {
@@ -59,9 +68,14 @@ test('bundled Claude workspace server handles real MCP requests', async () => {
   const compiled = new Module(path.join(root, 'claude-workspace-fixture.cjs'));
   compiled.filename = path.join(root, 'claude-workspace-fixture.cjs');
   compiled.paths = Module._nodeModulePaths(root);
-  compiled._compile(result.outputFiles[0].text, compiled.filename);
+  const { contents } = await packPlugin(result, root);
+  compiled._compile(contents, compiled.filename);
+  const [query, workspace] = await Promise.all([
+    compiled.exports.loadClaudeAgentQuery(), compiled.exports.workspace(),
+  ]);
+  assert.equal(typeof query, 'function');
   const paths = [];
-  const server = compiled.exports.createClaudeObsidianWorkspaceMcpServer({
+  const server = workspace.createClaudeObsidianWorkspaceMcpServer({
     backlinks: async value => { paths.push(value); return ['source.md']; },
   });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();

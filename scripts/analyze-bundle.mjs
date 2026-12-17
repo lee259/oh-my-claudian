@@ -19,7 +19,7 @@ if (!fs.existsSync(metafilePath)) {
       bytes: info.bytesInOutput ?? 0,
     }))
     .sort((left, right) => right.bytes - left.bytes);
-  const outputBytes = Object.values(metafile.outputs ?? {})
+  const outputBytes = metafile.packedBytes ?? Object.values(metafile.outputs ?? {})
     .reduce((total, output) => total + (output.bytes ?? 0), 0);
 
   console.log(`main.js ${(outputBytes / 1024 / 1024).toFixed(2)} MiB`);
