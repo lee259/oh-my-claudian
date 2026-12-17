@@ -18,19 +18,40 @@ function normalizeRepositoryPath(filePath) {
   return filePath.replaceAll('\\', '/');
 }
 
-function findMatches(roots, pattern) {
-  const matches = [];
-  for (const root of roots) {
-    for (const file of listTypeScriptFiles(root)) {
-      if (pattern.test(fs.readFileSync(file, 'utf8'))) {
-        matches.push(normalizeRepositoryPath(path.relative(process.cwd(), file)));
-      }
-    }
-  }
-  return matches;
+const parsedSources = new Map();
+
+function filesWith(flag) {
+  return listTypeScriptFiles(sourceRoot)
+    .filter(file => inspectSource(file).flags.has(flag))
+    .map(file => normalizeRepositoryPath(path.relative(process.cwd(), file)));
 }
 
-function listSourceImports(file, sourceText = fs.readFileSync(file, 'utf8')) {
+function memberName(node) {
+  if (ts.isPropertyAccessExpression(node)) return node.name.text;
+  if (ts.isElementAccessExpression(node)) return literalText(node.argumentExpression);
+  return ts.isIdentifier(node) ? node.text : null;
+}
+
+function literalText(node) {
+  if (!node) return null;
+  if (ts.isStringLiteralLike(node)) return node.text;
+  if (ts.isParenthesizedExpression(node)) return literalText(node.expression);
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+    const left = literalText(node.left);
+    const right = literalText(node.right);
+    if (left !== null && right !== null) return left + right;
+  }
+  return null;
+}
+
+function listSourceImports(file, sourceText) {
+  return inspectSource(file, sourceText).imports;
+}
+
+function inspectSource(file, sourceText) {
+  const fromDisk = sourceText === undefined;
+  if (fromDisk && parsedSources.has(file)) return parsedSources.get(file);
+  sourceText ??= fs.readFileSync(file, 'utf8');
   const sourceFile = ts.createSourceFile(
     file,
     sourceText,
@@ -39,17 +60,23 @@ function listSourceImports(file, sourceText = fs.readFileSync(file, 'utf8')) {
     file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
   );
   const imports = [];
+  const flags = new Set();
 
   function addImport(moduleSpecifier, dynamic = false) {
-    if (!moduleSpecifier || !ts.isStringLiteralLike(moduleSpecifier)) return;
+    const specifier = literalText(moduleSpecifier);
+    if (specifier === null) return;
     const { line } = sourceFile.getLineAndCharacterOfPosition(moduleSpecifier.getStart(sourceFile));
     imports.push({
       line: line + 1,
-      specifier: moduleSpecifier.text, dynamic,
+      specifier, dynamic,
     });
   }
 
   function visit(node) {
+    if (ts.isNewExpression(node) && memberName(node.expression) === 'ConversationRuntime') flags.add('construct');
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
+      && memberName(node.left) === 'releaseRegistration') flags.add('release');
+    if (ts.isIdentifier(node) && node.text === 'ClaudianSettings') flags.add('settings');
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
       addImport(node.moduleSpecifier);
     } else if (
@@ -57,16 +84,25 @@ function listSourceImports(file, sourceText = fs.readFileSync(file, 'utf8')) {
       && ts.isExternalModuleReference(node.moduleReference)
     ) {
       addImport(node.moduleReference.expression);
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+      addImport(node.argument.literal);
     } else if (ts.isCallExpression(node)) {
       const isDynamicImport = node.expression.kind === ts.SyntaxKind.ImportKeyword;
-      const isRequire = ts.isIdentifier(node.expression) && node.expression.text === 'require';
+      const callee = node.expression;
+      if (memberName(callee) === 'saveSettings') flags.add('save');
+      const isRequire = (ts.isIdentifier(callee) && callee.text === 'require')
+        || (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression)
+          && ((callee.expression.text === 'module' && callee.name.text === 'require')
+            || (callee.expression.text === 'require' && callee.name.text === 'resolve')));
       if (isDynamicImport || isRequire) addImport(node.arguments[0], isDynamicImport);
     }
     ts.forEachChild(node, visit);
   }
 
   visit(sourceFile);
-  return imports;
+  const result = { imports, flags };
+  if (fromDisk) parsedSources.set(file, result);
+  return result;
 }
 
 function resolveSourceImport(importer, specifier) {
@@ -93,27 +129,17 @@ function resolvedImportKey(importer, target) {
   return `${path.normalize(importer)}::${normalizeModuleTarget(path.normalize(target))}`;
 }
 
-function findResolvedImportViolations(roots, isForbidden, allowedImports = new Set()) {
-  const violations = [];
-  for (const root of roots) {
-    for (const file of listTypeScriptFiles(root)) {
-      for (const sourceImport of listSourceImports(file)) {
-        const target = resolveSourceImport(file, sourceImport.specifier);
-        if (
-          !target
-          || !isForbidden(target)
-          || allowedImports.has(resolvedImportKey(file, target))
-        ) {
-          continue;
-        }
-        violations.push(
-          `${normalizeRepositoryPath(path.relative(process.cwd(), file))}:${sourceImport.line}`
-          + ` imports ${sourceImport.specifier} -> ${normalizeRepositoryPath(path.relative(process.cwd(), target))}`,
-        );
-      }
-    }
-  }
-  return violations;
+function forbiddenEdges(file, imports, forbidden, allowed = new Set()) {
+  return imports.filter(({ specifier }) => {
+    const target = resolveSourceImport(file, specifier);
+    return target && forbidden(normalizeModuleTarget(target)) && !allowed.has(resolvedImportKey(file, target));
+  });
+}
+
+function findResolvedImportViolations(roots, forbidden, allowed) {
+  return roots.flatMap(root => listTypeScriptFiles(root).flatMap(file =>
+    forbiddenEdges(file, listSourceImports(file), forbidden, allowed)
+      .map(edge => `${normalizeRepositoryPath(path.relative(process.cwd(), file))}:${edge.line} imports ${edge.specifier}`)));
 }
 
 const sourceRoot = path.join(process.cwd(), 'src');
@@ -131,14 +157,10 @@ function listConcreteProviderNames() {
     .sort();
 }
 
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 const concreteProviderNames = listConcreteProviderNames();
-const concreteProviderPathPattern = new RegExp(
-  `providers/(?:${concreteProviderNames.map(escapeRegExp).join('|')})(?:/|['"])`,
-);
+const isMain = target => target === path.join(sourceRoot, 'main');
+const featureForbidden = target => isMain(target) || isPathWithin(target, appRoot) || isPathWithin(target, providersRoot);
+const coreForbidden = target => featureForbidden(target) || isPathWithin(target, featuresRoot);
 const allowedAppProviderImports = new Set([
   resolvedImportKey(
     path.join(appRoot, 'settings', 'defaultSettings.ts'),
@@ -160,13 +182,6 @@ const allowedProviderAppImports = new Set([
   ),
 ]);
 
-test('concrete provider pattern covers every registered provider directory', () => {
-  assert.notEqual(concreteProviderNames.length, 0);
-  for (const providerName of concreteProviderNames) {
-    assert.match(`providers/${providerName}/registration`, concreteProviderPathPattern);
-  }
-});
-
 test('source import resolution distinguishes provider-local app from root app', () => {
   const importer = path.join(providersRoot, 'example', 'ui', 'SettingsTab.ts');
   const providerLocalApp = resolveSourceImport(importer, '../app/WorkspaceServices');
@@ -179,23 +194,13 @@ test('source import resolution distinguishes provider-local app from root app', 
   assert.equal(resolveSourceImport(importer, '@/app/settings/defaultSettings'), rootApp);
 });
 
-test('core is independent from main, features, and concrete providers', () => {
-  const pattern = new RegExp(
-    `from\\s+['"][^'"]*(?:main['"]|features/|${concreteProviderPathPattern.source})`,
-  );
-  assert.deepEqual(findMatches([path.join(sourceRoot, 'core')], pattern), []);
-});
-
-test('core is independent from root application adapters', () => {
-  assert.deepEqual(findResolvedImportViolations(
-    [path.join(sourceRoot, 'core')],
-    target => isPathWithin(target, appRoot),
-  ), []);
+test('core is independent from main, app, features and providers', () => {
+  assert.deepEqual(findResolvedImportViolations([path.join(sourceRoot, 'core')], coreForbidden), []);
 });
 
 test('providers are independent from main and features', () => {
-  const pattern = /from\s+['"][^'"]*(?:main['"]|features\/)/;
-  assert.deepEqual(findMatches([path.join(sourceRoot, 'providers')], pattern), []);
+  assert.deepEqual(findResolvedImportViolations([providersRoot],
+    target => isMain(target) || isPathWithin(target, featuresRoot)), []);
 });
 
 test('providers avoid root app imports outside Claude compatibility seams', () => {
@@ -209,28 +214,17 @@ test('providers avoid root app imports outside Claude compatibility seams', () =
 test('app avoids features and provider implementations outside default assembly', () => {
   assert.deepEqual(findResolvedImportViolations(
     [appRoot],
-    target => isPathWithin(target, featuresRoot) || isPathWithin(target, providersRoot),
+    target => isMain(target) || isPathWithin(target, featuresRoot) || isPathWithin(target, providersRoot),
     allowedAppProviderImports,
   ), []);
 });
 
-test('features are independent from the composition root and app adapters', () => {
-  const pattern = /from\s+['"][^'"]*(?:main['"]|app\/)/;
-  assert.deepEqual(findMatches([path.join(sourceRoot, 'features')], pattern), []);
-});
-
-test('features and shared UI are independent from concrete providers', () => {
-  const pattern = new RegExp(
-    `from\\s+['"][^'"]*${concreteProviderPathPattern.source}`,
-  );
-  assert.deepEqual(findMatches([
-    path.join(sourceRoot, 'features'),
-    path.join(sourceRoot, 'shared'),
-  ], pattern), []);
+test('features and shared UI are independent from main, app and provider implementations', () => {
+  assert.deepEqual(findResolvedImportViolations([featuresRoot, path.join(sourceRoot, 'shared')], featureForbidden), []);
 });
 
 test('persisted settings changes use the coordinator boundary', () => {
-  const matches = findMatches([sourceRoot], /\.saveSettings\(\)/).filter(file => ![
+  const matches = filesWith('save').filter(file => ![
     'src/main.ts',
     'src/app/providers/ClaudianProviderHost.ts',
   ].includes(file));
@@ -246,8 +240,9 @@ test('runtime command discovery cannot import shared skill management', () => {
       path.join(sourceRoot, 'providers', provider, 'commands'),
     ]).filter(fs.existsSync),
   ];
-  const pattern = /from\s+['"][^'"]*(?:core\/skills|AgentSkillSettings)/;
-  assert.deepEqual(findMatches(roots, pattern), []);
+  assert.deepEqual(findResolvedImportViolations(roots, target =>
+    isPathWithin(target, path.join(sourceRoot, 'core/skills'))
+    || target === path.join(sourceRoot, 'shared/settings/AgentSkillSettings')), []);
 });
 
 test('renderer source does not import Node async hooks', () => {
@@ -258,15 +253,31 @@ test('renderer source does not import Node async hooks', () => {
   assert.deepEqual(matches, []);
 });
 
+test('utils cannot re-export orchestration or provider implementations', () => {
+  assert.deepEqual(findResolvedImportViolations([path.join(sourceRoot, 'utils')], coreForbidden), []);
+});
+
+test('ownership checks inspect expressions and ignore comments and strings', () => {
+  const sample = inspectSource('sample.ts', `
+    // new ConversationRuntime()
+    const example = "host.saveSettings()";
+    const handle = new runtime.ConversationRuntime();
+    handle['releaseRegistration'] = callback;
+    host['saveSettings']?.();
+  `);
+  assert.deepEqual([...sample.flags].sort(), ['construct', 'release', 'save']);
+  assert.equal(inspectSource('sample.ts', "const sample = 'new ConversationRuntime()';").flags.size, 0);
+});
+
 test('shared UI does not import application or feature orchestration', () => {
   assert.deepEqual(findResolvedImportViolations([path.join(sourceRoot, 'shared')],
     target => isPathWithin(target, featuresRoot) || isPathWithin(target, appRoot)), []);
 });
 
 test('only the runtime factory constructs sessions and only the registry assigns their release', () => {
-  assert.deepEqual(findMatches([sourceRoot], /new\s+ConversationRuntime\s*\(/),
+  assert.deepEqual(filesWith('construct'),
     ['src/features/chat/tabs/TabRuntimeFactory.ts']);
-  assert.deepEqual(findMatches([sourceRoot], /\.releaseRegistration\s*=(?!=)/),
+  assert.deepEqual(filesWith('release'),
     ['src/features/chat/sessions/ConversationRuntimeRegistry.ts']);
 });
 
@@ -281,7 +292,8 @@ function emittedGraph() {
     }).outputText;
     const edges = [];
     for (const { specifier, dynamic } of listSourceImports(file, emitted)) {
-      const base = resolveSourceImport(file, specifier);
+      const resolved = resolveSourceImport(file, specifier);
+      const base = resolved && normalizeModuleTarget(resolved);
       const target = base ? [base, base + '.ts', base + '.tsx', path.join(base, 'index.ts'),
         path.join(base, 'index.tsx')].find(candidate => sources.has(candidate)) : specifier;
       if (target) edges.push({ target, dynamic });
@@ -327,7 +339,7 @@ test('provider runtime imports do not reach the Obsidian SDK', () => {
 test('runtime modules do not introduce new full settings document dependencies', () => {
   // The Claude query builder still accepts the legacy document for prompt and model options.
   const runtimeFiles = [...graph.keys()].filter(file => /^providers\/[^/]+\/runtime\//.test(relative(file)));
-  const consumers = runtimeFiles.filter(file => /\bClaudianSettings\b/.test(fs.readFileSync(file, 'utf8')));
+  const consumers = runtimeFiles.filter(file => inspectSource(file).flags.has('settings'));
   assert.deepEqual(consumers.map(relative), ['providers/claude/runtime/ClaudeQueryOptionsBuilder.ts']);
 });
 
@@ -356,4 +368,32 @@ test('evaluating the plugin entry does not initialize editors, SDKs or transport
   assert.deepEqual([...eager].filter(name =>
     /^@(codemirror|anthropic-ai|modelcontextprotocol)\//.test(name) || name === 'zod/v4'), []);
   assert.ok(!eager.has(path.join(featuresRoot, 'chat/ClaudianView.ts')));
+});
+
+test('layer checks cover imports, exports, require, aliases, paths and type queries in TSX', () => {
+  const file = path.join(featuresRoot, 'chat', 'BoundaryProbe.tsx');
+  const code = `
+    import '@/providers';
+    import type { X } from '../../providers/codex';
+    export * from '@/providers/index.ts';
+    export { Y } from '../../app/adapters';
+    const later = () => import('@/providers/codex/registration');
+    const legacy = require('../../providers/claude');
+    import service = require('@/providers/pi');
+    type Config = import('@/providers/omp/settings').Config;
+    const nested = module.require('@/providers/' + 'cursor/registration');
+    const fake = "import '@/providers/grok'";
+    // import '@/providers/antigravity';
+    import { ProviderHost } from '@/core/providers/ProviderHost';
+    const view = <div/>;
+  `;
+  const edges = forbiddenEdges(file, listSourceImports(file, code), featureForbidden);
+  assert.deepEqual(edges.map(edge => edge.line), [2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.equal(edges.filter(edge => edge.dynamic).length, 1);
+});
+
+test('the shared runtime does not reach feature wiring via barrels or side effects', () => {
+  const file = path.join(sourceRoot, 'core', 'Probe.ts');
+  const code = "import '../features'; export * from '@/main.js'; void import('../providers');";
+  assert.equal(forbiddenEdges(file, listSourceImports(file, code), coreForbidden).length, 3);
 });
