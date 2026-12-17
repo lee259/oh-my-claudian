@@ -24,13 +24,12 @@ describe('SettingsCoordinator', () => {
     await writing;
     expect(settings).toEqual({ model: { id: 'old' }, obsolete: true });
     finish();
-    if (success) {
-      await pending;
-      expect(settings).toEqual({ model: { id: 'normalized' } });
-    } else {
-      await expect(pending).rejects.toThrow('disk failure');
-      expect(settings.model).toBe(original);
-    }
+    const result = await pending.then(() => 'saved', (error: Error) => error.message);
+    expect(result).toBe(success ? 'saved' : 'disk failure');
+    expect(settings).toEqual(success
+      ? { model: { id: 'normalized' } }
+      : { model: { id: 'old' }, obsolete: true });
+    expect(settings.model === original).toBe(!success);
   });
 
   it('keeps conditional edits private even while the decision is pending', async () => {
