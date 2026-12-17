@@ -209,6 +209,16 @@ describe('CodexHistoryStore', () => {
     const replay = (records: unknown[]) => parseCodexSessionContent(records.map(record => JSON.stringify(record)).join('\n'))
       .flatMap(message => message.toolCalls ?? []);
 
+    it.each([
+      ['file:///C:/work/preview%20one.png', 'C:\\work\\preview one.png'],
+      ['file:///tmp/preview%20one.png', '/tmp/preview one.png'],
+    ])('keeps the recorded filesystem when restoring %s', (savedPath, expected) => {
+      const tools = replay([{ type: 'event_msg', payload: { type: 'item_completed', item: {
+        type: 'Extension', kind: 'image_gen.generation', id: 'generate', status: 'completed', savedPath,
+      } } }]);
+      expect(tools[0].resultImages).toEqual([{ kind: 'file', path: expected }]);
+    });
+
     it('adds distinct display names for generated and viewed images without renaming tools', () => {
       const tools = replay([
         { type: 'response_item', payload: { type: 'function_call', name: 'view_image', call_id: 'view', arguments: '{"path":"/tmp/a.png"}' } },

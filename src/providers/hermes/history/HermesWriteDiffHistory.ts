@@ -44,8 +44,10 @@ export function captureHermesWriteDiff(
 ): HermesWriteDiffEntry | undefined {
   const native = getNativeWriteIdentity(tool);
   if (!native || typeof observed.filePath !== 'string' || typeof observed.oldText !== 'string' || observed.newText !== native.content) return undefined;
-  const observedPath = path.isAbsolute(native.filePath) ? path.resolve(cwd, observed.filePath) : path.normalize(observed.filePath);
-  if (observedPath !== path.normalize(native.filePath)) return undefined;
+  // A rooted Windows path may omit its drive. Resolve both sides against the same vault.
+  const absolute = path.isAbsolute(native.filePath);
+  const canonical = (value: string) => absolute ? path.resolve(cwd, value) : path.normalize(value);
+  if (canonical(observed.filePath) !== canonical(native.filePath)) return undefined;
   return { messageId: message.id, toolId: tool.id, fingerprint: native.fingerprint,
     diff: { filePath: native.filePath, oldText: observed.oldText } };
 }

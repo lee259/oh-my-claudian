@@ -1259,7 +1259,7 @@ function deduplicatePersistedImageGenerationHints(ctx: PersistedParseContext): v
         const imagePath = tool.result;
         if (tool.name !== 'image_gen__imagegen' || tool.status !== 'completed'
           || !imagePath || !tool.resultImages?.length || !ctx.nativeImageResultCallIds.has(tool.id)) continue;
-        const directory = path.isAbsolute(imagePath) ? path.dirname(imagePath) : path.win32.dirname(imagePath);
+        const directory = recordedPaths(imagePath).dirname(imagePath);
         // Match the complete provider output hint, including its saved image path.
         hints.add([
           `Generated images are saved to ${directory} as ${imagePath} by default.`,
@@ -1577,10 +1577,26 @@ function extractServerTurnId(payload: PersistedEventPayload): string | undefined
   return typeof turnId === 'string' ? turnId : undefined;
 }
 
+// A replay can originate on a different host. Never attach the reader's drive to a POSIX path.
+function recordedPaths(value: string): typeof path.posix {
+  if (value.startsWith('/') && !value.startsWith('//')) return path.posix;
+  return getPathModuleForSessionPath(value);
+}
+
 function resolvePersistedWorkingDirectory(directory: unknown, baseDirectory?: string): string | null | undefined {
   try {
-    if (typeof directory !== 'string' || !directory) return baseDirectory && path.resolve(baseDirectory);
-    return path.resolve(baseDirectory ?? '', directory.startsWith('file:') ? fileURLToPath(directory) : directory);
+    let value = typeof directory === 'string' && directory ? directory : baseDirectory;
+    if (!value) return undefined;
+    if (value.startsWith('file:')) {
+      const url = new URL(value);
+      const windows = /^\/[a-z]:\//i.test(url.pathname) || (url.hostname !== '' && process.platform === 'win32');
+      value = fileURLToPath(url, { windows });
+    }
+    const paths = recordedPaths(value);
+    if (paths.isAbsolute(value)) return paths.normalize(value);
+    return baseDirectory && directory
+      ? recordedPaths(baseDirectory).resolve(baseDirectory, value)
+      : path.resolve(value);
   } catch {
     return null;
   }
