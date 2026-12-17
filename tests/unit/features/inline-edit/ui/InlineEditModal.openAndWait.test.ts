@@ -57,7 +57,7 @@ function createInertInlineEditService() {
 describe('InlineEditModal - openAndWait', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.spyOn(ProviderWorkspaceRegistry, 'ensureInitialized').mockResolvedValue(undefined);
+    jest.spyOn(ProviderWorkspaceRegistry, 'ensureInitialized').mockResolvedValue({});
     jest
       .spyOn(ProviderRegistry, 'createInlineEditService')
       .mockReturnValue(createInertInlineEditService() as any);
@@ -69,7 +69,7 @@ describe('InlineEditModal - openAndWait', () => {
 
   it.each(['document', 'selection'] as const)('rejects when the %s changes during provider initialization', async change => {
     const pending = createDeferred();
-    jest.spyOn(ProviderWorkspaceRegistry, 'ensureInitialized').mockReturnValue(pending.promise);
+    jest.spyOn(ProviderWorkspaceRegistry, 'ensureInitialized').mockReturnValue(pending.promise.then(() => ({})));
     const editorView = { state: { doc: {}, selection: { main: { anchor: 1, head: 2 } } } } as any;
     jest.spyOn(editorUtils, 'getEditorView').mockReturnValue(editorView);
     const editor = {} as any;

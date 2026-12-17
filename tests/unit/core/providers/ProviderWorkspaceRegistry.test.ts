@@ -147,6 +147,66 @@ describe('ProviderWorkspaceRegistry', () => {
     expect(ProviderWorkspaceRegistry.getTabWarmupPolicy('opencode')).toBe(tabWarmupPolicy);
   });
 
+  it('fences both pending and ready services by host until disposal', async () => {
+    const host = createProviderHost();
+    const other = createProviderHost();
+    const service = { dispose: jest.fn() };
+    const initialize = jest.fn(async () => service);
+    ProviderWorkspaceRegistry.register('codex', { initialize });
+    const pending = ProviderWorkspaceRegistry.ensureInitialized(host, 'codex', 'first');
+    await expect(ProviderWorkspaceRegistry.ensureInitialized(other, 'codex', 'pending')).rejects.toThrow(/owner/);
+    expect(await pending).toBe(service);
+    expect(ProviderWorkspaceRegistry.getIfInitialized('codex', other)).toBeNull();
+    expect(ProviderWorkspaceRegistry.getServices('codex', host)).toBe(service);
+    await expect(ProviderWorkspaceRegistry.ensureInitialized(other, 'codex', 'ready')).rejects.toThrow(/owner/);
+    expect(initialize).toHaveBeenCalledTimes(1);
+    await ProviderWorkspaceRegistry.disposeInitialized();
+    await expect(ProviderWorkspaceRegistry.ensureInitialized(other, 'codex', 'next')).resolves.toBe(service);
+    await ProviderWorkspaceRegistry.disposeInitialized(host);
+    expect(ProviderWorkspaceRegistry.getIfInitialized('codex')).toBe(service);
+    expect(service.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it('publishes nothing during hook release and rejects all joiners after disposal', async () => {
+    const host = createProviderHost();
+    const dispose = jest.fn();
+    const initialize = jest.fn(async () => ({ dispose }));
+    ProviderWorkspaceRegistry.register('codex', { initialize });
+    let finish!: () => void;
+    const gate = new Promise<void>(resolve => { finish = resolve; });
+    host.executionLifecycleRegistry.registerTransitionHook('codex', { afterTransition: () => gate });
+    const first = ProviderWorkspaceRegistry.ensureInitialized(host, 'codex', 'first');
+    await flushAsyncWork();
+    expect(initialize).toHaveBeenCalledTimes(1);
+    const exposed = ProviderWorkspaceRegistry.getIfInitialized('codex');
+    const joined = ProviderWorkspaceRegistry.ensureInitialized(host, 'codex', 'join');
+    const results = Promise.allSettled([first, joined]);
+    await ProviderWorkspaceRegistry.disposeInitialized();
+    finish();
+    const settled = await results;
+    expect(exposed).toBeNull();
+    expect(settled.map(result => result.status)).toEqual(['rejected', 'rejected']);
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(ProviderWorkspaceRegistry.getIfInitialized('codex')).toBeNull();
+  });
+
+  it('disposes a failed transition candidate and retries with fresh services', async () => {
+    const host = createProviderHost();
+    const failed = { dispose: jest.fn() };
+    const ready = { dispose: jest.fn() };
+    const initialize = jest.fn().mockResolvedValueOnce(failed).mockResolvedValueOnce(ready);
+    ProviderWorkspaceRegistry.register('codex', { initialize });
+    const unregister = host.executionLifecycleRegistry.registerTransitionHook('codex', {
+      afterTransition: async () => { throw new Error('hook failed'); },
+    });
+    await expect(ProviderWorkspaceRegistry.ensureInitialized(host, 'codex', 'first')).rejects.toThrow('hook failed');
+    expect(failed.dispose).toHaveBeenCalledTimes(1);
+    expect(ProviderWorkspaceRegistry.getIfInitialized('codex')).toBeNull();
+    unregister();
+    await expect(ProviderWorkspaceRegistry.ensureInitialized(host, 'codex', 'retry')).resolves.toBe(ready);
+    expect(initialize).toHaveBeenCalledTimes(2);
+  });
+
   it('deduplicates concurrent provider initialization', async () => {
     const initialize = jest.fn(async () => ({ commandCatalog: {} as any }));
     ProviderWorkspaceRegistry.register('codex', { initialize });
@@ -172,7 +232,7 @@ describe('ProviderWorkspaceRegistry', () => {
     ).rejects.toThrow('temporary failure');
     await expect(
       ProviderWorkspaceRegistry.ensureInitialized(host, 'codex', 'retry'),
-    ).resolves.toBeUndefined();
+    ).resolves.toHaveProperty('commandCatalog');
 
     expect(initialize).toHaveBeenCalledTimes(2);
     expect(ProviderWorkspaceRegistry.getIfInitialized('codex')).not.toBeNull();

@@ -59,10 +59,14 @@ export class ProviderWorkspaceRegistry {
     plugin: ProviderHost,
     providerId: ProviderId,
     reason: string,
-  ): Promise<void> {
+  ): Promise<ProviderWorkspaceServices> {
     const span = StartupProfiler.start(`provider-init:${providerId}`);
     try {
-      await this.boundary.ensureInitialized(plugin, providerId, reason);
+      const services = await this.boundary.ensureInitialized(plugin, providerId, reason);
+      if (this.getIfInitialized(providerId, plugin) !== services) {
+        throw new Error(`Provider workspace "${providerId}" initialization was superseded.`);
+      }
+      return services;
     } catch (error) {
       StartupProfiler.increment('provider-init-failures');
       throw error;
@@ -73,12 +77,13 @@ export class ProviderWorkspaceRegistry {
 
   static getIfInitialized(
     providerId: ProviderId,
+    owner?: ProviderHost,
   ): ProviderWorkspaceServices | null {
-    return this.boundary.getIfInitialized(providerId);
+    return this.boundary.getIfInitialized(providerId, owner);
   }
 
-  static async disposeInitialized(): Promise<void> {
-    await this.boundary.disposeInitialized();
+  static async disposeInitialized(owner?: ProviderHost): Promise<void> {
+    await this.boundary.disposeInitialized(owner);
   }
 
   static setServices(
@@ -94,8 +99,9 @@ export class ProviderWorkspaceRegistry {
 
   static getServices(
     providerId: ProviderId,
+    owner?: ProviderHost,
   ): ProviderWorkspaceServices | null {
-    return this.getIfInitialized(providerId);
+    return this.getIfInitialized(providerId, owner);
   }
 
   static requireServices(
@@ -130,8 +136,8 @@ export class ProviderWorkspaceRegistry {
     return await this.getServices(providerId)?.refreshModelCatalog?.(context) ?? { changed: false };
   }
 
-  static getCliResolver(providerId: ProviderId): ProviderCliResolver | null {
-    return this.getServices(providerId)?.cliResolver ?? null;
+  static getCliResolver(providerId: ProviderId, owner?: ProviderHost): ProviderCliResolver | null {
+    return this.getServices(providerId, owner)?.cliResolver ?? null;
   }
 
   static getCommandLoader(providerId: ProviderId): ProviderCommandLoader | null {

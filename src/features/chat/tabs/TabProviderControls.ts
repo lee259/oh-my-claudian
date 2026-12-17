@@ -171,7 +171,7 @@ export function syncTabProviderServices(
 ): void {
   tab.services.instructionRefineService?.cancel();
   tab.services.instructionRefineService?.resetConversation();
-  tab.services.instructionRefineService = ProviderWorkspaceRegistry.getIfInitialized(tab.providerId)
+  tab.services.instructionRefineService = ProviderWorkspaceRegistry.getIfInitialized(tab.providerId, plugin.providerHost)
     ? ProviderRegistry.createInstructionRefineService(
       plugin.providerHost,
       tab.providerId,

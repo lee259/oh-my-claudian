@@ -23,7 +23,7 @@ describe('ProviderRegistry', () => {
       mcpServerManager: {} as any,
     } as any);
     jest.spyOn(ProviderWorkspaceRegistry, 'ensureInitialized')
-      .mockResolvedValue(undefined);
+      .mockResolvedValue({});
   });
 
   afterEach(() => {
