@@ -1227,7 +1227,10 @@ export default class ClaudianPlugin extends Plugin {
     const tab = this.getView()?.getActiveTab();
     if (!tab) return null;
     const conversation = tab.conversationId ? this.getConversationSync(tab.conversationId) : null;
-    if (!conversation) return { providerId: tab.providerId, model: tab.draftModel };
+    if (!conversation) return {
+      providerId: tab.providerId, model: tab.draftModel,
+      ...(tab.session?.explicitDraftModel ? { explicitDraft: true } : {}),
+    };
     const providerId = conversation.providerId;
     return {
       providerId,

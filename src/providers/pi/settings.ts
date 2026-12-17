@@ -418,9 +418,6 @@ function retargetRemovedPiSelections(
   next: PiProviderSettings,
 ): void {
   if (next.visibleModels.length === 0) {
-    if (typeof settings.titleGenerationModel === 'string' && isPiModelSelectionId(settings.titleGenerationModel)) {
-      settings.titleGenerationModel = '';
-    }
     return;
   }
 
@@ -451,10 +448,5 @@ function retargetRemovedPiSelections(
   if (nextTopLevelModel) {
     settings.model = nextTopLevelModel;
     settings.effortLevel = fallbackEffort;
-  }
-
-  const nextTitleGenerationModel = maybeRetargetModel(settings.titleGenerationModel);
-  if (nextTitleGenerationModel) {
-    settings.titleGenerationModel = nextTitleGenerationModel;
   }
 }

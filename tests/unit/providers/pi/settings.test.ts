@@ -214,10 +214,10 @@ describe('Pi settings normalization', () => {
     expect(settings.effortLevel).toBe('high');
     expect((settings.savedProviderModel as Record<string, string>).pi).toBe('pi:anthropic/claude-sonnet-4');
     expect((settings.savedProviderEffort as Record<string, string>).pi).toBe('high');
-    expect(settings.titleGenerationModel).toBe('pi:anthropic/claude-sonnet-4');
+    expect(settings.titleGenerationModel).toBe('pi:openai/gpt-5');
   });
 
-  it('clears the Pi title model when all visible models are removed', () => {
+  it('preserves the Pi title model when all visible models are removed', () => {
     const settings: Record<string, unknown> = {
       providerConfigs: {
         pi: {
@@ -230,7 +230,7 @@ describe('Pi settings normalization', () => {
 
     updatePiProviderSettings(settings, { visibleModels: [] });
 
-    expect(settings.titleGenerationModel).toBe('');
+    expect(settings.titleGenerationModel).toBe('pi:openai/gpt-5');
   });
 
   it('clears stale discovery metadata on environment change without dropping visible model choices', () => {

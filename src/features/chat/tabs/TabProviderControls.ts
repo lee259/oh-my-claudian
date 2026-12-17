@@ -242,16 +242,20 @@ export function onProviderAvailabilityChanged(tab: TabData, plugin: ChatFeatureH
     const draftProvider = getEnabledProviderForModel(
       tab.draftModel,
       settingsSnapshot,
-      tab.providerId,
     );
-    const availableDraftModel = enabledProviderIds.includes(draftProvider)
+    const availableDraftModel = draftProvider && enabledProviderIds.includes(draftProvider)
       ? findProviderModelOption(draftProvider, tab.draftModel, settingsSnapshot)
       : null;
-    if (!availableDraftModel) {
+    if (tab.session.explicitDraftModel && (!availableDraftModel || draftProvider !== tab.providerId)) {
+      refreshTabProviderUI(tab);
+      applyProviderUIGating(tab, plugin);
+      return false;
+    }
+    if (!availableDraftModel || !draftProvider) {
       const fallback = resolveBlankTabFallback(
         settingsSnapshot,
         enabledProviderIds,
-        draftProvider,
+        tab.providerId,
       );
       if (fallback) {
         tab.draftModel = fallback.model;

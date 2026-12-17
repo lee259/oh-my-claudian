@@ -30,6 +30,7 @@ Keep durable conversation state, the persisted active-tab shell, runtime tab sta
 - Manager teardown fences later requests.
 - Switching the active tab must not cancel, dispose, or transfer another tab's active execution.
 - Command-only warmup stays isolated from real conversation sessions; the reserved execution warmup mode is currently a no-op.
+- An explicit unbound draft that loses its model stays intact. Validate before input consumption and after asynchronous preflight. Only an automatically seeded draft may switch to a provider default on availability changes.
 - The latest successful explicit model-picker selection wins for the future-tab seed. Restoration, hydration, fallback, fork inheritance, and auxiliary executions must not update that seed.
 
 - Reopening a ready runtime projects sealed blocks and its separate open foreground/background cursors; it must not reload native history or append cursor content twice. Serialize background projection with background events, and fence delayed cleanup by presentation epoch.

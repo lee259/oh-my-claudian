@@ -2284,7 +2284,7 @@ export class ConversationController {
     if (!fullConv || fullConv.messages.length < 1) return;
 
     const titleService = this.deps.getTitleGenerationService();
-    if (!titleService) return;
+    if (!titleService || titleService.canGenerate?.() === false) return;
 
     // Find first user message by role (not by index)
     const firstUserMsg = fullConv.messages.find(m => m.role === 'user');

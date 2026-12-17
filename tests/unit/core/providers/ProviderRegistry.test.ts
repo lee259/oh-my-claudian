@@ -392,7 +392,34 @@ describe('ProviderRegistry', () => {
 
     await service.generateTitle('conv-1', 'hello', jest.fn());
 
-    expect(providerCalls).toEqual(['claude']);
+    expect(service.canGenerate?.()).toBe(false);
+    expect(providerCalls).toEqual([]);
+    expect(ProviderWorkspaceRegistry.ensureInitialized).not.toHaveBeenCalled();
+  });
+
+  it('skips ambiguous titles and rechecks explicit ownership after workspace initialization', async () => {
+    const settings = {
+      titleGenerationModel: 'same-model',
+      providerConfigs: {
+        claude: { enabled: true, customModels: 'same-model' },
+        codex: { enabled: true, customModels: 'same-model' },
+      },
+    };
+    const service = ProviderRegistry.createTitleGenerationService({ settings } as any);
+    const callback = jest.fn();
+    expect(service.canGenerate?.()).toBe(false);
+    await service.generateTitle('c', 'private input', callback);
+    expect(ProviderWorkspaceRegistry.ensureInitialized).not.toHaveBeenCalled();
+    settings.titleGenerationModel = 'openai-codex/same-model';
+    expect(service.canGenerate?.()).toBe(true);
+    jest.mocked(ProviderWorkspaceRegistry.ensureInitialized).mockImplementationOnce(async () => {
+      settings.providerConfigs.codex.enabled = false;
+      return {};
+    });
+    const create = jest.spyOn(ProviderRegistry, 'createTitleGenerationService');
+    await service.generateTitle('c', 'private input', callback);
+    expect(create).not.toHaveBeenCalled();
+    expect(callback).not.toHaveBeenCalled();
   });
 
   it('does not start a generation superseded during slow workspace initialization', async () => {

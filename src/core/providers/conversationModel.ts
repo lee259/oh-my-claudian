@@ -1,5 +1,6 @@
 import type { Conversation } from '../types';
 import type { StoredChatModelSelection } from '../types/settings';
+import { findAvailableModel } from './availableModel';
 import { toProviderRuntimeModelId } from './modelSelection';
 import { ProviderRegistry } from './ProviderRegistry';
 import { ProviderSettingsCoordinator } from './ProviderSettingsCoordinator';
@@ -39,28 +40,7 @@ export function findProviderModelOption(
   model: string,
   settings: Record<string, unknown>,
 ): string | null {
-  const modelPolicy = ProviderRegistry.getModelPolicy(providerId);
-  const options = modelPolicy.getModelOptions(settings);
-  const findOption = (candidateModel: string): string | null => {
-    const runtimeModel = toProviderRuntimeModelId(providerId, candidateModel);
-    const option = options.find(candidate =>
-      candidate.value === candidateModel
-      || toProviderRuntimeModelId(providerId, candidate.value) === runtimeModel
-    );
-    return option?.value ?? null;
-  };
-  const exactOption = findOption(model);
-  if (exactOption) {
-    return exactOption;
-  }
-
-  const normalizedModel = trimModel(modelPolicy.normalizeAvailableModelSelection?.(model, {
-    ...settings,
-    model,
-  }));
-  return normalizedModel && normalizedModel !== model
-    ? findOption(normalizedModel)
-    : null;
+  return findAvailableModel(providerId, ProviderRegistry.getModelPolicy(providerId), model, settings);
 }
 
 /** Resolves the display name for the model selected on this conversation. */

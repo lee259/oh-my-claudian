@@ -203,10 +203,10 @@ describe('OpenCode settings normalization', () => {
     expect(settings.effortLevel).toBe('high');
     expect((settings.savedProviderModel as Record<string, string>).opencode).toBe('opencode:openai/gpt-5');
     expect((settings.savedProviderEffort as Record<string, string>).opencode).toBe('high');
-    expect(settings.titleGenerationModel).toBe('opencode:openai/gpt-5');
+    expect(settings.titleGenerationModel).toBe('opencode:google/gemini-2.5-pro');
   });
 
-  it('clears the OpenCode title model when all visible models are removed', () => {
+  it('preserves the OpenCode title model when all visible models are removed', () => {
     const settings: Record<string, unknown> = {
       providerConfigs: {
         opencode: {
@@ -222,7 +222,7 @@ describe('OpenCode settings normalization', () => {
     });
 
     expect(next.visibleModels).toEqual([]);
-    expect(settings.titleGenerationModel).toBe('');
+    expect(settings.titleGenerationModel).toBe('opencode:google/gemini-2.5-pro');
   });
 
   it('keeps runtime discovery in memory when updating provider settings', () => {

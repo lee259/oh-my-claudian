@@ -3,6 +3,7 @@ import type { ProviderId } from '../../../core/providers/types';
 export interface TabModelSelectionDraft {
   providerId: ProviderId;
   model: string | null;
+  explicit?: boolean;
 }
 
 export interface TabModelSelectionRequest {

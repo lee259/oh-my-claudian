@@ -1,5 +1,5 @@
 import type { Conversation } from '../types';
-import { toProviderRuntimeModelId } from './modelSelection';
+import { findAvailableModel } from './availableModel';
 import {
   type PermissionModePolicy,
   resolvePermissionMode,
@@ -194,35 +194,12 @@ export class ProviderSettingsCoordinator {
       return false;
     }
 
-    for (const providerId of ProviderRegistry.getRegisteredProviderIds()) {
-      if (!ProviderRegistry.isEnabled(providerId, settings)) {
-        continue;
-      }
-
-      const modelPolicy = ProviderRegistry.getModelPolicy(providerId);
-      if (!modelPolicy.ownsModel(currentModel, settings)) {
-        continue;
-      }
-
-      const normalizedModel = normalizeProviderModel(modelPolicy, settings, currentModel);
-      const currentRuntimeModel = toProviderRuntimeModelId(providerId, currentModel);
-      const isValid = normalizedModel !== undefined
-        && modelPolicy.getModelOptions(settings).some((option) =>
-          option.value === normalizedModel
-          && toProviderRuntimeModelId(providerId, option.value) === currentRuntimeModel
-        );
-      if (!isValid) {
-        continue;
-      }
-
-      if (normalizedModel !== currentModel) {
-        settings.titleGenerationModel = normalizedModel;
-        return true;
-      }
-      return false;
-    }
-
-    settings.titleGenerationModel = '';
+    // An unavailable explicit title model must not turn into the automatic route.
+    const owner = ProviderRegistry.resolveTitleGenerationProviderId(settings);
+    if (!owner) return false;
+    const canonical = findAvailableModel(owner, ProviderRegistry.getModelPolicy(owner), currentModel, settings);
+    if (!canonical || canonical === currentModel) return false;
+    settings.titleGenerationModel = canonical;
     return true;
   }
 

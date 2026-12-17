@@ -22,6 +22,7 @@ Core must consume provider data through explicit contracts. Do not branch on pro
 
 ## Routing Rules
 
+- An explicit title model must resolve to exactly one enabled option. Preserve stale choices so that losing a catalog cannot silently switch the automatic title destination. An empty setting still selects the automatic route.
 - Title generation routes by the global `titleGenerationModel`, independently of the active chat provider. Core owns its shared prompt, parsing, cancellation, and callback flow over ephemeral execution sessions.
 - For instruction refinement and inline edit, core owns multi-turn orchestration and response parsing; provider backends own native continuation, tools, and lifecycle behavior.
 - Resolve provider workspace services through `ProviderWorkspaceRegistry`, not concrete providers.

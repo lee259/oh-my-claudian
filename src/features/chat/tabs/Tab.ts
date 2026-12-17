@@ -1,6 +1,7 @@
 import type { Component } from 'obsidian';
 import { Notice } from 'obsidian';
 
+import { encodeProviderModelSelectionId } from '@/core/providers/modelSelection';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 
 import {
@@ -392,18 +393,22 @@ function initializeInputToolbar(
     readDraft: () => ({
       providerId: tab.providerId,
       model: tab.draftModel,
+      explicit: tab.session.explicitDraftModel,
     }),
     applyModel: (model) => {
+      tab.session.explicitDraftModel = true;
       tab.draftModel = model;
     },
     applyProviderTarget: ({ providerId, model }) => {
+      tab.session.explicitDraftModel = true;
       tab.draftModel = model;
       tab.providerId = providerId;
       syncTabProviderServices(tab, plugin);
       tab.ui.slashCommandDropdown?.clearProviderCatalog?.();
       tab.controllers.conversationController?.initializeWelcome();
     },
-    restoreDraft: ({ providerId, model }) => {
+    restoreDraft: ({ providerId, model, explicit }) => {
+      tab.session.explicitDraftModel = !!explicit;
       tab.draftModel = model;
       tab.providerId = providerId;
       syncTabProviderServices(tab, plugin);
@@ -451,7 +456,16 @@ function initializeInputToolbar(
       if (tab.conversationId === null) {
         const selectionIntent = plugin.chatModelSelection.beginIntent();
         const request = modelSelection.beginRequest();
-        const newProvider = selectedProviderId ?? getEnabledProviderForModel(model, plugin.settings);
+        const resolved = getEnabledProviderForModel(model, plugin.settings);
+        const newProvider = selectedProviderId ?? resolved;
+        if (selectedProviderId && !resolved) {
+          model = encodeProviderModelSelectionId(selectedProviderId, model);
+        }
+        if (!newProvider) {
+          new Notice(t('chat.modelPicker.chooseModelTitle'));
+          tab.ui.modelSelector?.updateDisplay();
+          return;
+        }
         const result = await modelSelection.selectBlank(request, {
           providerId: newProvider,
           model,
@@ -485,7 +499,7 @@ function initializeInputToolbar(
 
       // For bound tabs, reject cross-provider model changes
       const boundProvider = tab.providerId;
-      const modelProvider = getProviderForModel(model, plugin.settings);
+      const modelProvider = selectedProviderId ?? getProviderForModel(model, plugin.settings);
       if (modelProvider !== boundProvider) {
         new Notice(t('chat.errors.boundProvider'));
         tab.ui.modelSelector?.updateDisplay();
@@ -802,8 +816,13 @@ function initializeTabRuntimeControllersImpl(
     }
 
     try {
-      if (tab.conversationId === null && tab.draftModel) {
-        tab.providerId = getEnabledProviderForModel(tab.draftModel, plugin.settings);
+      if (tab.conversationId === null && tab.draftModel && tab.session.explicitDraftModel) {
+        const provider = getEnabledProviderForModel(tab.draftModel, plugin.settings);
+        if (!provider || (tab.session.explicitDraftModel && provider !== tab.providerId)) {
+          new Notice(t('chat.modelPicker.chooseModelTitle'));
+          return false;
+        }
+        tab.providerId = provider;
       }
 
       await initializeTabExecution(tab, plugin);
@@ -881,6 +900,7 @@ function initializeTabRuntimeControllersImpl(
       }
 
       tab.conversationId = conversation?.id ?? null;
+      tab.session.explicitDraftModel = false;
       tab.draftModel = null;
       if (tab.lifecycleState !== 'provisional') {
         tab.lifecycleState = 'cold';
@@ -900,6 +920,7 @@ function initializeTabRuntimeControllersImpl(
       const nextModel = resolveNewConversationModel(plugin.settings);
       void tab.executionCoordinator?.bindConversation(null);
       tab.lifecycleState = 'cold';
+      tab.session.explicitDraftModel = false;
       tab.draftModel = nextModel?.model ?? null;
       tab.conversationId = null;
       tab.providerId = nextModel?.providerId ?? DEFAULT_CHAT_PROVIDER_ID;

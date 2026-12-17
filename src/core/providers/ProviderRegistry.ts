@@ -12,6 +12,7 @@ import { resolveTitleGenerationLocale } from '../prompt/titleGeneration';
 import type { SkillMigrationService } from '../skills/SkillMigration';
 import type { VaultFileAdapter } from '../storage/VaultFileAdapter';
 import type { AskUserAnswers, ToolCallInfo } from '../types';
+import { findAvailableModel } from './availableModel';
 import type { ProviderCliLifecycleAdapter } from './cli/ProviderCliLifecycle';
 import { decodeProviderModelSelectionId } from './modelSelection';
 import type {
@@ -124,7 +125,7 @@ export class ProviderRegistry {
     });
   }
 
-  static resolveTitleGenerationProviderId(settings: Record<string, unknown>): ProviderId {
+  static resolveTitleGenerationProviderId(settings: Record<string, unknown>): ProviderId | null {
     const titleModel = typeof settings.titleGenerationModel === 'string'
       ? settings.titleGenerationModel.trim()
       : '';
@@ -136,7 +137,6 @@ export class ProviderRegistry {
     }
 
     return this.resolveProviderForModel(titleModel, settings, {
-      fallbackProviderId: DEFAULT_CHAT_PROVIDER_ID,
       onlyEnabledProviders: true,
     });
   }
@@ -328,43 +328,21 @@ export class ProviderRegistry {
   static resolveProviderForModel(
     model: string,
     settings: Record<string, unknown> = {},
-    options: {
-      onlyEnabledProviders?: boolean;
-      fallbackProviderId?: ProviderId;
-    } = {},
-  ): ProviderId {
-    const providerIds = options.onlyEnabledProviders
+    options: { onlyEnabledProviders?: boolean } = {},
+  ): ProviderId | null {
+    const value = model.trim();
+    if (!value) return null;
+    const ids = options.onlyEnabledProviders
       ? this.getEnabledProviderIds(settings)
       : this.getRegisteredProviderIds();
-    const fallbackProviderId = (
-      options.fallbackProviderId
-      && (!options.onlyEnabledProviders || this.isEnabled(options.fallbackProviderId, settings))
-    )
-      ? options.fallbackProviderId
-      : (options.onlyEnabledProviders
-        ? this.resolveSettingsProviderId(settings)
-        : DEFAULT_CHAT_PROVIDER_ID);
-    const decodedSelection = decodeProviderModelSelectionId(model);
-
-    if (
-      decodedSelection
-      && providerIds.includes(decodedSelection.providerId)
-      && (!options.onlyEnabledProviders || this.isEnabled(decodedSelection.providerId, settings))
-    ) {
-      return decodedSelection.providerId;
-    }
-
-    for (const providerId of providerIds) {
-      if (providerId === fallbackProviderId) {
-        continue;
-      }
-
-      if (this.getModelPolicy(providerId).ownsModel(model, settings)) {
-        return providerId;
-      }
-    }
-
-    return fallbackProviderId;
+    const decoded = decodeProviderModelSelectionId(value);
+    if (decoded && !ids.includes(decoded.providerId)) return null;
+    const owners = (decoded ? [decoded.providerId] : ids).filter(id => {
+      const policy = this.getModelPolicy(id);
+      if (options.onlyEnabledProviders) return findAvailableModel(id, policy, value, settings) !== null;
+      return decoded !== null || policy.ownsModel(value, settings);
+    });
+    return owners.length === 1 ? owners[0] : null;
   }
 
   static getCustomModelIds(envVars: Record<string, string>): Set<string> {
@@ -403,6 +381,10 @@ class RoutedTitleGenerationService implements TitleGenerationService {
 
   constructor(private readonly plugin: ProviderHost) {}
 
+  canGenerate(): boolean {
+    return ProviderRegistry.resolveTitleGenerationProviderId(this.plugin.settings) !== null;
+  }
+
   async generateTitle(
     conversationId: string,
     userMessage: string,
@@ -416,7 +398,11 @@ class RoutedTitleGenerationService implements TitleGenerationService {
     this.activeGenerations.set(conversationId, generation);
     try {
       previous?.service?.cancel();
+      if (!providerId) return;
+      const requested = this.plugin.settings.titleGenerationModel;
       await ProviderWorkspaceRegistry.ensureInitialized(this.plugin, providerId, 'title-generation');
+      if (this.plugin.settings.titleGenerationModel !== requested
+        || ProviderRegistry.resolveTitleGenerationProviderId(this.plugin.settings) !== providerId) return;
       if (this.activeGenerations.get(conversationId) !== generation) return;
       const service = ProviderRegistry.createTitleGenerationService(this.plugin, providerId);
       generation.service = service;

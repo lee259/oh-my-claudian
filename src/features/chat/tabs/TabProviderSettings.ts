@@ -79,6 +79,7 @@ export function getTabSettingsSnapshot(
     providerId,
     getTabSelectedModel(tab, plugin),
   );
+  if (!tab.conversationId && tab.session.explicitDraftModel && tab.draftModel) settings.model = tab.draftModel;
   const uiConfig = getTabChatUIConfig(tab, plugin);
   const permissionSelection = tab.session.permissionSelections.get(providerId)
     ?? uiConfig.resolvePermissionModeOption?.(settings) ?? uiConfig.resolvePermissionMode?.(settings) ?? settings.permissionMode;
