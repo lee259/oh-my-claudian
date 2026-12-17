@@ -73,7 +73,7 @@ describe('InlineEditModal - openAndWait', () => {
     const editorView = { state: { doc: {}, selection: { main: { anchor: 1, head: 2 } } } } as any;
     jest.spyOn(editorUtils, 'getEditorView').mockReturnValue(editorView);
     const editor = {} as any;
-    const plugin = { settings: { providerConfigs: { claude: { enabled: true } }, settingsProvider: 'claude' }, getView: () => null } as any;
+    const plugin = { settings: { providerConfigs: { claude: { enabled: true } }, settingsProvider: 'claude' }, getActiveModelSelection: () => null } as any;
     plugin.providerHost = plugin;
     const modal = new InlineEditModal({} as any, plugin, editor, { editor } as any, { mode: 'selection', selectedText: 'x' }, 'note.md');
     const result = modal.openAndWait();
@@ -137,7 +137,7 @@ describe('InlineEditModal - openAndWait', () => {
           codex: { enabled: true },
         },
       },
-      getView: jest.fn().mockReturnValue(null),
+      getActiveModelSelection: jest.fn().mockReturnValue(null),
     } as any;
     plugin.providerHost = plugin;
     const view = { editor } as any;
@@ -177,18 +177,7 @@ describe('InlineEditModal - openAndWait', () => {
           codex: { enabled: true },
         },
       },
-      getConversationSync: jest.fn().mockReturnValue({
-        id: 'claude-conversation',
-        providerId: 'claude',
-        selectedModel: 'sonnet',
-      }),
-      getView: jest.fn().mockReturnValue({
-        getActiveTab: jest.fn().mockReturnValue({
-          conversationId: 'claude-conversation',
-          providerId: 'claude',
-          selectedModel: 'sonnet',
-        }),
-      }),
+      getActiveModelSelection: () => ({ providerId: 'claude', model: 'sonnet' }),
     } as any;
     plugin.providerHost = plugin;
     const view = { editor } as any;
@@ -352,14 +341,7 @@ describe('InlineEditModal - openAndWait', () => {
             codex: { enabled: true },
           },
         },
-        getConversationSync: jest.fn().mockReturnValue(null),
-        getView: jest.fn().mockReturnValue({
-          getActiveTab: jest.fn().mockReturnValue({
-            providerId: 'codex',
-            service: null,
-            conversationId: null,
-          }),
-        }),
+        getActiveModelSelection: () => ({ providerId: 'codex' }),
       } as any;
       plugin.providerHost = plugin;
       jest.spyOn(ProviderWorkspaceRegistry, 'getCommandCatalog').mockReturnValue({
@@ -486,18 +468,7 @@ describe('InlineEditModal - openAndWait', () => {
             },
           },
         },
-        getConversationSync: jest.fn().mockReturnValue(null),
-        getView: jest.fn().mockReturnValue({
-          getActiveTab: jest.fn().mockReturnValue({
-            conversationId: null,
-            draftModel: 'opencode:openai/gpt-5.4',
-            providerId: 'opencode',
-            service: {
-              getAuxiliaryModel: jest.fn().mockReturnValue('opencode:openai/gpt-5.4'),
-              providerId: 'opencode',
-            },
-          }),
-        }),
+        getActiveModelSelection: () => ({ providerId: 'opencode', model: 'opencode:openai/gpt-5.4' }),
       } as any;
       plugin.providerHost = plugin;
       const editor = {} as any;
@@ -604,15 +575,7 @@ describe('InlineEditModal - openAndWait', () => {
             opencode: { enabled: true },
           },
         },
-        getConversationSync: jest.fn().mockReturnValue(conversation),
-        getView: jest.fn().mockReturnValue({
-          getActiveTab: jest.fn().mockReturnValue({
-            conversationId: 'conv-1',
-            draftModel: null,
-            providerId: 'opencode',
-            service: null,
-          }),
-        }),
+        getActiveModelSelection: () => ({ providerId: conversation.providerId, model: conversation.selectedModel }),
       } as any;
       plugin.providerHost = plugin;
       const editor = {} as any;

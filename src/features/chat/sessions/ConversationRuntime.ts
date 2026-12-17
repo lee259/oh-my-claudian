@@ -1,9 +1,10 @@
+import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
+
 import type { ComposerDraftStorage } from '../../../core/bootstrap/ComposerDraftStorage';
 import { agentAttentionIsBusy } from '../../../core/execution/AgentAttention';
 import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
 import type { ProviderId } from '../../../core/providers/types';
 import type { Conversation, ImageAttachment } from '../../../core/types';
-import type { FeatureHost } from '../../FeatureHost';
 import type { ChatExecutionCoordinator } from '../execution/ChatExecutionCoordinator';
 import { SubagentManager } from '../services/SubagentManager';
 import { ChatState } from '../state/ChatState';
@@ -140,7 +141,7 @@ export class ConversationRuntime {
   }
 
   async ensureNativeHistoryCurrent(
-    host: Pick<FeatureHost, 'readNativeHistoryRevision' | 'reloadNativeHistory' | 'getConversationSync'>,
+    host: Pick<ChatFeatureHost, 'readNativeHistoryRevision' | 'reloadNativeHistory' | 'getConversationSync'>,
     options?: { preflight?: boolean },
   ): Promise<boolean> {
     const id = this.conversationId;

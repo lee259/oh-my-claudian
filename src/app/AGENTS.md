@@ -15,7 +15,9 @@
 
 | Component | Authority |
 | --- | --- |
-| `ConversationRepository` | The canonical in-memory Claudian conversation collection, hydration status, pin/archive and note-link metadata, deletion transactions, per-conversation persistence queues, input-ledger coordination, historical model recovery, selected-model availability reconciliation, and execution-snapshot binding |
+| `ConversationRepository` | The canonical in-memory Claudian conversation collection, hydration status, pin/archive and note-link metadata, deletion transactions, input-ledger coordination, historical model recovery, selected-model availability reconciliation, and execution-snapshot binding |
+| `ConversationWriteQueue` | Serializes writes by conversation ID. Queue completion is a drain barrier. Individual operations report their own failures. |
+| `ConversationArchiveCoordinator` | Checks runtime work before and after cooling, coordinates undo and publishes native archive synchronization after durable changes. |
 | `SharedStorageService` | Plugin-data and vault persistence I/O plus construction of shared persistence adapters |
 | `SettingsCoordinator` | Serialization of settings mutations, rollback before failed persistence, and post-commit publication ordering |
 | `ChatModelSelectionCoordinator` | Application-wide ordering and durable settings commits for explicit future-tab model-seed intents |

@@ -1,5 +1,6 @@
 import type { Component, WorkspaceLeaf } from 'obsidian';
 
+import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 import type { ComposerInputElement } from '@/shared/components/ComposerInput';
 
 import type { ProviderCommandDropdownConfig } from '../../../core/providers/commands/ProviderCommandCatalog';
@@ -9,7 +10,6 @@ import type { InstructionRefineService, ProviderId, TitleGenerationService } fro
 import type { Conversation } from '../../../core/types';
 import type { SlashCommandDropdown } from '../../../shared/components/SlashCommandDropdown';
 import type { PreactRoot } from '../../../shared/ui/PreactRoot';
-import type { FeatureHost } from '../../FeatureHost';
 import type { BrowserSelectionController } from '../controllers/BrowserSelectionController';
 import type { CanvasSelectionController } from '../controllers/CanvasSelectionController';
 import type { ConversationController } from '../controllers/ConversationController';
@@ -94,7 +94,7 @@ export type ProviderCatalogInfo = {
 export type ProviderCatalogResolver = () => ProviderCatalogInfo;
 
 export interface TabCreateOptions {
-  plugin: FeatureHost;
+  plugin: ChatFeatureHost;
 
   containerEl: HTMLElement;
   conversation?: Conversation;

@@ -3,15 +3,15 @@
 import '@/providers';
 
 import { DEFAULT_CLAUDIAN_SETTINGS } from '@/app/settings/defaultSettings';
+import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 import type { WelcomeHomeOptions } from '@/features/chat/rendering/WelcomeRenderer';
 import { unmountWelcomeElement } from '@/features/chat/rendering/WelcomeRenderer';
 import { createTabRuntime } from '@/features/chat/tabs/TabRuntimeFactory';
-import type { FeatureHost } from '@/features/FeatureHost';
 
 describe('TabRuntimeFactory shared navigation header', () => {
   it('renders the home menu in the fixed header host, outside the message scroller', () => {
     const containerEl = document.createElement('div');
-    const plugin = { settings: DEFAULT_CLAUDIAN_SETTINGS } as unknown as FeatureHost;
+    const plugin = { settings: DEFAULT_CLAUDIAN_SETTINGS } as unknown as ChatFeatureHost;
     const homeOptions: WelcomeHomeOptions = {
       getConversations: () => [],
       onOpenHistory: jest.fn(),

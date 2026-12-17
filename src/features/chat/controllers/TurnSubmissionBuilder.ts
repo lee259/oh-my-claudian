@@ -1,10 +1,11 @@
+import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
+
 import { ProviderSettingsCoordinator } from '../../../core/providers/ProviderSettingsCoordinator';
 import type { ProviderCapabilities, ProviderId } from '../../../core/providers/types';
 import { type ChatMessage, type ExecutionInputSnapshot, isCanonicalUserMessage } from '../../../core/types';
 import type { BrowserSelectionContext } from '../../../utils/browser';
 import type { CanvasSelectionContext } from '../../../utils/canvas';
 import type { EditorSelectionContext } from '../../../utils/editor';
-import type { FeatureHost } from '../../FeatureHost';
 import type { ChatTurnSubmission } from '../execution/ChatExecutionCoordinator';
 import type { ChatState } from '../state/ChatState';
 import type { ChatTurnRequest } from '../state/types';
@@ -15,7 +16,7 @@ import type { CanvasSelectionController } from './CanvasSelectionController';
 import type { SelectionController } from './SelectionController';
 
 export interface TurnSubmissionBuilderDeps {
-  plugin: FeatureHost;
+  plugin: ChatFeatureHost;
   state: ChatState;
   selectionController: Pick<SelectionController, 'getContext'>;
   browserSelectionController?: Pick<BrowserSelectionController, 'getContext'>;

@@ -1,6 +1,6 @@
 # Feature Layer
 
-`src/features/` owns user-facing orchestration and presentation. Features depend on `FeatureHost`, provider-neutral core contracts, and shared UI primitives; they do not import concrete provider implementations.
+`src/features/` owns user-facing orchestration and presentation. Keep `FeatureHost` independent of chat. Use `ChatFeatureHost` for tab and runtime operations and `SettingsFeatureHost` for settings refresh and command discovery. Features depend on these hosts, provider-neutral core contracts, and shared UI primitives; they do not import concrete provider implementations.
 
 ## Boundaries
 

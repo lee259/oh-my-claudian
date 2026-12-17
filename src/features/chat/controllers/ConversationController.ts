@@ -1,5 +1,7 @@
 import { Menu, Notice, setIcon } from 'obsidian';
 
+import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
+
 import type {
   ChatRewindConflict,
   ChatRewindMode,
@@ -19,7 +21,6 @@ import { t } from '../../../i18n/i18n';
 import { createProviderIconSvg } from '../../../shared/icons';
 import { confirm } from '../../../shared/modals/ConfirmModal';
 import { extractUserDisplayContent } from '../../../utils/context';
-import type { FeatureHost } from '../../FeatureHost';
 import type { ChatExecutionCoordinator } from '../execution/ChatExecutionCoordinator';
 import {
   isTerminalSubagentTranscriptStatus,
@@ -93,7 +94,7 @@ export interface ConversationCallbacks {
 }
 
 export interface ConversationControllerDeps {
-  plugin: FeatureHost;
+  plugin: ChatFeatureHost;
   state: ChatState;
   renderer: MessagePresentation;
   subagentManager: SubagentManager;

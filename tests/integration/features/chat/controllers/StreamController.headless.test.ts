@@ -6,11 +6,11 @@ import { Component, MarkdownRenderer } from 'obsidian';
 
 import type { ProviderId } from '@/core/providers/types';
 import type { ChatMessage } from '@/core/types';
+import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 import { StreamController } from '@/features/chat/controllers/StreamController';
 import { MessageRenderer } from '@/features/chat/rendering/MessageRenderer';
 import { SubagentManager } from '@/features/chat/services/SubagentManager';
 import { ChatState } from '@/features/chat/state/ChatState';
-import type { FeatureHost } from '@/features/FeatureHost';
 
 HTMLElement.prototype.empty = function (): void { this.replaceChildren(); };
 HTMLElement.prototype.setText = function (text: string): void { this.textContent = text; };
@@ -18,7 +18,7 @@ HTMLElement.prototype.scrollIntoView ??= () => undefined;
 
 function createFixture(attached: boolean, providerId: ProviderId = 'claude', messagesAvailable = true, enableAutoScroll = false) {
   const messages = document.body.createDiv();
-  const plugin = { app: { vault: { getAbstractFileByPath: () => null, adapter: { list: async () => ({ files: [], folders: [] }) } } }, settings: { enableAutoScroll, mediaFolder: '' } } as unknown as FeatureHost;
+  const plugin = { app: { vault: { getAbstractFileByPath: () => null, adapter: { list: async () => ({ files: [], folders: [] }) } } }, settings: { enableAutoScroll, mediaFolder: '' } } as unknown as ChatFeatureHost;
   const component = new Component();
   const renderer = new MessageRenderer(plugin, component, messages);
   const state = new ChatState();

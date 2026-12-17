@@ -1,15 +1,11 @@
 import type { App } from 'obsidian';
-import { Component, MarkdownRenderer, Menu, Notice, setIcon } from 'obsidian';
+import { Component, setIcon } from 'obsidian';
 
-import { renderWithMathSource } from '@/features/chat/rendering/renderedMath';
+import type { FeatureHost } from '@/features/FeatureHost';
 
 import type { ChatRewindMode } from '../../../core/execution';
 import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
-import {
-  DEFAULT_CHAT_PROVIDER_ID,
-  type ProviderCapabilities,
-  type ProviderSubagentLifecycleAdapter,
-} from '../../../core/providers/types';
+import { DEFAULT_CHAT_PROVIDER_ID, type ProviderCapabilities } from '../../../core/providers/types';
 import {
   isWriteEditTool,
   TOOL_APPLY_PATCH,
@@ -25,9 +21,7 @@ import {
   TOOL_VIEW_IMAGE,
   TOOL_WEB_FETCH,
   TOOL_WEB_SEARCH,
-  TOOL_WRITE_STDIN,
 } from '../../../core/tools/toolNames';
-import { extractToolResultContent } from '../../../core/tools/toolResultContent';
 import {
   findTranscriptRun,
   getTranscriptBlockId,
@@ -36,33 +30,17 @@ import {
   type TranscriptRunProjection,
   type TranscriptTurnProjection,
 } from '../../../core/transcript/TranscriptProjection';
-import type {
-  ChatMessage,
-  CitationGroup,
-  ContentBlock,
-  ImageAttachment,
-  SubagentInfo,
-  ToolCallInfo,
-} from '../../../core/types';
+import type { ChatMessage, CitationGroup, ContentBlock, ImageAttachment, ToolCallInfo } from '../../../core/types';
 import { createTurnStats } from '../../../core/types';
 import { getLocale, t } from '../../../i18n/i18n';
 import { extractUserDisplayContent } from '../../../utils/context';
 import { formatDurationMmSs } from '../../../utils/date';
 import type { DiffNote } from '../../../utils/diffNotes';
-import { processFileLinks, registerFileLinkHandler } from '../../../utils/fileLink';
-import type { FileReference } from '../../../utils/FileReference';
-import { replaceImageEmbedsWithHtml } from '../../../utils/imageEmbed';
+import { registerFileLinkHandler } from '../../../utils/fileLink';
 import { stripLegacyInterruptIndicator } from '../../../utils/interrupt';
-import { escapeRawHtmlTags } from '../../../utils/markdownHtml';
-import {
-  escapeMathDelimitersForStreaming,
-  normalizeLatexMathDelimiters,
-} from '../../../utils/markdownMath';
-import { escapeTableWikilinkPipes } from '../../../utils/markdownSegments';
 import { openVaultFile } from '../../../utils/obsidianCompat';
-import type { FeatureHost } from '../../FeatureHost';
 import { findRewindContext } from '../rewind';
-import { bindImagePreview, ImagePreviewModal, tryOpenNativeMarkdownImage } from '../ui/ImagePreviewModal';
+import { ImagePreviewModal, tryOpenNativeMarkdownImage } from '../ui/ImagePreviewModal';
 import { formatConversationDirectoryTitle } from '../utils/conversationDirectoryTitle';
 import {
   type ActivityWorkKind,
@@ -73,52 +51,29 @@ import {
 import { renderCitationGroup as renderCitationBlock } from './CitationRenderer';
 import { setCollapsibleContentExpanded } from './collapsible';
 import { renderCompactBoundary } from './CompactBoundaryRenderer';
-import {
-  DIAGRAM_FENCE_LANGUAGES,
-  DIAGRAM_SOURCE_CLASS,
-  prepareDisplayOnlyCodeFences,
-  restoreDisplayOnlyCodeFences,
-} from './DisplayOnlyCodeFences';
-import { MarkdownRenderScope } from './MarkdownRenderScope';
-import { renderMermaidDiagram } from './MermaidRenderer';
 import { getOrCreateMessageActionRow } from './MessageActionRow';
-import { beginPromptScroll, clearPromptScroll, followTranscript, observeReply, setWorkInspection } from './promptScroll';
-import { ScrollFollowController } from './ScrollFollowController';
-import { resolveSubagentAdapter } from './subagentAdapterResolution';
+import { MessageActions } from './MessageActions';
+import { MessageMarkdownRenderer, type RenderContentOptions } from './MessageMarkdownRenderer';
 import {
-  type AsyncSubagentState,
-  renderStoredAsyncSubagent,
-  renderStoredSubagent,
-  type SubagentState,
-} from './SubagentRenderer';
+  beginPromptScroll,
+  clearPromptScroll,
+  followTranscript,
+  observeReply,
+  setWorkInspection,
+} from './promptScroll';
+import { runRendererAction } from './runRendererAction';
+import { ScrollFollowController } from './ScrollFollowController';
+import { isFailedToolStatus, StoredToolRenderer } from './StoredToolRenderer';
+import { type AsyncSubagentState, type SubagentState } from './SubagentRenderer';
 import { renderStoredThinkingBlock, syncThinkingPhase } from './ThinkingBlockRenderer';
-import { renderStoredToolCall } from './ToolCallRenderer';
 import {
   createWelcomeElement,
   unmountWelcomeContent,
   type WelcomeHomeOptions,
   type WelcomeProviderSummary,
 } from './WelcomeRenderer';
-import { renderStoredWriteEdit } from './WriteEditRenderer';
 
-export interface RenderContentOptions {
-  deferMath?: boolean;
-  /** Keeps diagram fences inert while content is still streaming in. */
-  deferDiagrams?: boolean;
-  /** Boundary after the independently renderable prose at the start of a live reply. */
-  settledParagraphEnd?: number;
-}
-
-interface StreamingMarkdown {
-  settledSource: string;
-  tail: HTMLElement;
-}
-
-export type RenderContentFn = (
-  el: HTMLElement,
-  markdown: string,
-  options?: RenderContentOptions
-) => Promise<void>;
+export type { RenderContentFn, RenderContentOptions } from './MessageMarkdownRenderer';
 
 type RenderedActivityTimelineSegment =
   | { type: 'narration'; elements: HTMLElement[] }
@@ -184,20 +139,6 @@ function findRenderWindowStart(messages: readonly ChatMessage[], targetIndex: nu
   return 0;
 }
 
-function runRendererAction(action: () => Promise<void>): void {
-  void action().catch(() => {
-    // UI actions already surface expected failures locally.
-  });
-}
-
-function isFailedToolStatus(status?: string): boolean {
-  const normalized = status?.toLowerCase();
-  return normalized === 'error'
-    || normalized === 'blocked'
-    || normalized === 'cancelled'
-    || normalized === 'canceled';
-}
-
 export class MessageRenderer {
   private static nextCompletedWorkId = 0;
   private static nextUserMessagePreviewId = 0;
@@ -223,7 +164,7 @@ export class MessageRenderer {
   private readonly streamingWorkViewports = new WeakMap<HTMLElement, ScrollFollowController>();
   private readonly transcriptExecutionScopes = new Map<string, { executionId?: string; turnId: string }>();
   private app: App;
-  private plugin: FeatureHost;
+  private plugin: Pick<FeatureHost, 'app' | 'settings'>;
   private component: Component;
   private readonly fileLinkScope: Component;
   private messagesEl: HTMLElement;
@@ -232,8 +173,9 @@ export class MessageRenderer {
   private getWelcomeHomeOptions?: () => WelcomeHomeOptions | undefined;
   private forkCallback?: (messageId: string) => Promise<void>;
   private liveMessageEls = new Map<string, HTMLElement>();
-  private readonly streamingMarkdown = new WeakMap<HTMLElement, StreamingMarkdown>();
-  private readonly contentRenders = new Map<HTMLElement, MarkdownRenderScope>();
+  private readonly markdown: MessageMarkdownRenderer;
+  private readonly actions: MessageActions;
+  private readonly tools: StoredToolRenderer;
   private contentRemovalObserver?: MutationObserver;
   #pendingLayoutScroll: ResizeObserver | null = null;
   private readonly imagePreviewModal: ImagePreviewModal;
@@ -244,7 +186,7 @@ export class MessageRenderer {
   private suppressConversationActions = false;
 
   constructor(
-    plugin: FeatureHost,
+    plugin: Pick<FeatureHost, 'app' | 'settings'>,
     component: Component,
     messagesEl: HTMLElement,
     rewindCallback?: (messageId: string, mode?: ChatRewindMode) => Promise<void>,
@@ -281,6 +223,19 @@ export class MessageRenderer {
       reasoningControl: 'none' as const,
     }));
     this.getWelcomeHomeOptions = getWelcomeHomeOptions;
+    this.actions = new MessageActions(this.getCapabilities, rewindCallback, forkCallback);
+    this.markdown = new MessageMarkdownRenderer(
+      this.app, component, () => plugin.settings.mediaFolder, () => this.isDisposed,
+      image => this.showRenderedImage(image), el => this.restoreMarkdownViewports(el),
+    );
+    this.tools = new StoredToolRenderer(
+      this.app, this.getCapabilities, () => this.shouldExpandFileEditsByDefault(),
+      image => this.showRenderedImage(image),
+      (el, state) => {
+        if (!this.suppressConversationActions && this.messagesEl.contains(el)) this.onSubagentRendered?.(state);
+      },
+      this.onAddDiffNote,
+    );
 
     // Register delegated click handler for file links
     this.fileLinkScope = new Component();
@@ -299,7 +254,7 @@ export class MessageRenderer {
     if (this.messagesEl === el) return;
     clearPromptScroll(this.messagesEl);
     this.#cancelLayoutScroll();
-    this.releaseContentRenders();
+    this.markdown.releaseContentRenders();
     for (const viewport of this.activityViewports) viewport.dispose();
     this.activityViewports.clear();
     this.messagesEl = el;
@@ -335,7 +290,7 @@ export class MessageRenderer {
     this.contentRemovalObserver?.disconnect();
     this.contentRemovalObserver = undefined;
     this.component.removeChild(this.fileLinkScope);
-    this.releaseContentRenders();
+    this.markdown.releaseContentRenders();
     for (const viewport of this.activityViewports) viewport.dispose();
     this.activityViewports.clear();
     this.imagePreviewModal.close();
@@ -344,10 +299,6 @@ export class MessageRenderer {
     this.transcriptExecutionScopes.clear();
     this.transcriptMessages = [];
     this.windowStart = 0;
-  }
-
-  private getSubagentAdapter(toolName?: string) {
-    return resolveSubagentAdapter(this.getCapabilities().providerId, toolName);
   }
 
   private getWelcomeProviderSummary(): WelcomeProviderSummary {
@@ -442,7 +393,7 @@ export class MessageRenderer {
     });
 
     const rendered = this.renderContent(textEl, markdown);
-    const scope = this.contentRenders.get(textEl);
+    const scope = this.markdown.scopeFor(textEl);
     const Observer = textEl.ownerDocument?.defaultView?.ResizeObserver;
     if (scope && Observer) {
       const observer = new Observer(syncOverflow);
@@ -581,7 +532,7 @@ export class MessageRenderer {
       const textToShow = userPresentation?.body ?? '';
       if (textToShow) {
         this.renderUserMessageBody(contentEl, textToShow);
-        this.addUserCopyButton(msgEl, userPresentation?.source ?? textToShow);
+        this.actions.addUserCopyButton(msgEl, userPresentation?.source ?? textToShow);
       }
       this.applyUserTocTitle(msgEl, msg, textToShow || userPresentation?.quote || '');
       if (this.rewindCallback || this.forkCallback || this.branchActions) {
@@ -618,7 +569,7 @@ export class MessageRenderer {
       return;
     }
 
-    this.releaseContentRenders(contentEl);
+    this.markdown.releaseContentRenders(contentEl);
     contentEl.empty();
 
     const presentation = this.getUserMessagePresentation(msg);
@@ -634,7 +585,7 @@ export class MessageRenderer {
     }
 
     if (textToShow) {
-      this.addUserCopyButton(msgEl, presentation.source);
+      this.actions.addUserCopyButton(msgEl, presentation.source);
     }
   }
 
@@ -652,7 +603,7 @@ export class MessageRenderer {
     }
 
     clearPromptScroll(this.messagesEl, msgEl);
-    this.releaseContentRenders(msgEl);
+    this.markdown.releaseContentRenders(msgEl);
     msgEl.remove();
     this.transcriptMessages = this.transcriptMessages.filter(message => message.id !== messageId);
     this.liveMessageEls.delete(messageId);
@@ -681,7 +632,7 @@ export class MessageRenderer {
     clearPromptScroll(this.messagesEl);
     this.#cancelLayoutScroll();
     unmountWelcomeContent(this.messagesEl);
-    this.releaseContentRenders();
+    this.markdown.releaseContentRenders();
     this.messagesEl.empty();
     this.liveMessageEls.clear();
     this.transcriptMessages = messages;
@@ -803,7 +754,7 @@ export class MessageRenderer {
   ): void {
     const mainMessagesEl = this.messagesEl;
     const previousSuppress = this.suppressConversationActions;
-    this.releaseContentRendersOutside(mainMessagesEl);
+    this.markdown.releaseContentRendersOutside(mainMessagesEl);
     this.messagesEl = containerEl;
     this.suppressConversationActions = options?.suppressConversationActions ?? true;
     try {
@@ -897,13 +848,13 @@ export class MessageRenderer {
       const textToShow = userPresentation?.body ?? '';
       if (textToShow) {
         this.renderUserMessageBody(contentEl, textToShow);
-        this.addUserCopyButton(msgEl, userPresentation?.source ?? textToShow);
+        this.actions.addUserCopyButton(msgEl, userPresentation?.source ?? textToShow);
       }
       this.applyUserTocTitle(msgEl, msg, textToShow || userPresentation?.quote || '');
       this.addBranchButtons(msgEl, msg, false, allMessages, index);
       if (msg.userMessageId && !this.suppressConversationActions) {
         if (this.rewindCallback && this.isRewindEligible(allMessages, index)) {
-          this.addRewindButton(msgEl, msg.id);
+          this.actions.addRewindButton(msgEl, msg.id);
         }
       }
     } else if (msg.role === 'assistant') {
@@ -1365,7 +1316,7 @@ export class MessageRenderer {
     if (!copyContent && !canFork && !turnStats) return;
 
     contentEl.querySelectorAll('.claudian-text-copy-btn').forEach((button) => button.remove());
-    const toolbar = this.getOrCreateActionsToolbar(msgEl);
+    const toolbar = getOrCreateMessageActionRow(msgEl);
     toolbar.querySelector('.claudian-text-copy-btn')?.remove();
     if (copyContent) this.addTextCopyButton(toolbar, copyContent);
 
@@ -1373,7 +1324,7 @@ export class MessageRenderer {
       canFork
       && !toolbar.querySelector('.claudian-message-fork-btn')
     ) {
-      this.addForkButton(msgEl, msg.id);
+      this.actions.addForkButton(msgEl, msg.id);
     }
 
     toolbar.querySelector('.claudian-save-note-btn')?.remove();
@@ -2803,7 +2754,6 @@ export class MessageRenderer {
     return wrapper;
   }
 
-
   private getCompletedWorkLabel(
     durationSeconds: number | undefined,
     summary = { actionCount: 0, errorCount: 0 },
@@ -2844,7 +2794,7 @@ export class MessageRenderer {
       return;
     }
 
-    const toolbar = this.getOrCreateActionsToolbar(msgEl);
+    const toolbar = getOrCreateMessageActionRow(msgEl);
     toolbar.querySelector('.claudian-message-timestamp')?.remove();
     toolbar.createSpan({
       cls: 'claudian-message-timestamp',
@@ -2869,11 +2819,11 @@ export class MessageRenderer {
         if (block.type === 'subagent') return true;
         if (block.type === 'tool_use') {
           const toolCall = msg.toolCalls?.find(tc => tc.id === block.toolId);
-          if (toolCall && this.shouldRenderToolCall(toolCall, msg)) return true;
+          if (toolCall && this.tools.shouldRenderToolCall(toolCall, msg)) return true;
         }
       }
     }
-    if (msg.toolCalls?.some(toolCall => this.shouldRenderToolCall(toolCall, msg))) return true;
+    if (msg.toolCalls?.some(toolCall => this.tools.shouldRenderToolCall(toolCall, msg))) return true;
     return false;
   }
 
@@ -2954,7 +2904,7 @@ export class MessageRenderer {
         } else if (block.type === 'tool_use') {
           const toolCall = toolsById.get(block.toolId);
           if (toolCall) {
-            this.renderToolCall(contentEl, toolCall, msg);
+            this.tools.renderToolCall(contentEl, toolCall, msg);
             renderedToolIds.add(toolCall.id);
           }
         } else if (block.type === 'context_compacted') {
@@ -2962,13 +2912,13 @@ export class MessageRenderer {
         } else if (block.type === 'subagent') {
           const taskToolCall = msg.toolCalls?.find((toolCall) => {
             if (toolCall.id !== block.subagentId) return false;
-            const adapter = this.getSubagentAdapter(toolCall.name);
+            const adapter = this.tools.getSubagentAdapter(toolCall.name);
             return adapter?.protocol === 'managed-agent'
               && adapter.isSpawnTool(toolCall.name);
           });
           if (!taskToolCall) continue;
 
-          this.renderTaskSubagent(contentEl, taskToolCall, block.mode);
+          this.tools.renderTaskSubagent(contentEl, taskToolCall, block.mode);
           renderedToolIds.add(taskToolCall.id);
         }
 
@@ -2982,7 +2932,7 @@ export class MessageRenderer {
       if (msg.toolCalls && msg.toolCalls.length > 0) {
         for (const toolCall of msg.toolCalls) {
           if (renderedToolIds.has(toolCall.id)) continue;
-          this.renderToolCall(contentEl, toolCall, msg);
+          this.tools.renderToolCall(contentEl, toolCall, msg);
           renderedToolIds.add(toolCall.id);
         }
       }
@@ -2999,7 +2949,7 @@ export class MessageRenderer {
       }
       if (msg.toolCalls) {
         for (const toolCall of msg.toolCalls) {
-          this.renderToolCall(contentEl, toolCall, msg);
+          this.tools.renderToolCall(contentEl, toolCall, msg);
         }
       }
     }
@@ -3018,238 +2968,6 @@ export class MessageRenderer {
 
   renderCitationGroup(parentEl: HTMLElement, citations: CitationGroup): HTMLElement {
     return renderCitationBlock(parentEl, citations);
-  }
-
-  /**
-   * Renders a tool call with special handling for Write/Edit, Agent (subagent),
-   * and Codex collab agent lifecycle tools.
-   */
-  private renderToolCall(contentEl: HTMLElement, toolCall: ToolCallInfo, msg?: ChatMessage): void {
-    if (!this.shouldRenderToolCall(toolCall, msg)) return;
-    const subagentAdapter = this.getSubagentAdapter(toolCall.name);
-
-    if (isWriteEditTool(toolCall.name) && toolCall.status !== 'unknown') {
-      renderStoredWriteEdit(contentEl, toolCall, {
-        initiallyExpanded: this.shouldExpandFileEditsByDefault(),
-        onAddDiffNote: this.onAddDiffNote,
-        onOpenFile: (fileReference: FileReference) => runRendererAction(async () => {
-          await openVaultFile(this.app, fileReference);
-        }),
-      });
-    } else if (
-      (!subagentAdapter && toolCall.subagent?.status === 'completed')
-      || (subagentAdapter?.protocol === 'managed-agent' && subagentAdapter.isSpawnTool(toolCall.name))
-    ) {
-      this.renderTaskSubagent(contentEl, toolCall);
-    } else if (
-      subagentAdapter?.protocol === 'lifecycle'
-      && subagentAdapter.isSpawnTool(toolCall.name)
-      && msg
-    ) {
-      this.renderProviderLifecycleSubagent(contentEl, toolCall, msg);
-    } else {
-      renderStoredToolCall(contentEl, toolCall, {
-        initiallyExpanded: toolCall.name === TOOL_APPLY_PATCH && this.shouldExpandFileEditsByDefault(),
-        onPreviewImage: (image) => this.showRenderedImage(image),
-        onOpenFile: (fileReference: FileReference) => runRendererAction(async () => {
-          await openVaultFile(this.app, fileReference);
-        }),
-      });
-    }
-  }
-
-  private shouldRenderToolCall(toolCall: ToolCallInfo, msg?: ChatMessage): boolean {
-    if (toolCall.name === TOOL_WRITE_STDIN && this.isSilentWriteStdinTool(toolCall)) return false;
-    if (toolCall.name === 'custom_tool_call_output') return false;
-    if (this.isEmptyShellCall(toolCall)) return false;
-
-    const subagentAdapter = this.getSubagentAdapter(toolCall.name);
-    if (
-      subagentAdapter?.protocol === 'managed-agent'
-      && subagentAdapter.isOutputTool(toolCall.name)
-    ) return false;
-    if (
-      subagentAdapter?.protocol === 'lifecycle'
-      && subagentAdapter.isHiddenTool(toolCall.name)
-      && msg
-      && this.isFullyOwnedProviderSubagentTool(toolCall, msg, subagentAdapter)
-    ) return false;
-
-    return true;
-  }
-
-  /**
-   * Some providers persist a completion for a shell call that carries no command, output, or exploration.
-   * Rendering it leaves a bare "Bash" row that reads as part of the neighbouring card.
-   */
-  private isEmptyShellCall(toolCall: ToolCallInfo): boolean {
-    if (toolCall.name !== TOOL_BASH && toolCall.name !== 'exec_command') return false;
-    if (toolCall.status !== 'completed') return false;
-    // Only a shell call that names a command field and left it blank is malformed; a missing field may
-    // describe a different provider shape we should keep rendering.
-    if (!('command' in toolCall.input)) return false;
-    const command = toolCall.input.command;
-    if (typeof command !== 'string' || command.trim()) return false;
-    if (toolCall.result?.trim()) return false;
-    if (toolCall.resultImages?.length) return false;
-    if (toolCall.exploration?.actions?.length) return false;
-    if (toolCall.continuesInBackground) return false;
-    if (toolCall.subagent) return false;
-    return true;
-  }
-
-  private isFullyOwnedProviderSubagentTool(
-    toolCall: ToolCallInfo,
-    msg: ChatMessage,
-    adapter: ProviderSubagentLifecycleAdapter,
-  ): boolean {
-    const agentIdToSpawnId = new Map<string, string>();
-    for (const sibling of msg.toolCalls ?? []) {
-      if (!adapter.isSpawnTool(sibling.name)) continue;
-      const spawnResult = adapter.extractSpawnResult(sibling.result, sibling);
-      const agentId = spawnResult.agentId
-        ?? adapter.buildSubagentInfo(sibling, msg.toolCalls ?? []).agentId;
-      if (agentId) agentIdToSpawnId.set(agentId, sibling.id);
-    }
-    return adapter.isToolCallFullyOwned(toolCall, agentIdToSpawnId);
-  }
-
-  private isSilentWriteStdinTool(toolCall: ToolCallInfo): boolean {
-    return typeof toolCall.input.chars !== 'string' || toolCall.input.chars.length === 0;
-  }
-
-  private renderTaskSubagent(
-    contentEl: HTMLElement,
-    toolCall: ToolCallInfo,
-    modeHint?: 'sync' | 'async'
-  ): void {
-    const subagentInfo = this.resolveTaskSubagent(toolCall, modeHint);
-    if (subagentInfo.mode === 'async') {
-      renderStoredAsyncSubagent(contentEl, subagentInfo, {
-        onStateCreated: state => {
-          if (!this.suppressConversationActions && this.messagesEl.contains(contentEl)) this.onSubagentRendered?.(state);
-        },
-        onOpenFile: (fileReference) => runRendererAction(async () => {
-          await openVaultFile(this.app, fileReference);
-        }),
-      });
-      return;
-    }
-    renderStoredSubagent(contentEl, subagentInfo, {
-        onStateCreated: state => {
-          if (!this.suppressConversationActions && this.messagesEl.contains(contentEl)) this.onSubagentRendered?.(state);
-        },
-      onOpenFile: (fileReference) => runRendererAction(async () => {
-        await openVaultFile(this.app, fileReference);
-      }),
-    });
-  }
-
-  /**
-   * Consolidates provider lifecycle tools (spawn + wait/close)
-   * into a single subagent block with prompt and result.
-   */
-  private renderProviderLifecycleSubagent(
-    contentEl: HTMLElement,
-    spawnToolCall: ToolCallInfo,
-    msg: ChatMessage,
-  ): void {
-    const subagentAdapter = this.getSubagentAdapter(spawnToolCall.name);
-    if (!subagentAdapter || subagentAdapter.protocol !== 'lifecycle') {
-      renderStoredToolCall(contentEl, spawnToolCall);
-      return;
-    }
-
-    const subagentInfo = subagentAdapter.buildSubagentInfo(
-      spawnToolCall,
-      msg.toolCalls ?? [],
-    );
-    if (subagentInfo.mode === 'async') {
-      renderStoredAsyncSubagent(contentEl, subagentInfo, {
-        onStateCreated: state => {
-          if (!this.suppressConversationActions && this.messagesEl.contains(contentEl)) this.onSubagentRendered?.(state);
-        },
-        onOpenFile: (fileReference) => runRendererAction(async () => {
-          await openVaultFile(this.app, fileReference);
-        }),
-      });
-      return;
-    }
-    renderStoredSubagent(contentEl, subagentInfo, {
-        onStateCreated: state => {
-          if (!this.suppressConversationActions && this.messagesEl.contains(contentEl)) this.onSubagentRendered?.(state);
-        },
-      onOpenFile: (fileReference) => runRendererAction(async () => {
-        await openVaultFile(this.app, fileReference);
-      }),
-    });
-  }
-
-  private resolveTaskSubagent(toolCall: ToolCallInfo, modeHint?: 'sync' | 'async'): SubagentInfo {
-    if (toolCall.subagent) {
-      if (!modeHint || toolCall.subagent.mode === modeHint) {
-        return toolCall.subagent;
-      }
-      return {
-        ...toolCall.subagent,
-        mode: modeHint,
-      };
-    }
-
-    const description = (toolCall.input?.description as string) || 'Subagent task';
-    const prompt = (toolCall.input?.prompt as string) || '';
-    const mode = modeHint ?? (toolCall.input?.run_in_background === true ? 'async' : 'sync');
-
-    if (mode !== 'async') {
-      return {
-        id: toolCall.id,
-        description,
-        prompt,
-        status: this.mapToolStatusToSubagentStatus(toolCall.status),
-        toolCalls: [],
-        isExpanded: false,
-        result: toolCall.result,
-      };
-    }
-
-    const asyncStatus = this.inferAsyncStatusFromTaskTool(toolCall);
-    return {
-      id: toolCall.id,
-      description,
-      prompt,
-      mode: 'async',
-      status: asyncStatus,
-      asyncStatus,
-      toolCalls: [],
-      isExpanded: false,
-      result: toolCall.result,
-    };
-  }
-
-  private mapToolStatusToSubagentStatus(
-    status: ToolCallInfo['status']
-  ): 'completed' | 'error' | 'running' {
-    if (isFailedToolStatus(status)) return 'error';
-    return status === 'completed' ? 'completed' : 'running';
-  }
-
-  private inferAsyncStatusFromTaskTool(toolCall: ToolCallInfo): 'running' | 'completed' | 'error' {
-    if (toolCall.status === 'error' || toolCall.status === 'blocked' || toolCall.status === 'cancelled') return 'error';
-    if (toolCall.status === 'running') return 'running';
-
-    const lowerResult = extractToolResultContent(toolCall.result, { fallbackIndent: 2 }).toLowerCase();
-    if (
-      lowerResult.includes('not_ready') ||
-      lowerResult.includes('not ready') ||
-      lowerResult.includes('"status":"running"') ||
-      lowerResult.includes('"status":"pending"') ||
-      lowerResult.includes('"retrieval_status":"running"') ||
-      lowerResult.includes('"retrieval_status":"not_ready"')
-    ) {
-      return 'running';
-    }
-
-    return 'completed';
   }
 
   // ============================================
@@ -3315,264 +3033,8 @@ export class MessageRenderer {
   // Content Rendering
   // ============================================
 
-  private resolveDiagramFenceLanguages(options?: RenderContentOptions): readonly string[] {
-    return options?.deferDiagrams ? [] : DIAGRAM_FENCE_LANGUAGES;
-  }
-
-  /**
-   * Renders markdown content with code block enhancements.
-   */
-  async renderContent(
-    el: HTMLElement,
-    markdown: string,
-    options?: RenderContentOptions
-  ): Promise<void> {
-    if (this.isDisposed) return;
-    if (options?.settledParagraphEnd) {
-      await this.renderStreamingMarkdown(el, markdown, options.settledParagraphEnd, options);
-      return;
-    }
-    if (this.streamingMarkdown.delete(el)) this.releaseContentRenders(el);
-    await this.renderWholeMarkdown(el, markdown, options);
-  }
-
-  private async renderStreamingMarkdown(
-    el: HTMLElement,
-    markdown: string,
-    settledEnd: number,
-    options: RenderContentOptions,
-  ): Promise<void> {
-    const previous = this.streamingMarkdown.get(el);
-    const settledSource = markdown.slice(0, settledEnd);
-    const reuse = previous?.tail.parentElement === el
-      && settledSource.startsWith(previous.settledSource);
-    if (!reuse) {
-      if (previous) this.releaseContentRenders(el);
-      else this.releaseContentRender(el);
-    }
-    const tail = reuse ? previous.tail : createDiv({ cls: 'claudian-streaming-markdown-part' });
-    const state = { settledSource: reuse ? previous.settledSource : '', tail };
-    this.streamingMarkdown.set(el, state);
-
-    const newlySettled = settledSource.slice(state.settledSource.length);
-    if (newlySettled.trim()) {
-      const settled = el.createDiv({ attr: { hidden: '' } });
-      await this.renderWholeMarkdown(settled, newlySettled, undefined, false);
-      if (this.isDisposed || this.streamingMarkdown.get(el) !== state || settled.parentElement !== el) {
-        this.releaseContentRender(settled);
-        settled.remove();
-        return;
-      }
-      if (!this.contentRenders.has(settled)) {
-        const failed = settled.querySelector('.claudian-render-error');
-        settled.remove();
-        if (failed) {
-          const { deferMath, deferDiagrams } = options;
-          await this.renderContent(el, markdown, { deferMath, deferDiagrams });
-        }
-        return;
-      }
-
-      settled.addClass('claudian-streaming-markdown-part');
-      settled.hidden = false;
-      if (reuse) el.insertBefore(settled, tail);
-      else el.replaceChildren(settled, tail);
-    }
-
-    state.settledSource = settledSource;
-    const remaining = markdown.slice(settledEnd);
-    if (remaining.trim()) {
-      await this.renderWholeMarkdown(tail, remaining, options);
-    } else {
-      this.releaseContentRender(tail);
-      tail.empty();
-      this.restoreMarkdownViewports(el);
-    }
-  }
-
-  private async renderWholeMarkdown(
-    el: HTMLElement,
-    markdown: string,
-    options?: RenderContentOptions,
-    restoreLayout = true,
-  ): Promise<void> {
-    this.releaseContentRender(el);
-    const scope = new MarkdownRenderScope();
-    this.contentRenders.set(el, scope);
-    scope.register(() => {
-      if (this.contentRenders.get(el) === scope) this.contentRenders.delete(el);
-    });
-    this.component.addChild(scope);
-    scope.load();
-    const isCurrent = () => !this.isDisposed
-      && !scope.isReleased
-      && this.contentRenders.get(el) === scope;
-    // Obsidian can still write to its target after this render's scope is released.
-    const rendered = el.createDiv();
-    rendered.remove();
-
-    try {
-      const normalizedMarkdown = normalizeLatexMathDelimiters(markdown);
-      const renderMarkdown = options?.deferMath
-        ? escapeMathDelimitersForStreaming(normalizedMarkdown)
-        : normalizedMarkdown;
-      // Escape user-authored HTML first so placeholders like <meta-name> render
-      // as plain text. Trusted plugin markup (image embeds) is injected only
-      // after this step, otherwise it would be escaped too.
-      const safeMarkdown = escapeRawHtmlTags(renderMarkdown);
-      // Escaped tag attributes become visible text after the first math pass.
-      const visibleMarkdown = options?.deferMath && safeMarkdown !== renderMarkdown
-        ? escapeMathDelimitersForStreaming(safeMarkdown) : safeMarkdown;
-      const displayOnlyCodeFences = prepareDisplayOnlyCodeFences(visibleMarkdown, {
-        diagramLanguages: this.resolveDiagramFenceLanguages(options),
-      });
-      const markdownWithImages = replaceImageEmbedsWithHtml(
-        displayOnlyCodeFences.markdown,
-        this.app,
-        { mediaFolder: this.plugin.settings.mediaFolder }
-      );
-      const processedMarkdown = escapeTableWikilinkPipes(markdownWithImages);
-      const render = () => MarkdownRenderer.render(this.app, processedMarkdown, rendered, '', scope);
-      await (processedMarkdown.includes('$') ? renderWithMathSource(render) : render());
-      if (!isCurrent()) return;
-      el.replaceChildren(...Array.from(rendered.childNodes));
-      await restoreDisplayOnlyCodeFences(el, displayOnlyCodeFences.fences);
-      if (!isCurrent()) return;
-
-      const diagramBlocks: Array<{ code: HTMLElement; host: HTMLElement; pre: HTMLElement; header: HTMLElement }> = [];
-      // Wrap pre elements and move buttons outside scroll area
-      el.querySelectorAll('pre').forEach((pre) => {
-        // Skip if already wrapped
-        if (pre.parentElement?.classList.contains('claudian-code-wrapper')) return;
-
-        // Create wrapper
-        const wrapper = createDiv({ cls: 'claudian-code-wrapper' });
-        pre.parentElement?.insertBefore(wrapper, pre);
-        wrapper.appendChild(pre);
-
-        const header = wrapper.createDiv({ cls: 'claudian-code-header' });
-        wrapper.insertBefore(header, pre);
-        const code = pre.querySelector('code');
-        const language = Array.from(code?.classList ?? [])
-          .find(token => token.startsWith('language-') && token.length > 'language-'.length)
-          ?.slice('language-'.length);
-        if (language) {
-          wrapper.classList.add('has-language');
-          header.createSpan({ cls: 'claudian-code-language', text: language });
-        }
-        const copyLabel = code?.classList.contains(DIAGRAM_SOURCE_CLASS)
-          ? t('chat.rendering.copyDiagramSource')
-          : language ? `Copy ${language} code` : 'Copy code';
-        const copyButton = header.createEl('button', {
-          cls: 'claudian-code-copy-btn',
-          attr: { type: 'button', 'aria-label': copyLabel },
-        });
-        setIcon(copyButton, 'copy');
-        let feedbackTimeout: { owner: Window; id: number } | null = null;
-        copyButton.addEventListener('click', (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          runRendererAction(async () => {
-            try {
-              const owner = copyButton.ownerDocument.defaultView ?? window;
-              await owner.navigator.clipboard.writeText(code?.textContent ?? pre.textContent ?? '');
-              if (feedbackTimeout) feedbackTimeout.owner.clearTimeout(feedbackTimeout.id);
-              setIcon(copyButton, 'check');
-              copyButton.setAttribute('aria-label', t('chat.rendering.copied'));
-              feedbackTimeout = { owner, id: owner.setTimeout(() => {
-                setIcon(copyButton, 'copy');
-                copyButton.setAttribute('aria-label', copyLabel);
-                feedbackTimeout = null;
-              }, 1500) };
-            } catch {
-              // Clipboard API may fail in non-secure contexts.
-            }
-          });
-        });
-        pre.querySelector('.copy-code-button')?.remove();
-
-        const diagramCode = Array.from(pre.querySelectorAll<HTMLElement>('code'))
-          .find((candidate) => candidate.classList.contains(DIAGRAM_SOURCE_CLASS));
-        if (diagramCode && pre.parentElement) {
-          const host = pre.parentElement.createDiv({ cls: 'claudian-diagram-block' });
-          diagramBlocks.push({ code: diagramCode, host, pre, header });
-        }
-      });
-
-      for (const block of diagramBlocks) {
-        if (!isCurrent()) return;
-        try {
-          await renderMermaidDiagram(block.code.textContent ?? '', block.host);
-          if (!isCurrent()) return;
-          block.host.parentElement?.classList.add('claudian-diagram-wrapper');
-          const toggle = block.header.createEl('button', {
-            cls: 'claudian-diagram-toggle',
-            attr: { type: 'button', 'data-tooltip-position': 'top' },
-          });
-          const showSource = (visible: boolean) => {
-            block.pre.hidden = !visible;
-            block.host.hidden = visible;
-            toggle.setAttribute('aria-label', visible ? t('chat.rendering.showDiagram') : t('chat.rendering.showDiagramSource'));
-            setIcon(toggle, visible ? 'chart-no-axes-combined' : 'code-xml');
-          };
-          showSource(false);
-          toggle.addEventListener('click', (event) => {
-            event.stopPropagation();
-            showSource(block.pre.hidden === true);
-          });
-        } catch {
-          block.host.remove();
-        }
-      }
-
-      el.querySelectorAll('table').forEach((table) => {
-        if (table.parentElement?.classList.contains('claudian-table-wrapper')) return;
-        const wrapper = createDiv({ cls: 'claudian-table-wrapper' });
-        wrapper.setAttribute('tabindex', '0');
-        table.parentElement?.insertBefore(wrapper, table);
-        wrapper.appendChild(table);
-      });
-
-      // Process vault links only when the source can contain file references.
-      if (
-        isCurrent()
-        && (
-          processedMarkdown.includes('[[')
-          || processedMarkdown.includes('@')
-          || processedMarkdown.includes(':codex-file-citation')
-        )
-      ) {
-        processFileLinks(this.app, el);
-      }
-
-      if (processedMarkdown.includes('`') && el.closest?.('.claudian-subagent-transcript-messages .claudian-message-assistant')) {
-        for (const code of el.querySelectorAll('p > code:last-child')) {
-          const path = code.textContent ?? '';
-          if (path.length > 40 && /^(?:\/|[A-Za-z]:[\\/])/.test(path) && !code.nextSibling?.textContent?.trim()) {
-            code.addClass('claudian-subagent-path');
-          }
-        }
-      }
-
-      if (!isCurrent()) return;
-      el.querySelectorAll<HTMLImageElement>('img').forEach((imageEl) => {
-        bindImagePreview(imageEl, (image, event) => {
-          if (isCurrent() && !tryOpenNativeMarkdownImage(el, image, event)) {
-            this.showRenderedImage(image);
-          }
-        });
-      });
-    } catch {
-      if (!isCurrent()) return;
-      this.releaseContentRender(el);
-      el.empty();
-      el.createDiv({
-        cls: 'claudian-render-error',
-        text: t('chat.rendering.renderFailed'),
-      });
-    } finally {
-      if (restoreLayout && isCurrent()) this.restoreMarkdownViewports(el);
-    }
+  renderContent(el: HTMLElement, markdown: string, options?: RenderContentOptions): Promise<void> {
+    return this.markdown.renderContent(el, markdown, options);
   }
 
   private restoreMarkdownViewports(el: HTMLElement): void {
@@ -3581,22 +3043,6 @@ export class MessageRenderer {
     this.restoreStreamingPhaseViewports(contentEl);
     for (const fold of contentEl.querySelectorAll<HTMLElement>('.claudian-streaming-work-fold')) {
       this.restoreStreamingWorkViewport(fold);
-    }
-  }
-
-  private releaseContentRender(el: HTMLElement): void {
-    const scope = this.contentRenders.get(el);
-    if (!scope) return;
-    this.contentRenders.delete(el);
-    this.component.removeChild(scope);
-  }
-
-  private releaseContentRenders(container?: HTMLElement): void {
-    if (container) this.streamingMarkdown.delete(container);
-    for (const el of this.contentRenders.keys()) {
-      if (!container || container === el || container.contains(el)) {
-        this.releaseContentRender(el);
-      }
     }
   }
 
@@ -3617,14 +3063,7 @@ export class MessageRenderer {
       if (messageId && this.liveMessageEls.get(messageId) === el) {
         this.liveMessageEls.delete(messageId);
       }
-      this.streamingMarkdown.delete(el);
-      this.releaseContentRender(el);
-    }
-  }
-
-  private releaseContentRendersOutside(container: HTMLElement): void {
-    for (const el of this.contentRenders.keys()) {
-      if (!container.contains(el)) this.releaseContentRender(el);
+      this.markdown.releaseRemoved(el);
     }
   }
 
@@ -3692,7 +3131,7 @@ export class MessageRenderer {
     if (!msgEl) return;
 
     if (canRewind && this.rewindCallback && !msgEl.querySelector('.claudian-message-rewind-btn')) {
-      this.addRewindButton(msgEl, msg.id);
+      this.actions.addRewindButton(msgEl, msg.id);
     }
     this.cleanupLiveMessageEl(msg.id, msgEl, { canRewind, canFork: false });
   }
@@ -3735,7 +3174,7 @@ export class MessageRenderer {
     if (element === this.messagesEl.querySelector('[data-role="user"]')) return;
     const firstUser = allMessages?.find(item => item.role === 'user' && !item.isInterrupt && !item.isRebuiltContext);
     if (firstUser === message || (index === undefined && this.messagesEl.querySelector('[data-role="user"]') === element)) return;
-    const toolbar = this.getOrCreateActionsToolbar(element);
+    const toolbar = getOrCreateMessageActionRow(element);
     const anchor = toolbar.querySelector('.claudian-user-msg-copy-btn, .claudian-message-timestamp');
     const addButton = (label: string, icon: string, target?: string, unavailable = false, reason = '') => {
       const button = toolbar.createEl('button', { cls: 'claudian-message-branch-btn', attr: {
@@ -3784,129 +3223,6 @@ export class MessageRenderer {
     if (!needsRewind && !needsFork) {
       this.liveMessageEls.delete(msgId);
     }
-  }
-
-  private getOrCreateActionsToolbar(msgEl: HTMLElement): HTMLElement {
-    return getOrCreateMessageActionRow(msgEl);
-  }
-
-  private addUserCopyButton(msgEl: HTMLElement, content: string): void {
-    const toolbar = this.getOrCreateActionsToolbar(msgEl);
-    const copyBtn = toolbar.createEl('button', {
-      cls: 'claudian-user-msg-copy-btn',
-      attr: { type: 'button' },
-    });
-    setIcon(copyBtn, 'copy');
-    copyBtn.setAttribute('aria-label', t('chat.rendering.copyMessage'));
-
-    let feedbackTimeout: { owner: Window; id: number } | null = null;
-
-    copyBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      runRendererAction(async () => {
-        const owner = copyBtn.ownerDocument.defaultView ?? window;
-        try {
-          await owner.navigator.clipboard.writeText(content);
-        } catch {
-          return;
-        }
-        if (feedbackTimeout) feedbackTimeout.owner.clearTimeout(feedbackTimeout.id);
-        copyBtn.empty();
-        copyBtn.setText(t('chat.rendering.copied'));
-        copyBtn.setAttribute('aria-label', t('chat.rendering.copied'));
-        copyBtn.classList.add('copied');
-        feedbackTimeout = { owner, id: owner.setTimeout(() => {
-          copyBtn.empty();
-          setIcon(copyBtn, 'copy');
-          copyBtn.setAttribute('aria-label', t('chat.rendering.copyMessage'));
-          copyBtn.classList.remove('copied');
-          feedbackTimeout = null;
-        }, 1500) };
-      });
-    });
-  }
-
-  private addRewindButton(msgEl: HTMLElement, messageId: string): void {
-    if (!this.getCapabilities().supportsRewind) return;
-    const toolbar = this.getOrCreateActionsToolbar(msgEl);
-    const btn = toolbar.createEl('button', {
-      cls: 'claudian-message-rewind-btn',
-      attr: { type: 'button' },
-    });
-    if (toolbar.firstChild !== btn) toolbar.insertBefore(btn, toolbar.firstChild);
-    setIcon(btn, 'rotate-ccw');
-    btn.setAttribute('aria-label', t('chat.rewind.ariaLabel'));
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      if (this.getCapabilities().rewindConversationOnly) {
-        this.requestRewind(messageId, 'conversation');
-      } else {
-        this.showRewindMenu(e, messageId, btn);
-      }
-    });
-  }
-
-  private showRewindMenu(
-    event: MouseEvent,
-    messageId: string,
-    anchor: HTMLButtonElement,
-  ): void {
-    const menu = new Menu();
-    this.addRewindMenuItem(menu, messageId, 'conversation');
-    this.addRewindMenuItem(menu, messageId, 'code-and-conversation');
-    // Keyboard activation has no pointer coordinates; anchor the menu to the
-    // button rect instead so the menu is reachable without a mouse.
-    if (event.detail > 0) {
-      menu.showAtMouseEvent(event);
-      return;
-    }
-    const rect = anchor.getBoundingClientRect();
-    menu.showAtPosition({ x: rect.left, y: rect.bottom }, anchor.ownerDocument);
-  }
-
-  private addRewindMenuItem(menu: Menu, messageId: string, mode: ChatRewindMode): void {
-    menu.addItem((item) => {
-      item
-        .setTitle(
-          mode === 'conversation'
-            ? t('chat.rewind.menuConversationOnly')
-            : t('chat.rewind.menuCodeAndConversation')
-        )
-        .setIcon(mode === 'conversation' ? 'message-square' : 'rotate-ccw')
-        .onClick(() => this.requestRewind(messageId, mode));
-    });
-  }
-
-  private requestRewind(messageId: string, mode: ChatRewindMode): void {
-    runRendererAction(async () => {
-      try {
-        await this.rewindCallback?.(messageId, mode);
-      } catch (err) {
-        new Notice(t('chat.rewind.failed', { error: err instanceof Error ? err.message : 'Unknown error' }));
-      }
-    });
-  }
-
-  private addForkButton(msgEl: HTMLElement, messageId: string): void {
-    if (!this.getCapabilities().supportsFork) return;
-    const toolbar = this.getOrCreateActionsToolbar(msgEl);
-    const btn = toolbar.createEl('button', {
-      cls: 'claudian-message-fork-btn',
-      attr: { type: 'button' },
-    });
-    if (toolbar.firstChild !== btn) toolbar.insertBefore(btn, toolbar.firstChild);
-    setIcon(btn, 'git-fork');
-    btn.setAttribute('aria-label', t('chat.fork.ariaLabel'));
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      runRendererAction(async () => {
-        try {
-          await this.forkCallback?.(messageId);
-        } catch (err) {
-          new Notice(t('chat.fork.failed', { error: err instanceof Error ? err.message : 'Unknown error' }));
-        }
-      });
-    });
   }
 
   // ============================================

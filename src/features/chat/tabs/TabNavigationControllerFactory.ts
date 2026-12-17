@@ -1,11 +1,12 @@
-import type { FeatureHost } from '../../FeatureHost';
+import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
+
 import { NavigationController } from '../controllers/NavigationController';
 import type { TabData } from './types';
 
 /** Installs the keyboard-navigation controller for a tab. */
 export function initializeTabNavigationController(
   tab: TabData,
-  plugin: FeatureHost,
+  plugin: ChatFeatureHost,
 ): void {
   const { dom, state, ui } = tab;
   tab.controllers.navigationController = new NavigationController({

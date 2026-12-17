@@ -1,5 +1,7 @@
 import { Notice } from 'obsidian';
 
+import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
+
 import { StartupProfiler } from '../../../core/performance/StartupProfiler';
 import { resolveCommandDiscoveryTimeoutMs } from '../../../core/providers/commands/catalogCommandDiscovery';
 import type { ProviderCommandDiscoveryResult } from '../../../core/providers/commands/ProviderCommandDiscoveryResult';
@@ -19,7 +21,6 @@ import { throwIfAborted, toAbortError } from '../../../utils/abort';
 import { cancelScheduledAnimationFrame, scheduleAnimationFrame } from '../../../utils/animationFrame';
 import { revealWorkspaceLeaf } from '../../../utils/obsidianCompat';
 import { getVaultPath } from '../../../utils/path';
-import type { FeatureHost } from '../../FeatureHost';
 import { unmountWelcomeContent } from '../rendering/WelcomeRenderer';
 import { dispatchComposerInputEvent } from '../ui/ComposerInputEvents';
 import { ConversationNavigationQueue } from './ConversationNavigationQueue';
@@ -88,7 +89,7 @@ type ProviderWarmupContext = {
   conversation: Conversation | null;
   externalContextPaths: string[];
   hasResumableNativeSeed: boolean;
-  plugin: FeatureHost['providerHost'];
+  plugin: ChatFeatureHost['providerHost'];
   tab: {
     conversationId: string | null;
     draftModel: string | null;
@@ -120,7 +121,7 @@ type SdkCommandDiscovery = {
  * TabManager coordinates multiple chat tabs.
  */
 export class TabManager implements TabManagerInterface {
-  private plugin: FeatureHost;
+  private plugin: ChatFeatureHost;
   private containerEl: HTMLElement;
   private view: TabManagerViewHost;
 
@@ -147,20 +148,20 @@ export class TabManager implements TabManagerInterface {
   private readonly presentationOwnerId = generateTabId();
 
   constructor(
-    plugin: FeatureHost,
+    plugin: ChatFeatureHost,
     containerEl: HTMLElement,
     view: TabManagerViewHost,
     callbacks?: TabManagerCallbacks,
   );
   constructor(
-    plugin: FeatureHost,
+    plugin: ChatFeatureHost,
     legacyArg: unknown,
     containerEl: HTMLElement,
     view: TabManagerViewHost,
     callbacks?: TabManagerCallbacks,
   );
   constructor(
-    plugin: FeatureHost,
+    plugin: ChatFeatureHost,
     arg2: unknown,
     arg3: HTMLElement | TabManagerViewHost,
     arg4?: TabManagerViewHost | TabManagerCallbacks,

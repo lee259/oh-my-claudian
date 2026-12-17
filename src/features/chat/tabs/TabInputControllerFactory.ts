@@ -1,6 +1,7 @@
+import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
+
 import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
 import { formatDiffNote } from '../../../utils/diffNotes';
-import type { FeatureHost } from '../../FeatureHost';
 import { InputController } from '../controllers/InputController';
 import { getTabProviderId } from './providerResolution';
 import type { TabData } from './types';
@@ -29,7 +30,7 @@ export interface TabInputControllerOptions {
  */
 export function createTabInputController(
   tab: TabData,
-  plugin: FeatureHost,
+  plugin: ChatFeatureHost,
   options: TabInputControllerOptions,
 ): InputController {
   const { state, services, controllers } = tab;
