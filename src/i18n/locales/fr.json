@@ -297,6 +297,14 @@
       "addFileMenu": "Ajouter à Oh My Claudian"
     },
     "handoff": {
+      "action": "Transmettre à un autre agent",
+      "target": "Agent destinataire",
+      "model": "Modèle",
+      "context": "Contexte de {source}",
+      "hint": "Modifiez les extraits avant d’ouvrir le brouillon. Aucun envoi automatique.",
+      "selected": "Extraits cités",
+      "noTargets": "Activez un modèle pour un autre agent dans les paramètres.",
+      "empty": "Aucun échange terminé à transmettre.",
       "unavailable": "Impossible de restaurer la session du fournisseur",
       "preview": "Aperçu de la reprise",
       "description": "Vérifiez le contenu du brouillon de la nouvelle conversation. Vous pourrez le modifier avant de l’envoyer.",

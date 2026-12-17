@@ -7,6 +7,14 @@ import { ClaudianView } from '@/features/chat/ClaudianView';
 import { ConversationRuntime } from '@/features/chat/sessions/ConversationRuntime';
 import { ConversationRuntimeRegistry } from '@/features/chat/sessions/ConversationRuntimeRegistry';
 
+const mockAgentHandoff = jest.fn();
+jest.mock('@/features/chat/ui/AgentHandoffModal', () => ({
+  AgentHandoffModal: jest.fn().mockImplementation((...args: unknown[]) => {
+    mockAgentHandoff(...args);
+    return { open: jest.fn() };
+  }),
+}));
+
 const mockRefreshWelcomeContent = jest.fn();
 const mockConversationRenameModalOpen = jest.fn();
 const mockConversationRenameModalConstructor = jest.fn();
@@ -2213,5 +2221,69 @@ describe('ClaudianView Escape handling', () => {
     expect(event.preventDefault).not.toHaveBeenCalled();
     expect(sendMessage).not.toHaveBeenCalled();
     expect(result).toBeUndefined();
+  });
+});
+
+describe('ClaudianView agent handoff', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+    mockAgentHandoff.mockClear();
+  });
+
+  function setup() {
+    const view = Object.create(ClaudianView.prototype) as ClaudianView;
+    const source = {
+      conversationId: 'source', providerId: 'claude', ui: { quotedMessages: [] },
+      state: {
+        isStreaming: true,
+        messagesBeforeStream: [{ id: 'one', role: 'user', content: 'Original', timestamp: 1 }],
+        messages: [{ id: 'partial', role: 'assistant', content: 'Pending text', timestamp: 2 }],
+      },
+      session: { composer: { value: 'Keep this draft' } },
+    };
+    const composer = { value: '', dispatchEvent: jest.fn(), focus: jest.fn() };
+    const target = {
+      providerId: 'codex', conversationId: null, draftModel: 'openai-codex/test',
+      ui: { fileContextManager: { prepareHandoffDraft: jest.fn() } }, controllers: {},
+      session: { composer, flushComposerDraft: jest.fn() },
+    };
+    let active: unknown = source;
+    const createTab = jest.fn(async () => { active = target; return target; });
+    Object.assign(view, {
+      plugin: { app: {}, providerHost: {}, settings: {}, getConversationSync: () => source },
+      tabManager: { getActiveTab: () => active, createTab },
+    });
+    const enabled = jest.spyOn(ProviderRegistry, 'getEnabledProviderIds').mockReturnValue(['claude', 'codex']);
+    jest.spyOn(ProviderRegistry, 'getProviderDisplayName').mockImplementation(id => id);
+    jest.spyOn(ProviderRegistry, 'getChatUIConfig').mockImplementation(id => ({
+      getModelOptions: () => [{ value: id === 'codex' ? 'openai-codex/test' : 'sonnet', label: 'Test' }],
+    }) as any);
+    jest.spyOn(ProviderRegistry, 'resolveProviderForModel').mockReturnValue('codex');
+    view.getWelcomeHomeOptions().onHandoff();
+    const [, , options, preview, confirm] = mockAgentHandoff.mock.calls[0];
+    return { source, target, createTab, options, preview, confirm, enabled };
+  }
+
+  it('stages reviewed text in the chosen agent without sending or changing the source', async () => {
+    const { source, target, createTab, options, preview, confirm } = setup();
+    expect(options.map((o: { providerId: string }) => o.providerId)).toEqual(['codex']);
+    expect(preview).toContain('Original');
+    expect(preview).not.toContain('Pending text');
+    expect(createTab).not.toHaveBeenCalled();
+    await confirm('codex', 'openai-codex/test', 'Reviewed');
+    expect(createTab).toHaveBeenCalledWith(null, undefined, { draftModel: 'openai-codex/test' });
+    expect(target.session.composer.value).toBe('Reviewed');
+    expect(target.session.composer.dispatchEvent).toHaveBeenCalledWith(expect.objectContaining({ type: 'input' }));
+    expect(target.session.flushComposerDraft).toHaveBeenCalled();
+    expect(target.ui.fileContextManager.prepareHandoffDraft).toHaveBeenCalled();
+    expect(source.session.composer.value).toBe('Keep this draft');
+    expect(source.state.isStreaming).toBe(true);
+  });
+
+  it('refuses a disabled destination instead of falling back to another model', async () => {
+    const { enabled, confirm, createTab } = setup();
+    enabled.mockReturnValue(['claude']);
+    await expect(confirm('codex', 'openai-codex/test', 'Reviewed')).rejects.toThrow();
+    expect(createTab).not.toHaveBeenCalled();
   });
 });

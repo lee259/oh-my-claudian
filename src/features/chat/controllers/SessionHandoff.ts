@@ -1,7 +1,7 @@
 import { type ChatMessage, isCanonicalUserMessage } from '../../../core/types';
 import { t } from '../../../i18n/i18n';
 import { extractUserDisplayContent } from '../../../utils/context';
-import type { ChatTurnRequest } from '../state/types';
+import type { ChatTurnRequest, QuotedMessage } from '../state/types';
 
 function userText(message: ChatMessage): string {
   return (message.executionInput?.canonicalText ?? message.displayContent
@@ -20,15 +20,44 @@ export function buildSessionHandoff(
   displayContent: string,
   accepted: boolean,
 ): string | null {
-  const original = messages.find(message => isCanonicalUserMessage(message) && userText(message));
+  return composeHandoff(messages, { kind: 'recovery', request, displayContent, accepted });
+}
+
+/** Manual transfers include only visible excerpts, never expanded commands or native continuation payloads. */
+export function buildAgentHandoff(
+  messages: readonly ChatMessage[],
+  conversationId: string | null,
+  quotes: readonly QuotedMessage[],
+): string | null {
+  const selected = quotes.filter(quote => quote.source?.conversationId === conversationId && quote.text.trim())
+    .slice(-5).map(quote => excerpt(quote.text, 1200));
+  return composeHandoff(messages, { kind: 'manual', selected });
+}
+
+function composeHandoff(
+  messages: readonly ChatMessage[],
+  options: { kind: 'manual'; selected: string[] }
+    | { kind: 'recovery'; request: ChatTurnRequest; displayContent: string; accepted: boolean },
+): string | null {
+  const manual = options.kind === 'manual';
+  const prompt = (message: ChatMessage) => manual
+    ? (message.displayContent ?? extractUserDisplayContent(message.content) ?? message.content).trim()
+    : userText(message);
+  const original = messages.find(message => isCanonicalUserMessage(message) && prompt(message));
   if (!original) return null;
 
   const recent: { message: ChatMessage; text: string }[] = [];
   for (let index = messages.length - 1; index >= 0 && recent.length < 5; index--) {
     const message = messages[index];
     if (message === original || message.isInterrupt || message.isRebuiltContext) continue;
-    const content = isCanonicalUserMessage(message) ? userText(message)
-      : message.role === 'assistant' ? message.content.trim() : '';
+    if (manual && (message.isAutomaticResponse || message.isProviderContinuation)) continue;
+    let content = '';
+    if (isCanonicalUserMessage(message)) content = prompt(message);
+    else if (message.role === 'assistant') {
+      content = manual && message.contentBlocks?.length
+        ? message.contentBlocks.flatMap(block => block.type === 'text' ? [block.content] : []).join('\n').trim()
+        : message.content.trim();
+    }
     if (content) recent.unshift({ message, text: content });
   }
 
@@ -40,9 +69,11 @@ export function buildSessionHandoff(
       notes.add(path);
     }
   };
-  addNote(request.currentNotePath);
-  addNote(request.editorSelection?.notePath);
-  for (const path of request.contextFiles ?? []) addNote(path);
+  if (options.kind === 'recovery') {
+    addNote(options.request.currentNotePath);
+    addNote(options.request.editorSelection?.notePath);
+    for (const path of options.request.contextFiles ?? []) addNote(path);
+  }
   for (const message of [original, ...recent.map(entry => entry.message)]) {
     const context = message.executionInput?.context;
     addNote(context?.currentNote?.path ?? message.currentNote);
@@ -50,16 +81,19 @@ export function buildSessionHandoff(
     for (const path of context?.contextFiles ?? []) addNote(path);
   }
 
-  const sections = [t('chat.handoff.instruction'), `## ${t('chat.handoff.original')}\n${excerpt(userText(original), 1600)}`];
+  const sections = [t('chat.handoff.instruction'), `## ${t('chat.handoff.original')}\n${excerpt(prompt(original), 1600)}`];
+  if (manual && options.selected.length) {
+    sections.push(`## ${t('chat.handoff.selected')}\n${options.selected.join('\n\n')}`);
+  }
   if (recent.length) {
     const conversation = recent.map(({ message, text }) => (
       `### ${message.role === 'user' ? t('chat.handoff.user') : t('chat.handoff.assistant')}\n${excerpt(text, 700)}`
     )).join('\n\n');
     sections.push(`## ${t('chat.handoff.recent')}\n${conversation}`);
   }
-  const latest = displayContent.trim();
-  if (latest) {
-    const status = accepted ? t('chat.handoff.lastUncertain') : t('chat.handoff.lastUnsent');
+  if (options.kind === 'recovery' && options.displayContent.trim()) {
+    const latest = options.displayContent.trim();
+    const status = options.accepted ? t('chat.handoff.lastUncertain') : t('chat.handoff.lastUnsent');
     sections.push(`## ${status}\n${excerpt(latest, 1600)}`);
   }
   if (notes.size) sections.push(`## ${t('chat.handoff.notes')}\n${[...notes].map(path => `- [[${path}]]`).join('\n')}`);

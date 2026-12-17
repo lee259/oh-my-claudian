@@ -57,6 +57,10 @@ Enable models in provider settings. Start a new chat to switch providers.
 
 <img src="assets/screenshots/effort.png" width="300" alt="Compact effort slider for Opus set to High">
 
+### Hand off to another agent
+
+Choose **Hand off to another agent** from the conversation’s **…** menu, then pick an enabled agent and model. Edit the original request, recent excerpts and note links in the preview. To include a specific passage, select it and choose **Quote** first. Open the new draft and send it when ready. The original conversation and its unsent draft stay in place.
+
 ### Follow tasks and pick up earlier work
 
 - **History.** Search by title or linked note, pin a conversation, or mark it unread. Right-click a related conversation and choose **View branch tree** to switch between forks.

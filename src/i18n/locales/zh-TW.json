@@ -297,6 +297,14 @@
       "addFileMenu": "新增至 Oh My Claudian"
     },
     "handoff": {
+      "action": "交給其他 Agent",
+      "target": "目標 Agent",
+      "model": "模型",
+      "context": "來自 {source} 的上下文",
+      "hint": "可編輯摘錄。新對話只會保留草稿，不會自動傳送。",
+      "selected": "引用片段",
+      "noTargets": "請先在提供商設定中為其他 Agent 啟用模型。",
+      "empty": "目前沒有可交接的已完成對話。",
       "unavailable": "無法復原提供者工作階段",
       "preview": "預覽續做草稿",
       "description": "確認要帶入新對話的內容。開啟草稿後，可編輯再傳送。",

@@ -297,6 +297,14 @@
       "addFileMenu": "Add to Oh My Claudian"
     },
     "handoff": {
+      "action": "Hand off to another agent",
+      "target": "Target agent",
+      "model": "Model",
+      "context": "Context from {source}",
+      "hint": "Edit the excerpts before opening a new draft. Nothing is sent automatically.",
+      "selected": "Quoted excerpts",
+      "noTargets": "Enable a model for another agent in provider settings first.",
+      "empty": "No completed messages to hand off yet.",
       "unavailable": "Could not restore the provider session",
       "preview": "Preview handoff",
       "description": "Review what will go into the new chat draft. You can edit it there before sending.",

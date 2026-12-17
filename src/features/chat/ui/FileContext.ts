@@ -67,6 +67,7 @@ export class FileContextManager {
   private dropHandler: ((event: DragEvent) => void) | null = null;
 
   // Current note (shown as chip)
+  private suppressFocusedNote = false;
   private currentNotePath: string | null = null;
   private manualFiles = new Set<string>();
 
@@ -248,11 +249,23 @@ export class FileContextManager {
   }
 
   startSession() {
+    this.suppressFocusedNote = false;
     this.state.startSession();
+  }
+
+  /** Metadata refresh must not add a note that was absent from the reviewed draft. */
+  prepareHandoffDraft(): void {
+    this.resetForNewConversation();
+    this.suppressFocusedNote = true;
+    this.callbacks.onCurrentNoteChanged?.(null);
+    this.renderAttachedFiles();
   }
 
   /** Resets state for a new conversation. */
   resetForNewConversation() {
+    // Reactivating an unsent handoff reinitializes the welcome surface.
+    if (this.suppressFocusedNote && this.inputEl.value.trim()) return;
+    this.suppressFocusedNote = false;
     this.manualFiles.clear();
     this.currentNotePath = null;
     this.state.resetForNewConversation();
@@ -262,6 +275,7 @@ export class FileContextManager {
 
   /** Resets state for loading an existing conversation. */
   resetForLoadedConversation(hasMessages: boolean) {
+    this.suppressFocusedNote = false;
     this.manualFiles.clear();
     this.currentNotePath = null;
     this.state.resetForLoadedConversation(hasMessages);
@@ -282,6 +296,7 @@ export class FileContextManager {
 
   /** Auto-attaches the currently focused file (for new sessions). */
   autoAttachActiveFile() {
+    if (this.suppressFocusedNote) return;
     if (this.callbacks.getAutoAttachFocusedNote?.() === false) return;
     const activeFile = this.app.workspace.getActiveFile();
     if (activeFile?.path && this.getExcludedTagState(activeFile) === 'not-excluded') {
@@ -310,6 +325,7 @@ export class FileContextManager {
 
   /** Handles file open event. */
   handleFileOpen(file: TFile) {
+    this.suppressFocusedNote = false;
     this.reconcileCurrentNote(file, true);
   }
 
@@ -608,6 +624,7 @@ export class FileContextManager {
   }
 
   private reconcileCurrentNote(file: TFile | null, isFileOpen: boolean): void {
+    if (this.suppressFocusedNote) return;
     if (this.callbacks.getAutoAttachFocusedNote?.() === false) return;
     if (isFileOpen && !file?.path) return;
 

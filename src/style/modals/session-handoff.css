@@ -8,3 +8,100 @@
   border-radius: var(--radius-s);
   font-family: var(--font-interface);
 }
+
+.modal.claudian-agent-handoff {
+  width: min(580px, 92vw);
+}
+
+.claudian-handoff-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 4px;
+}
+
+.claudian-handoff-targets {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+}
+
+.claudian-handoff-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.claudian-handoff-form select.dropdown {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+
+.claudian-handoff-form textarea,
+.claudian-handoff-form textarea:is(:hover, :focus, :disabled) {
+  min-width: 0;
+  width: 100%;
+  height: clamp(150px, 37vh, 360px);
+  padding: 12px 14px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-form-field);
+  box-shadow: none;
+  color: var(--text-normal);
+  font: inherit;
+  line-height: 1.55;
+  resize: none;
+  overflow-y: auto;
+}
+
+.claudian-handoff-form textarea:focus {
+  outline: none;
+  border-color: var(--interactive-accent);
+}
+
+.claudian-handoff-form p {
+  margin: 0;
+  font-size: var(--font-ui-small);
+  color: var(--text-muted);
+}
+
+.claudian-handoff-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.claudian-handoff-actions button,
+.claudian-handoff-actions button:is(:hover, :focus, :focus-visible, :active, :disabled) {
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.claudian-handoff-actions button:is(:hover, :focus-visible, :active):enabled {
+  color: var(--text-normal);
+}
+
+.claudian-handoff-actions button.mod-cta:enabled {
+  color: var(--text-on-accent);
+  background: var(--interactive-accent);
+}
+
+.claudian-handoff-actions button.mod-cta:enabled:is(:hover, :focus-visible) {
+  background: var(--interactive-accent-hover);
+}
+
+.claudian-handoff-actions button:disabled,
+.claudian-handoff-form textarea:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+@media (max-width: 480px) {
+  .claudian-handoff-targets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
