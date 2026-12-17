@@ -1,7 +1,7 @@
 import { execFile, execFileSync } from 'child_process';
 import { promisify } from 'util';
 
-import { getCodexProviderSettings } from '../settings';
+import { decodeCodexInstallation } from '../settings';
 import type {
   CodexExecutionPlatformFamily,
   CodexExecutionPlatformOs,
@@ -9,7 +9,7 @@ import type {
 } from './codexLaunchTypes';
 
 export interface ResolveCodexExecutionTargetOptions {
-  settings: Record<string, unknown>;
+  config: Readonly<Record<string, unknown>>;
   hostPlatform?: NodeJS.Platform;
   hostVaultPath?: string | null;
   resolveDefaultWslDistro?: () => string | undefined;
@@ -141,7 +141,7 @@ export function resolveCodexExecutionTarget(
     };
   }
 
-  const codexSettings = getCodexProviderSettings(options.settings);
+  const codexSettings = decodeCodexInstallation(options.config);
   if (codexSettings.installationMethod === 'wsl') {
     const distroName = codexSettings.wslDistroOverride
       || inferWslDistroFromWindowsPath(options.hostVaultPath)
@@ -175,7 +175,7 @@ export async function resolveCodexExecutionTargetAsync(
     };
   }
 
-  const codexSettings = getCodexProviderSettings(options.settings);
+  const codexSettings = decodeCodexInstallation(options.config);
   if (codexSettings.installationMethod === 'wsl') {
     const distroName = codexSettings.wslDistroOverride
       || inferWslDistroFromWindowsPath(options.hostVaultPath)

@@ -3,6 +3,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import { createProviderLaunchHost } from '@/core/providers/createProviderLaunchHost';
+
 import {
   type ChatRewindMode,
   type ChatRewindOptions,
@@ -863,7 +865,7 @@ export class CodexExecutionSession
     if (this.disposed || generation !== this.lifecycleGeneration) {
       throw new Error('Codex execution session has been disposed.');
     }
-    const launchSpec = await resolveCodexAppServerLaunchSpec(this.plugin, 'codex');
+    const launchSpec = await resolveCodexAppServerLaunchSpec(createProviderLaunchHost(this.plugin, 'codex'));
     if (this.disposed || generation !== this.lifecycleGeneration) {
       throw new Error('Codex execution session has been disposed.');
     }

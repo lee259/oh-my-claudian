@@ -5,7 +5,13 @@ export function buildGrokRuntimeEnv(
   settings: Record<string, unknown>,
   cliPath: string,
 ): NodeJS.ProcessEnv {
-  const environmentText = getRuntimeEnvironmentText(settings, 'grok');
+  return buildGrokLaunchEnvironment(getRuntimeEnvironmentText(settings, 'grok'), cliPath);
+}
+
+export function buildGrokLaunchEnvironment(
+  environmentText: string,
+  cliPath: string,
+): NodeJS.ProcessEnv {
   const configuredEnvironment = parseEnvironmentVariables(environmentText);
 
   return {

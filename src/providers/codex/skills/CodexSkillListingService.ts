@@ -1,3 +1,5 @@
+import { createProviderLaunchHost } from '@/core/providers/createProviderLaunchHost';
+
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import { CodexMetadataTransitionGate } from '../metadata/CodexMetadataTransitionGate';
 import { CodexAppServerProcess } from '../runtime/CodexAppServerProcess';
@@ -236,7 +238,7 @@ export class CodexSkillListingService implements CodexSkillListProvider {
     signal?: AbortSignal,
   ): Promise<SkillMetadata[]> {
     signal?.throwIfAborted();
-    const launchSpec = await resolveCodexAppServerLaunchSpec(this.plugin, 'codex');
+    const launchSpec = await resolveCodexAppServerLaunchSpec(createProviderLaunchHost(this.plugin, 'codex'));
     signal?.throwIfAborted();
     const process = new CodexAppServerProcess(launchSpec);
     process.start();

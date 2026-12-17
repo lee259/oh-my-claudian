@@ -26,3 +26,21 @@ describe('Host CLI lifecycle adapter', () => {
     }
   });
 });
+
+it('does not pass application state or configuration writers to launch callbacks', async () => {
+  const inspect = jest.fn().mockReturnValue({});
+  const adapter = createHostCliLifecycleAdapter('demo', {
+    binaryName: 'demo', displayName: 'Demo', install: { command: 'demo', args: [] },
+  }, { environment: inspect });
+  await adapter.resolveInstallCommand({
+    app: { vault: { adapter: { basePath: '/vault' } } },
+    settings: { providerConfigs: { demo: { enabled: true }, unrelated: { value: 1 } } },
+    getActiveEnvironmentVariables: () => '',
+    mutateSettings: jest.fn(),
+  } as never);
+  const launch = inspect.mock.calls[0][0];
+  expect(launch).not.toHaveProperty('settings');
+  expect(launch).not.toHaveProperty('app');
+  expect(launch).not.toHaveProperty('mutateSettings');
+  expect(launch.config).toEqual({ enabled: true });
+});
