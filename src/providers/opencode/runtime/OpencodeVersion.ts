@@ -1,4 +1,4 @@
-import { probeCliVersion } from '@/core/providers/cli/CliVersionUtils';
+import { probeCliVersion } from '@/core/providers/cli/localCliVersion';
 
 export type OpencodeNativeVersion = 1 | 2;
 

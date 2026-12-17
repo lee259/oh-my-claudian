@@ -19,7 +19,7 @@ import {
 import { renderProviderReadinessPanel } from '../../../shared/settings/ProviderReadinessPanel';
 import { getHostnameKey } from '../../../utils/env';
 import { normalizeConfiguredCliPath, stripSurroundingQuotes } from '../../../utils/path';
-import { getCodexWorkspaceServices } from '../app/CodexWorkspaceServices';
+import { getCodexWorkspaceServices } from '../app/workspaceAccess';
 import { getCodexModelOptions } from '../modelOptions';
 import { getDefaultCodexModel } from '../models';
 import { isWindowsStyleCliReference } from '../runtime/CodexBinaryLocator';

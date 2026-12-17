@@ -1925,6 +1925,7 @@
     "viewUnavailable": "Modification en ligne indisponible : vue Markdown inaccessible."
   },
   "commands": {
+    "quoteSelection": "Citer la sélection dans le chat",
     "openPlugin": "Ouvrir Oh My Claudian",
     "openChat": "Ouvrir la vue de chat",
     "inlineEdit": "Modification en ligne",

@@ -162,7 +162,7 @@ jest.mock('@/shared/settings/ProviderModelPicker', () => ({
 jest.mock('@/shared/settings/ProviderReadinessPanel', () => ({
   renderProviderReadinessPanel: createMockProviderReadinessPanel,
 }));
-jest.mock('@/providers/pi/app/PiWorkspaceServices', () => ({
+jest.mock('@/providers/pi/app/workspaceAccess', () => ({
   maybeGetPiWorkspaceServices: jest.fn(() => ({
     cliResolver: {
       reset: mockCliResolverReset,

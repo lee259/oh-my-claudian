@@ -1,5 +1,4 @@
 import type { ProviderCommandCatalog } from '../../../core/providers/commands/ProviderCommandCatalog';
-import { ProviderWorkspaceRegistry } from '../../../core/providers/ProviderWorkspaceRegistry';
 import type {
   ProviderTabWarmupPolicy,
   ProviderWorkspaceRegistration,
@@ -78,6 +77,4 @@ export const cursorWorkspaceRegistration: ProviderWorkspaceRegistration<CursorWo
   },
 };
 
-export function maybeGetCursorWorkspaceServices(): CursorWorkspaceServices | null {
-  return ProviderWorkspaceRegistry.getServices('cursor') as CursorWorkspaceServices | null;
-}
+export { maybeGetCursorWorkspaceServices } from './workspaceAccess';

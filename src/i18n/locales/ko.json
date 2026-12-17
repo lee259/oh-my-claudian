@@ -1925,6 +1925,7 @@
     "viewUnavailable": "인라인 편집 불가: 현재 Markdown 보기에 접근할 수 없습니다."
   },
   "commands": {
+    "quoteSelection": "선택 영역을 채팅에 인용",
     "openPlugin": "Oh My Claudian 열기",
     "openChat": "채팅 보기 열기",
     "inlineEdit": "인라인 편집",
