@@ -120,6 +120,9 @@ jobs:
       - name: Test
         run: pnpm run test
 
+      - name: Check process and session handles
+        run: pnpm run check:open-handles
+
   windows-provider-runtime:
     runs-on: windows-latest
     steps:
