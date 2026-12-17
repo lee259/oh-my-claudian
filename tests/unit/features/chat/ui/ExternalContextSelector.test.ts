@@ -206,13 +206,15 @@ describe('ExternalContextSelector', () => {
       const electron = jest.requireMock('electron') as {
         remote: { dialog: { showOpenDialog: jest.Mock } };
       };
+      const file = path.resolve('/outside/notes/brief.md');
+      const directory = path.resolve('/outside/project');
       electron.remote.dialog.showOpenDialog.mockResolvedValue({
         canceled: false,
-        filePaths: ['/outside/notes/brief.md', '/outside/project'],
+        filePaths: [file, directory],
       });
       (fs.statSync as jest.Mock).mockImplementation((selectedPath: string) => ({
-        isDirectory: () => selectedPath === '/outside/project',
-        isFile: () => selectedPath === '/outside/notes/brief.md',
+        isDirectory: () => selectedPath === directory,
+        isFile: () => selectedPath === file,
       }));
 
       (parentEl.querySelector('.claudian-external-context-picker') as HTMLButtonElement | null)?.click();
@@ -223,8 +225,8 @@ describe('ExternalContextSelector', () => {
         properties: ['openFile', 'openDirectory', 'multiSelections'],
         title: 'Select files or folders',
       });
-      expect(callbacks.onExternalFilesSelected).toHaveBeenCalledWith(['/outside/notes/brief.md']);
-      expect(selector.getExternalContexts()).toEqual(['/outside/project']);
+      expect(callbacks.onExternalFilesSelected).toHaveBeenCalledWith([file]);
+      expect(selector.getExternalContexts()).toEqual([directory]);
     });
 
     it('unmounts the Preact selector view on destroy', () => {
@@ -610,7 +612,7 @@ describe('ExternalContextSelector', () => {
       selector.setExternalContexts([outsidePath]);
       (parentEl.querySelector('.claudian-external-context-manage-button') as HTMLButtonElement | null)?.click();
 
-      expect(parentEl.querySelector('.claudian-external-context-path')?.textContent).toBe(path.dirname(outsidePath));
+      expect(parentEl.querySelector('.claudian-external-context-path')?.textContent).toBe(path.dirname(outsidePath).split(path.sep).join('/'));
     });
   });
 

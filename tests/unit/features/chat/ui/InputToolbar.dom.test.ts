@@ -1,5 +1,7 @@
 /** @jest-environment jsdom */
 
+import * as path from 'node:path';
+
 import { getByRole } from '@testing-library/dom';
 import { setIcon } from 'obsidian';
 import { act } from 'preact/test-utils';
@@ -772,7 +774,7 @@ describe('createInputToolbar', () => {
     const fs = jest.requireMock('fs') as { statSync: jest.Mock };
     electron.remote.dialog.showOpenDialog.mockResolvedValue({
       canceled: false,
-      filePaths: ['/outside/notes/brief.md'],
+      filePaths: [path.resolve('/outside/notes/brief.md')],
     });
     fs.statSync.mockReturnValue({ isDirectory: () => false, isFile: () => true });
 
@@ -780,7 +782,7 @@ describe('createInputToolbar', () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    expect(callbacks.onExternalFilesSelected).toHaveBeenCalledWith(['/outside/notes/brief.md']);
+    expect(callbacks.onExternalFilesSelected).toHaveBeenCalledWith([path.resolve('/outside/notes/brief.md')]);
     expect(toolbar?.externalContextSelector.getExternalContexts()).toEqual([]);
   });
 

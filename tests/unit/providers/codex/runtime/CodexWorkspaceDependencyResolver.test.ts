@@ -137,20 +137,22 @@ describe('CodexWorkspaceDependencyResolver', () => {
       createHostRuntimeContext(tempDir),
     );
 
+    // The fixture describes a Darwin runtime even when the test host uses backslashes.
+    const runtimePath = runtimeRoot.split(path.sep).join('/');
     expect(result).toEqual(expect.objectContaining({
       bundleVersion: '26.715.12143',
       artifactToolVersion: '2.8.24',
-      runtimeRoot,
-      nodeExecutable: path.join(runtimeRoot, 'dependencies', 'node', 'bin', 'node'),
-      nodePackages: path.join(runtimeRoot, 'dependencies', 'node', 'node_modules'),
-      pythonExecutable: path.join(runtimeRoot, 'dependencies', 'python', 'bin', 'python3'),
-      pythonPackages: path.join(runtimeRoot, 'dependencies', 'python'),
-      gitExecutable: path.join(runtimeRoot, 'dependencies', 'bin', 'fallback', 'git'),
-      pnpmExecutable: path.join(runtimeRoot, 'dependencies', 'bin', 'fallback', 'pnpm'),
+      runtimeRoot: runtimePath,
+      nodeExecutable: path.posix.join(runtimePath, 'dependencies', 'node', 'bin', 'node'),
+      nodePackages: path.posix.join(runtimePath, 'dependencies', 'node', 'node_modules'),
+      pythonExecutable: path.posix.join(runtimePath, 'dependencies', 'python', 'bin', 'python3'),
+      pythonPackages: path.posix.join(runtimePath, 'dependencies', 'python'),
+      gitExecutable: path.posix.join(runtimePath, 'dependencies', 'bin', 'fallback', 'git'),
+      pnpmExecutable: path.posix.join(runtimePath, 'dependencies', 'bin', 'fallback', 'pnpm'),
     }));
 
     expect(formatCodexWorkspaceDependencies(result!)).toContain(
-      `- Node.js packages: \`${path.join(runtimeRoot, 'dependencies', 'node', 'node_modules')}\``,
+      `- Node.js packages: \`${path.posix.join(runtimePath, 'dependencies', 'node', 'node_modules')}\``,
     );
   });
 
@@ -169,7 +171,7 @@ describe('CodexWorkspaceDependencyResolver', () => {
       },
     ));
 
-    expect(result?.runtimeRoot).toBe(explicitRuntimeRoot);
+    expect(result?.runtimeRoot).toBe(explicitRuntimeRoot.split(path.sep).join('/'));
   });
 
   it('does not expose a partial bundle without artifact-tool', async () => {

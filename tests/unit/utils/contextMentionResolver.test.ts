@@ -199,7 +199,7 @@ describe('contextMentionResolver', () => {
       const text = 'Check @reports/Release!.';
       const pathStart = text.indexOf('@') + 1;
       const lookup = new Map<string, string>([
-        ['reports/Release!', '/vault/reports/Release!'],
+        [normalizeForPlatformLookup('reports/Release!'), '/vault/reports/Release!'],
       ]);
 
       const match = findBestMentionLookupMatch(

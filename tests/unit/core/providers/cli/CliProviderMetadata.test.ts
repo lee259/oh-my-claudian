@@ -21,11 +21,14 @@ describe('resolveCliInstallCommand', () => {
   });
 
   it.each([
-    ['Cursor', cursorCliMetadata, 'https://cursor.com/install'],
-    ['Grok', grokCliMetadata, 'https://x.ai/cli/unified/install.sh'],
-    ['OMP', ompCliMetadata, 'https://omp.sh/install'],
-  ])('uses the official installer for %s when the CLI is missing', (_name, metadata, installerUrl) => {
-    expect(resolveCliInstallCommand(metadata)).toEqual({
+    ['Cursor', cursorCliMetadata, 'https://cursor.com/install', 'https://cursor.com/install?win32=true'],
+    ['Grok', grokCliMetadata, 'https://x.ai/cli/unified/install.sh', 'https://x.ai/cli/unified/install.ps1'],
+    ['OMP', ompCliMetadata, 'https://omp.sh/install', 'https://omp.sh/install.ps1'],
+  ])('uses the official installer for %s when the CLI is missing', (_name, metadata, installerUrl, windowsUrl) => {
+    expect(resolveCliInstallCommand(metadata)).toEqual(process.platform === 'win32' ? {
+      command: 'powershell',
+      args: ['-NoProfile', '-Command', `irm '${windowsUrl}' | iex`],
+    } : {
       command: 'bash',
       args: ['-lc', `curl -fsSL ${installerUrl} | bash`],
     });
