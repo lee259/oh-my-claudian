@@ -1,6 +1,5 @@
-import '@/providers';
-
 import { setLocale } from '@/i18n/i18n';
+import { BUILT_IN_PROVIDER_MODULES } from '@/providers';
 
 import {
   BUILT_IN_COMMANDS,
@@ -21,6 +20,24 @@ describe('builtInCommands', () => {
         .toBe('Start a new conversation');
     } finally { setLocale('en'); }
   });
+  it('routes opt-in commands independently and respects explicit session overrides', () => {
+    const base = { supportsNativeHistory: false, supportsFork: false };
+    expect(detectBuiltInCommand('/approve', { ...base, supportsApprovalCommand: true })).toBeTruthy();
+    expect(detectBuiltInCommand('/fast', { ...base, supportsApprovalCommand: true })).toBeNull();
+    expect(detectBuiltInCommand('/fast', { ...base, providerId: 'codex', supportsFastCommand: false })).toBeNull();
+    expect(detectBuiltInCommand('/approve', base)).toBeNull();
+    expect(detectBuiltInCommand('/fork', base)).toBeTruthy();
+    expect(detectBuiltInCommand('/fast', 'unknown' as never)).toBeNull();
+  });
+
+  it.each(BUILT_IN_PROVIDER_MODULES)('keeps routing and dropdown in sync for $id', ({ id }) => {
+    for (const command of ['fast', 'approve']) {
+      const available = id === 'codex';
+      expect(Boolean(detectBuiltInCommand('/' + command, id))).toBe(available);
+      expect(getBuiltInCommandsForDropdown(id).some(item => item.name === command)).toBe(available);
+    }
+  });
+
   describe('detectBuiltInCommand', () => {
     it('offers resume for Hermes native and persisted conversations', () => {
       const commands = getBuiltInCommandsForDropdown('hermes');
@@ -206,7 +223,7 @@ describe('builtInCommands', () => {
       const fastCmd = BUILT_IN_COMMANDS.find((c) => c.name === 'fast');
       expect(fastCmd).toBeDefined();
       expect(fastCmd?.action).toBe('fast');
-      expect(fastCmd?.supportedProviderIds).toEqual(['codex']);
+      expect(fastCmd?.routingCapability).toBe('supportsFastCommand');
     });
 
     it('clear has no provider restriction', () => {

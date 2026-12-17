@@ -1,5 +1,6 @@
 import { getDefaultHiddenProviderCommands } from '../../core/providers/commands/hiddenCommands';
 import { DEFAULT_REASONING_VALUE } from '../../core/providers/reasoning';
+import { DEFAULT_CHAT_PROVIDER_ID } from '../../core/providers/types';
 import { type ClaudianSettings } from '../../core/types/settings';
 import { getBuiltInProviderDefaultConfigs } from '../../providers/defaultProviderConfigs';
 
@@ -40,7 +41,7 @@ export const DEFAULT_CLAUDIAN_SETTINGS: ClaudianSettings = {
   providerConfigs: getBuiltInProviderDefaultConfigs(),
   providerAdditionalArguments: {},
 
-  settingsProvider: 'claude',
+  settingsProvider: DEFAULT_CHAT_PROVIDER_ID,
   lastSelectedChatModel: null,
   favoriteModels: [],
   savedProviderModel: {},

@@ -9,6 +9,8 @@ export const CODEX_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> = Objec
   supportsRewind: true,
   supportsUnansweredPromptWithdrawal: true,
   rewindConversationOnly: true,
+  supportsFastCommand: true,
+  supportsApprovalCommand: true,
   supportsFork: true,
   supportsForkDuringTurn: true,
   supportsProviderCommands: true,
