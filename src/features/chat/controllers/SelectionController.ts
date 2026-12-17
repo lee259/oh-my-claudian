@@ -2,11 +2,14 @@ import type { EditorState } from '@codemirror/state';
 import type { App, EventRef, WorkspaceLeaf } from 'obsidian';
 import { MarkdownView } from 'obsidian';
 
+import { t } from '@/i18n/i18n';
+
 import { hideSelectionHighlight, showSelectionHighlight } from '../../../shared/components/SelectionHighlight';
 import { type EditorSelectionContext, getEditorView } from '../../../utils/editor';
 import type { StoredSelection } from '../state/types';
 import type { ComposerContextTray } from '../ui/ComposerContextTray';
 import { editorSelectionEvents } from './EditorSelectionEvents';
+import { selectionLabel, selectionLineCount } from './NoteSelection';
 
 const INPUT_HANDOFF_GRACE_MS = 1500;
 const HIGHLIGHT_KEY = 'claudian-selection';
@@ -225,7 +228,7 @@ export class SelectionController {
       const to = editor.posToOffset(toPos);
       const startLine = fromPos.line + 1; // 1-indexed for display
 
-      const lineCount = selectedText.split(/\r?\n/).length;
+      const lineCount = selectionLineCount(selectedText);
       const editorSource = doc && selection ? { doc, selection } : undefined;
 
       const sameRange = s
@@ -515,18 +518,25 @@ export class SelectionController {
 
   private updateIndicator(): void {
     if (this.storedSelection) {
-      const lineText = this.storedSelection.lineCount === 1 ? 'line' : 'lines';
-      const label = `${this.storedSelection.lineCount} ${lineText} selected`;
+      const { notePath, selectedText, startLine } = this.storedSelection;
+      const label = selectionLabel(notePath.split('/').pop() ?? notePath, selectedText, startLine);
+      const remove = () => {
+        this.clear();
+        this.onUserSelectionChanged?.();
+      };
       this.contextTray.setItems('editor-selection', [{
         id: 'editor-selection',
         kind: 'selection',
         label,
         icon: 'text-select',
         ariaLabel: label,
-        onRemove: () => {
-          this.clear();
-          this.onUserSelectionChanged?.();
+        preview: {
+          heading: selectionLabel(notePath, selectedText, startLine),
+          content: selectedText,
+          deleteLabel: t('common.remove'),
+          onDelete: remove,
         },
+        onRemove: remove,
       }]);
     } else {
       this.contextTray.clearItems('editor-selection');
