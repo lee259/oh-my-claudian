@@ -41,6 +41,7 @@ jest.mock('@/providers/codex/storage/CodexSubagentStorage', () => ({
   CodexSubagentStorage: jest.fn(),
 }));
 
+import { createCodexCatalogHost } from '@/providers/codex/app/CodexCatalogHost';
 import { createCodexWorkspaceServices } from '@/providers/codex/app/CodexWorkspaceServices';
 import { CodexModelCatalogCoordinator } from '@/providers/codex/runtime/CodexModelCatalogCoordinator';
 import { getCodexProviderSettings } from '@/providers/codex/settings';
@@ -301,7 +302,7 @@ describe('CodexWorkspaceServices', () => {
       }),
     };
     const modelCatalogCoordinator = new CodexModelCatalogCoordinator(
-      plugin,
+      createCodexCatalogHost(plugin),
       modelDiscovery,
     );
     const { CodexSkillListingService: ActualCodexSkillListingService } = jest.requireActual(

@@ -1,18 +1,17 @@
 import type { Query, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import { throwIfAborted, toAbortError } from '../../../utils/abort';
 import { getEnhancedPath, parseEnvironmentVariables } from '../../../utils/env';
-import { getVaultPath } from '../../../utils/path';
 import { loadClaudeAgentQuery } from '../loadClaudeAgentSdk';
 import type { ClaudeDiscoveredModel } from '../modelCatalog';
 import { decodeClaudeModels } from '../modelCatalog';
-import { getClaudeProviderSettings, resolveClaudeSettingSources } from '../settings';
+import { resolveClaudeSettingSources } from '../settings';
+import type { ClaudeCatalogHost } from './ClaudeModelCatalog';
 import { createCustomSpawnFunction } from './customSpawn';
 
 /** Start an independent SDK query to read supported models without sending a prompt. */
 export async function probeClaudeModels(
-  host: ProviderHost,
+  host: Pick<ClaudeCatalogHost, 'vaultPath' | 'resolveCliPath' | 'environmentText' | 'loadUserSettings'>,
   signal?: AbortSignal,
 ): Promise<ClaudeDiscoveredModel[]> {
   throwIfAborted(signal, 'Claude Code model discovery cancelled');
@@ -31,16 +30,15 @@ export async function probeClaudeModels(
   });
 
   const discover = async (): Promise<ClaudeDiscoveredModel[]> => {
-    const cwd = getVaultPath(host.app);
+    const cwd = host.vaultPath;
     if (!cwd) throw new Error('Claude Code model discovery requires a local vault');
-    const cliPath = await host.getResolvedProviderCliPath('claude');
+    const cliPath = await host.resolveCliPath();
     throwIfAborted(controller.signal, 'Claude Code model discovery cancelled');
     if (!cliPath) throw new Error('Claude Code installation not found');
     const query = await loadClaudeAgentQuery();
     throwIfAborted(controller.signal, 'Claude Code model discovery cancelled');
-    const customEnv = parseEnvironmentVariables(host.getActiveEnvironmentVariables('claude'));
+    const customEnv = parseEnvironmentVariables(host.environmentText);
     const enhancedPath = getEnhancedPath(customEnv.PATH, cliPath);
-    const config = getClaudeProviderSettings(host.settings);
 
     // The SDK query is intentionally held open until cancellation without yielding a user message.
     // eslint-disable-next-line require-yield -- The probe keeps the SDK query open without sending a prompt.
@@ -60,7 +58,7 @@ export async function probeClaudeModels(
         cwd,
         pathToClaudeCodeExecutable: cliPath,
         env: { MCP_TIMEOUT: '5000', ...process.env, ...customEnv, PATH: enhancedPath },
-        settingSources: resolveClaudeSettingSources(config.loadUserSettings),
+        settingSources: resolveClaudeSettingSources(host.loadUserSettings),
         abortController: controller,
         spawnClaudeCodeProcess: createCustomSpawnFunction(enhancedPath),
         persistSession: false,

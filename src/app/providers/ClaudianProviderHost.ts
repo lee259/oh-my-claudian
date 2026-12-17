@@ -15,7 +15,7 @@ import {
 } from '../../core/providers/providerConfig';
 import type { ProviderDiagnosticLogSink } from '../../core/providers/ProviderDiagnosticLog';
 import type { ProviderHost } from '../../core/providers/ProviderHost';
-import type { ProviderRuntimeHost } from '../../core/providers/ProviderRuntimeHost';
+import type { ProviderConfigWriter, ProviderRuntimeHost } from '../../core/providers/ProviderRuntimeHost';
 import type {
   ProviderCliResolutionContext,
   ProviderId,
@@ -207,6 +207,12 @@ export class ClaudianProviderHost implements ProviderHost {
         return getVaultPath(plugin.app) ?? process.cwd();
       },
       resolveCliPath: context => plugin.getResolvedProviderCliPath(providerId, context),
+    };
+  }
+
+  getRuntimeConfigWriter(providerId: ProviderId): ProviderConfigWriter {
+    const plugin = this.plugin;
+    return {
       async updateConfig(mutation) {
         let changed = false;
         await plugin.mutateSettingsConditionally(async (settings) => {

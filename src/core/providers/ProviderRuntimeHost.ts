@@ -20,9 +20,13 @@ export interface ProviderLaunchHost {
   resolveCliPath(context?: ProviderCliResolutionContext): Promise<string | null>;
 }
 
-/** The smallest writable view for provider-owned catalog and configuration changes. */
+/** Session and discovery reads are always detached from the committed document. */
 export interface ProviderRuntimeHost extends Omit<ProviderLaunchHost, 'additionalArguments' | 'vaultPath'> {
   readonly selection: ProviderSelectionInputs;
+}
+
+/** Only catalog owners receive a writer. The transaction owns validation and publication. */
+export interface ProviderConfigWriter {
   updateConfig(
     mutation: (
       config: Record<string, unknown>,

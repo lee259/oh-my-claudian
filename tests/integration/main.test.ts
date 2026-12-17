@@ -17,11 +17,13 @@ import * as sdkSession from '@/providers/claude/history/ClaudeHistoryStore';
 import { createCustomSpawnFunction } from '@/providers/claude/runtime/customSpawn';
 import { SessionStorage } from '@/providers/claude/storage/SessionStorage';
 import { DEFAULT_SETTINGS } from '@/providers/claude/types/settings';
+import { createCodexCatalogHost } from '@/providers/codex/app/CodexCatalogHost';
 import { CodexModelCatalogCoordinator } from '@/providers/codex/runtime/CodexModelCatalogCoordinator';
 import {
   getCodexProviderSettings,
   updateCodexProviderSettings,
 } from '@/providers/codex/settings';
+import { createGrokCatalogHost,createGrokDiscoveryHost } from '@/providers/grok/app/GrokCatalogHost';
 import { computeGrokEnvironmentHash } from '@/providers/grok/env/GrokSettingsReconciler';
 import { GrokCliResolver } from '@/providers/grok/runtime/GrokCliResolver';
 import { GrokModelCatalogCoordinator } from '@/providers/grok/runtime/GrokModelCatalogCoordinator';
@@ -1890,11 +1892,11 @@ describe('ClaudianPlugin', () => {
             }
         )),
       };
-      const service = new GrokModelCatalogService(plugin as any, {
+      const service = new GrokModelCatalogService(createGrokDiscoveryHost(plugin as any), {
         probe: { discover: jest.fn().mockRejectedValue(new Error('Method not found')) },
         runner,
       });
-      const coordinator = new GrokModelCatalogCoordinator(plugin as any, service);
+      const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(plugin as any), service);
       const cliResolver = new GrokCliResolver();
       ProviderWorkspaceRegistry.setServices('grok', {
         cliResolver,
@@ -1932,7 +1934,7 @@ describe('ClaudianPlugin', () => {
           models: [discoveredModel],
         }),
       };
-      const coordinator = new CodexModelCatalogCoordinator(plugin as any, discovery);
+      const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(plugin as any), discovery);
       const cliResolver = {
         reset: jest.fn(),
         resolveFromSettings: jest.fn().mockReturnValue('/owned/codex'),

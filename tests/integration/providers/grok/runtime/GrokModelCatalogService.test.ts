@@ -14,6 +14,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 import type { ProviderHost } from '@/core/providers/ProviderHost';
+import { createGrokDiscoveryHost } from '@/providers/grok/app/GrokCatalogHost';
 import { GrokModelCatalogService } from '@/providers/grok/runtime/GrokModelCatalogService';
 
 type Spawn = typeof spawn;
@@ -38,7 +39,7 @@ describe('GrokModelCatalogService ACP discovery integration', () => {
 
   it('returns native model reasoning metadata without invoking the legacy model command', async () => {
     const context = await makeFixtureContext('native');
-    const service = new GrokModelCatalogService(context.host);
+    const service = new GrokModelCatalogService(createGrokDiscoveryHost(context.host));
 
     const result = await service.discoverCatalog();
 
@@ -59,7 +60,7 @@ describe('GrokModelCatalogService ACP discovery integration', () => {
 
   it('falls back to the CLI catalog when the runtime does not support the ACP query', async () => {
     const context = await makeFixtureContext('unsupported');
-    const service = new GrokModelCatalogService(context.host);
+    const service = new GrokModelCatalogService(createGrokDiscoveryHost(context.host));
 
     const result = await service.discoverCatalog();
 
@@ -74,7 +75,7 @@ describe('GrokModelCatalogService ACP discovery integration', () => {
   it('aborts a pending ACP query and shuts down its subprocess', async () => {
     const context = await makeFixtureContext('hang');
     const controller = new AbortController();
-    const service = new GrokModelCatalogService(context.host, {
+    const service = new GrokModelCatalogService(createGrokDiscoveryHost(context.host), {
       modelCommandTimeoutMs: 5_000,
     });
 

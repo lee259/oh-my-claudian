@@ -2,6 +2,7 @@ import { getRuntimeEnvironmentText } from '@/core/providers/providerEnvironment'
 import type { ProviderHost } from '@/core/providers/ProviderHost';
 import { ProviderWorkspaceRegistry } from '@/core/providers/ProviderWorkspaceRegistry';
 import type { ProviderWorkspaceRegistration, ProviderWorkspaceServices } from '@/core/providers/types';
+import { createDeepSeekCatalogHost } from '@/providers/deepseek/app/DeepSeekCatalogHost';
 import { parseEnvironmentVariables } from '@/utils/env';
 import { getVaultPath } from '@/utils/path';
 
@@ -33,7 +34,7 @@ export function createDeepSeekWorkspaceServices(host: ProviderHost, start: DeepS
     const presetPlugins = parseDeepSeekPresetPlugins(getDeepSeekProviderSettings(host.settings).presetPlugins);
     return { cliPath, environment, cwd: getVaultPath(host.app) ?? process.cwd(), presetPlugins };
   }, start, undefined);
-  const modelCatalog = createDeepSeekModels(host, signal => deepseek.read(client => client.call('models/catalog'), signal));
+  const modelCatalog = createDeepSeekModels(createDeepSeekCatalogHost(host), signal => deepseek.read(client => client.call('models/catalog'), signal));
   const sessionArchive = new DeepSeekSessionArchiveService(deepseek);
   // Execution leases are released before these hooks run; the Host then restarts lazily with the new settings.
   const offTransition = host.executionLifecycleRegistry.registerTransitionHook('deepseek', {

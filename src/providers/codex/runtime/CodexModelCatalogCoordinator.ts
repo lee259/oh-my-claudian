@@ -10,8 +10,6 @@
  */
 
 import { StartupProfiler } from '../../../core/performance/StartupProfiler';
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
-import { ProviderSettingsCoordinator } from '../../../core/providers/ProviderSettingsCoordinator';
 import type {
   ProviderModelCatalogRefreshResult,
   ProviderTransitionOwnerContext,
@@ -19,9 +17,8 @@ import type {
 import { CodexMetadataTransitionGate } from '../metadata/CodexMetadataTransitionGate';
 import type { CodexDiscoveredModel } from '../models';
 import {
-  getCodexProviderSettings,
+  type CodexProviderSettings,
   normalizeCodexVisibleModels,
-  updateCodexProviderSettings,
 } from '../settings';
 import {
   computeCodexCatalogFingerprint,
@@ -29,6 +26,17 @@ import {
 import type {
   CodexModelDiscoveryServiceLike,
 } from './CodexModelDiscoveryService';
+
+export type CodexCatalogStateView = Pick<CodexProviderSettings,
+  'enabled' | 'discoveredModels' | 'visibleModels' | 'catalogFingerprint' | 'catalogTimestamp'>;
+
+export interface CodexCatalogHost {
+  readonly current: CodexCatalogStateView;
+  readonly launch: Parameters<typeof computeCodexCatalogFingerprint>[0];
+  notify(): void;
+  /** False discards a stale proposal. Null reconciles selection without a catalog change. */
+  commit(propose: (current: CodexCatalogStateView) => Promise<Omit<CodexCatalogStateView, 'enabled'> | false | null>): Promise<boolean>;
+}
 
 export type CodexCatalogState = 'idle' | 'refreshing' | 'ready' | 'failed';
 
@@ -64,13 +72,13 @@ export class CodexModelCatalogCoordinator {
   private refreshGeneration = 0;
 
   constructor(
-    private readonly plugin: ProviderHost,
+    private readonly host: CodexCatalogHost,
     private readonly discovery: CodexModelDiscoveryServiceLike,
     private readonly transitionGate = new CodexMetadataTransitionGate(),
   ) {}
 
   getCachedCatalog(): CodexDiscoveredModel[] {
-    return getCodexProviderSettings(this.plugin.settings).discoveredModels;
+    return this.host.current.discoveredModels;
   }
 
   getState(): CodexCatalogState {
@@ -88,7 +96,7 @@ export class CodexModelCatalogCoordinator {
       return 'missing';
     }
     const generation = this.refreshGeneration;
-    const settings = getCodexProviderSettings(this.plugin.settings);
+    const settings = this.host.current;
     if (
       this.environmentCacheInvalidated
       || settings.discoveredModels.length === 0
@@ -97,7 +105,7 @@ export class CodexModelCatalogCoordinator {
       return 'missing';
     }
 
-    const currentFingerprint = await computeCodexCatalogFingerprint(this.plugin, context);
+    const currentFingerprint = await computeCodexCatalogFingerprint(this.host.launch, context);
     if (
       this.environmentCacheInvalidated
       || generation !== this.refreshGeneration
@@ -129,7 +137,7 @@ export class CodexModelCatalogCoordinator {
     if (this.disposed) {
       return { kind: 'skipped', models: this.getCachedCatalog(), refreshed: false };
     }
-    const settings = getCodexProviderSettings(this.plugin.settings);
+    const settings = this.host.current;
     if (!settings.enabled) {
       return { kind: 'skipped', models: this.getCachedCatalog(), refreshed: false };
     }
@@ -291,7 +299,7 @@ export class CodexModelCatalogCoordinator {
       let catalogFingerprint: string | null = null;
       let catalogFingerprintError: unknown;
       try {
-        catalogFingerprint = await computeCodexCatalogFingerprint(this.plugin, context);
+        catalogFingerprint = await computeCodexCatalogFingerprint(this.host.launch, context);
       } catch (error) {
         catalogFingerprintError = error;
       }
@@ -350,7 +358,7 @@ export class CodexModelCatalogCoordinator {
       this.state = 'ready';
       this.environmentCacheInvalidated = false;
       if (persistedResult.changed) {
-        this.plugin.notifyProviderChatOptionsChanged('codex');
+        this.host.notify();
       }
       return {
         kind: 'completed',
@@ -395,13 +403,13 @@ export class CodexModelCatalogCoordinator {
       changed: false,
       persistedSettingsChanged: false,
     };
-    await this.plugin.mutateSettingsConditionally(async (settings) => {
+    const selectionChanged = await this.host.commit(async currentSettings => {
       if (!this.isCurrentRefresh(generation)) {
         return false;
       }
       let currentFingerprint: string;
       try {
-        currentFingerprint = await computeCodexCatalogFingerprint(this.plugin, context);
+        currentFingerprint = await computeCodexCatalogFingerprint(this.host.launch, context);
       } catch {
         return false;
       }
@@ -411,7 +419,6 @@ export class CodexModelCatalogCoordinator {
       ) {
         return false;
       }
-      const currentSettings = getCodexProviderSettings(settings);
       const currentModels = currentSettings.discoveredModels;
       const visibleModels = normalizeCodexVisibleModels(
         currentSettings.visibleModels,
@@ -422,29 +429,17 @@ export class CodexModelCatalogCoordinator {
       const fingerprintChanged = currentSettings.catalogFingerprint !== fingerprint;
       const timestampChanged = currentSettings.catalogTimestamp !== timestamp;
 
-      if (catalogChanged || visibilityChanged || fingerprintChanged || timestampChanged) {
-        updateCodexProviderSettings(settings, {
-          discoveredModels: models,
-          visibleModels,
-          catalogFingerprint: fingerprint,
-          catalogTimestamp: timestamp,
-        });
-      }
-
-      const selectionChanged = ProviderSettingsCoordinator.normalizeAllModelVariants(settings);
-      const selectorStateChanged = visibilityChanged || selectionChanged;
-      const shouldPersist = catalogChanged
-        || selectorStateChanged
-        || fingerprintChanged
-        || timestampChanged;
-      refreshResult = {
-        accepted: true,
-        changed: catalogChanged || selectorStateChanged,
-        persistedSettingsChanged: shouldPersist,
-      };
-      return shouldPersist;
+      const changed = catalogChanged || visibilityChanged;
+      const persist = changed || fingerprintChanged || timestampChanged;
+      refreshResult = { accepted: true, changed, persistedSettingsChanged: persist };
+      return persist ? {
+        discoveredModels: models, visibleModels, catalogFingerprint: fingerprint, catalogTimestamp: timestamp,
+      } : null;
     });
-
+    if (selectionChanged) {
+      refreshResult.changed = true;
+      refreshResult.persistedSettingsChanged = true;
+    }
     return refreshResult;
   }
 

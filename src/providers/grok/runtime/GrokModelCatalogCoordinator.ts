@@ -1,26 +1,28 @@
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import type {
   ProviderModelCatalogRefreshResult,
   ProviderTransitionOwnerContext,
 } from '../../../core/providers/types';
 import { toError } from '../../../utils/error';
-import { computeGrokEnvironmentHash } from '../env/GrokSettingsReconciler';
 import {
   clearGrokReasoningMetadata,
   type GrokDiscoveredModel,
   mergeGrokDiscoveredModels,
   normalizeGrokDiscoveredModels,
 } from '../models';
-import {
-  getCurrentGrokCatalog,
-  getGrokProviderSettings,
-  type GrokCatalogSnapshot,
-  updateCurrentGrokCatalog,
-} from '../settings';
+import type { GrokCatalogSnapshot, GrokProviderSettings } from '../settings';
 import type {
   GrokModelCatalogDiscoveryResult,
   GrokModelCatalogServiceLike,
 } from './GrokModelCatalogService';
+
+type GrokCatalogView = Pick<GrokProviderSettings, 'enabled' | 'visibleModels' | 'currentCatalog'>;
+
+export interface GrokCatalogHost {
+  readonly current: GrokCatalogView;
+  readonly contextKey: string;
+  notify(): void;
+  commit(propose: (current: GrokCatalogView, contextKey: string) => GrokCatalogSnapshot | null): Promise<void>;
+}
 
 const CATALOG_TTL_MS = 5 * 60 * 1000;
 
@@ -63,12 +65,12 @@ export class GrokModelCatalogCoordinator {
   private readonly transitionWaiters = new Set<() => void>();
 
   constructor(
-    private readonly plugin: ProviderHost,
+    private readonly host: GrokCatalogHost,
     private readonly service: GrokModelCatalogServiceLike,
   ) {}
 
   getCachedCatalog(): GrokCatalogSnapshot | null {
-    return getCurrentGrokCatalog(this.plugin.settings);
+    return this.host.current.currentCatalog;
   }
 
   getState(): GrokCatalogState {
@@ -106,7 +108,7 @@ export class GrokModelCatalogCoordinator {
     _reason: string,
     options: { force?: boolean } = {},
   ): Promise<GrokCatalogEnsureResult> {
-    if (this.disposed || !getGrokProviderSettings(this.plugin.settings).enabled) {
+    if (this.disposed || !this.host.current.enabled) {
       return Promise.resolve(this.skippedResult());
     }
     return this.runMetadataOperation(
@@ -143,7 +145,7 @@ export class GrokModelCatalogCoordinator {
   }
 
   refresh(context?: ProviderTransitionOwnerContext): Promise<GrokCatalogResult> {
-    if (this.disposed || !getGrokProviderSettings(this.plugin.settings).enabled) {
+    if (this.disposed || !this.host.current.enabled) {
       return Promise.resolve(this.skippedResult());
     }
     return this.runMetadataOperation(
@@ -226,7 +228,7 @@ export class GrokModelCatalogCoordinator {
       return { changed: false };
     }
     this.prepareLiveContext(contextKey);
-    const settings = getGrokProviderSettings(this.plugin.settings);
+    const settings = this.host.current;
     const enabledModelIds = new Set(settings.visibleModels ?? []);
     const normalizedLiveModels = normalizeGrokDiscoveredModels(liveModels)
       .map(model => (
@@ -268,7 +270,7 @@ export class GrokModelCatalogCoordinator {
       this.pendingLiveRevisions.delete(revision);
     }
     if (persisted.changed) {
-      this.plugin.notifyProviderChatOptionsChanged('grok');
+      this.host.notify();
     }
     return persisted;
   }
@@ -406,7 +408,7 @@ export class GrokModelCatalogCoordinator {
       }
       this.state = 'ready';
       if (persisted.changed) {
-        this.plugin.notifyProviderChatOptionsChanged('grok');
+        this.host.notify();
       }
       return {
         catalog: this.getCachedCatalog(),
@@ -492,20 +494,20 @@ export class GrokModelCatalogCoordinator {
     expectedGeneration?: number,
   ): Promise<{ changed: boolean; persistedSettingsChanged: boolean }> {
     let result = { changed: false, persistedSettingsChanged: false };
-    await this.plugin.mutateSettingsConditionally((settings) => {
+    await this.host.commit((settings, contextKey) => {
       if (
         this.disposed
         || (
           expectedGeneration !== undefined
           && !this.isCurrentRefresh(expectedGeneration)
         )
-        || computeGrokEnvironmentHash(settings) !== expectedContextKey
+        || contextKey !== expectedContextKey
       ) {
-        return false;
+        return null;
       }
-      const current = getCurrentGrokCatalog(settings);
+      const current = settings.currentCatalog;
       const builtSnapshot = buildSnapshot(current);
-      const visibleModels = getGrokProviderSettings(settings).visibleModels;
+      const visibleModels = settings.visibleModels;
       const enabledModelIds = new Set(visibleModels ?? []);
       const snapshot = visibleModels === null
         ? builtSnapshot
@@ -519,17 +521,14 @@ export class GrokModelCatalogCoordinator {
         };
       const changed = !sameCatalogContent(current, snapshot);
       const persistedSettingsChanged = !sameValue(current, snapshot);
-      if (persistedSettingsChanged) {
-        updateCurrentGrokCatalog(settings, snapshot);
-      }
       result = { changed, persistedSettingsChanged };
-      return persistedSettingsChanged;
+      return persistedSettingsChanged ? snapshot : null;
     });
     return result;
   }
 
   private getContextKey(): string {
-    return computeGrokEnvironmentHash(this.plugin.settings);
+    return this.host.contextKey;
   }
 
   private isCurrentRefresh(generation: number): boolean {
