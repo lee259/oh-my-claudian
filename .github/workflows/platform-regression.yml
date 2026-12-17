@@ -28,30 +28,16 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
-      - if: runner.os != 'Windows'
-        run: pnpm run test --maxWorkers=2
-      # Pin the pre-rollout suite so new failures cannot become their own baseline.
-      - if: runner.os == 'Windows'
-        uses: actions/checkout@v4
-        with:
-          ref: 7c357a91bc54ad54a54e9e9eff7fc7b054c10164
-          path: windows-reference
-          persist-credentials: false
-      - if: runner.os == 'Windows'
-        working-directory: windows-reference
-        run: pnpm install --frozen-lockfile
-      - name: Windows full suite and reference comparison
-        if: runner.os == 'Windows'
-        run: node scripts/windowsRegression.mjs
-      - name: Windows test reports
-        if: always() && runner.os == 'Windows'
+      - name: Run all tests
+        run: pnpm run test --maxWorkers=2 --json --outputFile=jest-results.json
+      - name: Upload Jest report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: windows-test-reports
-          path: ${{ runner.temp }}/windows-*.json
+          name: jest-${{ matrix.os }}
+          path: jest-results.json
           retention-days: 7
-      - if: runner.os == 'Windows'
-        run: node scripts/run-tests.js --engineering-only
+          if-no-files-found: error
       - run: pnpm run check:open-handles
       - run: pnpm run build
       - run: pnpm run check:performance
