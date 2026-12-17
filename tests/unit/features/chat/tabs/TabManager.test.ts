@@ -68,6 +68,7 @@ jest.mock('@/features/chat/tabs/Tab', () => ({
   activateTab: jest.fn(),
   createTab: (options: Record<string, any>) => mockCreateTab(options),
   deactivateTab: jest.fn(),
+  detachTabPresentation: jest.fn(),
   destroyTab: (...args: unknown[]) => mockDestroyTab(...args),
   getTabTitle: jest.fn().mockReturnValue('Tab'),
   initializeTabRuntimeControllers: (...args: unknown[]) => mockInitializeTabControllers(...args),
@@ -209,6 +210,21 @@ describe('TabManager provider execution orchestration', () => {
       status: 'ready',
       items: [{ description: 'Review changes', name: 'review' }],
     });
+  });
+
+  it('retires only idle discarded blank runtimes on explicit close', async () => {
+    const { manager, plugin } = createManager();
+    const blank = await manager.createTab();
+    const busy = await manager.createTab();
+    await manager.createTab();
+    const retire = jest.fn();
+    plugin.conversationRuntimes = { retire, getAttachment: () => null };
+    Object.defineProperty(busy!.session, 'hasWork', { value: true });
+    await manager.closeTab(busy!.id);
+    await manager.closeTab(blank!.id);
+    expect(retire).toHaveBeenCalledTimes(1);
+    expect(retire).toHaveBeenCalledWith(blank!.session);
+    expect(busy!.session.discardComposerDraft).not.toHaveBeenCalled();
   });
 
   it('creates tabs without installing runtime callbacks', async () => {

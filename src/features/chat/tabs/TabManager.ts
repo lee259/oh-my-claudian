@@ -506,7 +506,7 @@ export class TabManager implements TabManagerInterface {
     let didSaveFail = false;
     try {
       await tab.controllers.conversationController?.save();
-      if (!tab.conversationId) await tab.session.discardComposerDraft();
+      if (!this.plugin.conversationRuntimes && !tab.conversationId) await tab.session.discardComposerDraft();
     } catch (error) {
       didSaveFail = true;
       saveError = error;
@@ -516,8 +516,22 @@ export class TabManager implements TabManagerInterface {
     const tabIdsBefore = Array.from(this.tabs.keys());
 
     // Destroy tab resources (async for proper cleanup)
-    if (this.plugin.conversationRuntimes) await detachTabPresentation(tab);
-    else await destroyTab(tab);
+    const registry = this.plugin.conversationRuntimes;
+    if (registry) {
+      await detachTabPresentation(tab);
+      // Explicit close abandons only an idle blank draft. Layout teardown retains it.
+      if (!didSaveFail && !tab.session.conversationId && !tab.session.hasWork && !registry.getAttachment(tabId)) {
+        try {
+          tab.session.lifecycleState = 'closing';
+          try { await tab.session.discardComposerDraft(); } finally { await registry.retire(tab.session); }
+        } catch (error) {
+          didSaveFail = true;
+          saveError = error;
+        }
+      }
+    } else {
+      await destroyTab(tab);
+    }
     this.providerRuntimeCommandCache.delete(tabId);
     this.catalogSubscriptions.get(tabId)?.unsubscribe();
     this.catalogSubscriptions.delete(tabId);

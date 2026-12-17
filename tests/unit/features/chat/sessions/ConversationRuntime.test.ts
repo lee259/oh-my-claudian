@@ -99,6 +99,28 @@ describe('ConversationRuntime', () => {
     });
   });
 
+  it('does not publish history after retirement begins during a reload', async () => {
+    const runtime = new ConversationRuntime({ ...createState(), conversationId: 'c1', providerId: 'codex' });
+    runtime.hydrationState = 'ready';
+    const history = jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
+      readNativeHistoryRevision: jest.fn(),
+    } as any);
+    try {
+      const current = await runtime.ensureNativeHistoryCurrent({
+        getConversationSync: () => null,
+        readNativeHistoryRevision: async () => 'revision',
+        reloadNativeHistory: async () => {
+          runtime.lifecycleState = 'closing';
+          return { messages: [{ id: 'late' }] } as any;
+        },
+      });
+      expect(current).toBe(false);
+      expect(runtime.state.messages).toEqual([]);
+    } finally {
+      history.mockRestore();
+    }
+  });
+
   it('distinguishes a new unwritten session after rewind from missing history in the same session', async () => {
     const runtime = new ConversationRuntime({ ...createState(), conversationId: 'c1', providerId: 'antigravity' });
     runtime.hydrationState = 'ready';

@@ -1529,7 +1529,11 @@ export class ClaudianView extends ItemView {
       const draftTabs = await this.plugin.storage.composerDrafts.listTabDrafts();
       for (const id of draftTabs) {
         if (id === currentTab?.tabId) continue;
-        if (this.plugin.conversationRuntimes?.getByRuntimeId(id)) continue;
+        const registry = this.plugin.conversationRuntimes;
+        const runtime = registry?.getByRuntimeId(id);
+        // A layout change can leave an unsent draft alive without a pane.
+        if (runtime && (runtime.conversationId || runtime.lifecycleState === 'closing'
+          || registry.getAttachment(id))) continue;
         await this.tabManager.createTab(null, id, { activate: false });
       }
     } catch {

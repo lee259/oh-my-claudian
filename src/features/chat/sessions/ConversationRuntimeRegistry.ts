@@ -13,11 +13,11 @@ export type RuntimeAttachmentResult =
 export class ConversationRuntimeRegistry {
   private closed = false;
   private readonly lateDisposalErrors: Error[] = [];
+  private readonly retirements = new WeakMap<ConversationRuntime, Promise<void>>();
   private disposal: Promise<void> | null = null;
   private readonly subscriptions = new Map<string, () => void>();
 
   constructor(private readonly disposeRuntime: (runtime: ConversationRuntime) => Promise<void> = async runtime => {
-    runtime.lifecycleState = 'closing';
     runtime.state.dismissInteractions('session-disposed');
     runtime.services.titleGenerationService?.cancel();
     runtime.services.instructionRefineService?.cancel();
@@ -66,7 +66,7 @@ export class ConversationRuntimeRegistry {
       this.byRuntimeId.delete(runtime.id);
       this.attachments.delete(runtime.id);
       runtime.releaseRegistration = null;
-      this.onChanged();
+      if (!this.closed) this.onChanged();
     };
     runtime.releaseRegistration = release;
     return release;
@@ -74,9 +74,15 @@ export class ConversationRuntimeRegistry {
 
   getByRuntimeId(id: string): ConversationRuntime | null { return this.byRuntimeId.get(id) ?? null; }
 
-  async retire(runtime: ConversationRuntime): Promise<void> {
+  /** Deletion and plugin unload may race. Both await the same final save and release. */
+  retire(runtime: ConversationRuntime): Promise<void> {
+    const existing = this.retirements.get(runtime);
+    if (existing) return existing;
     runtime.lifecycleState = 'closing';
-    try { await this.disposeRuntime(runtime); } finally { runtime.releaseRegistration?.(); }
+    const pending = Promise.resolve().then(() => this.disposeRuntime(runtime))
+      .finally(() => runtime.releaseRegistration?.());
+    this.retirements.set(runtime, pending);
+    return pending;
   }
 
   isRunning(conversationId: string): boolean {
@@ -98,6 +104,9 @@ export class ConversationRuntimeRegistry {
 
   attach(runtimeId: string, ownerId: string): RuntimeAttachmentResult {
     if (this.closed) throw new Error('Conversation runtime registry is closed.');
+    if (this.byRuntimeId.get(runtimeId)?.lifecycleState === 'closing') {
+      throw new Error('Cannot attach a closing conversation runtime.');
+    }
     if (!this.byRuntimeId.has(runtimeId)) throw new Error('Cannot attach an unknown conversation runtime.');
     const existing = this.getAttachment(runtimeId);
     if (existing) return { kind: 'existing', handle: existing };
@@ -118,9 +127,9 @@ export class ConversationRuntimeRegistry {
     this.attachments.clear();
     for (const unsubscribe of this.subscriptions.values()) unsubscribe();
     this.subscriptions.clear();
+    const retiring = [...this.byRuntimeId.values()].map(runtime => this.retire(runtime));
     this.disposal = (async () => {
-      await Promise.allSettled([...this.reservations.values()]);
-      const results = await Promise.allSettled([...this.byRuntimeId.values()].map(runtime => this.disposeRuntime(runtime)));
+      const [results] = await Promise.all([Promise.allSettled(retiring), Promise.allSettled(this.reservations.values())]);
       this.byRuntimeId.clear();
       const errors = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected').map(result => result.reason instanceof Error ? result.reason : new Error(String(result.reason)));
       errors.push(...this.lateDisposalErrors);
@@ -132,12 +141,13 @@ export class ConversationRuntimeRegistry {
   getOrCreate(id: string, create: () => Promise<ConversationRuntime>): Promise<ConversationRuntime> {
     if (this.closed) return Promise.reject(new Error('Conversation runtime registry is closed.'));
     const runtime = this.get(id);
+    if (runtime?.lifecycleState === 'closing') return Promise.reject(new Error('Conversation runtime is closing.'));
     if (runtime) return Promise.resolve(runtime);
     const reserved = this.reservations.get(id);
     if (reserved) return reserved;
     const pending = Promise.resolve().then(create).then(async created => {
       if (this.closed) {
-        try { await this.disposeRuntime(created); } catch (error) {
+        try { await this.retire(created); } catch (error) {
           const failure = error instanceof Error ? error : new Error(String(error));
           this.lateDisposalErrors.push(failure);
           throw failure;
