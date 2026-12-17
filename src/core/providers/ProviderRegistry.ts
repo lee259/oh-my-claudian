@@ -101,11 +101,12 @@ export class ProviderRegistry {
     return this.getRegisteredProviderIds().filter(id => this.getProviderRegistration(id).officialSkillRoot === root);
   }
 
-  static createSkillMigrationService(
-    providerId: ProviderId,
-    files: VaultFileAdapter,
-  ): SkillMigrationService | null {
-    return this.getProviderRegistration(providerId).createSkillMigrationService?.(files) ?? null;
+  static createRegisteredSkillMigrationService(files: VaultFileAdapter): SkillMigrationService | null {
+    for (const id of this.getRegisteredProviderIds()) {
+      const service = this.getProviderRegistration(id).createSkillMigrationService?.(files);
+      if (service) return service;
+    }
+    return null;
   }
 
   static createTitleGenerationService(plugin: ProviderHost, providerId?: ProviderId): TitleGenerationService {

@@ -340,8 +340,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
       this.skillMigrationRoot = createPreactRoot(migration);
       this.skillMigrationRoot.render(h(SkillMigrationView, {
         getService: async () => {
-          const service = ProviderRegistry.createSkillMigrationService(
-            'claude',
+          const service = ProviderRegistry.createRegisteredSkillMigrationService(
             this.plugin.storage.getAdapter(),
           );
           if (!service) throw new Error('Skill migration unavailable');

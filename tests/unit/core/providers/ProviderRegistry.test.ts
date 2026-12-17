@@ -62,8 +62,13 @@ describe('ProviderRegistry', () => {
   it('creates settings-only skill migration without initializing provider workspaces', () => {
     const files = {} as any;
 
-    expect(ProviderRegistry.createSkillMigrationService('claude', files)).toHaveProperty('preview');
-    expect(ProviderRegistry.createSkillMigrationService('codex', files)).toBeNull();
+    expect(ProviderRegistry.createRegisteredSkillMigrationService(files)).toHaveProperty('preview');
+    const ids = jest.spyOn(ProviderRegistry, 'getRegisteredProviderIds').mockReturnValue(['codex']);
+    try {
+      expect(ProviderRegistry.createRegisteredSkillMigrationService(files)).toBeNull();
+    } finally {
+      ids.mockRestore();
+    }
     expect(ProviderWorkspaceRegistry.ensureInitialized).not.toHaveBeenCalled();
   });
 
