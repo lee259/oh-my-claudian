@@ -2,6 +2,10 @@
 export class ConversationWriteQueue {
   private readonly persistenceQueues = new Map<string, Promise<void>>();
 
+  pending(conversationId: string): boolean {
+    return this.persistenceQueues.has(conversationId);
+  }
+
   async flush(conversationId: string): Promise<void> {
     await this.persistenceQueues.get(conversationId);
   }

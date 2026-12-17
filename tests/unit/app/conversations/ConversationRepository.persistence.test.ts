@@ -2372,3 +2372,70 @@ describe('title generation ownership', () => {
     await expect(repository.completeTitleGeneration(id, late!, 'Late')).resolves.toBe(false);
   });
 });
+
+describe('releasing idle history', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('releases and lazily reloads a native transcript without losing list metadata', async () => {
+    const conversation = createConversation();
+    const { repository, persistence } = createRepository(conversation);
+    const hydrate = jest.fn(async (target: Conversation) => {
+      target.messages = [{ id: 'u', role: 'user', timestamp: 1, content: 'History' }];
+    });
+    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
+      hydrateConversationHistory: hydrate,
+      resolveSessionIdForConversation: target => target?.sessionId ?? null,
+      isPendingForkConversation: () => false,
+      buildForkProviderState: () => ({}),
+    });
+    await repository.getById(conversation.id);
+    const before = repository.list();
+    await expect(repository.releaseHistory(conversation.id, () => true)).resolves.toBe(true);
+    expect(conversation.messages).toHaveLength(0);
+    expect(repository.list()).toEqual(before);
+    expect(repository.getMetadata(conversation.id)).toEqual(before[0]);
+    expect(repository.findEmpty()).toBeNull();
+    await repository.rename(conversation.id, 'New');
+    const restored = await repository.getById(conversation.id);
+    expect(restored?.messages[0].content).toBe('History');
+    expect(restored?.title).toBe('New');
+    expect(hydrate).toHaveBeenCalledTimes(2);
+    expect(persistence.loadInputLedger).toHaveBeenCalledTimes(2);
+  });
+
+  it('preserves a seed without a native transcript, including local content and turn models', async () => {
+    const conversation = createConversation();
+    conversation.sessionId = null;
+    const messages: Conversation['messages'] = [
+      { role: 'user', id: 'u', content: 'draft', timestamp: 1 },
+      { role: 'assistant', id: 'a', content: 'reply', timestamp: 2, modelName: 'test-model' },
+    ];
+    conversation.messages = structuredClone(messages);
+    const { repository } = createRepository(conversation);
+    await expect(repository.releaseHistory(conversation.id, () => false)).resolves.toBe(false);
+    expect(conversation.messages).toEqual(messages);
+    await expect(repository.releaseHistory(conversation.id, () => true)).resolves.toBe(true);
+    expect(conversation.messages).toHaveLength(0);
+    expect(repository.getMetadata(conversation.id)?.messageCount).toBe(2);
+    await repository.setPinned(conversation.id, true);
+    const [first, second] = await Promise.all([repository.getById(conversation.id), repository.getById(conversation.id)]);
+    expect(first?.messages).toEqual(messages);
+    expect(first).toBe(second);
+  });
+
+  it('cannot release a reattached session while queued behind a write', async () => {
+    const conversation = createConversation();
+    conversation.messages = [{ role: 'user', id: 'u', content: 'keep', timestamp: 1 }];
+    const { repository, persistence } = createRepository(conversation);
+    const save = deferred();
+    persistence.saveMetadata.mockReturnValueOnce(save.promise);
+    const renaming = repository.rename(conversation.id, 'Busy');
+    let attached = false;
+    const releasing = repository.releaseHistory(conversation.id, () => !attached);
+    attached = true;
+    save.resolve();
+    await renaming;
+    await expect(releasing).resolves.toBe(false);
+    expect(conversation.messages).toHaveLength(1);
+  });
+});
