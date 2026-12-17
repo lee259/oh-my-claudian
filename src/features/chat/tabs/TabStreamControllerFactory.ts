@@ -1,6 +1,7 @@
+import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
+
 import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
 import { getVaultPath } from '../../../utils/path';
-import type { FeatureHost } from '../../FeatureHost';
 import { StreamController } from '../controllers/StreamController';
 import { getTabProviderId } from './providerResolution';
 import type { TabData } from './types';
@@ -16,7 +17,7 @@ export type TabBackgroundWorkEnqueuer = (
  */
 export function createTabStreamController(
   tab: TabData,
-  plugin: FeatureHost,
+  plugin: ChatFeatureHost,
   enqueueBackgroundWork: TabBackgroundWorkEnqueuer,
 ): StreamController {
   const { state, services } = tab;

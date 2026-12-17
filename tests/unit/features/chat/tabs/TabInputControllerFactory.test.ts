@@ -1,11 +1,11 @@
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
+import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 import { InputController } from '@/features/chat/controllers/InputController';
 import {
   createTabInputController,
   type TabInputControllerOptions,
 } from '@/features/chat/tabs/TabInputControllerFactory';
 import type { TabData } from '@/features/chat/tabs/types';
-import type { FeatureHost } from '@/features/FeatureHost';
 
 jest.mock('@/features/chat/controllers/InputController', () => ({
   InputController: jest.fn(),
@@ -40,7 +40,7 @@ function createFixture(providerId: 'antigravity' | 'claude') {
       getResolvedProviderCliPath: jest.fn(),
     },
     settings: {},
-  } as unknown as FeatureHost;
+  } as unknown as ChatFeatureHost;
   const options: TabInputControllerOptions = {
     ensureExecutionInitialized: jest.fn().mockResolvedValue(true),
     generateId: jest.fn(),

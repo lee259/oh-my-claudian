@@ -4,8 +4,8 @@ import '@test/helpers/ObsidianSettingsDOM';
 import { getByRole } from '@testing-library/dom';
 import { Component } from 'obsidian';
 
+import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 import { MessageRenderer } from '@/features/chat/rendering/MessageRenderer';
-import type { FeatureHost } from '@/features/FeatureHost';
 import { CODEX_PROVIDER_CAPABILITIES } from '@/providers/codex/capabilities';
 import { parseCodexSessionContent } from '@/providers/codex/history/CodexHistoryStore';
 import { appendContextFiles, appendCurrentNote } from '@/utils/context';
@@ -21,11 +21,11 @@ it('renders recovered attachment and selection snapshots through the shared hist
   const [message] = parseCodexSessionContent(JSON.stringify({ type: 'response_item', payload: {
     type: 'message', role: 'user', content: [{ type: 'input_text', text: prompt }],
   } }));
-  const app = {} as FeatureHost['app'];
+  const app = {} as ChatFeatureHost['app'];
   const component = new Component();
   const container = document.body.appendChild(document.createElement('div'));
   const openFile = jest.spyOn(obsidianCompat, 'openVaultFile').mockResolvedValue(true);
-  const renderer = new MessageRenderer({ app, settings: {} } as FeatureHost, component, container,
+  const renderer = new MessageRenderer({ app, settings: {} } as ChatFeatureHost, component, container,
     undefined, undefined, () => CODEX_PROVIDER_CAPABILITIES);
   try {
     renderer.renderStoredMessage(message);
