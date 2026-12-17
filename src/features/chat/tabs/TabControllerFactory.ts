@@ -1,8 +1,9 @@
 import type { Component } from 'obsidian';
 
+import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
+
 import type { ChatRewindMode } from '../../../core/execution';
 import type { ProviderCapabilities } from '../../../core/providers/types';
-import type { FeatureHost } from '../../FeatureHost';
 import { BrowserSelectionController } from '../controllers/BrowserSelectionController';
 import { CanvasSelectionController } from '../controllers/CanvasSelectionController';
 import { SelectionController } from '../controllers/SelectionController';
@@ -10,7 +11,7 @@ import { MessageRenderer } from '../rendering/MessageRenderer';
 import type { TabData, TabManagerViewHost } from './types';
 
 export interface TabPresentationControllerOptions {
-  plugin: FeatureHost;
+  plugin: ChatFeatureHost;
   component: Component;
   getCapabilities: () => ProviderCapabilities;
   onRewind: (messageId: string, mode?: ChatRewindMode) => Promise<void>;

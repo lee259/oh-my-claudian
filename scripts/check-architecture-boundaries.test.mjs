@@ -338,3 +338,12 @@ test('architecture scans include JSX files and distinguish lazy from static edge
   assert.deepEqual(imports.map(({ specifier, dynamic }) => [specifier, dynamic]),
     [['./side', false], ['./lazy', true]]);
 });
+
+test('the common feature host does not depend on chat internals', () => {
+  const host = path.join(featuresRoot, 'FeatureHost.ts');
+  const chat = path.join(featuresRoot, 'chat');
+  assert.deepEqual(listSourceImports(host).filter(({ specifier }) => {
+    const target = resolveSourceImport(host, specifier);
+    return target && isPathWithin(target, chat);
+  }), []);
+});

@@ -1,5 +1,7 @@
 import { TFile } from 'obsidian';
 
+import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
+
 import type {
   ProviderBackgroundOutputEvent,
   ProviderExecutionEvent,
@@ -54,7 +56,6 @@ import { escapeRawHtmlTags } from '../../../utils/markdownHtml';
 import { hasStreamingMathDelimiters } from '../../../utils/markdownMath';
 import { openVaultFile } from '../../../utils/obsidianCompat';
 import { getVaultPath, normalizePathForVault } from '../../../utils/path';
-import type { FeatureHost } from '../../FeatureHost';
 import { renderCompactBoundary } from '../rendering/CompactBoundaryRenderer';
 import { hasDiagramFence } from '../rendering/DisplayOnlyCodeFences';
 import type { RenderContentOptions } from '../rendering/MessageRenderer';
@@ -100,7 +101,7 @@ import { recalculateUsageForModel } from '../utils/usageInfo';
 import { StreamingRenderCoordinator } from './StreamingRenderCoordinator';
 
 export interface StreamControllerDeps {
-  plugin: FeatureHost;
+  plugin: ChatFeatureHost;
   state: ChatState;
   renderer: MessagePresentation;
   subagentManager: SubagentManager;

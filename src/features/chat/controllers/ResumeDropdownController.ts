@@ -4,15 +4,15 @@ import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import { ProviderWorkspaceRegistry } from '@/core/providers/ProviderWorkspaceRegistry';
 import type { ProviderId, ProviderNativeSession } from '@/core/providers/types';
 import type { ConversationMeta } from '@/core/types';
+import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 import { t } from '@/i18n/i18n';
 import type { ComposerInputElement } from '@/shared/components/ComposerInput';
 
 import { ResumeSessionDropdown } from '../../../shared/components/ResumeSessionDropdown';
-import type { FeatureHost } from '../../FeatureHost';
 import type { ConversationController } from './ConversationController';
 
 export interface ResumeDropdownControllerDeps {
-  plugin: FeatureHost;
+  plugin: ChatFeatureHost;
   conversationController: ConversationController;
   getInputContainerEl: () => HTMLElement | null;
   getInputEl: () => ComposerInputElement | null;
@@ -21,7 +21,7 @@ export interface ResumeDropdownControllerDeps {
   openConversation?: (conversationId: string) => Promise<void>;
 }
 
-const importsByHost = new WeakMap<FeatureHost, Map<string, Promise<string>>>();
+const importsByHost = new WeakMap<ChatFeatureHost, Map<string, Promise<string>>>();
 
 /** Owns the ephemeral resume-session dropdown and its selection cleanup. */
 export class ResumeDropdownController {

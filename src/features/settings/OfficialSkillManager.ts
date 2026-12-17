@@ -8,11 +8,10 @@ import {
   catalogDigest, getOfficialPackage, inspectOfficialSkill, installOfficialSkill,
   type LocalSkill, officialBlobHash, type OfficialCatalog, officialNames, type SkillName, type SkillRoot,
 } from '@/core/skills/OfficialSkills';
+import type { SettingsFeatureHost } from '@/features/settings/SettingsFeatureHost';
 import { findCliBinaryPath } from '@/utils/cliBinaryLocator';
 import { parseEnvironmentVariables } from '@/utils/env';
 import { getVaultPath } from '@/utils/path';
-
-import type { FeatureHost } from '../FeatureHost';
 
 const dependencies: Partial<Record<SkillName, string>> = {
   'obsidian-cli': 'obsidian', 'obsidian-headless': 'ob', defuddle: 'defuddle', knap: 'knap',
@@ -36,7 +35,7 @@ export function actionFor(row: SkillRow, catalog: OfficialCatalog, checked: bool
 }
 
 export class OfficialSkillManager {
-  constructor(private readonly host: FeatureHost) {}
+  constructor(private readonly host: SettingsFeatureHost) {}
 
   providers() {
     return ProviderRegistry.getRegisteredProviderIds()

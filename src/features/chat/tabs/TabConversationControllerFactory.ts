@@ -1,7 +1,8 @@
+import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
+
 import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
 import type { Conversation, ProviderId } from '../../../core/types';
 import { getVaultPath } from '../../../utils/path';
-import type { FeatureHost } from '../../FeatureHost';
 import { ConversationController } from '../controllers/ConversationController';
 import type { WelcomeHomeOptions } from '../rendering/WelcomeRenderer';
 import { getTabProviderId } from './providerResolution';
@@ -40,7 +41,7 @@ export function resolveSubagentTranscriptSessionId(
  */
 export function createTabConversationController(
   tab: TabData,
-  plugin: FeatureHost,
+  plugin: ChatFeatureHost,
   options: TabConversationControllerOptions,
 ): ConversationController {
   const { state, services } = tab;

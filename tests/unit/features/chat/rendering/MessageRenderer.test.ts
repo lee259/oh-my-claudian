@@ -17,6 +17,7 @@ import { projectTranscript } from '@/core/transcript/TranscriptProjection';
 import type { ChatMessage, ImageAttachment } from '@/core/types';
 import { buildActivityTimeline } from '@/features/chat/rendering/ActivityTimeline';
 import { renderCitationGroup } from '@/features/chat/rendering/CitationRenderer';
+import { MessageActions } from '@/features/chat/rendering/MessageActions';
 import { MessageRenderer } from '@/features/chat/rendering/MessageRenderer';
 import { renderStoredAsyncSubagent, renderStoredSubagent } from '@/features/chat/rendering/SubagentRenderer';
 import { renderStoredThinkingBlock } from '@/features/chat/rendering/ThinkingBlockRenderer';
@@ -3096,18 +3097,11 @@ describe('MessageRenderer', () => {
   it('opens the fork target flow directly when clicking a reply fork button', async () => {
     const messagesEl = createMockEl();
     const forkCallback = jest.fn().mockResolvedValue(undefined);
-    const renderer = new MessageRenderer(
-      { app: {}, settings: { mediaFolder: '' } } as any,
-      createMockComponent() as any,
-      messagesEl,
-      undefined,
-      forkCallback,
-      mockCapabilities(),
-    );
+    const actions = new MessageActions(mockCapabilities(), undefined, forkCallback);
     const confirmMock = confirm as jest.Mock;
     confirmMock.mockClear();
 
-    (renderer as any).addForkButton(messagesEl, 'message-1');
+    actions.addForkButton(messagesEl, 'message-1');
     const button = messagesEl.querySelector('.claudian-message-fork-btn');
     button!.dispatchEvent({ stopPropagation: jest.fn(), type: 'click' });
     await Promise.resolve();

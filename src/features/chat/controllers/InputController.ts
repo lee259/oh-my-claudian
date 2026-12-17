@@ -1,6 +1,7 @@
 import { Notice } from 'obsidian';
 
 import type { ComposerDraft, PickedComposerSkill } from '@/core/bootstrap/ComposerDraft';
+import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 import type { ComposerInputElement } from '@/shared/components/ComposerInput';
 
 import {
@@ -34,7 +35,6 @@ import type { CanvasSelectionContext } from '../../../utils/canvas';
 import { extractUserDisplayContent } from '../../../utils/context';
 import { formatDurationMmSs } from '../../../utils/date';
 import type { EditorSelectionContext } from '../../../utils/editor';
-import type { FeatureHost } from '../../FeatureHost';
 import { COMPLETION_FLAVOR_WORDS } from '../constants';
 import {
   type ChatExecutionCoordinator,
@@ -136,7 +136,7 @@ function toError(error: unknown): Error {
 }
 
 export interface InputControllerDeps {
-  plugin: FeatureHost;
+  plugin: ChatFeatureHost;
   state: ChatState;
   renderer: MessagePresentation;
   streamController: StreamController;

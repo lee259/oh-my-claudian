@@ -2789,6 +2789,15 @@ describe('ClaudianPlugin', () => {
     });
   });
 
+  it('exposes the active draft model without leaking the tab to inline edit', async () => {
+    await plugin.onload();
+    const tab = { conversationId: null, providerId: 'codex', draftModel: 'codex:test' };
+    const view = jest.spyOn(plugin, 'getView').mockReturnValue({ getActiveTab: () => tab } as any);
+    expect(plugin.getActiveModelSelection()).toEqual({ providerId: 'codex', model: 'codex:test' });
+    view.mockReturnValue(null);
+    expect(plugin.getActiveModelSelection()).toBeNull();
+  });
+
   it('captures the selected passage before chat activation and never sends it', async () => {
     await plugin.onload();
     const editor = { getSelection: jest.fn(() => 'original\n'), getCursor: () => ({ line: 7, ch: 2 }) };
