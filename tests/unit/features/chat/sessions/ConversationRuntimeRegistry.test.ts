@@ -291,3 +291,72 @@ it('joins an idle retirement before allocating a replacement and releases the ol
   expect(dispose).toHaveBeenCalledTimes(1);
   await registry.dispose();
 });
+
+it('drains both input stores before unregistering and preserves independent failures', async () => {
+  const registry = new ConversationRuntimeRegistry();
+  const runtime = new ConversationRuntime({ id: 'closing', conversationId: 'one', providerId: 'claude', lifecycleState: 'cold', draftModel: null });
+  const stop = new Error('stop');
+  const draft = new Error('draft');
+  const save = jest.fn(async () => undefined);
+  runtime.controllers.conversationController = { save } as any;
+  jest.spyOn(runtime, 'stop').mockRejectedValue(stop);
+  jest.spyOn(runtime, 'disposeComposerDraft').mockRejectedValue(draft);
+  let unblock!: () => void;
+  const gate = new Promise<void>(resolve => { unblock = resolve; });
+  jest.spyOn(runtime, 'disposeFollowUps').mockReturnValue(gate);
+  const dispose = jest.spyOn(runtime, 'disposeModels');
+  registry.register(runtime);
+  const retiring = registry.retire(runtime).catch(error => error);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const before = [registry.get('one') === runtime, dispose.mock.calls.length];
+  unblock();
+  const error = await retiring;
+  expect(before).toEqual([true, 0]);
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(error).toBeInstanceOf(AggregateError);
+  expect(error.errors).toEqual([stop, draft]);
+  expect(registry.get('one')).toBeNull();
+  expect(dispose).toHaveBeenCalledTimes(1);
+});
+
+it('does not publish an unsettled turn after cancellation fails', async () => {
+  const registry = new ConversationRuntimeRegistry();
+  const runtime = new ConversationRuntime({ id: 'closing', conversationId: 'one', providerId: 'claude', lifecycleState: 'warm', draftModel: null });
+  const save = jest.fn();
+  runtime.controllers.conversationController = { save } as any;
+  runtime.activeTurn = new Promise<void>(() => undefined);
+  jest.spyOn(runtime, 'stop').mockRejectedValue(new Error('still running'));
+  registry.register(runtime);
+  await expect(registry.retire(runtime)).rejects.toThrow('still running');
+  expect(save).not.toHaveBeenCalled();
+});
+
+it('continues shutdown when a synchronous cancellation throws', async () => {
+  const registry = new ConversationRuntimeRegistry();
+  const runtime = new ConversationRuntime({ id: 'cancel', conversationId: 'one', providerId: 'claude', lifecycleState: 'cold', draftModel: null });
+  runtime.services.titleGenerationService = { cancel: () => { throw new Error('cancel failed'); } } as any;
+  const dispose = jest.spyOn(runtime, 'disposeModels');
+  registry.register(runtime);
+  await expect(registry.retire(runtime)).rejects.toThrow('cancel failed');
+  expect(dispose).toHaveBeenCalledTimes(1);
+});
+
+it('joins an active turn and stops the native session even if input cancellation throws', async () => {
+  const registry = new ConversationRuntimeRegistry();
+  const runtime = new ConversationRuntime({ id: 'turn', conversationId: 'one', providerId: 'claude', lifecycleState: 'warm', draftModel: null });
+  const stopSessionWork = jest.fn(async () => undefined);
+  const dispose = jest.fn(async () => undefined);
+  runtime.setExecutionCoordinator({ stopSessionWork, dispose } as any);
+  runtime.controllers.inputController = { cancelStreaming: () => { throw new Error('input'); } } as any;
+  let finish!: () => void;
+  runtime.activeTurn = new Promise<void>(resolve => { finish = resolve; });
+  registry.register(runtime);
+  const retired = registry.retire(runtime).catch(error => error);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const disposedEarly = dispose.mock.calls.length;
+  finish();
+  expect((await retired).message).toBe('input');
+  expect(disposedEarly).toBe(0);
+  expect(stopSessionWork).toHaveBeenCalledTimes(1);
+  expect(dispose).toHaveBeenCalledTimes(1);
+});

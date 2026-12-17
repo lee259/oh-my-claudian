@@ -3,6 +3,7 @@ import { once } from 'node:events';
 
 import { Notice, TFile, TFolder } from 'obsidian';
 
+import { NativeSessionArchiveSync } from '@/app/conversations/NativeSessionArchiveSync';
 import { createConversationMetadataShell } from '@/app/conversations/SessionMetadataCoordinator';
 import { ConversationPersistenceStore } from '@/core/bootstrap/ConversationPersistenceStore';
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
@@ -1395,6 +1396,37 @@ describe('ClaudianPlugin', () => {
   });
 
   describe('onunload', () => {
+    it('runs the entire shutdown once, despite independent failures', async () => {
+      await plugin.onload();
+      const stages: string[] = [];
+      const archives = jest.spyOn(NativeSessionArchiveSync.prototype, 'dispose').mockImplementationOnce(async () => {
+        stages.push('archives');
+        throw new Error('archive');
+      });
+      const workspace = jest.spyOn(ProviderWorkspaceRegistry, 'disposeInitialized').mockImplementationOnce(async () => {
+        stages.push('workspace');
+        throw new Error('workspace');
+      });
+      jest.spyOn(plugin.executionLifecycleRegistry, 'dispose').mockImplementationOnce(async () => {
+        stages.push('execution');
+        throw new Error('execution');
+      });
+      jest.spyOn(plugin.obsidianWorkspaceToolBridge, 'dispose').mockImplementation(async () => {
+        stages.push('bridge');
+        throw new Error('bridge');
+      });
+      try {
+        plugin.onunload();
+        plugin.onunload();
+        await new Promise(resolve => setTimeout(resolve, 10));
+        expect(stages).toEqual(['archives', 'execution', 'workspace', 'bridge']);
+        expect(Notice).toHaveBeenCalled();
+      } finally {
+        archives.mockRestore();
+        workspace.mockRestore();
+      }
+    });
+
     it('should complete without error', async () => {
       await plugin.onload();
 

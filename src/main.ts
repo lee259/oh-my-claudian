@@ -1,3 +1,4 @@
+import { Cleanup } from '@/core/Cleanup';
 import type { ConversationUpdate } from '@/core/types/chat';
 
 import { StartupProfiler } from './core/performance/StartupProfiler';
@@ -296,14 +297,16 @@ export default class ClaudianPlugin extends Plugin {
   }
 
   onunload(): void {
+    if (this.isUnloading) return;
     this.isUnloading = true;
-    this.zenMode.dispose();
+    const cleanup = new Cleanup();
+    cleanup.attempt(() => this.zenMode.dispose());
     if (this.cliUpdateTimer !== null) {
       window.clearTimeout(this.cliUpdateTimer);
       this.cliUpdateTimer = null;
     }
-    this.cliLifecycle?.dispose();
-    this.disposeCliUpdateNotice?.();
+    cleanup.attempt(() => this.cliLifecycle?.dispose());
+    cleanup.attempt(() => this.disposeCliUpdateNotice?.());
     if (this.sessionMetadataLoadTimer !== null) {
       window.clearTimeout(this.sessionMetadataLoadTimer);
       this.sessionMetadataLoadTimer = null;
@@ -313,22 +316,18 @@ export default class ClaudianPlugin extends Plugin {
       this.sessionArchiveTimer = null;
     }
     StartupProfiler.freeze();
-    void this.diagnosticLog.flush();
-    void Promise.all(
-      this.getAllViews().map(view => view.flushCurrentTabState()),
-    ).catch(() => undefined);
-    const runtimeDisposal = this.conversationRuntimes.dispose();
-    void (async () => {
-      try {
-        await runtimeDisposal;
-      } catch {
-        new Notice(t('chat.errors.runtimeCleanup'));
-      }
-      await this.nativeSessionArchives?.dispose();
-      await this.executionLifecycleRegistry.dispose();
-      await ProviderWorkspaceRegistry.disposeInitialized();
-      await this.obsidianWorkspaceToolBridge.dispose();
-    })();
+    // Start the runtime admission fence synchronously. Drain writes before their dependencies.
+    const log = cleanup.run(() => this.diagnosticLog.flush());
+    const views = cleanup.run(() => Promise.all(this.getAllViews().map(view =>
+      cleanup.run(() => view.flushCurrentTabState()))));
+    const runtimes = cleanup.run(() => this.conversationRuntimes.dispose());
+    void Promise.all([log, views, runtimes]).then(async () => {
+      await cleanup.run(() => this.nativeSessionArchives?.dispose());
+      await cleanup.run(() => this.executionLifecycleRegistry.dispose());
+      await cleanup.run(() => ProviderWorkspaceRegistry.disposeInitialized());
+      await cleanup.run(() => this.obsidianWorkspaceToolBridge.dispose());
+      cleanup.throwIfFailed('Plugin shutdown failed.');
+    }).catch(() => { new Notice(t('chat.errors.runtimeCleanup')); });
   }
 
   async openProviderDiagnosticLogDirectory(): Promise<void> {
