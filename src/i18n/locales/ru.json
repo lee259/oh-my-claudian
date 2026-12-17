@@ -1925,6 +1925,7 @@
     "viewUnavailable": "Встроенное редактирование недоступно: нет доступа к представлению Markdown."
   },
   "commands": {
+    "quoteSelection": "Цитировать выделение в чате",
     "openPlugin": "Открыть Oh My Claudian",
     "openChat": "Открыть окно чата",
     "inlineEdit": "Встроенное редактирование",

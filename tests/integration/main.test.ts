@@ -2771,6 +2771,27 @@ describe('ClaudianPlugin', () => {
     });
   });
 
+  it('captures the selected passage before chat activation and never sends it', async () => {
+    await plugin.onload();
+    const editor = { getSelection: jest.fn(() => 'original\n'), getCursor: () => ({ line: 7, ch: 2 }) };
+    mockApp.workspace.getActiveViewOfType = jest.fn(() => ({
+      editor, file: { path: 'Notes/Plan#2026.md' }, getMode: () => 'source',
+    }));
+    const quoteNoteSelection = jest.fn();
+    const tab = { ui: { quoteNoteSelection }, session: { composer: { focus: jest.fn() } } };
+    jest.spyOn(plugin, 'getView').mockReturnValue({ getActiveTab: () => tab } as any);
+    const activate = jest.spyOn(plugin, 'activateView').mockImplementation(async () => {
+      editor.getSelection.mockReturnValue('');
+    });
+    const command = getRegisteredCommand('quote-selection');
+    expect(command.checkCallback(true)).toBe(true);
+    expect(activate).not.toHaveBeenCalled();
+    expect(command.checkCallback(false)).toBe(true);
+    await new Promise<void>(resolve => setImmediate(resolve));
+    expect(quoteNoteSelection).toHaveBeenCalledWith('Notes/Plan#2026.md · L8\noriginal\n');
+    expect(command.checkCallback(true)).toBe(false);
+  });
+
   it('offers find only for a visible chat with messages and opens it on execution', async () => {
     await plugin.onload();
     const openFind = jest.fn(() => true);

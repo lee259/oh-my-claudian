@@ -39,6 +39,8 @@ Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCod
 
 *静态截图来自 Obsidian 桌面版 1.15.0，使用仓库里的 [Project Atlas 示例笔记](docs/demo-vault)。回答、工具调用和审批请求使用示例数据。上方 GIF 演示的是 Codex 会话。*
 
+选中文字后，运行 **Oh My Claudian: 引用选区到聊天**，即可固定这段原文，之后修改或切换笔记也不会改变引用。编辑模式会附上笔记路径和行号，阅读模式只附路径和原文。可在「设置 → 快捷键」中绑定快捷键。
+
 ### 在笔记里反复改稿
 
 选中原文，在命令面板运行 **Oh My Claudian: 行内编辑**。对照差异预览，可以询问修改原因，也可以要求再改一版。点击「接受」才会写入笔记，点击「拒绝」保留原文。
