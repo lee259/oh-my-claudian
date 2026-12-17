@@ -211,6 +211,19 @@ export class ConversationRuntime {
       || this.state.hasPendingConversationSave || !!this.state.pendingNewSessionPlan;
   }
 
+  /** Presentation-only input and review state have no durable replacement. */
+  get canReleaseHistory(): boolean {
+    if (!this.conversationId || this.lifecycleState === 'closing' || this.presentation
+      || this.hasWork || this.stopping || this.historyRetryWork || this.hydrationState === 'loading'
+      || this.nativeHistoryPreflightCount || this.state.isSwitchingConversation || this.state.isCreatingConversation
+      || this.state.attention || this.state.diffNotes.length || this.state.followUps.items.length
+      || this.state.followUps.editingMessage || this.retainedImages.length || this.retainedQuotes.length
+      || this.retainedFileContext?.manualFiles?.length || this.composer.value || this.composer.snapshot.pickedSkills.length) {
+      return false;
+    }
+    return !this.coordinator || this.coordinator.state === 'absent' || this.coordinator.canCool();
+  }
+
   /** Cancels only this runtime; completion includes turn persistence. */
   stop(): Promise<void> {
     if (this.stopping) return this.stopping;

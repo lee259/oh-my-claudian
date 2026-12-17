@@ -547,6 +547,7 @@ export class ConversationRepository {
     if (!Object.keys(patch).length) return;
     await this.commitMetadata(id, () => patch, () => {
       if ('sessionId' in patch || 'providerState' in patch || 'resumeAtMessageId' in patch) {
+        this.replayedMessages.delete(conversation.messages);
         this.hydratedConversationIds.delete(id);
         this.invalidateConversation(id);
       }
@@ -864,6 +865,9 @@ export class ConversationRepository {
       const invalidate = this.applySnapshot(draft, latest);
       await this.persistence.saveMetadata(this.metadata.serialize(draft));
       if (this.getSync(conversationId) !== current || this.executionBindings.get(conversationId) !== binding) return false;
+      if (current.sessionId !== draft.sessionId || current.providerState !== draft.providerState) {
+        this.replayedMessages.delete(current.messages);
+      }
       current.sessionId = draft.sessionId;
       current.providerState = draft.providerState;
       if (invalidate) {
@@ -1069,7 +1073,7 @@ export class ConversationRepository {
     await this.hydrateProviderHistory(projected);
     if (!this.isConversationCurrent(conversation, generation)
       || JSON.stringify(conversation.messages) !== originalMessages) return null;
-    if (projected.messages.length === 0 && conversation.messages.length > 0) {
+    if (!projected.messages.length && (conversation.messages.length || this.coldHistory.has(conversation))) {
       throw new Error('Native history could not be reloaded.');
     }
     restoreTurnModels(projected);
@@ -1121,7 +1125,7 @@ export class ConversationRepository {
     const messages = record.messages;
     if (messages.length) {
       const generation = this.getConversationGeneration(id);
-      const backup = this.replayedMessages.has(messages)
+      const backup = record.sessionId && this.replayedMessages.has(messages)
         ? undefined
         : await (await import('./ColdTranscript')).packTranscript(messages);
       if (!eligible() || record.messages !== messages || !this.isConversationCurrent(record, generation)) return false;

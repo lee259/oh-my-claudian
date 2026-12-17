@@ -124,6 +124,10 @@ export default class ClaudianPlugin extends Plugin {
   readonly obsidianWorkspaceToolBridge = new ObsidianWorkspaceToolBridgeServer(this.obsidianWorkspace);
   readonly conversationRuntimes = new ConversationRuntimeRegistry(undefined, () => {
     for (const view of this.getAllViews()) view.refreshConversationRuntimeState?.();
+  }, {
+    limit: 3,
+    release: (id, eligible) => this.conversationRepository.releaseHistory(id, eligible),
+    onError: () => { if (!this.isUnloading) new Notice(t('chat.errors.runtimeCleanup')); },
   });
   readonly executionLifecycleRegistry = new ProviderExecutionLifecycleRegistry();
   readonly diagnosticLog = new ProviderDiagnosticLogService(() => this.settings);
@@ -1076,6 +1080,7 @@ export default class ClaudianPlugin extends Plugin {
   async completeTitleGeneration(id: string, token: symbol, title: string | null): Promise<boolean> {
     const changed = await this.conversationRepository.completeTitleGeneration(id, token, title);
     if (changed) this.notifyConversationViewsChanged();
+    this.conversationRuntimes.scheduleTrim();
     return changed;
   }
 

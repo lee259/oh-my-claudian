@@ -2439,3 +2439,25 @@ describe('releasing idle history', () => {
     expect(conversation.messages).toHaveLength(1);
   });
 });
+
+it('preserves the last transcript when a provider binding is cleared before eviction', async () => {
+  const conversation = createConversation();
+  const { repository } = createRepository(conversation);
+  const history = jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
+    hydrateConversationHistory: async target => {
+      if (target.sessionId) target.messages = [{ id: 'u', role: 'user', timestamp: 1, content: 'keep' }];
+    },
+    resolveSessionIdForConversation: target => target?.sessionId ?? null,
+    isPendingForkConversation: () => false,
+    buildForkProviderState: () => ({}),
+  });
+  try {
+    await repository.getById(conversation.id);
+    await repository.update(conversation.id, { sessionId: null, providerState: undefined });
+    await expect(repository.releaseHistory(conversation.id, () => true)).resolves.toBe(true);
+    await expect(repository.reloadNativeHistory(conversation.id)).rejects.toThrow('Native history');
+    expect((await repository.getById(conversation.id))?.messages[0].content).toBe('keep');
+  } finally {
+    history.mockRestore();
+  }
+});
