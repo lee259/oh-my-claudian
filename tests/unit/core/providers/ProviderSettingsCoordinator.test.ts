@@ -1140,3 +1140,42 @@ describe('ProviderSettingsCoordinator', () => {
     });
   });
 });
+
+describe('explicit title ownership during settings reconciliation', () => {
+  const createSettings = (titleGenerationModel: string) => ({
+    settingsProvider: 'claude', model: 'sonnet', titleGenerationModel,
+    providerConfigs: {
+      claude: { enabled: true, customModels: 'shared-name' },
+      codex: { enabled: true, customModels: 'shared-name' },
+    },
+  });
+
+  it.each(['claude', 'codex'])('does not let %s startup projection claim an ambiguous title', active => {
+    const settings = { ...createSettings('shared-name'), settingsProvider: active };
+    expect(ProviderRegistry.resolveTitleGenerationProviderId(settings)).toBeNull();
+    ProviderSettingsCoordinator.normalizeAllModelVariants(settings);
+    expect(settings.titleGenerationModel).toBe('shared-name');
+    ProviderSettingsCoordinator.reconcileProviders(settings, [], ['codex', 'claude']);
+    expect(settings.titleGenerationModel).toBe('shared-name');
+    expect(ProviderRegistry.resolveTitleGenerationProviderId(settings)).toBeNull();
+  });
+
+  it('preserves a qualified choice when a different provider updates its environment', () => {
+    const settings = createSettings('openai-codex/shared-name');
+    const reconciler = ProviderRegistry.getSettingsReconciler('claude');
+    const change = jest.spyOn(ProviderRegistry, 'getSettingsReconciler').mockReturnValue({
+      ...reconciler,
+      handleEnvironmentChange(draft) {
+        if (draft.titleGenerationModel) draft.titleGenerationModel = 'claude-code/shared-name';
+        return true;
+      },
+    });
+    try {
+      ProviderSettingsCoordinator.handleEnvironmentChange(settings, ['claude']);
+      expect(settings.titleGenerationModel).toBe('openai-codex/shared-name');
+      expect(ProviderRegistry.resolveTitleGenerationProviderId(settings)).toBe('codex');
+    } finally {
+      change.mockRestore();
+    }
+  });
+});

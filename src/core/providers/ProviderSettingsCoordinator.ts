@@ -1,5 +1,6 @@
 import type { Conversation } from '../types';
 import { findAvailableModel } from './availableModel';
+import { decodeProviderModelSelectionId } from './modelSelection';
 import {
   type PermissionModePolicy,
   resolvePermissionMode,
@@ -11,7 +12,7 @@ import {
   type ProviderProjectionKey,
   type ProviderProjectionMap,
 } from './settings/ProviderProjectionMap';
-import type { ProviderId,ProviderModelPolicy } from './types';
+import type { ProviderId, ProviderModelPolicy } from './types';
 
 export interface SettingsReconciliationResult {
   changed: boolean;
@@ -138,6 +139,29 @@ function normalizeModelDependentSettings(
   settings.serviceTier = serviceTierPolicy?.selectedValue ?? 'default';
 }
 
+// Resolve once before any adapter can canonicalize a shared raw name. Qualified
+// models keep their owner even while its catalog is being restored.
+function titleOwner(settings: Record<string, unknown>): ProviderId | null {
+  const model = settings.titleGenerationModel;
+  if (typeof model !== 'string' || !model.trim()) return null;
+  return decodeProviderModelSelectionId(model)?.providerId
+    ?? ProviderRegistry.resolveTitleGenerationProviderId(settings);
+}
+
+/** Only the owning synchronous reconciler may migrate an explicit title choice. */
+function reconcileForOwner<T>(
+  settings: Record<string, unknown>, owner: ProviderId | null, providerId: ProviderId, reconcile: () => T,
+): T {
+  const model = settings.titleGenerationModel;
+  if (!model || providerId === owner) return reconcile();
+  settings.titleGenerationModel = '';
+  try {
+    return reconcile();
+  } finally {
+    settings.titleGenerationModel = model;
+  }
+}
+
 export class ProviderSettingsCoordinator {
   static applyModelSelection(
     settings: Record<string, unknown>,
@@ -176,10 +200,11 @@ export class ProviderSettingsCoordinator {
     settings: Record<string, unknown>,
     providerIds: ProviderId[],
   ): boolean {
+    const owner = titleOwner(settings);
     let anyChanged = false;
     for (const providerId of providerIds) {
       const reconciler = ProviderRegistry.getSettingsReconciler(providerId);
-      if (reconciler.handleEnvironmentChange?.(settings)) {
+      if (reconcileForOwner(settings, owner, providerId, () => reconciler.handleEnvironmentChange?.(settings))) {
         anyChanged = true;
       }
     }
@@ -471,6 +496,7 @@ export class ProviderSettingsCoordinator {
     providerIds: ProviderId[],
     options: ReconcileProviderSettingsOptions = {},
   ): SettingsReconciliationResult {
+    const owner = titleOwner(settings);
     let anyChanged = false;
     const allInvalidated: Conversation[] = [];
     const environmentChangedProviderIds: ProviderId[] = [];
@@ -491,9 +517,9 @@ export class ProviderSettingsCoordinator {
         this.projectProviderState(targetSettings, providerId);
       }
 
-      const { changed, invalidatedConversations } = reconciler.reconcileModelWithEnvironment(
-        targetSettings,
-        reconciliationConversations,
+      const { changed, invalidatedConversations } = reconcileForOwner(
+        targetSettings, owner, providerId,
+        () => reconciler.reconcileModelWithEnvironment(targetSettings, reconciliationConversations),
       );
 
       if (changed) {
@@ -540,6 +566,7 @@ export class ProviderSettingsCoordinator {
   }
 
   static normalizeAllModelVariants(settings: Record<string, unknown>): boolean {
+    const owner = titleOwner(settings);
     let anyChanged = false;
     const settingsProvider = getSettingsProviderId(settings);
 
@@ -553,7 +580,8 @@ export class ProviderSettingsCoordinator {
         this.projectProviderState(targetSettings, providerId);
       }
 
-      const changed = reconciler.normalizeModelVariantSettings(targetSettings);
+      const changed = reconcileForOwner(targetSettings, owner, providerId,
+        () => reconciler.normalizeModelVariantSettings(targetSettings));
       if (changed) {
         anyChanged = true;
         this.persistProjectedProviderState(targetSettings, providerId);
