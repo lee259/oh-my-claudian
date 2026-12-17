@@ -1449,11 +1449,19 @@ describe('ClaudianView current tab persistence', () => {
   it('restores other unsent blank-tab drafts without changing the active tab', async () => {
     const view = Object.create(ClaudianView.prototype) as any;
     const createTab = jest.fn().mockResolvedValue({});
-    view.plugin = { conversationRuntimes: { getByRuntimeId: jest.fn(id => id === 'owned-elsewhere' ? {} : null) }, storage: {
+    const conversationRuntimes = new ConversationRuntimeRegistry();
+    for (const id of ['blank-1', 'owned-elsewhere', 'promoted']) {
+      conversationRuntimes.register(new ConversationRuntime({
+        id, conversationId: id === 'promoted' ? 'c2' : null,
+        providerId: 'claude', lifecycleState: 'cold', draftModel: null,
+      }));
+    }
+    conversationRuntimes.attach('owned-elsewhere', 'other-pane');
+    view.plugin = { conversationRuntimes, storage: {
       getTabManagerState: jest.fn().mockResolvedValue({
         activeTabId: 'active', openTabs: [{ conversationId: 'c1', tabId: 'active' }],
       }),
-      composerDrafts: { listTabDrafts: jest.fn().mockResolvedValue(['blank-1', 'owned-elsewhere', 'blank-2']) },
+      composerDrafts: { listTabDrafts: jest.fn().mockResolvedValue(['blank-1', 'owned-elsewhere', 'promoted', 'blank-2']) },
     } };
     view.tabManager = { createTab };
     await view.restoreCurrentTab();

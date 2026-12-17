@@ -144,6 +144,8 @@ export class ConversationRuntime {
     options?: { preflight?: boolean },
   ): Promise<boolean> {
     const id = this.conversationId;
+    const closing = () => this.lifecycleState === 'closing';
+    if (closing()) return false;
     if (!id || this.hydrationState !== 'ready') return true;
     if (agentAttentionIsBusy(this.state.phase)) return true;
     const history = ProviderRegistry.getConversationHistoryService(this.providerId);
@@ -155,7 +157,7 @@ export class ConversationRuntime {
       const guard = new NativeHistoryGuard(
         () => host.readNativeHistoryRevision(id),
         async () => {
-          if (this.conversationId !== id || currentSession() !== sessionId || agentAttentionIsBusy(this.state.phase) || this.state.isRewinding
+          if (closing() || this.conversationId !== id || currentSession() !== sessionId || agentAttentionIsBusy(this.state.phase) || this.state.isRewinding
             || this.state.hasPendingConversationSave || this.hasBackgroundWork) return false;
           const before = JSON.stringify(this.state.messages);
           const coordinator = this.coordinator;
@@ -168,10 +170,10 @@ export class ConversationRuntime {
               await coordinator.cool();
             }
           }
-          if (this.conversationId !== id || currentSession() !== sessionId || this.state.isStreaming || (turn && this.activeTurn !== turn)
+          if (closing() || this.conversationId !== id || currentSession() !== sessionId || this.state.isStreaming || (turn && this.activeTurn !== turn)
             || JSON.stringify(this.state.messages) !== before) return false;
           const conversation = await host.reloadNativeHistory(id);
-          if (!conversation || this.conversationId !== id || currentSession() !== sessionId || this.state.isStreaming
+          if (closing() || !conversation || this.conversationId !== id || currentSession() !== sessionId || this.state.isStreaming
             || (turn && this.activeTurn !== turn)
             || JSON.stringify(this.state.messages) !== before) return false;
           this.state.messages = structuredClone(conversation.messages);
@@ -192,7 +194,7 @@ export class ConversationRuntime {
     }
     if (options?.preflight) this.nativeHistoryPreflightCount++;
     try {
-      return await this.nativeHistoryGuard.guard.check() && this.conversationId === id && currentSession() === sessionId;
+      return await this.nativeHistoryGuard.guard.check() && !closing() && this.conversationId === id && currentSession() === sessionId;
     } finally {
       if (options?.preflight) this.nativeHistoryPreflightCount--;
     }
@@ -217,12 +219,11 @@ export class ConversationRuntime {
     const sessionStop = this.coordinator?.stopSessionWork(activeTurn);
     this.state.dismissInteractions('cancelled');
     this.stopping = (async () => {
-      try {
-        await activeTurn;
-      } finally {
-        await sessionStop;
-        await this.awaitBackgroundWork();
-        this.state.pendingNewSessionPlan = null;
+      const results = await Promise.allSettled([activeTurn, sessionStop]);
+      await this.awaitBackgroundWork();
+      this.state.pendingNewSessionPlan = null;
+      for (const result of results) {
+        if (result.status === 'rejected') throw result.reason;
       }
     })().finally(() => { this.stopping = null; });
     return this.stopping;
@@ -276,7 +277,10 @@ export class ConversationRuntime {
 
   get id(): string { return this.binding.id; }
   get lifecycleState(): TabLifecycleState { return this.binding.lifecycleState; }
-  set lifecycleState(value: TabLifecycleState) { this.binding.lifecycleState = value; }
+  set lifecycleState(value: TabLifecycleState) {
+    // Late warm/cold notifications must not resurrect a retired runtime.
+    if (this.binding.lifecycleState !== 'closing') this.binding.lifecycleState = value;
+  }
   get providerId(): ProviderId { return this.binding.providerId; }
   set providerId(value: ProviderId) { this.binding.providerId = value; }
   get conversationId(): string | null { return this.binding.conversationId; }
@@ -359,7 +363,7 @@ export class ConversationRuntime {
   }
 
   enqueueBackgroundWork(work: () => Promise<void>): Promise<void> | null {
-    if (this.backgroundWorkPauseDepth > 0) return null;
+    if (this.lifecycleState === 'closing' || this.backgroundWorkPauseDepth > 0) return null;
 
     this.backgroundWorkCount++;
     const pending = this.backgroundWork

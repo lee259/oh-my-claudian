@@ -9,6 +9,7 @@ export class RuntimeDraftPersistence {
   private pending = false;
   private revision = 0;
   private restoring = false;
+  private closed = false;
   private pendingRemovals: DraftIdentity[] = [];
   private flight: Promise<void> = Promise.resolve();
   private readonly unsubscribe: () => void;
@@ -31,12 +32,13 @@ export class RuntimeDraftPersistence {
     const revision = this.revision;
     const identity = this.identity;
     const draft = await this.storage.readDraft(identity.scope, identity.id);
-    if (this.revision !== revision || this.identity !== identity) return;
+    if (this.closed || this.revision !== revision || this.identity !== identity) return;
     this.restoring = true;
     try { this.composer.snapshot = draft; } finally { this.restoring = false; }
   }
 
   rebind(identity: DraftIdentity): void {
+    if (this.closed) return;
     if (identity.scope === this.identity.scope && identity.id === this.identity.id) return;
     const previous = this.identity;
     this.identity = identity;
@@ -71,11 +73,13 @@ export class RuntimeDraftPersistence {
   }
 
   async dispose(): Promise<void> {
+    this.closed = true;
     this.unsubscribe();
     await this.flush();
   }
 
   async discard(): Promise<void> {
+    this.closed = true;
     this.unsubscribe();
     this.cancelTimer();
     this.pending = false;
