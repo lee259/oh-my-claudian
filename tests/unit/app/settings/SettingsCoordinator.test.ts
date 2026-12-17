@@ -4,6 +4,46 @@ import {
 } from '@/app/settings/SettingsCoordinator';
 
 describe('SettingsCoordinator', () => {
+  it.each([true, false])('isolates nested changes until persistence settles (success: %s)', async success => {
+    const settings = { model: { id: 'old' }, obsolete: true as boolean | undefined };
+    const original = settings.model;
+    let finish!: () => void;
+    let started!: () => void;
+    const writing = new Promise<void>(resolve => { started = resolve; });
+    const gate = new Promise<void>(resolve => { finish = resolve; });
+    const coordinator = new SettingsCoordinator(settings, async draft => {
+      started();
+      await gate;
+      if (!success) throw new Error('disk failure');
+      draft.model.id = 'normalized';
+    });
+    const pending = coordinator.mutate(draft => {
+      draft.model.id = 'pending';
+      Reflect.deleteProperty(draft, 'obsolete');
+    });
+    await writing;
+    expect(settings).toEqual({ model: { id: 'old' }, obsolete: true });
+    finish();
+    const result = await pending.then(() => 'saved', (error: Error) => error.message);
+    expect(result).toBe(success ? 'saved' : 'disk failure');
+    expect(settings).toEqual(success
+      ? { model: { id: 'normalized' } }
+      : { model: { id: 'old' }, obsolete: true });
+    expect(settings.model === original).toBe(!success);
+  });
+
+  it('keeps conditional edits private even while the decision is pending', async () => {
+    const settings = { enabled: true };
+    const coordinator = new SettingsCoordinator(settings, jest.fn());
+    await coordinator.mutateConditionally(async draft => {
+      draft.enabled = false;
+      await Promise.resolve();
+      expect(settings.enabled).toBe(true);
+      return false;
+    });
+    expect(settings.enabled).toBe(true);
+  });
+
   it('serializes mutation closures over the latest in-memory settings', async () => {
     const settings: Record<string, unknown> = { alpha: 0, beta: 0 };
     const persisted: Array<Record<string, unknown>> = [];
