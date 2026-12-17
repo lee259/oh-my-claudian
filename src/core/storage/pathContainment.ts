@@ -38,6 +38,34 @@ function resolveExistingPath(value: string, pathModule: typeof path.posix): stri
   }
 }
 
+// Win32 can collapse "junction\.." before realpath observes the junction.
+// Check the resolved prefix at each parent step as well as the final OS path.
+function followsParentOutsideRoot(value: string, root: string): boolean {
+  const rootPart = path.win32.parse(value).root;
+  let current = rootPart || process.cwd();
+  let inside = false;
+  for (const part of value.slice(rootPart.length).split(/[\\/]+/)) {
+    if (part === '..') {
+      const parent = path.win32.dirname(resolveExistingPath(current, path.win32));
+      if (inside && !contains(root, parent, path.win32)) return true;
+      current = parent;
+    } else {
+      current = path.win32.join(current, part);
+    }
+    inside ||= contains(root, current, path.win32);
+  }
+  return !contains(root, resolveExistingPath(current, path.win32), path.win32);
+}
+
+function contains(root: string, candidate: string, paths: typeof path.posix): boolean {
+  const relative = paths.relative(root, candidate);
+  return relative === '' || (
+    relative !== '..'
+    && !relative.startsWith(`..${paths.sep}`)
+    && !paths.isAbsolute(relative)
+  );
+}
+
 export function isPathWithinRoot(candidate: string, root: string): boolean {
   if (!candidate.trim() || !root.trim()) {
     return false;
@@ -50,13 +78,10 @@ export function isPathWithinRoot(candidate: string, root: string): boolean {
 
   const normalizedRoot = resolveExistingPath(root, pathModule);
   const normalizedCandidate = resolveExistingPath(candidate, pathModule);
-  const relative = pathModule.relative(normalizedRoot, normalizedCandidate);
-
-  return relative === '' || (
-    relative !== '..'
-    && !relative.startsWith(`..${pathModule.sep}`)
-    && !pathModule.isAbsolute(relative)
-  );
+  if (!contains(normalizedRoot, normalizedCandidate, pathModule)) return false;
+  return process.platform !== 'win32' || pathModule !== path.win32
+    || !/(?:^|[\\/])\.\.(?:[\\/]|$)/.test(candidate)
+    || !followsParentOutsideRoot(candidate, normalizedRoot);
 }
 
 export function isSamePath(left: string, right: string): boolean {

@@ -68,22 +68,27 @@ export async function prepareOpencodeLaunchArtifacts(
     CLAUDIAN_STORAGE_PATH,
     params.artifactsSubdir ?? 'opencode',
   );
-  const systemPromptPath = path.join(artifactsDir, 'system.md');
-  const configPath = path.join(artifactsDir, 'config.json');
+  let systemPromptPath = path.join(artifactsDir, 'system.md');
   const systemPrompt = resolveSystemPrompt(
     params.systemPrompt,
     Boolean(params.obsidianWorkspaceToolEndpoint),
   );
-  const systemPromptPathForConfig = systemPrompt ? systemPromptPath : undefined;
   const promptKey = resolveSystemPromptKey(params.systemPrompt);
   const baseConfig = await loadOpencodeBaseConfig(
     params.runtimeEnv.OPENCODE_CONFIG,
     params.workspaceRoot,
   );
+  const databasePath = resolveOpencodeDatabasePath(params.runtimeEnv);
+
+  await fs.mkdir(artifactsDir, { recursive: true });
+  await ensureOpencodeDatabaseDirectory(databasePath);
+  if (systemPrompt) {
+    systemPromptPath = await publishArtifact(systemPromptPath, systemPrompt);
+  }
   const configContent = `${JSON.stringify(
     buildOpencodeManagedConfig(
       baseConfig,
-      systemPromptPathForConfig,
+      systemPrompt ? systemPromptPath : undefined,
       params.userName
         ?? (params.systemPrompt.kind === 'default'
           ? params.systemPrompt.settings.userName
@@ -95,14 +100,7 @@ export async function prepareOpencodeLaunchArtifacts(
     null,
     2,
   )}\n`;
-  const databasePath = resolveOpencodeDatabasePath(params.runtimeEnv);
-
-  await fs.mkdir(artifactsDir, { recursive: true });
-  await ensureOpencodeDatabaseDirectory(databasePath);
-  if (systemPrompt) {
-    await writeIfChanged(systemPromptPath, systemPrompt);
-  }
-  await writeIfChanged(configPath, configContent);
+  const configPath = await publishArtifact(path.join(artifactsDir, 'config.json'), configContent);
 
   return {
     configPath,
@@ -216,12 +214,27 @@ export function buildOpencodeManagedConfig(
   return config;
 }
 
-async function writeIfChanged(filePath: string, content: string): Promise<void> {
+// Windows may refuse to replace a file until a previous session closes its reader.
+// Keep the old snapshot intact and return the actual path used by this launch.
+async function publishArtifact(filePath: string, content: string): Promise<string> {
+  const { dir, name, ext } = path.parse(filePath);
+  for (let slot = 0; ; slot++) {
+    const target = slot ? path.join(dir, `.${name}.claudian-${slot}${ext}`) : filePath;
+    const busy = await writeIfChanged(target, content, slot > 0);
+    if (!busy) return target;
+    if (slot === 3) throw busy;
+  }
+}
+
+async function writeIfChanged(filePath: string, content: string, alternate: boolean): Promise<NodeJS.ErrnoException | undefined> {
   const stat = await fs.lstat(filePath).catch((error: NodeJS.ErrnoException) => {
     if (error.code !== 'ENOENT') throw error;
     return undefined;
   });
   if (stat) {
+    if (alternate && (!stat.isFile() || stat.nlink !== 1)) {
+      throw new Error('Unsafe linked OpenCode fallback artifact');
+    }
     if (await fs.readFile(filePath, 'utf8') === content) return;
     // Preserve the existing write-through behavior for linked files.
     if (!stat.isFile() || stat.nlink !== 1) {
@@ -243,7 +256,13 @@ async function writeIfChanged(filePath: string, content: string): Promise<void> 
       await replaceFile(temporary, filePath);
     } catch (error) {
       // A concurrent launch may already have published the exact same artifact.
-      if (await fs.readFile(filePath, 'utf8').catch(() => undefined) !== content) throw error;
+      if (await fs.readFile(filePath, 'utf8').catch(() => undefined) === content) return;
+      const failure = error as NodeJS.ErrnoException;
+      if (stat && process.platform === 'win32'
+        && (failure.code === 'EPERM' || failure.code === 'EBUSY' || failure.code === 'EACCES')) {
+        return failure;
+      }
+      throw error;
     }
   } finally {
     await fs.rm(temporary, { force: true });
