@@ -390,6 +390,25 @@ describe('ProviderRegistry', () => {
     expect(providerCalls).toEqual(['claude']);
   });
 
+  it('does not start a generation superseded during slow workspace initialization', async () => {
+    const service = ProviderRegistry.createTitleGenerationService({ settings: { titleGenerationModel: 'sonnet' } } as any);
+    const worker = createMockTitleService('claude');
+    jest.spyOn(ProviderRegistry, 'createTitleGenerationService').mockReturnValue(worker);
+    let finish!: () => void;
+    const delay = new Promise<void>(resolve => { finish = resolve; });
+    jest.mocked(ProviderWorkspaceRegistry.ensureInitialized).mockImplementationOnce(async () => {
+      await delay;
+      return {} as never;
+    });
+    const callback = jest.fn();
+    const first = service.generateTitle('id', 'older', callback);
+    await service.generateTitle('id', 'newer', callback);
+    finish();
+    await first;
+    expect(worker.generateTitle).toHaveBeenCalledTimes(1);
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
+
   it('suppresses stale callbacks when a newer title generation replaces the old one', async () => {
     const originalCreate = ProviderRegistry.createTitleGenerationService.bind(ProviderRegistry);
     const claudeService = createDeferredTitleService();
@@ -415,6 +434,7 @@ describe('ProviderRegistry', () => {
     const callback = jest.fn();
 
     const first = service.generateTitle('conv-1', 'first', callback);
+    await Promise.resolve();
     plugin.settings.titleGenerationModel = TEST_CODEX_MODEL;
     await service.generateTitle('conv-1', 'second', callback);
     await claudeService.resolve({ success: true, title: 'stale title' });

@@ -2327,3 +2327,48 @@ it('isolates failed session resets from the live provider binding', async () => 
     reset.mockRestore();
   }
 });
+
+describe('title generation ownership', () => {
+  it('commits title and status together and rejects a late completion after a same-text manual rename', async () => {
+    const { repository, persistence } = createRepository();
+    const token = await repository.beginTitleGeneration('conversation-1', 'Conversation');
+    expect(token).not.toBeNull();
+    const manual = repository.rename('conversation-1', 'Conversation');
+    const late = repository.completeTitleGeneration('conversation-1', token!, 'Stale');
+    await manual;
+    await expect(late).resolves.toBe(false);
+    expect(repository.getSync('conversation-1')?.titleGenerationStatus).toBeUndefined();
+    expect(persistence.saveMetadata).toHaveBeenCalledTimes(2);
+  });
+
+  it('only publishes the newest generation and never applies it to a replacement record', async () => {
+    const { repository, persistence } = createRepository();
+    const id = 'conversation-1';
+    const older = await repository.beginTitleGeneration(id, 'Conversation');
+    const latest = await repository.beginTitleGeneration(id, 'Conversation');
+    await expect(repository.completeTitleGeneration(id, older!, null)).resolves.toBe(false);
+    await expect(repository.completeTitleGeneration(id, latest!, 'Latest')).resolves.toBe(true);
+    expect(persistence.saveMetadata).toHaveBeenCalledTimes(3);
+    expect(persistence.saveMetadata).toHaveBeenLastCalledWith(expect.objectContaining({
+      title: 'Latest', titleGenerationStatus: 'success',
+    }));
+    await expect(repository.completeTitleGeneration(id, latest!, 'Again')).resolves.toBe(false);
+    const replacement = await repository.beginTitleGeneration(id, 'Latest');
+    repository.replaceAll([createConversation()]);
+    await expect(repository.completeTitleGeneration(id, replacement!, 'Late')).resolves.toBe(false);
+    expect(repository.getSync(id)?.title).toBe('Conversation');
+  });
+
+  it('keeps ownership after a failed rename and refuses to resurrect deleted conversations', async () => {
+    const { repository, persistence } = createRepository();
+    const id = 'conversation-1';
+    await expect(repository.beginTitleGeneration(id, 'Old title')).resolves.toBeNull();
+    const token = await repository.beginTitleGeneration(id, 'Conversation');
+    persistence.saveMetadata.mockRejectedValueOnce(new Error('disk'));
+    await expect(repository.rename(id, 'Manual')).rejects.toThrow('disk');
+    await expect(repository.completeTitleGeneration(id, token!, 'AI')).resolves.toBe(true);
+    const late = await repository.beginTitleGeneration(id, 'AI');
+    await repository.delete(id);
+    await expect(repository.completeTitleGeneration(id, late!, 'Late')).resolves.toBe(false);
+  });
+});

@@ -69,6 +69,7 @@ import { syncComposerAutoScroll } from './ComposerAutoScroll';
 import { alignPickedSkills, captureComposerDraft, mergeComposerDraftContent } from './ComposerDraft';
 import type { ConversationController, RestoredComposerMessage } from './ConversationController';
 import { DeferredReviewableSettlement } from './DeferredReviewableSettlement';
+import { generateConversationTitle } from './generateConversationTitle';
 import { InputContainerVisibility } from './InputContainerVisibility';
 import { InstructionSubmissionController } from './InstructionSubmissionController';
 import { formatSelectionQuote } from './MessageQuoteController';
@@ -1874,7 +1875,8 @@ export class InputController {
 
     // Set immediate fallback title
     const fallbackTitle = conversationController.generateFallbackTitle(userContent);
-    await plugin.renameConversation(state.currentConversationId, fallbackTitle);
+    const convId = state.currentConversationId;
+    await plugin.renameConversation(convId, fallbackTitle);
 
     if (!plugin.settings.enableAutoTitleGeneration) {
       return;
@@ -1887,52 +1889,13 @@ export class InputController {
       return;
     }
 
-    // Mark as pending only when we're actually starting generation
-    await plugin.updateConversation(state.currentConversationId, { titleGenerationStatus: 'pending' });
+    const token = await plugin.beginTitleGeneration(convId, fallbackTitle);
+    if (!token) return;
     conversationController.updateHistoryDropdown();
-
-    const convId = state.currentConversationId;
-    const expectedTitle = fallbackTitle; // Store to check if user renamed during generation
-
-    titleService.generateTitle(
-      convId,
-      userContent,
-      async (conversationId, result) => {
-        // Check if conversation still exists and user hasn't manually renamed
-        const currentConv = await plugin.getConversationById(conversationId);
-        if (!currentConv) return;
-
-        // Only apply AI title if user hasn't manually renamed (title still matches fallback)
-        const userManuallyRenamed = currentConv.title !== expectedTitle;
-
-        if (result.success && !userManuallyRenamed) {
-          await plugin.renameConversation(conversationId, result.title);
-          await plugin.updateConversation(conversationId, { titleGenerationStatus: 'success' });
-        } else if (!userManuallyRenamed) {
-          // Keep fallback title, mark as failed (only if user hasn't renamed)
-          await plugin.updateConversation(conversationId, { titleGenerationStatus: 'failed' });
-        } else {
-          // User manually renamed, clear the status (user's choice takes precedence)
-          await plugin.updateConversation(conversationId, { titleGenerationStatus: undefined });
-        }
-        conversationController.updateHistoryDropdown();
-      }
-    ).catch(async () => {
-      // A rejected service may fail before it can call back with a failed result
-      // (for example, during provider workspace initialization). Clear the
-      // pending state so recent-conversation indicators cannot spin forever.
-      try {
-        const currentConv = await plugin.getConversationById(convId);
-        if (!currentConv) return;
-
-        await plugin.updateConversation(convId, {
-          titleGenerationStatus: currentConv.title === expectedTitle ? 'failed' : undefined,
-        });
-        conversationController.updateHistoryDropdown();
-      } catch {
-        // Title generation remains best-effort if status persistence also fails.
-      }
-    });
+    void generateConversationTitle(plugin, titleService, convId, token, userContent,
+      () => conversationController.updateHistoryDropdown()).catch(() => {
+        // A failed status write must not interrupt the user turn.
+      });
   }
 
   // ============================================
