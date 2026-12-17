@@ -1,6 +1,5 @@
 import type { ProviderCommandCatalog } from '../../../core/providers/commands/ProviderCommandCatalog';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
-import { ProviderWorkspaceRegistry } from '../../../core/providers/ProviderWorkspaceRegistry';
 import type {
   ProviderCliResolver,
   ProviderModelCatalogRefreshResult,
@@ -118,10 +117,4 @@ export const codexWorkspaceRegistration: ProviderWorkspaceRegistration<CodexWork
   ),
 };
 
-export function maybeGetCodexWorkspaceServices(): CodexWorkspaceServices | null {
-  return ProviderWorkspaceRegistry.getServices('codex') as CodexWorkspaceServices | null;
-}
-
-export function getCodexWorkspaceServices(): CodexWorkspaceServices {
-  return ProviderWorkspaceRegistry.requireServices('codex') as CodexWorkspaceServices;
-}
+export { getCodexWorkspaceServices,maybeGetCodexWorkspaceServices } from './workspaceAccess';

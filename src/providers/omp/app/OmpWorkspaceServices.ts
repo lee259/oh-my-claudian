@@ -1,5 +1,4 @@
 import type { ProviderCommandCatalog } from '../../../core/providers/commands/ProviderCommandCatalog';
-import { ProviderWorkspaceRegistry } from '../../../core/providers/ProviderWorkspaceRegistry';
 import type {
   ProviderTabWarmupPolicy,
   ProviderWorkspaceRegistration,
@@ -81,6 +80,4 @@ export const ompWorkspaceRegistration: ProviderWorkspaceRegistration<OmpWorkspac
   },
 };
 
-export function maybeGetOmpWorkspaceServices(): OmpWorkspaceServices | null {
-  return ProviderWorkspaceRegistry.getServices('omp') as OmpWorkspaceServices | null;
-}
+export { maybeGetOmpWorkspaceServices } from './workspaceAccess';
