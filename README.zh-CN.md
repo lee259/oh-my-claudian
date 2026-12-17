@@ -136,7 +136,7 @@ Claude 使用当前库的 `.claude/skills`，其余九种 Agent 共享 `.agents/
 | Agent | 规划模式 | 分支 | 回退 | 运行中追加指令 |
 | --- | :---: | :---: | :---: | :---: |
 | [Claude Code](https://code.claude.com/docs/en/overview) | ✓ | ✓ | ✓ | ✓ |
-| [Antigravity CLI](https://antigravity.google/product/antigravity-cli) | — | 整会话 (1.5.23+) · 按回复 (1.5.28+) | — | ✓ |
+| [Antigravity CLI](https://antigravity.google/product/antigravity-cli) | — | 整会话 (1.5.23+) · 按回复 (1.5.28+) | 1.5.28+ | ✓ |
 | [Codex](https://github.com/openai/codex) | ✓ | ✓ | ✓ | ✓ |
 | [Cursor Agent](https://cursor.com/docs/cli/overview) | ✓ | — | — | — |
 | [Grok Build](https://github.com/xai-org/grok-build) | ✓ | ✓ | ✓ | ✓ |

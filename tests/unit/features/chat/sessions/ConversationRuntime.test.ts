@@ -99,6 +99,35 @@ describe('ConversationRuntime', () => {
     });
   });
 
+  it('distinguishes a new unwritten session after rewind from missing history in the same session', async () => {
+    const runtime = new ConversationRuntime({ ...createState(), conversationId: 'c1', providerId: 'antigravity' });
+    runtime.hydrationState = 'ready';
+    const history = jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
+      readNativeHistoryRevision: jest.fn(),
+    } as any);
+    let sessionId: string | null = 'original';
+    let revision: string | null = 'saved';
+    const host = {
+      getConversationSync: () => ({ sessionId }),
+      readNativeHistoryRevision: async () => revision,
+      reloadNativeHistory: async () => ({ id: 'c1', providerId: 'antigravity', messages: [] }),
+    } as any;
+    try {
+      expect(await runtime.ensureNativeHistoryCurrent(host)).toBe(true);
+      revision = null;
+      expect(await runtime.ensureNativeHistoryCurrent(host)).toBe(false);
+      sessionId = 'child';
+      expect(await runtime.ensureNativeHistoryCurrent(host)).toBe(true);
+      revision = 'child-first-turn';
+      expect(await runtime.ensureNativeHistoryCurrent(host)).toBe(true);
+      sessionId = null;
+      revision = null;
+      expect(await runtime.ensureNativeHistoryCurrent(host)).toBe(true);
+    } finally {
+      history.mockRestore();
+    }
+  });
+
   it('reloads changed native history only after cooling the old execution owner', async () => {
     const runtime = new ConversationRuntime({ ...createState(), conversationId: 'c1', providerId: 'codex' });
     runtime.hydrationState = 'ready';

@@ -287,6 +287,14 @@ describe('Side chat commands', () => {
 });
 
 describe('InputController coordinator execution', () => {
+  it('preserves an unsent draft when restoring a prompt after rewind', () => {
+    const { controller, input, state } = createFixture();
+    state.isRewinding = true;
+    input.value = 'unsent';
+    controller.restoreRewoundMessageToComposer({ content: 'original' });
+    expect(input.value).toBe('original\n\nunsent');
+  });
+
   it.each([undefined, 1, 2])('projects live provider capabilities before persistence for version %s', nativeVersion => {
     const fixture = createFixture({ getTabProviderId: () => 'opencode' });
     fixture.state.isStreaming = true;

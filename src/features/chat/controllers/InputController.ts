@@ -1299,7 +1299,7 @@ export class InputController {
       content: message.content,
       editorContext: null,
       images: message.images,
-    });
+    }, { mergeWithComposer: this.deps.state.isRewinding });
     if (message.contextFiles?.length) {
       this.deps.getFileContextManager()?.restoreAttachedVaultFiles(message.contextFiles);
     }

@@ -67,7 +67,7 @@ export class ConversationRuntime {
   private backgroundWorkCount = 0;
   private backgroundWorkPauseDepth = 0;
   private coordinator: ChatExecutionCoordinator | null = null;
-  private nativeHistoryGuard: { conversationId: string; guard: NativeHistoryGuard } | null = null;
+  private nativeHistoryGuard: { conversationId: string; sessionId: string | null; guard: NativeHistoryGuard } | null = null;
   private nativeHistoryPreflightCount = 0;
   private draftPersistence: RuntimeDraftPersistence | null = null;
   private draftInitialization: Promise<void> | null = null;
@@ -140,7 +140,7 @@ export class ConversationRuntime {
   }
 
   async ensureNativeHistoryCurrent(
-    host: Pick<FeatureHost, 'readNativeHistoryRevision' | 'reloadNativeHistory'>,
+    host: Pick<FeatureHost, 'readNativeHistoryRevision' | 'reloadNativeHistory' | 'getConversationSync'>,
     options?: { preflight?: boolean },
   ): Promise<boolean> {
     const id = this.conversationId;
@@ -148,11 +148,14 @@ export class ConversationRuntime {
     if (agentAttentionIsBusy(this.state.phase)) return true;
     const history = ProviderRegistry.getConversationHistoryService(this.providerId);
     if (!history.readNativeHistoryRevision) return true;
-    if (this.nativeHistoryGuard?.conversationId !== id) {
+    // Rewind can rebind the same conversation to a fork with no transcript until its first send.
+    const currentSession = () => host.getConversationSync?.(id)?.sessionId ?? null;
+    const sessionId = currentSession();
+    if (this.nativeHistoryGuard?.conversationId !== id || this.nativeHistoryGuard.sessionId !== sessionId) {
       const guard = new NativeHistoryGuard(
         () => host.readNativeHistoryRevision(id),
         async () => {
-          if (this.conversationId !== id || agentAttentionIsBusy(this.state.phase) || this.state.isRewinding
+          if (this.conversationId !== id || currentSession() !== sessionId || agentAttentionIsBusy(this.state.phase) || this.state.isRewinding
             || this.state.hasPendingConversationSave || this.hasBackgroundWork) return false;
           const before = JSON.stringify(this.state.messages);
           const coordinator = this.coordinator;
@@ -165,10 +168,10 @@ export class ConversationRuntime {
               await coordinator.cool();
             }
           }
-          if (this.conversationId !== id || this.state.isStreaming || (turn && this.activeTurn !== turn)
+          if (this.conversationId !== id || currentSession() !== sessionId || this.state.isStreaming || (turn && this.activeTurn !== turn)
             || JSON.stringify(this.state.messages) !== before) return false;
           const conversation = await host.reloadNativeHistory(id);
-          if (!conversation || this.conversationId !== id || this.state.isStreaming
+          if (!conversation || this.conversationId !== id || currentSession() !== sessionId || this.state.isStreaming
             || (turn && this.activeTurn !== turn)
             || JSON.stringify(this.state.messages) !== before) return false;
           this.state.messages = structuredClone(conversation.messages);
@@ -185,11 +188,11 @@ export class ConversationRuntime {
         // Hydration may have finished before this runtime observed its first revision.
         true,
       );
-      this.nativeHistoryGuard = { conversationId: id, guard };
+      this.nativeHistoryGuard = { conversationId: id, sessionId, guard };
     }
     if (options?.preflight) this.nativeHistoryPreflightCount++;
     try {
-      return await this.nativeHistoryGuard.guard.check();
+      return await this.nativeHistoryGuard.guard.check() && this.conversationId === id && currentSession() === sessionId;
     } finally {
       if (options?.preflight) this.nativeHistoryPreflightCount--;
     }
