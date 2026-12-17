@@ -70,7 +70,7 @@ For a short feedback loop, use `pnpm run test:affected` or pass a comparison ref
 
 `pnpm run check:open-handles` checks process, ACP, settings, chat session and execution tests serially. Pass a Jest path pattern to investigate another suite. The platform regression workflow runs weekly and can be dispatched manually.
 
-The Windows full-suite job reports all failing cases and blocks new ones by file and full test name. It reruns the pinned pre-rollout revision `7c357a91b` on the same runner when a test fails. Read the job summary and both Jest reports for existing failures. A successful comparison does not imply all Windows tests pass. Keep the separate Windows runtime checks strict. Remove the reference run once the Windows suite is clean.
+Windows and macOS run the same full test command. Every failure blocks its platform job. The full Jest reports are available in the workflow artifacts for seven days. The separate Windows provider runtime check continues to run on every pull request to main.
 
 For user-facing settings changes, manually check every provider tab (Claude Code, Codex, Cursor, Grok Build, OpenCode, OMP, and Pi) when the provider is available. Confirm that readiness status reflects the provider's own CLI and model configuration, and that refreshing the panel does not mutate provider-native files. For Cursor, usage counts are currently unavailable from upstream ACP and should not be treated as a Claudian regression; persisted transcript hydration is read-only and only applies to Claudian conversations with a saved Cursor session ID.
 
