@@ -74,7 +74,7 @@ For a short feedback loop, use `pnpm run test:affected` or pass a comparison ref
 
 Windows and macOS run the same full test command. Every failure blocks its platform job. The full Jest reports are available in the workflow artifacts for seven days. The separate Windows provider runtime check continues to run on every pull request to main.
 
-For user-facing settings changes, manually check every provider tab (Claude Code, Codex, Cursor, Grok Build, OpenCode, OMP, and Pi) when the provider is available. Confirm that readiness status reflects the provider's own CLI and model configuration, and that refreshing the panel does not mutate provider-native files. For Cursor, usage counts are currently unavailable from upstream ACP and should not be treated as a Claudian regression; persisted transcript hydration is read-only and only applies to Claudian conversations with a saved Cursor session ID.
+For user-facing settings changes, manually check the settings tab of each available provider listed in `BUILT_IN_PROVIDER_MODULES` in `src/providers/index.ts`. Confirm that readiness status reflects the provider's own CLI and model configuration, and that refreshing the panel does not mutate provider-native files. For Cursor, usage counts are currently unavailable from upstream ACP and should not be treated as a Claudian regression; persisted transcript hydration is read-only and only applies to Claudian conversations with a saved Cursor session ID.
 
 When changing provider settings, also verify that enabling or disabling a provider immediately refreshes its readiness panel. For model catalog changes, check the cached/stale/failed state, default model label, and all-versus-explicit selection behavior for the affected provider.
 
