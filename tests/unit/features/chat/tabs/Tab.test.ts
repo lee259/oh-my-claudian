@@ -1909,6 +1909,40 @@ describe('Tab provider execution ownership', () => {
     globalThis.ResizeObserver = originalResizeObserver;
   });
 
+  it.each([true, false])('handles /side during a turn with checkpoint support %s', async checkpoint => {
+    const capabilities = jest.mocked(ProviderRegistry.getCapabilities);
+    const original = capabilities('claude');
+    capabilities.mockReturnValue({
+      ...original, supportsFork: true, forkMode: checkpoint ? 'checkpoint' : 'full-session',
+      supportsForkDuringTurn: checkpoint ? true : undefined,
+    });
+    try {
+      const conversation = createConversation();
+      const plugin = createPlugin({ getConversationSync: jest.fn().mockReturnValue(conversation) });
+      const tab = createTab({ plugin, containerEl: createMockEl() as any, conversation });
+      const request = jest.fn().mockResolvedValue(true);
+      initializeTabControllers(tab, plugin, {
+        addChild: jest.fn(), registerDomEvent: jest.fn(), registerEvent: jest.fn(),
+      } as any, request);
+      tab.state.messages = [
+        { id: 'first', role: 'user', content: 'First', timestamp: 1 },
+        { id: 'done', role: 'assistant', assistantMessageId: 'step-1', content: 'Done', timestamp: 2 },
+      ];
+      tab.state.isStreaming = true;
+      tab.state.addMessage({ id: 'next', role: 'user', content: 'Next', timestamp: 3 });
+      tab.state.addMessage({ id: 'partial', role: 'assistant', assistantMessageId: 'step-3', content: 'Partial', timestamp: 4 });
+      tab.dom.inputEl.value = '/side inspect';
+      await tab.controllers.inputController!.sendMessage();
+      const expected = expect.objectContaining({
+        resumeAt: 'step-1', sideQuestion: 'inspect', messages: tab.state.messages.slice(0, 2),
+      });
+      expect(request.mock.calls).toEqual(checkpoint ? [[expected]] : []);
+      expect(tab.dom.inputEl.value).toBe(checkpoint ? '' : '/side inspect');
+      expect(tab.state.isStreaming).toBe(true);
+      expect(tab.state.messages).toHaveLength(4);
+    } finally { capabilities.mockReturnValue(original); }
+  });
+
   it('honors an explicit busy fork veto for /side and preserves the draft', async () => {
     const capabilities = jest.mocked(ProviderRegistry.getCapabilities);
     const original = capabilities('claude');

@@ -98,29 +98,36 @@ export class AntigravityConversationHistoryService implements ProviderConversati
     if (!storeRoot) throw new Error(t('chat.fork.errorHistoryUnavailable'));
     const source = parseAntigravityProviderState(sourceProviderState);
     const inherited = source.inheritedHistory ?? [];
+    if (source.checkpointForks) {
+      const snapshot = () => resolveReplyHistory(storeRoot, inherited, sourceSessionId, resumeAt);
+      const before = await snapshot();
+      if (!before) throw new Error(t('chat.fork.errorHistoryUnavailable'));
+      const forkSessionId = await this.forkSession(sourceSessionId, resumeAt);
+      if ((await snapshot())?.digest !== before.digest) throw new Error(t('chat.fork.errorHistoryUnavailable'));
+      return {
+        forkSessionId,
+        inheritedHistory: before.inheritedHistory,
+        checkpointForks: true,
+        nativeConversationContextEstablished: true,
+      };
+    }
+
+    // Legacy agy copies the entire session. Even an append changes what the child inherits.
     const revision = await readAntigravityHistoryRevision(storeRoot, sourceSessionId);
     const endStep = revision ? await readAntigravityTranscriptEnd(storeRoot, sourceSessionId) : null;
     const unpromptedFork = !revision && source.forkSessionId === sourceSessionId && inherited.length > 0;
     if (endStep === null && !unpromptedFork) throw new Error(t('chat.fork.errorHistoryUnavailable'));
-    const lineage = endStep === null ? inherited : [...inherited, { sessionId: sourceSessionId, endStep }];
-    const inheritedHistory = source.checkpointForks
-      ? await resolveReplyHistory(storeRoot, lineage, resumeAt)
-      : lineage;
-    if (!inheritedHistory) throw new Error(t('chat.fork.errorHistoryUnavailable'));
     if (await readAntigravityHistoryRevision(storeRoot, sourceSessionId) !== revision) {
       throw new Error(t('chat.fork.unavailableNotLatest'));
     }
 
-    const forkSessionId = source.checkpointForks
-      ? await this.forkSession(sourceSessionId, resumeAt)
-      : await this.forkSession(sourceSessionId);
+    const forkSessionId = await this.forkSession(sourceSessionId);
     if (await readAntigravityHistoryRevision(storeRoot, sourceSessionId) !== revision) {
       throw new Error(t('chat.fork.unavailableNotLatest'));
     }
     return {
       forkSessionId,
-      inheritedHistory,
-      ...(source.checkpointForks ? { checkpointForks: true } : {}),
+      inheritedHistory: endStep === null ? inherited : [...inherited, { sessionId: sourceSessionId, endStep }],
       nativeConversationContextEstablished: true,
     };
   }

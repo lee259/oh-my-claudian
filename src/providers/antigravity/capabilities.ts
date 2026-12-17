@@ -21,7 +21,7 @@ export const ANTIGRAVITY_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> =
 const CHECKPOINT_CAPABILITIES: Readonly<ProviderCapabilities> = Object.freeze({
   ...ANTIGRAVITY_PROVIDER_CAPABILITIES,
   forkMode: 'checkpoint',
-  supportsForkDuringTurn: false,
+  supportsForkDuringTurn: true,
 });
 
 export function supportsAntigravityCheckpoints(version?: string | null): boolean {
