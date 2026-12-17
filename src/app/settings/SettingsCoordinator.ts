@@ -20,7 +20,7 @@ export class SettingsPostCommitError extends Error {
   }
 }
 
-function restoreSettings<T extends object>(settings: T, snapshot: T): void {
+function publishSettings<T extends object>(settings: T, snapshot: T): void {
   const target = settings as Record<string, unknown>;
   const source = snapshot as Record<string, unknown>;
   for (const key of Object.keys(target)) {
@@ -43,23 +43,18 @@ export class SettingsCoordinator<T extends object> {
     mutation: SettingsMutation<T>,
     onCommitted?: SettingsCommit<T>,
   ): Promise<void> {
-    return this.enqueueTransactional(async () => {
-      await mutation(this.settings);
-      await this.persist(this.settings);
+    return this.enqueueTransactional(async draft => {
+      await mutation(draft);
       return true;
     }, onCommitted);
   }
 
   mutateConditionally(mutation: ConditionalSettingsMutation<T>): Promise<void> {
-    return this.enqueueTransactional(async () => {
-      if (!await mutation(this.settings)) return false;
-      await this.persist(this.settings);
-      return true;
-    });
+    return this.enqueueTransactional(mutation);
   }
 
   persistCurrent(): Promise<void> {
-    return this.enqueue(() => this.persist(this.settings));
+    return this.enqueueTransactional(() => true);
   }
 
   private enqueue(operation: () => Promise<void>): Promise<void> {
@@ -69,20 +64,15 @@ export class SettingsCoordinator<T extends object> {
   }
 
   private enqueueTransactional(
-    operation: () => Promise<boolean>,
+    operation: ConditionalSettingsMutation<T>,
     onCommitted?: SettingsCommit<T>,
   ): Promise<void> {
     return this.enqueue(async () => {
-      const snapshot = structuredClone(this.settings);
-      try {
-        if (!await operation()) {
-          restoreSettings(this.settings, snapshot);
-          return;
-        }
-      } catch (error) {
-        restoreSettings(this.settings, snapshot);
-        throw error;
-      }
+      // Readers keep the same root object and see only the last successful write.
+      const draft = structuredClone(this.settings);
+      if (!await operation(draft)) return;
+      await this.persist(draft);
+      publishSettings(this.settings, draft);
       try {
         await onCommitted?.(this.settings);
       } catch (error) {

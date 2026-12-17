@@ -669,8 +669,8 @@ export default class ClaudianPlugin extends Plugin {
       repository: this.conversationRepository,
       sessionInvalidation: this.sessionInvalidationCoordinator,
       mutateSettings: (mutation, onCommitted) => this.mutateSettings(mutation, onCommitted),
-      reconcileModelWithEnvironment: (providerIds, invalidateConversations) => (
-        this.reconcileModelWithEnvironment(providerIds, invalidateConversations)
+      reconcileModelWithEnvironment: (settings, providerIds, invalidateConversations) => (
+        this.reconcileModelWithEnvironment(settings, providerIds, invalidateConversations)
       ),
       isSessionMetadataLoaded: () => this.hasLoadedAllSessionMetadata,
       isUnloading: () => this.isUnloading,
@@ -1113,11 +1113,12 @@ export default class ClaudianPlugin extends Plugin {
   }
 
   private reconcileModelWithEnvironment(
+    settings: ClaudianSettings = this.settings,
     providerIds: ProviderId[] = ProviderRegistry.getRegisteredProviderIds(),
     invalidateConversations = true,
   ): SettingsReconciliationResult {
     return ProviderSettingsCoordinator.reconcileProviders(
-      this.settings,
+      settings,
       this.conversationRepository.getAll(),
       providerIds,
       { invalidateConversations },
