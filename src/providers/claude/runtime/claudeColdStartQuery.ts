@@ -5,16 +5,14 @@ import type {
   SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk';
 
-import { getProviderAdditionalArguments } from '../../../core/providers/ProviderAdditionalArguments';
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
-import { ProviderSettingsCoordinator } from '../../../core/providers/ProviderSettingsCoordinator';
+import type { ProviderLaunchHost } from '@/core/providers/ProviderRuntimeHost';
+
 import { getEnhancedPath, getMissingNodeError, parseEnvironmentVariables } from '../../../utils/env';
-import { getVaultPath } from '../../../utils/path';
 import { extractAssistantText } from '../auxiliary/extractAssistantText';
 import { loadClaudeAgentQuery } from '../loadClaudeAgentSdk';
 import { toClaudeRuntimeModelId } from '../modelSelection';
 import {
-  getClaudeProviderSettings,
+  type ClaudeSafeMode,
   resolveClaudeSettingSources,
 } from '../settings';
 import {
@@ -23,7 +21,13 @@ import {
 import { createCustomSpawnFunction } from './customSpawn';
 
 export interface ColdStartQueryConfig {
-  plugin: ProviderHost;
+  launch: Pick<ProviderLaunchHost, 'vaultPath' | 'resolveCliPath' | 'environmentText' | 'additionalArguments'>;
+  defaults: {
+    model: string;
+    effortLevel: unknown;
+    safeMode: ClaudeSafeMode;
+    loadUserSettings: boolean;
+  };
   systemPrompt: string;
   /** Tools available to the model. Omit for SDK default (all tools). */
   tools?: string[];
@@ -40,8 +44,6 @@ export interface ColdStartQueryConfig {
   persistSession?: boolean;
   resumeSessionId?: string;
   abortController?: AbortController;
-  /** Pre-fetched provider settings snapshot. Avoids a redundant fetch when the caller already has one. */
-  providerSettings?: Record<string, unknown>;
   /** Called with accumulated text after each chunk. */
   onTextChunk?: (accumulatedText: string) => void;
 }
@@ -78,18 +80,18 @@ export async function runColdStartQuery(
   if (isPreparedColdStartQueryConfig(config)) {
     return await runPreparedColdStartQuery(config);
   }
-  const vaultPath = getVaultPath(config.plugin.app);
+  const vaultPath = config.launch.vaultPath;
   if (!vaultPath) {
     throw new Error('Could not determine vault path');
   }
 
-  const resolvedClaudePath = await config.plugin.getResolvedProviderCliPath('claude');
+  const resolvedClaudePath = await config.launch.resolveCliPath();
   if (!resolvedClaudePath) {
     throw new Error('Claude Code CLI not found');
   }
 
   const customEnv = parseEnvironmentVariables(
-    config.plugin.getActiveEnvironmentVariables('claude')
+    config.launch.environmentText
   );
   const enhancedPath = getEnhancedPath(customEnv.PATH, resolvedClaudePath);
 
@@ -98,14 +100,8 @@ export async function runColdStartQuery(
     throw new Error(missingNodeError);
   }
 
-  const settings = config.providerSettings
-    ?? ProviderSettingsCoordinator.getProviderSettingsSnapshot(
-      config.plugin.settings,
-      'claude',
-    );
-  const claudeSettings = getClaudeProviderSettings(settings);
-
-  const selectedModel = toClaudeRuntimeModelId(config.model ?? (settings.model as string));
+  const settings = config.defaults;
+  const selectedModel = toClaudeRuntimeModelId(config.model ?? settings.model);
 
   const options: Options = {
     cwd: vaultPath,
@@ -120,10 +116,10 @@ export async function runColdStartQuery(
     },
     permissionMode: 'bypassPermissions',
     allowDangerouslySkipPermissions: true,
-    settingSources: resolveClaudeSettingSources(claudeSettings.loadUserSettings),
+    settingSources: resolveClaudeSettingSources(settings.loadUserSettings),
     spawnClaudeCodeProcess: createCustomSpawnFunction(
       enhancedPath,
-      getProviderAdditionalArguments(config.plugin.settings, 'claude'),
+      config.launch.additionalArguments,
     ),
   };
 
@@ -143,7 +139,7 @@ export async function runColdStartQuery(
     options.resume = config.resumeSessionId;
   }
 
-  if (claudeSettings.safeMode === 'auto') {
+  if (settings.safeMode === 'auto') {
     options.extraArgs = { ...options.extraArgs, 'enable-auto-mode': null };
   }
 

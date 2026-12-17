@@ -1,5 +1,7 @@
 import * as sdkModule from '@anthropic-ai/claude-agent-sdk';
 
+import type { ProviderHost } from '@/core/providers/ProviderHost';
+import { createClaudeColdStartInputs } from '@/providers/claude/app/ClaudeQueryInputs';
 import * as sdkLoader from '@/providers/claude/loadClaudeAgentSdk';
 import { type ColdStartQueryConfig, runColdStartQuery } from '@/providers/claude/runtime/claudeColdStartQuery';
 
@@ -37,19 +39,19 @@ jest.mock('@/core/providers/ProviderSettingsCoordinator', () => ({
 const { getVaultPath } = jest.requireMock('@/utils/path');
 const { getMissingNodeError } = jest.requireMock('@/utils/env');
 
-function createMockPlugin(overrides?: Partial<ColdStartQueryConfig['plugin']>) {
+function createMockPlugin(overrides?: Partial<ProviderHost>) {
   return {
     app: {},
     settings: {},
     getResolvedProviderCliPath: jest.fn().mockReturnValue('/mock/claude'),
     getActiveEnvironmentVariables: jest.fn().mockReturnValue(''),
     ...overrides,
-  } as unknown as ColdStartQueryConfig['plugin'];
+  } as unknown as ProviderHost;
 }
 
-function createConfig(overrides?: Partial<ColdStartQueryConfig>): ColdStartQueryConfig {
+function createConfig({ plugin = createMockPlugin(), providerSettings, ...overrides }: Partial<ColdStartQueryConfig> & { plugin?: ProviderHost; providerSettings?: Record<string, unknown> } = {}): ColdStartQueryConfig {
   return {
-    plugin: createMockPlugin(),
+    ...createClaudeColdStartInputs(plugin, providerSettings),
     systemPrompt: 'Test system prompt',
     ...overrides,
   };

@@ -12,9 +12,10 @@ import { OpencodeShellOutput } from '../http/OpencodeShellOutput';
 import { normalizeOpencodeAgentModes, type OpencodeMode } from '../modes';
 import { isOpencodeBashFailure, normalizeOpencodeToolInput, normalizeOpencodeToolName, normalizeOpencodeToolUseResult } from '../normalization/opencodeToolNormalization';
 import type { OpencodeTextRange } from '../runtime/buildOpencodePrompt';
-import { AUX_AGENT_IDS, buildAgentConfig, getSystemPromptSettings } from '../runtime/OpencodeExecutionAgents';
+import { AUX_AGENT_IDS, buildAgentConfig } from '../runtime/OpencodeExecutionAgents';
 import { prepareOpencodeLaunchArtifacts } from '../runtime/OpencodeLaunchArtifacts';
 import type { OpencodeForkSource } from '../types';
+import { getSystemPromptSettings } from './getSystemPromptSettings';
 import { OpencodeBackgroundTasks } from './OpencodeBackgroundTasks';
 import {
   type OpencodeKernelConnectOptions,

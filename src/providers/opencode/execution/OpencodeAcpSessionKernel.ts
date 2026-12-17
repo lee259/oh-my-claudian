@@ -10,7 +10,6 @@ import type {
   ProviderSessionConfig,
   ProviderSystemInstructions,
 } from '@/core/execution';
-import type { SystemPromptSettings } from '@/core/prompt/mainAgent';
 import { getProviderAdditionalArguments } from '@/core/providers/ProviderAdditionalArguments';
 import type { ProviderHost } from '@/core/providers/ProviderHost';
 import {
@@ -40,6 +39,7 @@ import {
   prepareOpencodeLaunchArtifacts,
 } from '../runtime/OpencodeLaunchArtifacts';
 import { buildOpencodeRuntimeEnv } from '../runtime/OpencodeRuntimeEnvironment';
+import { getSystemPromptSettings } from './getSystemPromptSettings';
 import {
   type OpencodeExecutionProfile,
   type OpencodeKernelConnectOptions,
@@ -752,16 +752,4 @@ function selectDeniedPermission(
       },
     }
     : { outcome: { outcome: 'cancelled' } };
-}
-
-function getSystemPromptSettings(
-  plugin: ProviderHost,
-  vaultPath: string,
-): SystemPromptSettings {
-  return {
-    customPrompt: plugin.settings.systemPrompt,
-    mediaFolder: plugin.settings.mediaFolder,
-    userName: plugin.settings.userName,
-    vaultPath,
-  };
 }
