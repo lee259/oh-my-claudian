@@ -9,6 +9,7 @@ import { EditorView } from '@codemirror/view';
 import type { Editor, TAbstractFile, WorkspaceLeaf } from 'obsidian';
 import { MarkdownView, Notice, Plugin, TFolder } from 'obsidian';
 
+import { ConversationArchiveCoordinator } from './app/conversations/ConversationArchiveCoordinator';
 import { ConversationRepository } from './app/conversations/ConversationRepository';
 import { NativeSessionArchiveSync } from './app/conversations/NativeSessionArchiveSync';
 import {
@@ -136,6 +137,7 @@ export default class ClaudianPlugin extends Plugin {
   private settingsCoordinator!: SettingsCoordinator<ClaudianSettings>;
   private chatModelSelectionCoordinator!: ChatModelSelectionCoordinator;
   private conversationRepository!: ConversationRepository;
+  private conversationArchives!: ConversationArchiveCoordinator;
   private nativeSessionArchives!: NativeSessionArchiveSync;
   private inactiveSessionArchiver!: InactiveSessionArchiver;
   private sessionMetadataCoordinator!: SessionMetadataCoordinator;
@@ -669,6 +671,14 @@ export default class ClaudianPlugin extends Plugin {
           reason,
         }));
       },
+    });
+    this.conversationArchives = new ConversationArchiveCoordinator({
+      repository: this.conversationRepository,
+      hasWork: id => this.conversationRuntimes.hasWork(id),
+      cool: id => this.conversationRuntimes.get(id)?.executionCoordinator?.cool(),
+      busyError: () => new Error(t('chat.errors.runningArchive')),
+      notify: () => this.notifyConversationViewsChanged(),
+      sync: ids => this.nativeSessionArchives.sync(ids),
     });
     this.inactiveSessionArchiver = new InactiveSessionArchiver({
       getSettings: () => this.settings,
@@ -1249,44 +1259,15 @@ export default class ClaudianPlugin extends Plugin {
     this.notifyConversationViewsChanged();
   }
 
-  async setConversationArchived(id: string, isArchived: boolean): Promise<(() => Promise<boolean>) | void> {
-    if (isArchived && this.conversationRuntimes.hasWork(id)) {
-      throw new Error(t('chat.errors.runningArchive'));
-    }
-    if (isArchived) await this.conversationRuntimes.get(id)?.executionCoordinator?.cool();
-    const change = await this.conversationRepository.setArchived(id, isArchived);
-    this.notifyConversationViewsChanged();
-    if (change) await this.nativeSessionArchives.sync([id]);
-    const undo = change?.undo;
-    if (!undo) return;
-    return async () => {
-      const restored = await undo();
-      if (restored) {
-        this.notifyConversationViewsChanged();
-        await this.nativeSessionArchives.sync([id]);
-      }
-      return restored;
-    };
+  setConversationArchived(id: string, isArchived: boolean): Promise<(() => Promise<boolean>) | void> {
+    return this.conversationArchives.setConversationArchived(id, isArchived);
   }
 
-  async archiveConversationsIf(
+  archiveConversationsIf(
     ids: readonly string[],
     isEligible: (conversation: Readonly<ConversationMeta>) => boolean,
   ): Promise<readonly string[]> {
-    const conversations = new Map(this.conversationRepository.list().map(conversation => [conversation.id, conversation]));
-    for (const id of ids) {
-      const runtime = this.conversationRuntimes.get(id);
-      const conversation = conversations.get(id);
-      if (runtime && conversation && isEligible(conversation) && !runtime.hasWork) await runtime.executionCoordinator?.cool();
-    }
-    const archivedIds = await this.conversationRepository.archiveConversationsIf(ids, conversation => (
-      !this.conversationRuntimes.hasWork(conversation.id) && isEligible(conversation)
-    ));
-    if (archivedIds.length > 0) {
-      this.notifyConversationViewsChanged();
-      await this.nativeSessionArchives.sync(archivedIds);
-    }
-    return archivedIds;
+    return this.conversationArchives.archiveConversationsIf(ids, isEligible);
   }
 
   private async handleLinkedNoteRename(

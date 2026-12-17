@@ -1,5 +1,4 @@
 import {
-  computeConversationInputDigest,
   CONVERSATION_INPUT_LEDGER_SCHEMA_VERSION,
   type ConversationInputLedger,
   type ConversationInputLedgerReadResult,
@@ -15,30 +14,27 @@ import {
   normalizeProviderModelSelection,
   resolveConversationModel,
 } from '../../core/providers/conversationModel';
-import { getRuntimeEnvironmentVariables } from '../../core/providers/providerEnvironment';
 import { ProviderRegistry } from '../../core/providers/ProviderRegistry';
 import { ProviderSettingsCoordinator } from '../../core/providers/ProviderSettingsCoordinator';
-import type {
-  ProviderConversationHistoryService,
-  ProviderHistoryPathContext,
-} from '../../core/providers/types';
+import type { ProviderConversationHistoryService } from '../../core/providers/types';
 import {
   DEFAULT_CHAT_PROVIDER_ID,
   type ProviderId,
 } from '../../core/providers/types';
-import {
-  type ChatMessage,
-  type Conversation,
-  type ConversationMeta,
-  type ConversationModelRecoverySource,
-  type ConversationOrigin,
-  isCanonicalUserMessage,
-  type SessionMetadata,
-} from '../../core/types';
+import { type Conversation, type ConversationMeta, type ConversationOrigin } from '../../core/types';
 import { mapWithConcurrency } from '../../utils/concurrency';
 import { extractUserDisplayContent } from '../../utils/context';
 import { rewriteVaultPathAfterRename } from '../../utils/path';
+import {
+  applyModelRecoverySource,
+  cloneModelRecoverySource,
+  ConversationMetadata,
+  getModelRecoverySource,
+  getStoredModelSelection,
+} from './ConversationMetadata';
 import { captureTurnModels, restoreTurnModels } from './ConversationTurnModels';
+import { ConversationWriteQueue } from './ConversationWriteQueue';
+import { attachRecordToInMemoryMessages, cloneJson, correlateInputLedger } from './inputLedgerProjection';
 
 interface ConversationRepositoryBaseDeps {
   getSettings: () => Record<string, unknown>;
@@ -85,11 +81,6 @@ interface NotePathRename {
   includeDescendants: boolean;
 }
 
-interface InputLedgerCorrelationResult {
-  ledgerChanged: boolean;
-  lastAcceptedInputAt: number | null;
-}
-
 type HistoricalModelRecoveryResult =
   | 'recovered'
   | 'superseded'
@@ -101,62 +92,6 @@ type HistoricalModelRecovery = NonNullable<
 
 const HISTORICAL_MODEL_RECOVERY_CONCURRENCY = 2;
 const MODEL_RECONCILIATION_CONCURRENCY = 4;
-
-function getStoredModelSelection(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : '';
-}
-
-function cloneModelRecoverySource(
-  source: ConversationModelRecoverySource,
-): ConversationModelRecoverySource {
-  return {
-    sessionId: source.sessionId,
-    ...(source.providerState
-      ? { providerState: { ...source.providerState } }
-      : {}),
-    ...(source.resumeAtMessageId
-      ? { resumeAtMessageId: source.resumeAtMessageId }
-      : {}),
-  };
-}
-
-function getModelRecoverySource(
-  conversation: Conversation,
-): ConversationModelRecoverySource | null {
-  if (conversation.modelRecoverySource) {
-    return cloneModelRecoverySource(conversation.modelRecoverySource);
-  }
-  if (
-    conversation.sessionId === null
-    && !conversation.providerState
-    && !conversation.resumeAtMessageId
-  ) {
-    return null;
-  }
-  return {
-    sessionId: conversation.sessionId,
-    ...(conversation.providerState
-      ? { providerState: { ...conversation.providerState } }
-      : {}),
-    ...(conversation.resumeAtMessageId
-      ? { resumeAtMessageId: conversation.resumeAtMessageId }
-      : {}),
-  };
-}
-
-function applyModelRecoverySource(
-  conversation: Conversation,
-  source: ConversationModelRecoverySource,
-): Conversation {
-  return {
-    ...conversation,
-    sessionId: source.sessionId,
-    providerState: source.providerState
-      ? { ...source.providerState }
-      : undefined,
-    resumeAtMessageId: source.resumeAtMessageId,
-  };
-}
 
 export class ConversationInputLedgerUnavailableError extends Error {
   constructor(
@@ -184,7 +119,7 @@ export class ConversationRepository {
   private deletingConversationIds = new Set<string>();
   private readonly ledgerStates = new Map<string, LedgerState>();
   private readonly ledgerLoadPromises = new Map<string, Promise<LedgerState>>();
-  private readonly persistenceQueues = new Map<string, Promise<void>>();
+  private readonly writes = new ConversationWriteQueue();
   private readonly executionBindings = new Map<string, ExecutionBindingState>();
   private readonly deletionStates = new Map<string, ConversationDeletionState>();
   private readonly historicalModelRecoveryPromises = new Map<
@@ -197,9 +132,11 @@ export class ConversationRepository {
   private readonly notePathRenames: NotePathRename[] = [];
   private readonly pendingNotePathCorrectionIds = new Set<string>();
   private readonly persistence: ConversationPersistence;
+  private readonly metadata: ConversationMetadata;
 
   constructor(private readonly deps: ConversationRepositoryDeps) {
     this.persistence = deps.persistence;
+    this.metadata = new ConversationMetadata(deps, id => this.hydratedConversationIds.has(id));
   }
 
   replaceAll(conversations: Conversation[]): void {
@@ -271,12 +208,12 @@ export class ConversationRepository {
           )
           || notePathCorrectedIds.has(conversation.id),
       )
-      .map(({ conversation, source }) => this.enqueuePersistence(
+      .map(({ conversation, source }) => this.writes.enqueue(
         conversation.id,
         async () => {
           const current = this.getSync(conversation.id);
           if (!current || !await this.canWriteConversation(current)) return;
-          await this.persistence.saveMetadata(this.toSessionMetadata(current, {
+          await this.persistence.saveMetadata(this.metadata.serialize(current, {
             preserveProviderState: !this.hydratedConversationIds.has(current.id),
           }));
           this.pendingNotePathCorrectionIds.delete(current.id);
@@ -426,7 +363,7 @@ export class ConversationRepository {
 
     let markerDurable = false;
     try {
-      await this.enqueuePersistence(id, async () => {
+      await this.writes.enqueue(id, async () => {
         let sessionId: string | null | undefined;
         try { sessionId = ProviderRegistry.getConversationHistoryService(conversation.providerId).resolveSessionIdForConversation?.(conversation); }
         catch { sessionId = conversation.sessionId; }
@@ -468,7 +405,7 @@ export class ConversationRepository {
     }
     this.deletedConversationIds.add(id);
     this.deletingConversationIds.delete(id);
-    await this.enqueuePersistence(
+    await this.writes.enqueue(
       id,
       () => this.finalizeDeletedConversation(id),
     );
@@ -496,7 +433,7 @@ export class ConversationRepository {
         conversation,
         vaultPath,
         missingProviderSessionId,
-        this.getHistoryPathContext(conversation.providerId, vaultPath),
+        this.metadata.getHistoryPathContext(conversation.providerId, vaultPath),
       );
     } catch {
       conversation.sessionId = previousSessionId;
@@ -752,7 +689,7 @@ export class ConversationRepository {
       selectedModel = (await recoverModelSelection(
         recoverySource,
         vaultPath,
-        this.getHistoryPathContext(recoverySource.providerId, vaultPath),
+        this.metadata.getHistoryPathContext(recoverySource.providerId, vaultPath),
       ))?.trim() || null;
     } catch {
       return 'unresolved';
@@ -877,7 +814,7 @@ export class ConversationRepository {
     conversationId: string,
     binding: ExecutionBindingState,
   ): Promise<boolean> {
-    return this.enqueuePersistence(conversationId, async () => {
+    return this.writes.enqueue(conversationId, async () => {
       if (
         this.executionBindings.get(conversationId) !== binding
         || binding.closed
@@ -903,7 +840,7 @@ export class ConversationRepository {
 
       const latest = binding.latestSnapshot;
       this.applySnapshot(current, latest);
-      await this.persistence.saveMetadata(this.toSessionMetadata(current));
+      await this.persistence.saveMetadata(this.metadata.serialize(current));
       binding.lastPersistedRevision = latest.revision;
       return true;
     });
@@ -947,7 +884,7 @@ export class ConversationRepository {
     record: ConversationInputRecord,
   ): Promise<void> {
     const ledger = await this.requireInputLedger(conversationId);
-    await this.enqueuePersistence(conversationId, async () => {
+    await this.writes.enqueue(conversationId, async () => {
       if (!await this.canWriteLedger(conversationId, ledger)) {
         throw new ConversationInputStageRejectedError(conversationId);
       }
@@ -993,19 +930,19 @@ export class ConversationRepository {
     }
     const conversation = this.getSync(conversationId);
     if (conversation) {
-      this.attachRecordToInMemoryMessages(conversation, record);
+      attachRecordToInMemoryMessages(conversation, record);
       conversation.lastActivityAt = Math.max(
         conversation.lastActivityAt,
         record.timestamp,
       );
     }
 
-    await this.enqueuePersistence(conversationId, async () => {
+    await this.writes.enqueue(conversationId, async () => {
       if (!await this.canWriteLedger(conversationId, ledger)) return;
       await this.persistence.saveInputLedger(conversationId, ledger);
       const current = this.getSync(conversationId);
       if (current && await this.canWriteConversation(current)) {
-        await this.persistence.saveMetadata(this.toSessionMetadata(current));
+        await this.persistence.saveMetadata(this.metadata.serialize(current));
       }
     });
   }
@@ -1077,7 +1014,7 @@ export class ConversationRepository {
   }
 
   async flushPersistence(conversationId: string): Promise<void> {
-    await this.persistenceQueues.get(conversationId);
+    await this.writes.flush(conversationId);
   }
 
   async getById(id: string): Promise<Conversation | null> {
@@ -1090,7 +1027,7 @@ export class ConversationRepository {
     const history = ProviderRegistry.getConversationHistoryService(conversation.providerId);
     const vaultPath = this.deps.getVaultPath();
     return await history.readNativeHistoryRevision?.(
-      conversation, vaultPath, this.getHistoryPathContext(conversation.providerId, vaultPath),
+      conversation, vaultPath, this.metadata.getHistoryPathContext(conversation.providerId, vaultPath),
     ) ?? null;
   }
 
@@ -1340,7 +1277,7 @@ export class ConversationRepository {
     );
 
     const vaultPath = this.deps.getVaultPath();
-    const pathContext = this.getHistoryPathContext(
+    const pathContext = this.metadata.getHistoryPathContext(
       conversation.providerId,
       vaultPath,
     );
@@ -1464,7 +1401,7 @@ export class ConversationRepository {
     }
 
     const snapshot = { ...conversation, selectedModel: modelToPersist };
-    const didPersist = await this.enqueuePersistence(conversation.id, async () => {
+    const didPersist = await this.writes.enqueue(conversation.id, async () => {
       if (
         this.getSync(conversation.id)
         || this.deletedConversationIds.has(conversation.id)
@@ -1473,7 +1410,7 @@ export class ConversationRepository {
       ) {
         return false;
       }
-      await this.persistence.saveMetadata(this.toSessionMetadata(snapshot, {
+      await this.persistence.saveMetadata(this.metadata.serialize(snapshot, {
         preserveProviderState: true,
       }));
       return true;
@@ -1490,7 +1427,7 @@ export class ConversationRepository {
   ): Promise<boolean> {
     const previousSelectedModel = conversation.selectedModel;
     const selectedModelMutationVersion = this.markSelectedModelMutation(conversation);
-    const didPersist = await this.enqueuePersistence(conversation.id, async () => {
+    const didPersist = await this.writes.enqueue(conversation.id, async () => {
       if (
         this.getSelectedModelMutationVersion(conversation) !== selectedModelMutationVersion
         || !await this.canWriteConversation(conversation)
@@ -1503,7 +1440,7 @@ export class ConversationRepository {
         selectedModel,
         ...(clearRecoverySource ? { modelRecoverySource: undefined } : {}),
       };
-      await this.persistence.saveMetadata(this.toSessionMetadata(snapshot, {
+      await this.persistence.saveMetadata(this.metadata.serialize(snapshot, {
         preserveProviderState: !this.hydratedConversationIds.has(conversation.id),
       }));
       return true;
@@ -1545,7 +1482,7 @@ export class ConversationRepository {
     await history.hydrateConversationHistory(
       conversation,
       vaultPath,
-      this.getHistoryPathContext(conversation.providerId, vaultPath),
+      this.metadata.getHistoryPathContext(conversation.providerId, vaultPath),
     );
   }
 
@@ -1554,7 +1491,7 @@ export class ConversationRepository {
   ): Promise<void> {
     const state = await this.loadInputLedger(conversation.id);
     if (state.status !== 'loaded') return;
-    const correlation = this.correlateInputLedger(conversation, state.ledger);
+    const correlation = correlateInputLedger(conversation, state.ledger);
     if (correlation.ledgerChanged) {
       try {
         await this.persistLedgerOnly(conversation.id, state.ledger);
@@ -1636,149 +1573,11 @@ export class ConversationRepository {
     return state.ledger;
   }
 
-  private correlateInputLedger(
-    conversation: Conversation,
-    ledger: ConversationInputLedger,
-  ): InputLedgerCorrelationResult {
-    const usedRecordIds = new Set<string>();
-    const nativeUserIds = new Set(conversation.messages.flatMap(message =>
-      isCanonicalUserMessage(message) && message.userMessageId ? [message.userMessageId] : []));
-    const nativeAssistantIds = new Set(conversation.messages.flatMap(message =>
-      message.role === 'assistant' && message.assistantMessageId ? [message.assistantMessageId] : []));
-    let ledgerChanged = false;
-    let lastAcceptedInputAt: number | null = null;
-    let userTurnOrdinal = 0;
-    for (
-      let messageIndex = 0;
-      messageIndex < conversation.messages.length;
-      messageIndex += 1
-    ) {
-      const message = conversation.messages[messageIndex];
-      if (!isCanonicalUserMessage(message)) continue;
-      userTurnOrdinal += 1;
-
-      let candidates: ConversationInputRecord[] = [];
-      let matchedLossy = false;
-      if (message.userMessageId) {
-        candidates = ledger.records.filter(
-          (record) =>
-            record.providerUserMessageId === message.userMessageId
-            && !usedRecordIds.has(record.id),
-        );
-        if (candidates.length > 1) {
-          candidates = candidates.filter(record => record.userTurnOrdinal === userTurnOrdinal);
-        }
-      }
-      if (candidates.length === 0) {
-        const visibleText = message.displayContent
-          ?? extractUserDisplayContent(message.content)
-          ?? message.content;
-        const digest = computeConversationInputDigest({
-          visibleText,
-          images: message.images ?? [],
-        });
-        candidates = ledger.records.filter(
-          (record) =>
-            record.userTurnOrdinal === userTurnOrdinal
-            && record.contentDigest === digest
-            && !usedRecordIds.has(record.id),
-        );
-      }
-      if (candidates.length === 0) {
-        const history = ProviderRegistry.getConversationHistoryService(conversation.providerId);
-        if (history.matchesLossyUserInput) {
-          candidates = ledger.records.filter(record => record.state === 'accepted'
-            && record.userTurnOrdinal === userTurnOrdinal
-            && (!record.providerUserMessageId || !nativeUserIds.has(record.providerUserMessageId))
-            && !usedRecordIds.has(record.id)
-            && history.matchesLossyUserInput!(message, record));
-          matchedLossy = candidates.length === 1;
-        }
-      }
-      if (candidates.length !== 1) continue;
-
-      const record = candidates[0];
-      usedRecordIds.add(record.id);
-      if (
-        message.userMessageId
-        && record.providerUserMessageId !== message.userMessageId
-      ) {
-        record.providerUserMessageId = message.userMessageId;
-        ledgerChanged = true;
-      }
-      if (!record.providerAssistantMessageId
-        || (matchedLossy && !nativeAssistantIds.has(record.providerAssistantMessageId))) {
-        const assistant = findAssistantForCanonicalUserTurn(
-          conversation.messages,
-          messageIndex,
-        );
-        if (assistant?.assistantMessageId) {
-          record.providerAssistantMessageId = assistant.assistantMessageId;
-          ledgerChanged = true;
-        }
-      }
-      this.attachRecordToMessage(message, record);
-      if (record.state === 'staged') {
-        record.state = 'accepted';
-        ledgerChanged = true;
-      }
-      lastAcceptedInputAt = lastAcceptedInputAt === null
-        ? record.timestamp
-        : Math.max(lastAcceptedInputAt, record.timestamp);
-    }
-    return { ledgerChanged, lastAcceptedInputAt };
-  }
-
-  private attachRecordToInMemoryMessages(
-    conversation: Conversation,
-    record: ConversationInputRecord,
-  ): void {
-    const userIndex = conversation.messages.findIndex(
-      (message) =>
-        message.role === 'user'
-        && (
-          message.id === record.localMessageId
-          || (
-            record.providerUserMessageId !== undefined
-            && message.userMessageId === record.providerUserMessageId
-          )
-        ),
-    );
-    if (userIndex === -1) return;
-    const userMessage = conversation.messages[userIndex];
-    this.attachRecordToMessage(userMessage, record);
-    if (record.providerUserMessageId) {
-      userMessage.userMessageId = record.providerUserMessageId;
-    }
-    if (record.providerAssistantMessageId) {
-      const assistant = findAssistantForCanonicalUserTurn(
-        conversation.messages,
-        userIndex,
-      );
-      if (assistant) {
-        assistant.assistantMessageId = record.providerAssistantMessageId;
-      }
-    }
-  }
-
-  private attachRecordToMessage(
-    message: ChatMessage,
-    record: ConversationInputRecord,
-  ): void {
-    message.displayContent = record.rawDisplayText;
-    message.images = cloneJson(record.images);
-    message.executionInput = {
-      schemaVersion: CONVERSATION_INPUT_LEDGER_SCHEMA_VERSION,
-      canonicalText: record.canonicalText,
-      ...(record.context ? { context: cloneJson(record.context) } : {}),
-    };
-  }
-
   private async persistLedgerOnly(
     conversationId: string,
     ledger: ConversationInputLedger,
   ): Promise<void> {
-    await this.enqueuePersistence(conversationId, async () => {
+    await this.writes.enqueue(conversationId, async () => {
       if (!await this.canWriteLedger(conversationId, ledger)) return;
       await this.persistence.saveInputLedger(conversationId, ledger);
     });
@@ -1847,7 +1646,7 @@ export class ConversationRepository {
 
   private save(conversation: Conversation, selectedModel?: string): Promise<void> {
     const generation = this.getConversationGeneration(conversation.id);
-    return this.enqueuePersistence(conversation.id, async () => {
+    return this.writes.enqueue(conversation.id, async () => {
       if (
         !this.isConversationCurrent(conversation, generation)
         || !await this.canWriteConversation(conversation)
@@ -1857,7 +1656,7 @@ export class ConversationRepository {
       // Publish a picker choice inside the queue only after its own write succeeds.
       // A later failed choice must leave the last successful selection in place.
       const snapshot = selectedModel ? { ...conversation, selectedModel } : conversation;
-      await this.persistence.saveMetadata(this.toSessionMetadata(snapshot));
+      await this.persistence.saveMetadata(this.metadata.serialize(snapshot));
       if (selectedModel && this.isConversationCurrent(conversation, generation)) {
         conversation.selectedModel = selectedModel;
       }
@@ -1873,67 +1672,6 @@ export class ConversationRepository {
       && !this.deletingConversationIds.has(conversation.id)
       && !await this.persistence.isDeleted(conversation.id)
     );
-  }
-
-  private toSessionMetadata(
-    conversation: Conversation,
-    options: { preserveProviderState?: boolean } = {},
-  ): SessionMetadata {
-    const historyService = ProviderRegistry.getConversationHistoryService(
-      conversation.providerId,
-    );
-    const getNativeHistory = () => {
-      const vaultPath = this.deps.getVaultPath();
-      return { vaultPath, pathContext: this.getHistoryPathContext(conversation.providerId, vaultPath) };
-    };
-    const providerState = historyService.buildPersistedProviderState
-      ? historyService.buildPersistedProviderState(conversation, { ...options, getNativeHistory })
-      : conversation.providerState;
-    const modelRecoverySource = !getStoredModelSelection(conversation.selectedModel)
-      && conversation.modelRecoverySource
-      ? cloneModelRecoverySource(conversation.modelRecoverySource)
-      : undefined;
-    if (modelRecoverySource && historyService.buildPersistedProviderState) {
-      modelRecoverySource.providerState = historyService.buildPersistedProviderState(
-        {
-          ...conversation,
-          sessionId: modelRecoverySource.sessionId,
-          providerState: modelRecoverySource.providerState,
-          messages: [],
-        },
-        { preserveProviderState: true, getNativeHistory },
-      );
-    }
-    return {
-      id: conversation.id,
-      providerId: conversation.providerId,
-      title: conversation.title,
-      titleGenerationStatus: conversation.titleGenerationStatus,
-      createdAt: conversation.createdAt,
-      lastActivityAt: conversation.lastActivityAt,
-      sessionId: conversation.sessionId,
-      selectedModel: conversation.selectedModel,
-      turnModels: historyService.needsConversationHistoryHydration?.(conversation, { projectionOnly: true })
-        ? conversation.turnModels
-        : this.hydratedConversationIds.has(conversation.id) || conversation.messages.some(message => message.modelName)
-          ? captureTurnModels(conversation.messages)
-          : conversation.turnModels,
-      providerState:
-        providerState && Object.keys(providerState).length > 0
-          ? providerState
-          : undefined,
-      task: conversation.task,
-      ...(modelRecoverySource ? { modelRecoverySource } : {}),
-      ...(conversation.origin ? { origin: conversation.origin } : {}),
-      currentNote: conversation.currentNote,
-      isPinned: conversation.isPinned,
-      isUnread: conversation.isUnread,
-      isArchived: conversation.isArchived,
-      externalContextPaths: conversation.externalContextPaths,
-      enabledMcpServers: conversation.enabledMcpServers,
-      usage: conversation.usage,
-      resumeAtMessageId: conversation.resumeAtMessageId,
-    };
   }
 
   private async cleanupDeletedConversation(id: string): Promise<void> {
@@ -1956,44 +1694,6 @@ export class ConversationRepository {
     if (callbackError !== undefined) {
       throw toError(callbackError);
     }
-  }
-
-  private enqueuePersistence<T>(
-    conversationId: string,
-    operation: () => Promise<T>,
-  ): Promise<T> {
-    const previous = this.persistenceQueues.get(conversationId)
-      ?? Promise.resolve();
-    const result = previous
-      .catch(() => undefined)
-      .then(operation);
-    const barrier = result.then(
-      () => undefined,
-      () => undefined,
-    );
-    this.persistenceQueues.set(conversationId, barrier);
-    void barrier.finally(() => {
-      if (this.persistenceQueues.get(conversationId) === barrier) {
-        this.persistenceQueues.delete(conversationId);
-      }
-    });
-    return result;
-  }
-
-  private getHistoryPathContext(
-    providerId: ProviderId,
-    vaultPath: string | null = this.deps.getVaultPath(),
-  ): ProviderHistoryPathContext {
-    const settings = this.deps.getSettings();
-    return {
-      environment: {
-        ...process.env,
-        ...getRuntimeEnvironmentVariables(settings, providerId),
-      },
-      hostPlatform: process.platform,
-      settings,
-      vaultPath,
-    };
   }
 
   private getConversationGeneration(id: string): number {
@@ -2047,22 +1747,6 @@ export class ConversationRepository {
       + (previewText.length > 50 ? '...' : '')
     );
   }
-}
-
-function findAssistantForCanonicalUserTurn(
-  messages: readonly ChatMessage[],
-  userIndex: number,
-): ChatMessage | undefined {
-  for (let index = userIndex + 1; index < messages.length; index += 1) {
-    const message = messages[index];
-    if (isCanonicalUserMessage(message)) return undefined;
-    if (message.role === 'assistant') return message;
-  }
-  return undefined;
-}
-
-function cloneJson<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
 }
 
 function toError(value: unknown): Error {

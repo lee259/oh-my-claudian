@@ -1301,6 +1301,24 @@ describe('ClaudianPlugin', () => {
 
   });
 
+  it('rechecks work that starts while archive waits for an idle session to cool', async () => {
+    await plugin.onload();
+    const conversation = await plugin.createConversation();
+    const runtime = new ConversationRuntime({
+      id: 'cooling', conversationId: conversation.id, providerId: 'claude', lifecycleState: 'warm', draftModel: null,
+    });
+    runtime.setExecutionCoordinator({
+      cool: async () => { runtime.state.isStreaming = true; },
+    } as any);
+    const release = plugin.conversationRuntimes.register(runtime);
+    try {
+      await expect(plugin.setConversationArchived(conversation.id, true)).rejects.toThrow('Running');
+      expect(plugin.getCachedConversation(conversation.id)?.isArchived).not.toBe(true);
+    } finally {
+      release();
+    }
+  });
+
   it('protects an unpresented runtime awaiting approval from manual and automatic archive', async () => {
     await plugin.onload();
     const conversation = await plugin.createConversation();
