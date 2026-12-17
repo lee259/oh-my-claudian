@@ -109,6 +109,9 @@ jest.mock('@/core/providers/ProviderRegistry', () => ({
       supportsPlanMode: true,
     }),
     getCliLifecycleAdapter: jest.fn().mockReturnValue(null),
+    getModelPolicy(id: string) {
+      return { ...this.getChatUIConfig(id), getPermissionPolicy: () => null, getServiceTierPolicy: () => null };
+    },
     getChatUIConfig: jest.fn().mockReturnValue({
       applyPermissionMode: (_mode: string, settings: Record<string, unknown>) => {
         settings.permissionMode = _mode;

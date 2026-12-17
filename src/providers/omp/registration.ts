@@ -1,6 +1,8 @@
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { createModelPolicy } from '@/core/providers/createModelPolicy';
+
 import { NOOP_TASK_RESULT_INTERPRETER } from '../../core/providers/NoopTaskResultInterpreter';
 import { getProviderConfig } from '../../core/providers/providerConfig';
 import { hasStoredConfigNormalization } from '../../core/providers/settings/storedSettings';
@@ -29,6 +31,7 @@ export const ompProviderRegistration: ProviderModule = {
   id: 'omp',
   blankTabOrder: 12,
   capabilities: OMP_PROVIDER_CAPABILITIES,
+  modelPolicy: createModelPolicy(ompChatUIConfig),
   chatUIConfig: ompChatUIConfig,
   createExecutionBackend: plugin => new OmpExecutionBackend(plugin),
   displayName: 'OMP',

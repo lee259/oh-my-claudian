@@ -1,6 +1,8 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+import { createModelPolicy } from '@/core/providers/createModelPolicy';
+
 import { NOOP_TASK_RESULT_INTERPRETER } from '../../core/providers/NoopTaskResultInterpreter';
 import { assessProviderReadiness } from '../../core/providers/ProviderReadiness';
 import type { ProviderModule } from '../../core/providers/types';
@@ -39,6 +41,7 @@ export const codexProviderRegistration: ProviderModule = {
   setEnabled: (settings, enabled) => updateCodexProviderSettings(settings, { enabled }),
   capabilities: CODEX_PROVIDER_CAPABILITIES,
   environmentKeyPatterns: [/^OPENAI_/i, /^CODEX_/i],
+  modelPolicy: createModelPolicy(codexChatUIConfig),
   chatUIConfig: codexChatUIConfig,
   collectDiagnostics: async (context) => {
     const settings = getCodexProviderSettings(context.settings);

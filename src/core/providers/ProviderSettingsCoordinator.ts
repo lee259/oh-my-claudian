@@ -3,7 +3,6 @@ import { toProviderRuntimeModelId } from './modelSelection';
 import {
   type PermissionModePolicy,
   resolvePermissionMode,
-  resolvePermissionModePolicy,
 } from './permissionModes';
 import { ProviderRegistry } from './ProviderRegistry';
 import {
@@ -12,7 +11,7 @@ import {
   type ProviderProjectionKey,
   type ProviderProjectionMap,
 } from './settings/ProviderProjectionMap';
-import type { ProviderChatUIConfig, ProviderId } from './types';
+import type { ProviderId,ProviderModelPolicy } from './types';
 
 export interface SettingsReconciliationResult {
   changed: boolean;
@@ -58,10 +57,7 @@ function normalizeSavedPermissionModes(
   const registered = ProviderRegistry.getRegisteredProviderIds();
   for (const [providerId, saved] of Object.entries(value)) {
     if (typeof saved === 'string' || !registered.includes(providerId)) continue;
-    const policy = resolvePermissionModePolicy(
-      ProviderRegistry.getChatUIConfig(providerId),
-      settings,
-    );
+    const policy = ProviderRegistry.getModelPolicy(providerId).getPermissionPolicy(settings);
     if (policy) normalized[providerId] = policy.fallbackValue;
   }
   return normalized;
@@ -94,51 +90,51 @@ function mergeProviderSettings(
 }
 
 function normalizeReasoningValue(
-  uiConfig: ProviderChatUIConfig,
+  modelPolicy: ProviderModelPolicy,
   settings: Record<string, unknown>,
   model: string,
   value: unknown,
 ): string {
-  const allowedValues = new Set(uiConfig.getReasoningOptions(model, settings).map(option => option.value));
+  const allowedValues = new Set(modelPolicy.getReasoningOptions(model, settings).map(option => option.value));
   if (typeof value === 'string' && allowedValues.has(value)) {
     return value;
   }
-  return uiConfig.getDefaultReasoningValue(model, settings);
+  return modelPolicy.getDefaultReasoningValue(model, settings);
 }
 
 function normalizeProviderModel(
-  uiConfig: ProviderChatUIConfig,
+  modelPolicy: ProviderModelPolicy,
   settings: Record<string, unknown>,
   model: string | undefined,
 ): string | undefined {
   if (!model) {
     return undefined;
   }
-  return uiConfig.normalizeModelVariant(model, settings);
+  return modelPolicy.normalizeModelVariant(model, settings);
 }
 
 function normalizeModelDependentSettings(
-  uiConfig: ProviderChatUIConfig,
+  modelPolicy: ProviderModelPolicy,
   settings: Record<string, unknown>,
   model: string,
 ): void {
-  if (uiConfig.isAdaptiveReasoningModel(model, settings)) {
+  if (modelPolicy.isAdaptiveReasoningModel(model, settings)) {
     settings.effortLevel = normalizeReasoningValue(
-      uiConfig,
+      modelPolicy,
       settings,
       model,
       settings.effortLevel,
     );
   } else {
     settings.thinkingBudget = normalizeReasoningValue(
-      uiConfig,
+      modelPolicy,
       settings,
       model,
       settings.thinkingBudget,
     );
   }
 
-  const serviceTierPolicy = uiConfig.getServiceTierToggle?.(settings) ?? null;
+  const serviceTierPolicy = modelPolicy.getServiceTierPolicy(settings) ?? null;
   settings.serviceTier = serviceTierPolicy?.selectedValue ?? 'default';
 }
 
@@ -148,10 +144,10 @@ export class ProviderSettingsCoordinator {
     providerId: ProviderId,
     model: string,
   ): void {
-    const uiConfig = ProviderRegistry.getChatUIConfig(providerId);
+    const modelPolicy = ProviderRegistry.getModelPolicy(providerId);
     settings.model = model;
-    uiConfig.applyModelDefaults(model, settings);
-    normalizeModelDependentSettings(uiConfig, settings, model);
+    modelPolicy.applyModelDefaults(model, settings);
+    normalizeModelDependentSettings(modelPolicy, settings, model);
   }
 
   static applyTitleGenerationModelSelection(
@@ -160,7 +156,7 @@ export class ProviderSettingsCoordinator {
   ): void {
     settings.titleGenerationModel = model;
     for (const providerId of ProviderRegistry.getRegisteredProviderIds()) {
-      ProviderRegistry.getChatUIConfig(providerId)
+      ProviderRegistry.getModelPolicy(providerId)
         .applyTitleGenerationModelSelection?.(model, settings);
     }
   }
@@ -170,10 +166,10 @@ export class ProviderSettingsCoordinator {
     providerId: ProviderId,
     model: string,
   ): void {
-    const uiConfig = ProviderRegistry.getChatUIConfig(providerId);
+    const modelPolicy = ProviderRegistry.getModelPolicy(providerId);
     settings.model = model;
-    uiConfig.applyModelProjectionDefaults?.(model, settings);
-    normalizeModelDependentSettings(uiConfig, settings, model);
+    modelPolicy.applyModelProjectionDefaults?.(model, settings);
+    normalizeModelDependentSettings(modelPolicy, settings, model);
   }
 
   static handleEnvironmentChange(
@@ -203,15 +199,15 @@ export class ProviderSettingsCoordinator {
         continue;
       }
 
-      const uiConfig = ProviderRegistry.getChatUIConfig(providerId);
-      if (!uiConfig.ownsModel(currentModel, settings)) {
+      const modelPolicy = ProviderRegistry.getModelPolicy(providerId);
+      if (!modelPolicy.ownsModel(currentModel, settings)) {
         continue;
       }
 
-      const normalizedModel = normalizeProviderModel(uiConfig, settings, currentModel);
+      const normalizedModel = normalizeProviderModel(modelPolicy, settings, currentModel);
       const currentRuntimeModel = toProviderRuntimeModelId(providerId, currentModel);
       const isValid = normalizedModel !== undefined
-        && uiConfig.getModelOptions(settings).some((option) =>
+        && modelPolicy.getModelOptions(settings).some((option) =>
           option.value === normalizedModel
           && toProviderRuntimeModelId(providerId, option.value) === currentRuntimeModel
         );
@@ -238,10 +234,7 @@ export class ProviderSettingsCoordinator {
     }
 
     settings.settingsProvider = next;
-    const policy = resolvePermissionModePolicy(
-      ProviderRegistry.getChatUIConfig(next),
-      settings,
-    );
+    const policy = ProviderRegistry.getModelPolicy(next).getPermissionPolicy(settings);
     if (policy) {
       const saved = normalizeSavedPermissionModes(
         settings.savedProviderPermissionMode,
@@ -318,9 +311,9 @@ export class ProviderSettingsCoordinator {
     const savedServiceTier = ensureProviderProjectionMap(settings, 'savedProviderServiceTier');
     const savedBudget = ensureProviderProjectionMap(settings, 'savedProviderThinkingBudget');
     const savedPermissionMode = ensureSavedPermissionModeMap(settings);
-    const uiConfig = ProviderRegistry.getChatUIConfig(providerId);
+    const modelPolicy = ProviderRegistry.getModelPolicy(providerId);
     const normalizedModel = normalizeProviderModel(
-      uiConfig,
+      modelPolicy,
       settings,
       typeof settings.model === 'string' ? settings.model : undefined,
     );
@@ -336,18 +329,18 @@ export class ProviderSettingsCoordinator {
     } else {
       delete savedEffort[providerId];
     }
-    const serviceTierToggle = uiConfig.getServiceTierToggle?.(projectedSettings) ?? null;
-    if (serviceTierToggle) {
-      savedServiceTier[providerId] = serviceTierToggle.selectedValue;
+    const serviceTier = modelPolicy.getServiceTierPolicy(projectedSettings) ?? null;
+    if (serviceTier) {
+      savedServiceTier[providerId] = serviceTier.selectedValue;
     }
     const usesBudget = normalizedModel !== undefined
-      && !uiConfig.isAdaptiveReasoningModel(normalizedModel, projectedSettings);
+      && !modelPolicy.isAdaptiveReasoningModel(normalizedModel, projectedSettings);
     if (usesBudget && typeof settings.thinkingBudget === 'string') {
       savedBudget[providerId] = settings.thinkingBudget;
     } else {
       delete savedBudget[providerId];
     }
-    const permissionPolicy = resolvePermissionModePolicy(uiConfig, projectedSettings);
+    const permissionPolicy = modelPolicy.getPermissionPolicy(projectedSettings);
     if (
       permissionPolicy
       && savedPermissionMode[providerId] === undefined
@@ -364,7 +357,7 @@ export class ProviderSettingsCoordinator {
     settings: Record<string, unknown>,
     providerId: ProviderId,
   ): void {
-    const uiConfig = ProviderRegistry.getChatUIConfig(providerId);
+    const modelPolicy = ProviderRegistry.getModelPolicy(providerId);
     const projection = (key: ProviderProjectionKey): ProviderProjectionMap => (
       normalizeProviderProjectionMap(settings[key])
     );
@@ -377,23 +370,23 @@ export class ProviderSettingsCoordinator {
     const shouldPreferCurrentProjection = providerId === getSettingsProviderId(settings);
     const currentModelRaw = typeof settings.model === 'string' ? settings.model : '';
     const currentModel = shouldPreferCurrentProjection
-      ? (normalizeProviderModel(uiConfig, settings, currentModelRaw) ?? '')
+      ? (normalizeProviderModel(modelPolicy, settings, currentModelRaw) ?? '')
       : currentModelRaw;
     const currentEffort = typeof settings.effortLevel === 'string' ? settings.effortLevel : undefined;
     const currentServiceTier = typeof settings.serviceTier === 'string' ? settings.serviceTier : undefined;
     const currentBudget = typeof settings.thinkingBudget === 'string' ? settings.thinkingBudget : undefined;
-    const modelOptions = uiConfig.getModelOptions(settings);
+    const modelOptions = modelPolicy.getModelOptions(settings);
     const isDefaultModelOfAnotherProvider = currentModel.length > 0
       && ProviderRegistry.getRegisteredProviderIds()
         .filter(id => id !== providerId)
-        .some(id => ProviderRegistry.getChatUIConfig(id).isDefaultModel(currentModel));
+        .some(id => ProviderRegistry.getModelPolicy(id).isDefaultModel(currentModel));
     const canReuseCurrentModel = currentModel.length > 0
       && !isDefaultModelOfAnotherProvider
       && (
         shouldPreferCurrentProjection
         || modelOptions.some(option => option.value === currentModel)
       );
-    const providerDefaultModel = uiConfig.getDefaultModel?.(settings) ?? null;
+    const providerDefaultModel = modelPolicy.getDefaultModel?.(settings) ?? null;
     const validProviderDefaultModel = providerDefaultModel
       && modelOptions.some(option => option.value === providerDefaultModel)
       ? providerDefaultModel
@@ -401,7 +394,7 @@ export class ProviderSettingsCoordinator {
     const fallbackModel = canReuseCurrentModel
       ? currentModel
       : (validProviderDefaultModel ?? modelOptions[0]?.value ?? currentModel);
-    const savedModelValue = normalizeProviderModel(uiConfig, settings, savedModel?.[providerId]);
+    const savedModelValue = normalizeProviderModel(modelPolicy, settings, savedModel?.[providerId]);
     const isSavedModelValid = savedModelValue !== undefined
       && modelOptions.some(option => option.value === savedModelValue);
     const model = (isSavedModelValid ? savedModelValue : undefined) ?? fallbackModel;
@@ -409,19 +402,19 @@ export class ProviderSettingsCoordinator {
 
     if (model) {
       settings.model = model;
-      if (uiConfig.applyModelProjectionDefaults) {
-        uiConfig.applyModelProjectionDefaults(model, settings);
+      if (modelPolicy.applyModelProjectionDefaults) {
+        modelPolicy.applyModelProjectionDefaults(model, settings);
       } else {
-        uiConfig.applyModelDefaults(model, settings);
+        modelPolicy.applyModelDefaults(model, settings);
       }
     }
 
-    const serviceTierPolicy = uiConfig.getServiceTierToggle?.({
+    const serviceTierPolicy = modelPolicy.getServiceTierPolicy({
       ...settings,
       ...(model ? { model } : {}),
     }) ?? null;
 
-    const isAdaptive = Boolean(model) && uiConfig.isAdaptiveReasoningModel(model, settings);
+    const isAdaptive = Boolean(model) && modelPolicy.isAdaptiveReasoningModel(model, settings);
     const acceptsEffortProjection = isAdaptive
       || Object.prototype.hasOwnProperty.call(settings, 'effortLevel');
 
@@ -431,11 +424,11 @@ export class ProviderSettingsCoordinator {
       } else if (canReuseCurrentProjection && currentEffort !== undefined) {
         settings.effortLevel = currentEffort;
       } else if (isAdaptive) {
-        settings.effortLevel = uiConfig.getDefaultReasoningValue(model, settings);
+        settings.effortLevel = modelPolicy.getDefaultReasoningValue(model, settings);
       }
 
       if (isAdaptive) {
-        settings.effortLevel = normalizeReasoningValue(uiConfig, settings, model, settings.effortLevel);
+        settings.effortLevel = normalizeReasoningValue(modelPolicy, settings, model, settings.effortLevel);
       }
     } else {
       delete settings.effortLevel;
@@ -443,9 +436,9 @@ export class ProviderSettingsCoordinator {
 
     const serviceTierCandidate = savedServiceTier?.[providerId]
       ?? (canReuseCurrentProjection ? currentServiceTier : undefined)
-      ?? serviceTierPolicy?.options[0]?.value
+      ?? serviceTierPolicy?.defaultValue
       ?? 'default';
-    const projectedServiceTierPolicy = uiConfig.getServiceTierToggle?.({
+    const projectedServiceTierPolicy = modelPolicy.getServiceTierPolicy({
       ...settings,
       ...(model ? { model } : {}),
       serviceTier: serviceTierCandidate,
@@ -460,17 +453,17 @@ export class ProviderSettingsCoordinator {
       } else if (canReuseCurrentProjection && currentBudget !== undefined) {
         settings.thinkingBudget = currentBudget;
       } else {
-        settings.thinkingBudget = uiConfig.getDefaultReasoningValue(model, settings);
+        settings.thinkingBudget = modelPolicy.getDefaultReasoningValue(model, settings);
       }
-      settings.thinkingBudget = normalizeReasoningValue(uiConfig, settings, model, settings.thinkingBudget);
+      settings.thinkingBudget = normalizeReasoningValue(modelPolicy, settings, model, settings.thinkingBudget);
     }
 
-    const permissionPolicy = resolvePermissionModePolicy(uiConfig, settings);
+    const permissionPolicy = modelPolicy.getPermissionPolicy(settings);
     if (!permissionPolicy) return;
     // The current mode may belong to another provider and be YOLO; reuse it only for its owner.
     const ownsCurrentPermissionMode = shouldPreferCurrentProjection || settings.settingsProvider === providerId;
     const derivedPermissionMode = ownsCurrentPermissionMode
-      ? normalizeStoredPermissionMode(permissionPolicy, uiConfig.resolvePermissionMode?.(settings))
+      ? normalizeStoredPermissionMode(permissionPolicy, modelPolicy.resolvePermissionMode?.(settings))
       : undefined;
     const currentPermissionMode = ownsCurrentPermissionMode
       ? normalizeStoredPermissionMode(permissionPolicy, settings.permissionMode)

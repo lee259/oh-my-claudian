@@ -547,7 +547,7 @@ describe('ConversationRepository hydration', () => {
   it('preserves an unavailable stored selection while provider options are empty', async () => {
     const conversation = createConversation('temporarily-empty-catalog');
     conversation.selectedModel = 'claude-code/historical-model';
-    jest.spyOn(ProviderRegistry, 'getChatUIConfig').mockReturnValue({
+    jest.spyOn(ProviderRegistry, 'getModelPolicy').mockReturnValue({
       getModelOptions: () => [],
       getDefaultModel: () => null,
       normalizeModelVariant: (model: string) => model,

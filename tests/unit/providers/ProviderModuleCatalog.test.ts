@@ -172,3 +172,15 @@ describe('built-in ProviderModule catalog', () => {
     }
   });
 });
+
+it.each(BUILT_IN_PROVIDER_MODULES)('exposes $id model rules without UI or host hooks', module => {
+  const policy = ProviderRegistry.getModelPolicy(module.id);
+  expect(policy).toBe(module.modelPolicy);
+  expect(policy).not.toBe(module.chatUIConfig);
+  expect(policy).not.toHaveProperty('getProviderIcon');
+  expect(policy).not.toHaveProperty('prepareModelMetadata');
+  expect(policy).not.toHaveProperty('getPermissionModeToggle');
+  const settings = { providerConfigs: getBuiltInProviderDefaultConfigs() };
+  expect(policy.getModelOptions(settings)).toEqual(module.chatUIConfig.getModelOptions(settings));
+  expect(policy.getDefaultModel?.(settings)).toEqual(module.chatUIConfig.getDefaultModel?.(settings));
+});

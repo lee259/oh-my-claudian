@@ -1,6 +1,8 @@
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { createModelPolicy } from '@/core/providers/createModelPolicy';
+
 import { NOOP_TASK_RESULT_INTERPRETER } from '../../core/providers/NoopTaskResultInterpreter';
 import { getProviderConfig } from '../../core/providers/providerConfig';
 import { ProviderWorkspaceRegistry } from '../../core/providers/ProviderWorkspaceRegistry';
@@ -39,6 +41,7 @@ export const grokProviderRegistration: ProviderModule = {
   blankTabOrder: 12,
   capabilities: GROK_PROVIDER_CAPABILITIES,
   getConversationCapabilities: getGrokConversationCapabilities,
+  modelPolicy: createModelPolicy(grokChatUIConfig),
   chatUIConfig: grokChatUIConfig,
   createExecutionBackend: (plugin) => {
     const workspace = getGrokWorkspaceServices();

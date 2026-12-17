@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import { parse } from 'yaml';
 
+import { createModelPolicy } from '@/core/providers/createModelPolicy';
 import { NOOP_TASK_RESULT_INTERPRETER } from '@/core/providers/NoopTaskResultInterpreter';
 import { getProviderConfig } from '@/core/providers/providerConfig';
 import { hasStoredConfigNormalization } from '@/core/providers/settings/storedSettings';
@@ -36,7 +37,8 @@ export const hermesProviderRegistration: ProviderModule = {
     return { userRoots: [join(home, 'skills')], disabled };
   },
   id: 'hermes', displayName: 'Hermes', blankTabOrder: 12,
-  capabilities: HERMES_PROVIDER_CAPABILITIES, chatUIConfig: hermesChatUIConfig,
+  capabilities: HERMES_PROVIDER_CAPABILITIES, modelPolicy: createModelPolicy(hermesChatUIConfig),
+  chatUIConfig: hermesChatUIConfig,
   cliLifecycle: hermesCliLifecycle, createExecutionBackend: plugin => new HermesExecutionBackend(plugin, {
     commandCatalog: maybeGetHermesWorkspaceServices()?.commandCatalog ?? undefined,
   }),

@@ -28,6 +28,7 @@ import {
   type ProviderChatUIConfig,
   type ProviderConversationHistoryService,
   type ProviderId,
+  type ProviderModelPolicy,
   type ProviderQuestionReply,
   type ProviderRegistration,
   type ProviderSettingsReconciler,
@@ -213,6 +214,10 @@ export class ProviderRegistry {
     return this.getProviderRegistration(providerId).environmentKeyPatterns ?? [];
   }
 
+  static getModelPolicy(providerId: ProviderId = DEFAULT_CHAT_PROVIDER_ID): ProviderModelPolicy {
+    return this.getProviderRegistration(providerId).modelPolicy;
+  }
+
   static getChatUIConfig(providerId: ProviderId = DEFAULT_CHAT_PROVIDER_ID): ProviderChatUIConfig {
     return this.getProviderRegistration(providerId).chatUIConfig;
   }
@@ -228,7 +233,7 @@ export class ProviderRegistry {
         continue;
       }
 
-      for (const option of this.getChatUIConfig(providerId).getModelOptions(settings)) {
+      for (const option of this.getModelPolicy(providerId).getModelOptions(settings)) {
         if (seenValues.has(option.value)) {
           continue;
         }
@@ -354,7 +359,7 @@ export class ProviderRegistry {
         continue;
       }
 
-      if (this.getChatUIConfig(providerId).ownsModel(model, settings)) {
+      if (this.getModelPolicy(providerId).ownsModel(model, settings)) {
         return providerId;
       }
     }
@@ -365,7 +370,7 @@ export class ProviderRegistry {
   static getCustomModelIds(envVars: Record<string, string>): Set<string> {
     const ids = new Set<string>();
     for (const providerId of this.getRegisteredProviderIds()) {
-      for (const modelId of this.getChatUIConfig(providerId).getCustomModelIds(envVars)) {
+      for (const modelId of this.getModelPolicy(providerId).getCustomModelIds(envVars)) {
         ids.add(modelId);
       }
     }

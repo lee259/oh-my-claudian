@@ -94,6 +94,7 @@ function inspectSource(file, sourceText) {
     } else if (ts.isCallExpression(node)) {
       const isDynamicImport = node.expression.kind === ts.SyntaxKind.ImportKeyword;
       const callee = node.expression;
+      if (memberName(callee) === 'getChatUIConfig') flags.add('chatConfig');
       if (memberName(callee) === 'saveSettings') flags.add('save');
       const isRequire = (ts.isIdentifier(callee) && callee.text === 'require')
         || (ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression)
@@ -411,4 +412,11 @@ test('the shared runtime does not reach feature wiring via barrels or side effec
   const file = path.join(sourceRoot, 'core', 'Probe.ts');
   const code = "import '../features'; export * from '@/main.js'; void import('../providers');";
   assert.equal(forbiddenEdges(file, listSourceImports(file, code), coreForbidden).length, 3);
+});
+
+test('app and core use provider model policy instead of the chat UI', () => {
+  for (const code of ["registry.getChatUIConfig(id)", "registry['getChatUIConfig'](id)"]) {
+    assert.ok(inspectSource('probe.ts', code).flags.has('chatConfig'));
+  }
+  assert.deepEqual(filesWith('chatConfig').filter(file => /^src\/(app|core)\//.test(file)), []);
 });

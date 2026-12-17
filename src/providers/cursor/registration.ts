@@ -1,6 +1,8 @@
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { createModelPolicy } from '@/core/providers/createModelPolicy';
+
 import { NOOP_TASK_RESULT_INTERPRETER } from '../../core/providers/NoopTaskResultInterpreter';
 import { getProviderConfig } from '../../core/providers/providerConfig';
 import { hasStoredConfigNormalization } from '../../core/providers/settings/storedSettings';
@@ -28,6 +30,7 @@ export const cursorProviderRegistration: ProviderModule = {
   id: 'cursor',
   blankTabOrder: 12,
   capabilities: CURSOR_PROVIDER_CAPABILITIES,
+  modelPolicy: createModelPolicy(cursorChatUIConfig),
   chatUIConfig: cursorChatUIConfig,
   createExecutionBackend: plugin => new CursorExecutionBackend(plugin),
   displayName: 'Cursor',

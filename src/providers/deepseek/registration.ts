@@ -1,6 +1,7 @@
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { createModelPolicy } from '@/core/providers/createModelPolicy';
 import { NOOP_TASK_RESULT_INTERPRETER } from '@/core/providers/NoopTaskResultInterpreter';
 import { getProviderConfig } from '@/core/providers/providerConfig';
 import { hasStoredConfigNormalization } from '@/core/providers/settings/storedSettings';
@@ -32,6 +33,7 @@ export const deepseekProviderRegistration: ProviderModule = {
   id: 'deepseek', displayName: 'DeepSeek Harness', blankTabOrder: 13,
   isEnabled: settings => getDeepSeekProviderSettings(settings).enabled,
   setEnabled: (settings, enabled) => { updateDeepSeekProviderSettings(settings, { enabled }); },
+  modelPolicy: createModelPolicy(deepseekChatUIConfig),
   chatUIConfig: deepseekChatUIConfig,
   capabilities: DEEPSEEK_PROVIDER_CAPABILITIES,
   environmentKeyPatterns: [/^DSH_/i, /^DEEPSEEK_/i],

@@ -1,6 +1,8 @@
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { createModelPolicy } from '@/core/providers/createModelPolicy';
+
 import { getProviderConfig } from '../../core/providers/providerConfig';
 import { hasStoredConfigNormalization } from '../../core/providers/settings/storedSettings';
 import type { ProviderModule } from '../../core/providers/types';
@@ -34,6 +36,7 @@ export const opencodeProviderRegistration: ProviderModule = {
   blankTabOrder: 10,
   capabilities: OPENCODE_PROVIDER_CAPABILITIES,
   getConversationCapabilities: getOpencodeConversationCapabilities,
+  modelPolicy: createModelPolicy(opencodeChatUIConfig),
   chatUIConfig: opencodeChatUIConfig,
   createExecutionBackend: (plugin) => {
     const workspace = getOpencodeWorkspaceServices();

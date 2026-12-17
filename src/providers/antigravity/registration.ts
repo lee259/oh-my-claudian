@@ -1,6 +1,8 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+import { createModelPolicy } from '@/core/providers/createModelPolicy';
+
 import { reportBackgroundTurnCompletionDrop } from '../../core/execution/BackgroundTurnCompletionDrop';
 import { buildSystemPrompt } from '../../core/prompt/mainAgent';
 import { NOOP_TASK_RESULT_INTERPRETER } from '../../core/providers/NoopTaskResultInterpreter';
@@ -34,6 +36,7 @@ export const antigravityProviderRegistration: ProviderModule = {
   blankTabOrder: 14,
   capabilities: ANTIGRAVITY_PROVIDER_CAPABILITIES,
   getConversationCapabilities: getAntigravityConversationCapabilities,
+  modelPolicy: createModelPolicy(antigravityChatUIConfig),
   chatUIConfig: antigravityChatUIConfig,
   createExecutionBackend: plugin => new AntigravityExecutionBackend(plugin.getRuntimeHost(ANTIGRAVITY_PROVIDER_ID), {
     buildDefaultPrompt: vaultPath => buildSystemPrompt({
