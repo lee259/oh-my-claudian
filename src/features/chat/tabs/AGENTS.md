@@ -33,3 +33,5 @@ Keep durable conversation state, the persisted active-tab shell, runtime tab sta
 - The latest successful explicit model-picker selection wins for the future-tab seed. Restoration, hydration, fallback, fork inheritance, and auxiliary executions must not update that seed.
 
 - Reopening a ready runtime projects sealed blocks and its separate open foreground/background cursors; it must not reload native history or append cursor content twice. Serialize background projection with background events, and fence delayed cleanup by presentation epoch.
+
+- After presentation detach, the registry retains the three most recent eligible runtimes. This limit is independent of the process pool. Reattachment invalidates a pending eviction. Never evict active, dirty, draft-bearing or review-pending sessions, and never save the released transcript back during idle retirement.

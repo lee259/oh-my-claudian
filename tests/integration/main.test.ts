@@ -1301,6 +1301,39 @@ describe('ClaudianPlugin', () => {
 
   });
 
+  it('bounds idle histories during 100 long conversation switches and restores each message', async () => {
+    await plugin.onload();
+    const registry = plugin.conversationRuntimes;
+    const ids: string[] = [];
+    const transcript = (index: number) => Array.from({ length: 200 }, (_, turn) => ({
+      id: `message-${index}-${turn}`, role: turn % 2 ? 'assistant' as const : 'user' as const,
+      timestamp: turn + 1, content: `message ${turn} in conversation ${index}: ${'sample '.repeat(32)}`,
+    }));
+    for (let index = 0; index < 100; index++) {
+      const conversation = await plugin.createConversation();
+      const messages = transcript(index);
+      await plugin.updateConversation(conversation.id, { messages });
+      ids.push(conversation.id);
+      const runtime = new ConversationRuntime({
+        id: `runtime-${index}`, conversationId: conversation.id, providerId: 'claude',
+        lifecycleState: 'cold', draftModel: null,
+      });
+      runtime.state.messages = messages;
+      runtime.hydrationState = 'ready';
+      registry.register(runtime);
+      registry.detach(registry.attach(runtime.id, 'test-pane').handle);
+    }
+    await registry.trimDetached();
+    expect(registry.getAll().map(runtime => runtime.conversationId)).toEqual(ids.slice(-3));
+    expect(ids.reduce((sum, id) => sum + plugin.getCachedConversation(id)!.messages.length, 0)).toBe(600);
+    expect(plugin.getConversationList().every(entry => entry.messageCount === 200)).toBe(true);
+    for (const index of [0, 25, 50, 75, 99]) {
+      expect((await plugin.getConversationById(ids[index]))?.messages).toEqual(transcript(index));
+    }
+    await registry.dispose();
+    expect(registry.getAll()).toHaveLength(0);
+  }, 30000);
+
   it('rechecks work that starts while archive waits for an idle session to cool', async () => {
     await plugin.onload();
     const conversation = await plugin.createConversation();

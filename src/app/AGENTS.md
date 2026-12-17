@@ -49,3 +49,5 @@ Storage adapters own I/O mechanics, not domain decisions. Callers decide what st
 - Deletion, hydration, and execution-snapshot writes must preserve their existing generation and binding fences.
 - Archiving clears pin state, cannot be inferred from tab closure, and never mutates provider-native history.
 - Historical model recovery is best-effort, concurrency-bounded, provider-owned, and must not overwrite a model selected or recovered by a newer operation.
+- Derive metadata changes from the committed record inside its write queue. Publish only after successful persistence. Title generation must complete with the owning token even if a manual edit restores the same title text.
+- A cold record can have an empty message array and a nonzero message count. Use metadata projections for lists and hydrate before reading a transcript. Only provider-loaded histories can discard their last copy. Keep local-only projections recoverable in process without writing new vault files.
