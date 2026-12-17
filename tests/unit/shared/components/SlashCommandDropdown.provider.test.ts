@@ -102,6 +102,11 @@ function deferred<T>(): { promise: Promise<T>; resolve(value: T): void } {
   return { promise, resolve };
 }
 
+// Discovery and subscriber updates settle through promises before the next event loop turn.
+function flushDiscovery(): Promise<void> {
+  return new Promise(resolve => setImmediate(resolve));
+}
+
 function createEntryDiscovery(
   loader: () => Promise<readonly ProviderCommandEntry[]>,
 ): ProviderCommandDiscoveryStore<ProviderCommandEntry> {
@@ -223,7 +228,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await flushDiscovery();
 
       expect(getRenderedCommandNames(containerEl)).toContain('/clear');
       expect(getRenderedCommandNames(containerEl)).not.toContain('/fast');
@@ -246,7 +251,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
 
       const names = getRenderedCommandNames(containerEl);
       // Built-ins + Claude entries (all use / prefix)
@@ -268,7 +273,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/review';
       inputEl.selectionStart = 7;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
       expect(getRenderedCommandNames(containerEl)).toEqual(['/other', '/review']);
       expect(containerEl.querySelectorAll('.claudian-slash-group-heading').map((el: HTMLElement) => el.textContent))
         .toEqual(['Agent commands', 'Skills']);
@@ -299,7 +304,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
 
       const names = getRenderedCommandNames(containerEl);
       expect(names.indexOf('/z-command')).toBeGreaterThanOrEqual(0);
@@ -333,7 +338,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
 
       const dropdownEl = containerEl.children.find((el: any) =>
         el.hasClass('claudian-slash-dropdown'),
@@ -373,7 +378,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
 
       expect(getRenderedCommandNames(containerEl)).toContain('/fast');
 
@@ -395,7 +400,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/rev';
       inputEl.selectionStart = 4;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
 
       const names = getRenderedCommandNames(containerEl);
       expect(names).toContain('/review');
@@ -420,7 +425,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '$';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
 
       const names = getRenderedCommandNames(containerEl);
       expect(names).toContain('$analyze');
@@ -445,7 +450,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
 
       const names = getRenderedCommandNames(containerEl);
       expect(names).toContain('/clear');
@@ -465,7 +470,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/analyze';
       inputEl.selectionStart = inputEl.value.length;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
 
       expect(getRenderedCommandNames(containerEl)).toContain('$analyze');
       dropdown.handleKeydown({ key: 'Enter', preventDefault: jest.fn() } as any);
@@ -488,7 +493,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/co';
       inputEl.selectionStart = inputEl.value.length;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
       dropdown.handleKeydown({ key: 'Enter', preventDefault: jest.fn() } as any);
 
       expect(inputEl.value).toBe('/compact ');
@@ -508,7 +513,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/clear';
       inputEl.selectionStart = inputEl.value.length;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
 
       expect(getRenderedCommandNames(containerEl)).toEqual(['/clear', '$clear']);
       dropdown.handleKeydown({ key: 'ArrowDown', preventDefault: jest.fn() } as any);
@@ -544,7 +549,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
 
       expect(getRenderedCommandNames(containerEl)).toContain('/review');
       expect(getRenderedCommandNames(containerEl)).toContain('$review');
@@ -552,7 +557,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '$';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
 
       expect(getRenderedCommandNames(containerEl)).toContain('$review');
       expect(getRenderedCommandNames(containerEl)).not.toContain('/review');
@@ -575,7 +580,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
 
       const names = getRenderedCommandNames(containerEl);
       expect(names).toContain('/clear');
@@ -601,7 +606,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '$';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
 
       // Simulate selecting the first (only) item via handleKeydown Enter
       const event = { key: 'Enter', preventDefault: jest.fn() } as any;
@@ -628,7 +633,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '$an';
       inputEl.selectionStart = inputEl.value.length;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
       dropdown.handleKeydown({ key: 'Enter', preventDefault: jest.fn() } as any);
 
       expect(inputEl.value).toBe('$analyze ');
@@ -658,7 +663,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       expect(getDiscoveryState(containerEl)?.text).toBe('Loading provider skills…');
 
       response.resolve({ status: 'empty' });
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await flushDiscovery();
       expect(getDiscoveryState(containerEl)?.text).toBe('No skills available');
       expect(getEmptyText(containerEl)).toBeNull();
 
@@ -683,7 +688,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '$';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await flushDiscovery();
 
       const state = getDiscoveryState(containerEl);
       expect(state?.text).toBe('Codex skill discovery failed');
@@ -711,7 +716,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       expect(getDiscoveryState(containerEl)?.text).toBe('Loading provider commands…');
 
       response.resolve({ status: 'ready', items: [CODEX_COMPACT_ENTRY, ...CODEX_ENTRIES] });
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await flushDiscovery();
       dropdown.destroy();
     });
 
@@ -732,7 +737,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '$missing';
       inputEl.selectionStart = inputEl.value.length;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await flushDiscovery();
 
       expect(dropdown.isVisible()).toBe(true);
       expect(getEmptyText(containerEl)).toBe('No matching skills');
@@ -820,7 +825,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
 
       expect(claudeEntries).toHaveBeenCalledTimes(1);
 
@@ -837,7 +842,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '$';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
 
       expect(codexEntries).toHaveBeenCalledTimes(1);
 
@@ -858,7 +863,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await flushDiscovery();
       expect(getRenderedCommandNames(containerEl)).toContain('/review');
 
       dropdown.setProviderCatalog(
@@ -941,7 +946,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
         inputEl.value = displayPrefix;
         inputEl.selectionStart = 1;
         dropdown.handleInputChange();
-        await new Promise(resolve => setTimeout(resolve, 0));
+        await flushDiscovery();
 
         expect(getRenderedCommandNames(containerEl)).toEqual(expect.arrayContaining([
           `${displayPrefix}${commandName}`,
@@ -974,7 +979,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       expect(getDiscoveryState(containerEl)?.text).toBe('Loading provider commands…');
 
       response.resolve({ status: 'ready', items: [CLAUDE_ENTRIES[0]] });
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await flushDiscovery();
 
       expect(getRenderedCommandNames(containerEl)).toContain('/review');
       expect(getDiscoveryState(containerEl)).toBeNull();
@@ -1001,7 +1006,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await flushDiscovery();
 
       inputEl.value = '/rev';
       inputEl.selectionStart = 4;
@@ -1037,7 +1042,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       expect(discoverProviderEntries).toHaveBeenCalledTimes(1);
 
       response.resolve({ status: 'ready', items: CLAUDE_ENTRIES });
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await flushDiscovery();
 
       expect(getDiscoveryState(containerEl)).toBeNull();
       expect(getRenderedCommandNames(containerEl)).toContain('/review');
@@ -1063,10 +1068,10 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await flushDiscovery();
 
       providerDiscovery.invalidate();
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await flushDiscovery();
 
       expect(discoverProviderEntries).toHaveBeenCalledTimes(2);
 
@@ -1125,7 +1130,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await flushDiscovery();
 
       expect(getDiscoveryState(containerEl)?.text).toBe(message);
       expect(getDiscoveryState(containerEl)?.retry).toBeNull();
@@ -1154,7 +1159,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await flushDiscovery();
 
       const state = getDiscoveryState(containerEl);
       expect(state?.text).toBe('Could not load provider commands');
@@ -1162,7 +1167,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
 
       state!.retry.click();
       expect(getDiscoveryState(containerEl)?.text).toBe('Loading provider commands…');
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await flushDiscovery();
 
       expect(getRenderedCommandNames(containerEl)).toContain('/review');
       expect(discoverProviderEntries).toHaveBeenCalledTimes(2);
@@ -1191,11 +1196,11 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await flushDiscovery();
       dropdown.hide();
 
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await flushDiscovery();
 
       expect(discoverProviderEntries).toHaveBeenCalledTimes(1);
       expect(getDiscoveryState(containerEl)?.text).toBe('Could not load provider commands');
@@ -1229,10 +1234,10 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '$';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await flushDiscovery();
 
       oldResponse.resolve({ status: 'ready', items: [CLAUDE_ENTRIES[0]] });
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await flushDiscovery();
 
       expect(getRenderedCommandNames(containerEl)).toContain('$analyze');
       expect(getRenderedCommandNames(containerEl)).not.toContain('/review');
@@ -1265,7 +1270,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = '/local';
       inputEl.selectionStart = 6;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 0));
+      await flushDiscovery();
       dropdown.handleKeydown({ key: 'Enter', preventDefault: jest.fn() } as any);
 
       expect(inputEl.value).toBe('/local:review ');
@@ -1291,7 +1296,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = 'some text $';
       inputEl.selectionStart = 11;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
 
       const names = getRenderedCommandNames(containerEl);
       expect(names).toContain('$analyze');
@@ -1314,7 +1319,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = 'check this /';
       inputEl.selectionStart = 12;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
 
       const names = getRenderedCommandNames(containerEl);
       expect(names).toContain('/review');
@@ -1337,7 +1342,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = 'some text /';
       inputEl.selectionStart = 11;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
 
       const names = getRenderedCommandNames(containerEl);
       // Mid-sentence: provider entries only, no built-ins
@@ -1362,7 +1367,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = 'word$';
       inputEl.selectionStart = 5;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
 
       expect(dropdown.isVisible()).toBe(false);
 
@@ -1384,7 +1389,7 @@ describe('SlashCommandDropdown - provider catalog', () => {
       inputEl.value = 'prefix $';
       inputEl.selectionStart = 8;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      await flushDiscovery();
 
       // Select the item
       const event = { key: 'Enter', preventDefault: jest.fn() } as any;
