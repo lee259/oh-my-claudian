@@ -297,6 +297,14 @@
       "addFileMenu": "Añadir a Oh My Claudian"
     },
     "handoff": {
+      "action": "Transferir a otro agente",
+      "target": "Agente de destino",
+      "model": "Modelo",
+      "context": "Contexto de {source}",
+      "hint": "Edita los extractos antes de abrir el borrador. No se enviará nada automáticamente.",
+      "selected": "Citas",
+      "noTargets": "Activa un modelo de otro agente en los ajustes.",
+      "empty": "No hay mensajes completos para transferir.",
       "unavailable": "No se pudo restaurar la sesión del proveedor",
       "preview": "Vista previa de la transferencia",
       "description": "Revisa el contenido del borrador del chat nuevo. Podrás editarlo antes de enviarlo.",

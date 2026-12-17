@@ -115,6 +115,24 @@ describe('FileContextManager', () => {
   let containerEl: HTMLElement;
   let inputEl: HTMLTextAreaElement;
 
+  it('keeps unrelated focused notes out of a handoff until the next explicit file open', () => {
+    const app = createMockApp({ files: ['active.md', 'other.md'], activeFilePath: 'active.md' });
+    const manager = new FileContextManager(app, containerEl, inputEl, createMockCallbacks());
+    manager.autoAttachActiveFile();
+    manager.prepareHandoffDraft();
+    inputEl.value = 'Reviewed handoff';
+    manager.handleActiveFileMetadataChanged(null);
+    expect(manager.getCurrentNotePath()).toBeNull();
+    // A blank tab runs welcome initialization again when reactivated.
+    manager.resetForNewConversation();
+    manager.autoAttachActiveFile();
+    expect(manager.getCurrentNotePath()).toBeNull();
+    expect([...manager.getAttachedFiles()]).toEqual([]);
+    manager.handleFileOpen(createMockTFile('other.md'));
+    expect(manager.getCurrentNotePath()).toBe('other.md');
+    manager.destroy();
+  });
+
   it('does not automatically attach or replace notes when disabled, while keeping manual files', () => {
     const app = createMockApp({ files: ['active.md', 'other.md'], activeFilePath: 'active.md' });
     const callbacks = { ...createMockCallbacks(), getAutoAttachFocusedNote: () => false };

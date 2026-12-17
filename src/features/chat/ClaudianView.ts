@@ -10,7 +10,7 @@ import {
   resolveConversationModel,
 } from '../../core/providers/conversationModel';
 import { getEnabledProviderForModel } from '../../core/providers/modelRouting';
-import { resolveProviderCustomContextLimit } from '../../core/providers/modelSelection';
+import { encodeProviderModelSelectionId, resolveProviderCustomContextLimit } from '../../core/providers/modelSelection';
 import { ProviderRegistry } from '../../core/providers/ProviderRegistry';
 import { ProviderSettingsCoordinator } from '../../core/providers/ProviderSettingsCoordinator';
 import { type AppTabManagerState, DEFAULT_CHAT_PROVIDER_ID, type ProviderId } from '../../core/providers/types';
@@ -28,11 +28,13 @@ import {
 } from '../../utils/animationFrame';
 import type { FeatureHost, FeatureTabManagerHost } from '../FeatureHost';
 import type { HistoryConversationStatus } from './controllers/ConversationController';
+import { buildAgentHandoff } from './controllers/SessionHandoff';
 import { refreshWelcomeContent } from './rendering/WelcomeRenderer';
 import { MentionCacheCoordinator } from './services/MentionCacheCoordinator';
 import { TabStatePersistenceCoordinator } from './services/TabStatePersistenceCoordinator';
 import {
   commitProvisionalTab,
+  getBlankTabModelOptions,
   getTabProviderId,
   refreshTabProviderUI,
   sendTabInputMessageFromExplicitEnterShortcut,
@@ -40,7 +42,9 @@ import {
 } from './tabs/Tab';
 import { TabManager } from './tabs/TabManager';
 import type { TabData, TabId } from './tabs/types';
+import { AgentHandoffModal } from './ui/AgentHandoffModal';
 import { BackgroundTasksControl } from './ui/BackgroundTasksControl';
+import { dispatchComposerInputEvent } from './ui/ComposerInputEvents';
 import { ConversationFind } from './ui/ConversationFind';
 import { ConversationRenameModal } from './ui/ConversationRenameModal';
 import { HistorySearchView } from './ui/HistorySearchView';
@@ -439,6 +443,7 @@ export class ClaudianView extends ItemView {
         });
       },
       onFind: () => this.openFind(),
+      onHandoff: () => this.openAgentHandoff(),
       onOpenHistory: () => this.toggleHistoryDropdown(),
       onOpenSettings: () => {
         const app = this.plugin.app as typeof this.plugin.app & {
@@ -547,6 +552,52 @@ export class ClaudianView extends ItemView {
       new Notice(t('chat.errors.approvedPlan'));
     });
     return true;
+  }
+
+  private openAgentHandoff(): void {
+    const source = this.getActiveTab();
+    const manager = this.tabManager;
+    if (!source || !manager) return;
+    const conversationId = source.conversationId;
+    const provider = getTabProviderId(source, this.plugin);
+    const messages = source.state.isStreaming ? source.state.messagesBeforeStream : source.state.messages;
+    const draft = buildAgentHandoff(messages, conversationId, source.ui.quotedMessages);
+    if (!draft) {
+      new Notice(t('chat.handoff.empty'));
+      return;
+    }
+    const targets = () => getBlankTabModelOptions(this.plugin.settings, this.plugin.providerHost.cliLifecycle)
+      .filter(option => option.providerId && option.providerId !== provider && option.value.trim());
+    const options = targets();
+    if (!options.length) {
+      new Notice(t('chat.handoff.noTargets'));
+      return;
+    }
+    new AgentHandoffModal(this.plugin.app, ProviderRegistry.getProviderDisplayName(provider), options, draft,
+      async (target, model, text) => {
+        const available = () => targets().some(option => option.providerId === target && option.value === model);
+        if (this.getActiveTab() !== source || source.conversationId !== conversationId || !available()) {
+          throw new Error('The handoff source or destination changed.');
+        }
+        const draftModel = getEnabledProviderForModel(model, this.plugin.settings) === target
+          ? model : encodeProviderModelSelectionId(target, model);
+        if (getEnabledProviderForModel(draftModel, this.plugin.settings) !== target) {
+          throw new Error('Ambiguous model selection.');
+        }
+        const tab = await manager.createTab(null, undefined, { draftModel });
+        if (!tab || this.getActiveTab() !== tab || tab.conversationId || tab.providerId !== target
+          || tab.draftModel !== draftModel || tab.session.composer.value || !available()) {
+          throw new Error('The destination draft is unavailable.');
+        }
+        tab.ui.fileContextManager?.prepareHandoffDraft();
+        tab.controllers.selectionController?.clear();
+        tab.controllers.browserSelectionController?.clear();
+        tab.controllers.canvasSelectionController?.clear();
+        tab.session.composer.value = text;
+        dispatchComposerInputEvent(tab.session.composer);
+        await tab.session.flushComposerDraft();
+        if (this.getActiveTab() === tab) tab.session.composer.focus();
+      }).open();
   }
 
   offerSessionHandoff(text: string, draftModel: string | null): void {

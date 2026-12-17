@@ -297,6 +297,14 @@
       "addFileMenu": "Adicionar ao Oh My Claudian"
     },
     "handoff": {
+      "action": "Transferir para outro agente",
+      "target": "Agente de destino",
+      "model": "Modelo",
+      "context": "Contexto de {source}",
+      "hint": "Edite os trechos antes de abrir o rascunho. Nada será enviado automaticamente.",
+      "selected": "Citações",
+      "noTargets": "Ative um modelo de outro agente nas configurações.",
+      "empty": "Não há mensagens concluídas para transferir.",
       "unavailable": "Não foi possível restaurar a sessão do provedor",
       "preview": "Visualizar retomada",
       "description": "Confira o conteúdo do rascunho da nova conversa. Você poderá editá-lo antes de enviar.",

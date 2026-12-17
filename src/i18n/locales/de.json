@@ -297,6 +297,14 @@
       "addFileMenu": "Zu Oh My Claudian hinzufügen"
     },
     "handoff": {
+      "action": "An anderen Agenten übergeben",
+      "target": "Zielagent",
+      "model": "Modell",
+      "context": "Kontext von {source}",
+      "hint": "Auszüge vor dem Öffnen des Entwurfs bearbeiten. Es wird nichts automatisch gesendet.",
+      "selected": "Zitate",
+      "noTargets": "Aktiviere zuerst ein Modell eines anderen Agenten.",
+      "empty": "Noch keine abgeschlossenen Nachrichten zur Übergabe.",
       "unavailable": "Anbietersitzung konnte nicht wiederhergestellt werden",
       "preview": "Übergabe ansehen",
       "description": "Prüfe den Inhalt des neuen Chatentwurfs. Vor dem Senden kannst du ihn bearbeiten.",

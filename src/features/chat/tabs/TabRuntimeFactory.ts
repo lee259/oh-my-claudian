@@ -177,6 +177,7 @@ function buildTabDOM(
       title,
       isHome: showHomeHeader,
       onBack: homeOptions?.onBack,
+      onHandoff: homeOptions?.onHandoff,
       onFind: homeOptions?.onFind,
       onOpenHistory: homeOptions?.onOpenHistory,
       onOpenSettings: homeOptions?.onOpenSettings,
