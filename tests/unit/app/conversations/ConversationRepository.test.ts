@@ -1343,7 +1343,8 @@ describe('conversation placement writes', () => {
     const conversation = createConversation();
     const { repository, persistence } = createRepository(conversation);
     await repository.setArchived(conversation.id, true);
-    await repository.update(conversation.id, { title: 'Updated', isArchived: false, isPinned: true });
+    const stalePatch = { title: 'Updated', isArchived: false, isPinned: true };
+    await repository.update(conversation.id, stalePatch);
     expect(persistence.saveMetadata).toHaveBeenLastCalledWith(expect.objectContaining({
       title: 'Updated', isArchived: true, isPinned: false,
     }));

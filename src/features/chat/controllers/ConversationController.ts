@@ -1,5 +1,6 @@
 import { Menu, Notice, setIcon } from 'obsidian';
 
+import type { ConversationUpdate } from '@/core/types/chat';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 
 import type {
@@ -1048,7 +1049,7 @@ export class ConversationController {
       }
     }
 
-    const updates: Partial<Conversation> = {
+    const updates: ConversationUpdate = {
       messages: state.messages,
       currentNote: currentNote,
       externalContextPaths: externalContextPaths.length > 0 ? externalContextPaths : undefined,

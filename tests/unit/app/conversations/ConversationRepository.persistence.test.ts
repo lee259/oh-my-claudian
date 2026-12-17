@@ -2239,3 +2239,91 @@ it('passes native history context lazily to the provider save projection', async
     expect(persistence.saveMetadata).toHaveBeenCalledWith(expect.objectContaining({ providerState: projected }));
   } finally { spy.mockRestore(); }
 });
+
+describe('committed conversation mutations', () => {
+  it('does not expose or re-save a rejected rename through a queued pin', async () => {
+    const conversation = createConversation();
+    const { repository, persistence } = createRepository(conversation);
+    const started = deferred();
+    const write = deferred();
+    persistence.saveMetadata.mockImplementationOnce(() => { started.resolve(); return write.promise; });
+    const rename = repository.rename(conversation.id, 'Failed');
+    await started.promise;
+    const pin = repository.setPinned(conversation.id, true);
+    const pendingTitle = repository.getMetadata(conversation.id)?.title;
+    write.reject(new Error('disk'));
+    await expect(rename).rejects.toThrow('disk');
+    await pin;
+    expect(pendingTitle).toBe('Conversation');
+    expect(persistence.saveMetadata).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Conversation', isPinned: true }));
+  });
+
+  it('keeps the first durable title and original fields when the next write fails', async () => {
+    const conversation = createConversation();
+    const { repository, persistence } = createRepository(conversation);
+    persistence.saveMetadata.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('disk'));
+    const first = repository.rename(conversation.id, 'First');
+    const next = repository.update(conversation.id, { title: 'Second', sessionId: 'bad', currentNote: 'bad.md' });
+    await first;
+    await expect(next).rejects.toThrow('disk');
+    expect(conversation.title).toBe('First');
+    expect(conversation.sessionId).toBe('session-1');
+    expect(conversation.currentNote).toBeUndefined();
+    expect(persistence.saveMetadata.mock.calls[0][0].title).toBe('First');
+  });
+
+  it.each(['id', 'providerId', 'createdAt', 'origin', 'turnModels', 'isUnread', 'modelRecoverySource'])(
+    'rejects the entire patch containing %s', async field => {
+      const conversation = createConversation();
+      const { repository, persistence } = createRepository(conversation);
+      await expect(repository.update(conversation.id, { title: 'bad', [field]: 'invalid' })).rejects.toThrow(field);
+      expect(conversation.title).toBe('Conversation');
+      expect(persistence.saveMetadata).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not retain an uncommitted conversation after creation fails', async () => {
+    const { repository, persistence } = createRepository();
+    persistence.saveMetadata.mockRejectedValueOnce(new Error('disk'));
+    await expect(repository.create({ sessionId: 'failed-create' })).rejects.toThrow('disk');
+    expect(repository.getSync('failed-create')).toBeNull();
+  });
+
+  it('does not leak a failed execution snapshot through a later rename', async () => {
+    const conversation = createConversation();
+    const { repository, persistence } = createRepository(conversation);
+    repository.registerExecutionBinding(conversation.id, 'b', 1);
+    persistence.saveMetadata.mockRejectedValueOnce(new Error('disk'));
+    await expect(repository.persistExecutionSnapshot(conversation.id, 'b', 1, {
+      providerId: 'claude', providerSessionId: 'new', status: 'idle', revision: 1,
+    })).rejects.toThrow('disk');
+    await repository.rename(conversation.id, 'Later');
+    expect(persistence.saveMetadata).toHaveBeenLastCalledWith(expect.objectContaining({ sessionId: 'session-1' }));
+  });
+});
+
+it('keeps the committed note path when its metadata write fails', async () => {
+  const conversation = createConversation();
+  conversation.currentNote = 'first.md';
+  const { repository, persistence } = createRepository(conversation);
+  persistence.saveMetadata.mockRejectedValueOnce(new Error('disk'));
+  await expect(repository.rewriteCurrentNotePaths('first.md', 'next.md')).rejects.toThrow('disk');
+  expect(conversation.currentNote).toBe('first.md');
+});
+
+it('isolates failed session resets from the live provider binding', async () => {
+  const conversation = createConversation();
+  const { repository, persistence } = createRepository(conversation);
+  const service = ProviderRegistry.getConversationHistoryService('claude');
+  const reset = jest.spyOn(service, 'resolveMissingConversationSession').mockImplementation(async draft => {
+    draft.sessionId = null;
+    return 'reset' as const;
+  });
+  try {
+    persistence.saveMetadata.mockRejectedValueOnce(new Error('disk'));
+    await expect(repository.handleMissingProviderSession(conversation.id)).rejects.toThrow('disk');
+    expect(conversation.sessionId).toBe('session-1');
+  } finally {
+    reset.mockRestore();
+  }
+});

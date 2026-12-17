@@ -8,6 +8,7 @@ import type {
   ConversationMeta,
   StoredChatModelSelection,
 } from '@/core/types';
+import type { ConversationUpdate } from '@/core/types/chat';
 
 import type { FeatureHost } from '../FeatureHost';
 import type { ChatExecutionPersistence } from './execution/ChatExecutionCoordinator';
@@ -86,7 +87,7 @@ export interface ChatFeatureHost extends FeatureHost {
     ids: readonly string[],
     isEligible: (conversation: Readonly<ConversationMeta>) => boolean,
   ): Promise<readonly string[]>;
-  updateConversation(id: string, updates: Partial<Conversation>): Promise<void>;
+  updateConversation(id: string, updates: ConversationUpdate): Promise<void>;
   getConversationById(id: string): Promise<Conversation | null>;
   readNativeHistoryRevision(id: string): Promise<string | null>;
   reloadNativeHistory(id: string): Promise<Conversation | null>;
