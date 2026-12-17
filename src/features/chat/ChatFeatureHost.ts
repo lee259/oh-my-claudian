@@ -79,6 +79,8 @@ export interface ChatFeatureHost extends FeatureHost {
     id: string,
     missingProviderSessionId?: string,
   ): Promise<'deleted' | 'reset' | 'preserved' | 'not_found'>;
+  beginTitleGeneration(id: string, expectedTitle: string): Promise<symbol | null>;
+  completeTitleGeneration(id: string, token: symbol, title: string | null): Promise<boolean>;
   renameConversation(id: string, title: string): Promise<void>;
   setConversationUnread(id: string, unread: boolean): Promise<void>;
   setConversationPinned(id: string, isPinned: boolean): Promise<void>;

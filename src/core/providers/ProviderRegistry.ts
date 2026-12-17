@@ -389,7 +389,7 @@ const PASSIVE_AUXILIARY_INTERACTION_PORT: ProviderInteractionPort = {
 };
 
 interface ActiveTitleGeneration {
-  service: TitleGenerationService;
+  service?: TitleGenerationService;
 }
 
 class RoutedTitleGenerationService implements TitleGenerationService {
@@ -405,19 +405,15 @@ class RoutedTitleGenerationService implements TitleGenerationService {
     const providerId = ProviderRegistry.resolveTitleGenerationProviderId(
       this.plugin.settings,
     );
-    await ProviderWorkspaceRegistry.ensureInitialized(
-      this.plugin,
-      providerId,
-      'title-generation',
-    );
-    const service = ProviderRegistry.createTitleGenerationService(this.plugin, providerId);
-    const generation = { service };
+    const generation: ActiveTitleGeneration = {};
     const previous = this.activeGenerations.get(conversationId);
-
     this.activeGenerations.set(conversationId, generation);
-    previous?.service.cancel();
-
     try {
+      previous?.service?.cancel();
+      await ProviderWorkspaceRegistry.ensureInitialized(this.plugin, providerId, 'title-generation');
+      if (this.activeGenerations.get(conversationId) !== generation) return;
+      const service = ProviderRegistry.createTitleGenerationService(this.plugin, providerId);
+      generation.service = service;
       await service.generateTitle(conversationId, userMessage, async (convId, result) => {
         if (this.activeGenerations.get(conversationId) !== generation) {
           return;
@@ -433,7 +429,7 @@ class RoutedTitleGenerationService implements TitleGenerationService {
 
   cancel(): void {
     const services = new Set<TitleGenerationService>(
-      [...this.activeGenerations.values()].map(generation => generation.service),
+      [...this.activeGenerations.values()].flatMap(({ service }) => service ? [service] : []),
     );
     this.activeGenerations.clear();
     for (const service of services) {

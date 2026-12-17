@@ -131,6 +131,7 @@ export class ConversationRepository {
   >();
   private readonly historicalModelRecoverySources = new Map<string, Conversation>();
   private readonly selectedModelMutationVersions = new WeakMap<Conversation, number>();
+  private readonly titleGenerations = new WeakMap<Conversation, symbol>();
   private readonly placementMutations = new WeakMap<Conversation, symbol>();
   private readonly notePathRenames: NotePathRename[] = [];
   private readonly pendingNotePathCorrectionIds = new Set<string>();
@@ -478,13 +479,33 @@ export class ConversationRepository {
       await this.persistence.saveMetadata(this.metadata.serialize({ ...record, ...patch }));
       if (!this.isConversationCurrent(record, generation)) return false;
       Object.assign(record, patch);
+      if ('title' in patch || 'titleGenerationStatus' in patch) this.titleGenerations.delete(record);
       published?.(record);
       return true;
     });
   }
 
   async rename(id: string, title: string): Promise<void> {
-    await this.commitMetadata(id, () => ({ title: title.trim() || this.generateDefaultTitle() }));
+    await this.commitMetadata(id, () => ({
+      title: title.trim() || this.generateDefaultTitle(), titleGenerationStatus: undefined,
+    }));
+  }
+
+  async beginTitleGeneration(id: string, expectedTitle: string): Promise<symbol | null> {
+    const token = Symbol();
+    const started = await this.commitMetadata(id,
+      current => current.title === expectedTitle ? { titleGenerationStatus: 'pending' } : null,
+      current => this.titleGenerations.set(current, token));
+    return started ? token : null;
+  }
+
+  completeTitleGeneration(id: string, token: symbol, title: string | null): Promise<boolean> {
+    return this.commitMetadata(id, current => {
+      if (this.titleGenerations.get(current) !== token) return null;
+      return title?.trim()
+        ? { title: title.trim(), titleGenerationStatus: 'success' }
+        : { titleGenerationStatus: 'failed' };
+    });
   }
 
   async update(id: string, updates: ConversationUpdate): Promise<void> {
@@ -495,6 +516,7 @@ export class ConversationRepository {
       if (!mutableFields.has(key)) throw new Error(`Conversation update cannot change ${key}`);
     }
     const patch = structuredClone(Object.fromEntries(fields)) as ConversationUpdate;
+    if ('title' in patch && !('titleGenerationStatus' in patch)) patch.titleGenerationStatus = undefined;
     if ('selectedModel' in patch) {
       const model = normalizeProviderModelSelection(conversation.providerId, this.deps.getSettings(), patch.selectedModel);
       if (model) {

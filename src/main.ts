@@ -1067,6 +1067,18 @@ export default class ClaudianPlugin extends Plugin {
     return this.conversationRepository.handleMissingProviderSession(id, missingProviderSessionId);
   }
 
+  async beginTitleGeneration(id: string, expectedTitle: string): Promise<symbol | null> {
+    const token = await this.conversationRepository.beginTitleGeneration(id, expectedTitle);
+    if (token) this.notifyConversationViewsChanged();
+    return token;
+  }
+
+  async completeTitleGeneration(id: string, token: symbol, title: string | null): Promise<boolean> {
+    const changed = await this.conversationRepository.completeTitleGeneration(id, token, title);
+    if (changed) this.notifyConversationViewsChanged();
+    return changed;
+  }
+
   async renameConversation(id: string, title: string): Promise<void> {
     await this.conversationRepository.rename(id, title);
     this.notifyConversationViewsChanged();

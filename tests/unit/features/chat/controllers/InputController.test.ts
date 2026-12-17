@@ -125,7 +125,9 @@ function createFixture(overrides: Record<string, unknown> = {}) {
       id: 'conversation-1',
       providerId: 'claude',
     }),
-    renameConversation: jest.fn().mockResolvedValue(undefined),
+    beginTitleGeneration: jest.fn().mockResolvedValue(Symbol()),
+      completeTitleGeneration: jest.fn().mockResolvedValue(true),
+      renameConversation: jest.fn().mockResolvedValue(undefined),
     settings: {
       enableAutoTitleGeneration: false,
       permissionMode: 'normal',
@@ -2948,27 +2950,9 @@ describe('InputController coordinator execution', () => {
 
     await (fixture.controller as any).triggerTitleGeneration();
     const updateHistoryDropdown = fixture.deps.conversationController.updateHistoryDropdown as jest.Mock;
-    for (let attempt = 0; attempt < 20 && fixture.plugin.updateConversation.mock.calls.length < 2; attempt++) {
-      await Promise.resolve();
-    }
-    for (
-      let attempt = 0;
-      attempt < 20 && updateHistoryDropdown.mock.calls.length < 2;
-      attempt++
-    ) {
-      await Promise.resolve();
-    }
-
-    expect(fixture.plugin.updateConversation).toHaveBeenNthCalledWith(
-      1,
-      'conversation-1',
-      { titleGenerationStatus: 'pending' },
-    );
-    expect(fixture.plugin.updateConversation).toHaveBeenNthCalledWith(
-      2,
-      'conversation-1',
-      { titleGenerationStatus: 'failed' },
-    );
+    await new Promise<void>(resolve => setImmediate(resolve));
+    expect(fixture.plugin.beginTitleGeneration).toHaveBeenCalledWith('conversation-1', 'Fallback title');
+    expect(fixture.plugin.completeTitleGeneration).toHaveBeenCalledWith('conversation-1', expect.any(Symbol), null);
     expect(updateHistoryDropdown).toHaveBeenCalledTimes(2);
   });
 

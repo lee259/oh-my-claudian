@@ -64,6 +64,8 @@ function createMockDeps(overrides: Record<string, unknown> = {}): ConversationCo
       getConversationList: jest.fn().mockReturnValue([]),
       findEmptyConversation: jest.fn().mockResolvedValue(null),
       updateConversation: jest.fn().mockResolvedValue(undefined),
+      beginTitleGeneration: jest.fn().mockResolvedValue(Symbol()),
+      completeTitleGeneration: jest.fn().mockResolvedValue(true),
       renameConversation: jest.fn().mockResolvedValue(undefined),
       deleteConversation: jest.fn().mockResolvedValue(undefined),
       agentService: {
@@ -1295,9 +1297,7 @@ describe('ConversationController', () => {
 
       await clickHandlers![0]({ stopPropagation: jest.fn() });
 
-      expect(deps.plugin.updateConversation).toHaveBeenCalledWith('conv-1', {
-        titleGenerationStatus: 'pending',
-      });
+      expect(deps.plugin.beginTitleGeneration).toHaveBeenCalledWith('conv-1', 'Failed');
     });
 
     it('should invoke rename handler when clicking rename button', () => {
@@ -1649,9 +1649,7 @@ describe('ConversationController - Title Generation', () => {
 
       await controller.regenerateTitle('conv-1');
 
-      expect(deps.plugin.updateConversation).toHaveBeenCalledWith('conv-1', {
-        titleGenerationStatus: 'pending',
-      });
+      expect(deps.plugin.beginTitleGeneration).toHaveBeenCalledWith('conv-1', 'Old Title');
     });
 
     it('should call titleService.generateTitle with correct params', async () => {
@@ -1709,7 +1707,7 @@ describe('ConversationController - Title Generation', () => {
 
       await controller.regenerateTitle('conv-1');
 
-      expect(deps.plugin.renameConversation).toHaveBeenCalledWith('conv-1', 'New Generated Title');
+      expect(deps.plugin.completeTitleGeneration).toHaveBeenCalledWith('conv-1', expect.any(Symbol), 'New Generated Title');
     });
   });
 
@@ -2359,9 +2357,7 @@ describe('ConversationController - regenerateTitle callback branches', () => {
     await controller.regenerateTitle('conv-1');
 
     expect(deps.plugin.renameConversation).not.toHaveBeenCalled();
-    expect(deps.plugin.updateConversation).toHaveBeenCalledWith('conv-1', {
-      titleGenerationStatus: 'failed',
-    });
+    expect(deps.plugin.completeTitleGeneration).toHaveBeenCalledWith('conv-1', expect.any(Symbol), null);
   });
 
   it('should clear status when user manually renamed during generation', async () => {
@@ -2374,27 +2370,18 @@ describe('ConversationController - regenerateTitle callback branches', () => {
       ],
     });
 
-    // Simulate callback where user has renamed the conversation
+    (deps.plugin.completeTitleGeneration as jest.Mock).mockResolvedValue(false);
     mockTitleService.generateTitle.mockImplementation(
       async (_convId: string, _user: string, callback: any) => {
-        // On callback, getConversationById returns a different title (user renamed)
-        (deps.plugin.getConversationById as jest.Mock).mockResolvedValue({
-          id: 'conv-1',
-          title: 'User Renamed Title',
-          messages: [],
-        });
         await callback('conv-1', { success: true, title: 'AI Generated Title' });
       }
     );
 
     await controller.regenerateTitle('conv-1');
-
-    // Should NOT rename because user already renamed
     expect(deps.plugin.renameConversation).not.toHaveBeenCalled();
-    // Should clear the status since user's choice takes precedence
-    expect(deps.plugin.updateConversation).toHaveBeenCalledWith('conv-1', {
-      titleGenerationStatus: undefined,
-    });
+    expect(deps.plugin.updateConversation).not.toHaveBeenCalled();
+    expect(deps.plugin.completeTitleGeneration).toHaveBeenCalledTimes(1);
+    expect(deps.plugin.getConversationById).toHaveBeenCalledTimes(1);
   });
 
   it('should not apply title when conversation no longer exists during callback', async () => {
@@ -2410,7 +2397,7 @@ describe('ConversationController - regenerateTitle callback branches', () => {
     // Simulate callback where conversation was deleted
     mockTitleService.generateTitle.mockImplementation(
       async (_convId: string, _user: string, callback: any) => {
-        (deps.plugin.getConversationById as jest.Mock).mockResolvedValue(null);
+        (deps.plugin.completeTitleGeneration as jest.Mock).mockResolvedValue(false);
         await callback('conv-1', { success: true, title: 'New Title' });
       }
     );
