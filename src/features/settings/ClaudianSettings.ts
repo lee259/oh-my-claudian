@@ -22,6 +22,7 @@ import {
   t,
 } from '../../i18n/i18n';
 import type { Locale, TranslationKey } from '../../i18n/types';
+import { AgentSkillManagementCoordinator } from '../../shared/settings/AgentSkillManagementCoordinator';
 import {
   AgentSkillSettings,
   destroyAgentSkillSettings,
@@ -68,7 +69,6 @@ import {
   MIN_WARM_AGENT_PROCESSES,
 } from '../chat/execution/WarmExecutionPool';
 import type { FeatureHost } from '../FeatureHost';
-import { AgentSkillManagementCoordinator } from './AgentSkillManagementCoordinator';
 import { buildNavMappingText, parseNavMappings } from './keyboardNavigation';
 import { OfficialSkillManager } from './OfficialSkillManager';
 import { OfficialSkillsView } from './OfficialSkillsView';

@@ -22,10 +22,10 @@ import {
 import { renderProviderReadinessPanel } from '../../../shared/settings/ProviderReadinessPanel';
 import { getHostnameKey } from '../../../utils/env';
 import { normalizeConfiguredCliPath } from '../../../utils/path';
-import { maybeGetHermesWorkspaceServices } from '../app/HermesWorkspaceServices';
+import { hermesCliMetadata } from '../app/HermesCliLifecycle';
+import { maybeGetHermesWorkspaceServices } from '../app/workspaceAccess';
 import { invalidateHermesModelCatalog } from '../env/HermesSettingsReconciler';
 import { normalizeHermesVisibleModels } from '../models';
-import { hermesCliMetadata } from '../runtime/HermesCliLifecycle';
 import {
   getHermesProviderSettings,
   updateHermesProviderSettings,

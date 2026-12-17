@@ -4,9 +4,9 @@ import type {
 } from '../../../core/providers/types';
 import {
   extractAgentIdFromToolUseResult,
-  extractXmlTag,
   resolveToolUseResultStatus,
-} from '../history/ClaudeHistoryStore';
+} from '../history/sdkAsyncSubagent';
+import { extractXmlTag } from '../history/sdkMessageParsing';
 import { extractHandbackResult } from '../normalization/claudeSubagentResult';
 
 function extractAgentIdFromString(value: string): string | null {

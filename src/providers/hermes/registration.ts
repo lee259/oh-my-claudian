@@ -8,13 +8,13 @@ import { getProviderConfig } from '@/core/providers/providerConfig';
 import { hasStoredConfigNormalization } from '@/core/providers/settings/storedSettings';
 import type { ProviderModule } from '@/core/providers/types';
 
+import { hermesCliLifecycle } from './app/HermesCliLifecycle';
 import { hermesWorkspaceRegistration, maybeGetHermesWorkspaceServices } from './app/HermesWorkspaceServices';
 import { HERMES_PROVIDER_CAPABILITIES } from './capabilities';
 import { hermesSettingsReconciler } from './env/HermesSettingsReconciler';
 import { HermesExecutionBackend } from './execution/HermesExecutionBackend';
 import { HermesConversationHistoryService } from './history/HermesConversationHistoryService';
 import { resolveHermesHome } from './history/HermesHistoryStore';
-import { hermesCliLifecycle } from './runtime/HermesCliLifecycle';
 import { getHermesProviderSettings, updateHermesProviderSettings } from './settings';
 import { hermesChatUIConfig } from './ui/HermesChatUIConfig';
 export const hermesProviderRegistration: ProviderModule = {
