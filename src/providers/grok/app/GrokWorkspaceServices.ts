@@ -1,3 +1,5 @@
+import { createGrokCatalogHost,createGrokDiscoveryHost } from '@/providers/grok/app/GrokCatalogHost';
+
 import type { ProviderCommandCatalog } from '../../../core/providers/commands/ProviderCommandCatalog';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import { ProviderWorkspaceRegistry } from '../../../core/providers/ProviderWorkspaceRegistry';
@@ -42,9 +44,9 @@ export async function createGrokWorkspaceServices(
   plugin: ProviderHost,
   options: GrokWorkspaceServicesOptions = {},
 ): Promise<GrokWorkspaceServices> {
-  const modelCatalogService = new GrokModelCatalogService(plugin);
+  const modelCatalogService = new GrokModelCatalogService(createGrokDiscoveryHost(plugin));
   const modelCatalogCoordinator = new GrokModelCatalogCoordinator(
-    plugin,
+    createGrokCatalogHost(plugin),
     modelCatalogService,
   );
   const commandMetadataProbe = options.commandMetadataProbe

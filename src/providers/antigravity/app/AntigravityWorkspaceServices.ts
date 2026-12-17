@@ -32,7 +32,9 @@ export async function createAntigravityWorkspaceServices(plugin: ProviderHost): 
   const runtimeHost = plugin.getRuntimeHost(ANTIGRAVITY_PROVIDER_ID);
   const metadataProbe = new AntigravityMetadataProbe(runtimeHost);
   const sessionForker = new AntigravitySessionForker(runtimeHost);
-  const modelCatalogOwner = new AntigravityModelCatalog(runtimeHost);
+  const modelCatalogOwner = new AntigravityModelCatalog(
+    runtimeHost, plugin.getRuntimeConfigWriter(ANTIGRAVITY_PROVIDER_ID),
+  );
   const unregisterTransitionHook = plugin.executionLifecycleRegistry.registerTransitionHook(ANTIGRAVITY_PROVIDER_ID, {
     beforeTransition: async () => {
       metadataProbe.beginEnvironmentTransition();

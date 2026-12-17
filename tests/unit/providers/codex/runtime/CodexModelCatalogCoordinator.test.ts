@@ -1,5 +1,6 @@
 import type { ProviderHost } from '@/core/providers/ProviderHost';
 import { ProviderSettingsCoordinator } from '@/core/providers/ProviderSettingsCoordinator';
+import { createCodexCatalogHost } from '@/providers/codex/app/CodexCatalogHost';
 import type { CodexDiscoveredModel } from '@/providers/codex/models';
 import { CodexModelCatalogCoordinator } from '@/providers/codex/runtime/CodexModelCatalogCoordinator';
 import { buildCodexCatalogFingerprint } from '@/providers/codex/runtime/CodexModelCatalogFingerprint';
@@ -191,7 +192,7 @@ describe('CodexModelCatalogCoordinator', () => {
       discoveredModels: [makeModel('gpt-4o')],
     });
     const discovery = createDiscovery({ kind: 'completed', models: [] });
-    const coordinator = new CodexModelCatalogCoordinator(host, discovery);
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
 
     const result = await coordinator.ensureFresh('test');
 
@@ -206,7 +207,7 @@ describe('CodexModelCatalogCoordinator', () => {
       kind: 'completed',
       models: [makeModel('gpt-4o')],
     });
-    const coordinator = new CodexModelCatalogCoordinator(host, discovery);
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
 
     const result = await coordinator.ensureFresh('test');
 
@@ -224,7 +225,7 @@ describe('CodexModelCatalogCoordinator', () => {
       diagnostics: 'interactive failure',
       models: [],
     });
-    const coordinator = new CodexModelCatalogCoordinator(host, discovery);
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
 
     const result = await coordinator.ensureFresh('model-picker', { force: true });
 
@@ -242,7 +243,7 @@ describe('CodexModelCatalogCoordinator', () => {
       kind: 'completed',
       models: [makeModel('gpt-4o-mini')],
     });
-    const coordinator = new CodexModelCatalogCoordinator(host, discovery);
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
 
     const result = await coordinator.ensureFresh('test');
 
@@ -263,7 +264,7 @@ describe('CodexModelCatalogCoordinator', () => {
     (host.mutateSettingsConditionally as jest.Mock).mockImplementation(async (mutation) => {
       await mutation(host.settings);
     });
-    const coordinator = new CodexModelCatalogCoordinator(host, createDiscovery({
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), createDiscovery({
       kind: 'completed',
       models: [discoveredModel],
     }));
@@ -288,7 +289,7 @@ describe('CodexModelCatalogCoordinator', () => {
     (host.mutateSettingsConditionally as jest.Mock).mockImplementation(async (mutation) => {
       await mutation(host.settings);
     });
-    const coordinator = new CodexModelCatalogCoordinator(host, createDiscovery({
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), createDiscovery({
       kind: 'completed',
       models: [cachedModel],
     }));
@@ -309,7 +310,7 @@ describe('CodexModelCatalogCoordinator', () => {
       diagnostics: 'app-server unavailable',
       models: [],
     });
-    const coordinator = new CodexModelCatalogCoordinator(host, discovery);
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
 
     const result = await coordinator.ensureFresh('layout-ready');
 
@@ -324,7 +325,7 @@ describe('CodexModelCatalogCoordinator', () => {
   it('skips refresh when provider is disabled', async () => {
     const host = createFakeHost({ enabled: false });
     const discovery = createDiscovery({ kind: 'completed', models: [] });
-    const coordinator = new CodexModelCatalogCoordinator(host, discovery);
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
 
     const result = await coordinator.ensureFresh('test');
 
@@ -342,7 +343,7 @@ describe('CodexModelCatalogCoordinator', () => {
       diagnostics: 'app-server unreachable',
       models: [],
     });
-    const coordinator = new CodexModelCatalogCoordinator(host, discovery);
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
 
     const result = await coordinator.refresh();
 
@@ -360,7 +361,7 @@ describe('CodexModelCatalogCoordinator', () => {
         return { kind: 'completed', models: [makeModel('gpt-4o')] } as CodexModelDiscoveryResult;
       }),
     };
-    const coordinator = new CodexModelCatalogCoordinator(host, discovery);
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
 
     const [first, second] = await Promise.all([
       coordinator.refresh(),
@@ -390,7 +391,7 @@ describe('CodexModelCatalogCoordinator', () => {
     (host.mutateSettingsConditionally as jest.Mock).mockImplementation(async (mutation) => {
       await mutation(host.settings);
     });
-    const coordinator = new CodexModelCatalogCoordinator(host, discovery);
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
 
     const refresh = coordinator.refresh();
     await discoveryStarted;
@@ -413,7 +414,7 @@ describe('CodexModelCatalogCoordinator', () => {
         .mockImplementationOnce(() => secondDiscovery.promise),
     };
     const mutations = deferConditionalMutations(host, 2);
-    const coordinator = new CodexModelCatalogCoordinator(host, discovery);
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
 
     const oldRefresh = coordinator.refresh();
     while ((discovery.discoverModels as jest.Mock).mock.calls.length < 1) {
@@ -442,7 +443,7 @@ describe('CodexModelCatalogCoordinator', () => {
   it('rejects a queued catalog write after disposal', async () => {
     const host = createFakeHost();
     const mutations = deferConditionalMutations(host, 1);
-    const coordinator = new CodexModelCatalogCoordinator(host, createDiscovery({
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), createDiscovery({
       kind: 'completed',
       models: [makeModel('disposed-model')],
     }));
@@ -460,7 +461,7 @@ describe('CodexModelCatalogCoordinator', () => {
   it('rejects a queued catalog write when its fingerprint context changes', async () => {
     const host = createFakeHost();
     const mutations = deferConditionalMutations(host, 1);
-    const coordinator = new CodexModelCatalogCoordinator(host, createDiscovery({
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), createDiscovery({
       kind: 'completed',
       models: [makeModel('stale-context-model')],
     }));
@@ -499,7 +500,7 @@ describe('CodexModelCatalogCoordinator', () => {
     (host.mutateSettingsConditionally as jest.Mock).mockImplementation(async (mutation) => {
       await mutation(host.settings);
     });
-    const coordinator = new CodexModelCatalogCoordinator(host, discovery);
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
 
     const refresh = coordinator.refreshModelCatalog();
     await firstDiscoveryStarted;
@@ -522,7 +523,7 @@ describe('CodexModelCatalogCoordinator', () => {
       kind: 'completed',
       models: [makeModel('gpt-4o')],
     });
-    const coordinator = new CodexModelCatalogCoordinator(host, discovery);
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
 
     const result = await coordinator.ensureFresh('test');
 
@@ -536,7 +537,7 @@ describe('CodexModelCatalogCoordinator', () => {
     const host = createFakeHost();
     let release!: (result: CodexModelDiscoveryResult) => void;
     const discovery = { discoverModels: jest.fn(() => new Promise<CodexModelDiscoveryResult>(resolve => { release = resolve; })) };
-    const coordinator = new CodexModelCatalogCoordinator(host, discovery);
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
     const controller = new AbortController();
     const refresh = coordinator.refresh({ providerTransitionOwner: true, signal: controller.signal });
     while (!discovery.discoverModels.mock.calls.length) await Promise.resolve();
@@ -550,7 +551,7 @@ describe('CodexModelCatalogCoordinator', () => {
   it('cancels an in-progress refresh', async () => {
     const host = createFakeHost();
     const { discovery } = createHangingDiscovery();
-    const coordinator = new CodexModelCatalogCoordinator(host, discovery);
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
 
     const refreshPromise = coordinator.refresh();
     coordinator.cancel();
@@ -570,7 +571,7 @@ describe('CodexModelCatalogCoordinator', () => {
       }),
     };
     const host = createFakeHost({ discoveredModels: [cachedModel] });
-    const coordinator = new CodexModelCatalogCoordinator(host, discovery);
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
     const refresh = coordinator.refresh();
     await waitForCondition(() => discoverySignal !== undefined);
 
@@ -608,7 +609,7 @@ describe('CodexModelCatalogCoordinator', () => {
         };
       }),
     };
-    const coordinator = new CodexModelCatalogCoordinator(host, discovery);
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
     coordinator.beginEnvironmentTransition();
     await coordinator.quiesceForEnvironmentChange();
 
@@ -635,7 +636,7 @@ describe('CodexModelCatalogCoordinator', () => {
       kind: 'completed',
       models: [makeModel('should-not-start')],
     });
-    const coordinator = new CodexModelCatalogCoordinator(host, discovery);
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
     coordinator.beginEnvironmentTransition();
 
     const refresh = coordinator.refresh();
@@ -651,7 +652,7 @@ describe('CodexModelCatalogCoordinator', () => {
       kind: 'completed',
       models: [makeModel('gpt-4o')],
     });
-    const coordinator = new CodexModelCatalogCoordinator(host, discovery);
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
 
     coordinator.dispose();
     const result = await coordinator.ensureFresh('layout-ready');
@@ -667,7 +668,7 @@ describe('CodexModelCatalogCoordinator', () => {
       kind: 'completed',
       models: [makeModel('gpt-4o')],
     });
-    const coordinator = new CodexModelCatalogCoordinator(host, discovery);
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
 
     await coordinator.refresh();
 
@@ -687,7 +688,7 @@ describe('CodexModelCatalogCoordinator', () => {
         return { kind: 'completed', models: [makeModel('gpt-4o')] } as CodexModelDiscoveryResult;
       }),
     };
-    const coordinator = new CodexModelCatalogCoordinator(host, discovery);
+    const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
 
     const refreshPromise = coordinator.refresh();
     expect(resolved).toBe(false);

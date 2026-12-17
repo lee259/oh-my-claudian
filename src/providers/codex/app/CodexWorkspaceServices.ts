@@ -1,3 +1,5 @@
+import { createCodexCatalogHost, createCodexDiscoveryHost } from '@/providers/codex/app/CodexCatalogHost';
+
 import type { ProviderCommandCatalog } from '../../../core/providers/commands/ProviderCommandCatalog';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import type {
@@ -52,8 +54,8 @@ export async function createCodexWorkspaceServices(
     ?? new CodexSkillListingService(plugin);
   const modelCatalogCoordinator = options.modelCatalogCoordinator
     ?? new CodexModelCatalogCoordinator(
-      plugin,
-      new CodexModelDiscoveryService(plugin),
+      createCodexCatalogHost(plugin),
+      new CodexModelDiscoveryService(createCodexDiscoveryHost(plugin)),
     );
   const commandCatalog = new CodexSkillCatalog(skillListProvider);
   const sessionArchive = new CodexThreadArchiveService(plugin);

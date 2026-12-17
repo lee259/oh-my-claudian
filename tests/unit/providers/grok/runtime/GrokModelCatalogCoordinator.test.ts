@@ -6,6 +6,7 @@ jest.mock('@/utils/env', () => ({
 }));
 
 import type { ProviderHost } from '@/core/providers/ProviderHost';
+import { createGrokCatalogHost } from '@/providers/grok/app/GrokCatalogHost';
 import {
   computeGrokEnvironmentHash,
   grokSettingsReconciler,
@@ -181,7 +182,7 @@ describe('GrokModelCatalogCoordinator', () => {
     const cached = makeCatalog();
     const host = makeHost({ catalog: cached });
     const service = makeService(completedResult());
-    const coordinator = new GrokModelCatalogCoordinator(host, service);
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(host), service);
 
     await expect(coordinator.ensureFresh('layout-ready')).resolves.toMatchObject({
       catalog: cached,
@@ -198,7 +199,7 @@ describe('GrokModelCatalogCoordinator', () => {
     const service = makeService(completedResult({
       models: [makeModel('glm-coding', 'GLM')],
     }));
-    const coordinator = new GrokModelCatalogCoordinator(host, service);
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(host), service);
 
     const result = await coordinator.ensureFresh('layout-ready');
 
@@ -212,7 +213,7 @@ describe('GrokModelCatalogCoordinator', () => {
     const discovered = completedResult();
     const missingHost = makeHost();
     const missingService = makeService(discovered);
-    const missingCoordinator = new GrokModelCatalogCoordinator(missingHost, missingService);
+    const missingCoordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(missingHost), missingService);
 
     await expect(missingCoordinator.ensureFresh('settings')).resolves.toMatchObject({
       changed: true,
@@ -222,7 +223,7 @@ describe('GrokModelCatalogCoordinator', () => {
 
     const freshHost = makeHost({ catalog: makeCatalog() });
     const freshService = makeService(discovered);
-    const freshCoordinator = new GrokModelCatalogCoordinator(freshHost, freshService);
+    const freshCoordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(freshHost), freshService);
     const forced = await freshCoordinator.ensureFresh('settings', { force: true });
 
     expect(forced.backgroundRefresh).toBeUndefined();
@@ -238,7 +239,7 @@ describe('GrokModelCatalogCoordinator', () => {
       discoverCatalog: jest.fn(async () => pending),
       getCatalogFingerprint: jest.fn(async () => 'fingerprint-current'),
     };
-    const coordinator = new GrokModelCatalogCoordinator(makeHost(), service);
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(makeHost()), service);
 
     const first = coordinator.refresh();
     const second = coordinator.refresh();
@@ -261,7 +262,7 @@ describe('GrokModelCatalogCoordinator', () => {
       }),
       getCatalogFingerprint: jest.fn(async () => 'fingerprint-current'),
     };
-    const coordinator = new GrokModelCatalogCoordinator(makeHost(), service);
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(makeHost()), service);
     const refresh = coordinator.refresh();
     while (!discoverySignal) await Promise.resolve();
     let quiesced = false;
@@ -280,7 +281,7 @@ describe('GrokModelCatalogCoordinator', () => {
 
   it('admits only transition-owner refreshes while fenced and releases waiters on disposal', async () => {
     const service = makeService(completedResult());
-    const coordinator = new GrokModelCatalogCoordinator(makeHost(), service);
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(makeHost()), service);
     coordinator.beginEnvironmentTransition();
 
     const ordinaryRefresh = coordinator.refresh();
@@ -304,7 +305,7 @@ describe('GrokModelCatalogCoordinator', () => {
 
   it('normalizes a synchronous non-Error metadata operation failure', async () => {
     const coordinator = new GrokModelCatalogCoordinator(
-      makeHost(),
+      createGrokCatalogHost(makeHost()),
       makeService(completedResult()),
     );
     const failure = { code: 'metadata-failed' };
@@ -349,7 +350,7 @@ describe('GrokModelCatalogCoordinator', () => {
       getCatalogFingerprint: jest.fn(async () => 'fingerprint-current'),
     };
     const host = makeHost();
-    const coordinator = new GrokModelCatalogCoordinator(host, service);
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(host), service);
 
     const oldRefresh = coordinator.refresh();
     await Promise.resolve();
@@ -393,7 +394,7 @@ describe('GrokModelCatalogCoordinator', () => {
     };
     const host = makeHost();
     const mutations = deferConditionalMutations(host, 2);
-    const coordinator = new GrokModelCatalogCoordinator(host, service);
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(host), service);
 
     const oldRefresh = coordinator.refresh();
     resolveOld(completedResult({
@@ -429,7 +430,7 @@ describe('GrokModelCatalogCoordinator', () => {
         models: [makeModel('kimi-coding', 'kimi-coding'), makeModel('glm-coding', 'GLM')],
       }),
     });
-    const coordinator = new GrokModelCatalogCoordinator(host, makeService(completedResult()));
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(host), makeService(completedResult()));
 
     await expect(coordinator.mergeLiveModels([{
       agentType: 'coding',
@@ -468,7 +469,7 @@ describe('GrokModelCatalogCoordinator', () => {
       }),
       visibleModels: ['kimi-coding'],
     });
-    const coordinator = new GrokModelCatalogCoordinator(host, makeService(completedResult()));
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(host), makeService(completedResult()));
 
     await coordinator.mergeLiveModels([{
       displayName: 'Kimi',
@@ -499,7 +500,7 @@ describe('GrokModelCatalogCoordinator', () => {
 
   it('composes concurrent disjoint live-model deltas in serialized persistence', async () => {
     const host = makeHost({ catalog: makeCatalog({ models: [] }) });
-    const coordinator = new GrokModelCatalogCoordinator(host, makeService(completedResult()));
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(host), makeService(completedResult()));
     const deferred = deferConditionalMutations(host, 2);
 
     const first = coordinator.mergeLiveModels([makeModel('model-a')]);
@@ -517,7 +518,7 @@ describe('GrokModelCatalogCoordinator', () => {
 
   it('composes richer metadata from concurrent live merges of the same model', async () => {
     const host = makeHost({ catalog: makeCatalog({ models: [] }) });
-    const coordinator = new GrokModelCatalogCoordinator(host, makeService(completedResult()));
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(host), makeService(completedResult()));
     const deferred = deferConditionalMutations(host, 2);
 
     const first = coordinator.mergeLiveModels([{
@@ -556,7 +557,7 @@ describe('GrokModelCatalogCoordinator', () => {
 
   it('keeps the newest live default revision when concurrent mutations settle out of order', async () => {
     const host = makeHost({ catalog: makeCatalog({ defaultModelId: 'old-default', models: [] }) });
-    const coordinator = new GrokModelCatalogCoordinator(host, makeService(completedResult()));
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(host), makeService(completedResult()));
     const deferred = deferConditionalMutations(host, 2);
 
     const first = coordinator.mergeLiveModels([makeModel('model-a')], 'model-a');
@@ -587,7 +588,7 @@ describe('GrokModelCatalogCoordinator', () => {
     const host = makeHost({
       catalog: makeCatalog({ defaultModelId: 'old-default', models: [makeModel('shared')] }),
     });
-    const coordinator = new GrokModelCatalogCoordinator(host, service);
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(host), service);
 
     const refresh = coordinator.refresh();
     await coordinator.mergeLiveModels([{
@@ -626,7 +627,7 @@ describe('GrokModelCatalogCoordinator', () => {
       fingerprint: 'fingerprint-next',
       models: [makeModel('shared', 'Shared CLI'), makeModel('cli-only', 'CLI only')],
     }));
-    const coordinator = new GrokModelCatalogCoordinator(host, service);
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(host), service);
     const deferred = deferConditionalMutations(host, 2);
 
     const liveMerge = coordinator.mergeLiveModels([{
@@ -676,7 +677,7 @@ describe('GrokModelCatalogCoordinator', () => {
       fingerprint: 'fingerprint-next',
       models: [makeModel('cli-only'), makeModel('shared')],
     }));
-    const coordinator = new GrokModelCatalogCoordinator(host, service);
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(host), service);
 
     await coordinator.mergeLiveModels([{
       contextWindow: 262_144,
@@ -711,7 +712,7 @@ describe('GrokModelCatalogCoordinator', () => {
       fingerprint: 'new-context-fingerprint',
       models: [makeModel('new-default')],
     }));
-    const coordinator = new GrokModelCatalogCoordinator(host, service);
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(host), service);
     const oldContextKey = computeGrokEnvironmentHash(host.settings);
 
     await coordinator.mergeLiveModels(
@@ -738,7 +739,7 @@ describe('GrokModelCatalogCoordinator', () => {
 
   it('does not persist a live merge after a queued environment reconciliation clears it', async () => {
     const host = makeHost({ catalog: makeCatalog() });
-    const coordinator = new GrokModelCatalogCoordinator(host, makeService(completedResult()));
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(host), makeService(completedResult()));
     const deferred = deferNextConditionalMutation(host);
 
     const merge = coordinator.mergeLiveModels([makeModel('stale-live')], 'stale-default');
@@ -754,7 +755,7 @@ describe('GrokModelCatalogCoordinator', () => {
 
   it('does not persist a completed CLI refresh after a queued environment reconciliation clears it', async () => {
     const host = makeHost({ catalog: makeCatalog() });
-    const coordinator = new GrokModelCatalogCoordinator(host, makeService(completedResult({
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(host), makeService(completedResult({
       defaultModelId: 'stale-cli',
       fingerprint: 'stale-fingerprint',
       models: [makeModel('stale-cli')],
@@ -787,7 +788,7 @@ describe('GrokModelCatalogCoordinator', () => {
       fingerprint: 'fingerprint-next',
       models: [makeModel('new-model'), makeModel('model-a')],
     }));
-    const coordinator = new GrokModelCatalogCoordinator(host, service);
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(host), service);
 
     await coordinator.mergeLiveModels([{
       agentType: 'coding',
@@ -839,7 +840,7 @@ describe('GrokModelCatalogCoordinator', () => {
       diagnostics: 'Grok Build models timed out',
       models: [],
     }));
-    const coordinator = new GrokModelCatalogCoordinator(host, service);
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(host), service);
 
     await expect(coordinator.refresh()).resolves.toMatchObject({
       catalog: cached,
@@ -858,7 +859,7 @@ describe('GrokModelCatalogCoordinator', () => {
     const service = makeService(completedResult({
       fingerprint: 'new-fingerprint',
     }));
-    const coordinator = new GrokModelCatalogCoordinator(host, service);
+    const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(host), service);
 
     await expect(coordinator.refreshModelCatalog()).resolves.toEqual({
       changed: false,
@@ -869,7 +870,7 @@ describe('GrokModelCatalogCoordinator', () => {
   it('skips refresh when disabled and stops refresh after disposal', async () => {
     const disabledHost = makeHost({ enabled: false });
     const disabledService = makeService(completedResult());
-    const disabled = new GrokModelCatalogCoordinator(disabledHost, disabledService);
+    const disabled = new GrokModelCatalogCoordinator(createGrokCatalogHost(disabledHost), disabledService);
     await expect(disabled.ensureFresh('layout-ready')).resolves.toMatchObject({
       changed: false,
       kind: 'skipped',
@@ -877,7 +878,7 @@ describe('GrokModelCatalogCoordinator', () => {
     expect(disabledService.discoverCatalog).not.toHaveBeenCalled();
 
     const service = makeService(completedResult());
-    const disposed = new GrokModelCatalogCoordinator(makeHost(), service);
+    const disposed = new GrokModelCatalogCoordinator(createGrokCatalogHost(makeHost()), service);
     disposed.dispose();
     await expect(disposed.refresh()).resolves.toMatchObject({
       changed: false,

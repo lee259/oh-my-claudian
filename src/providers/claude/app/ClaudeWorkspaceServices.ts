@@ -1,3 +1,5 @@
+import { createClaudeCatalogHost } from '@/providers/claude/app/ClaudeCatalogHost';
+
 import { McpServerManager } from '../../../core/mcp/McpServerManager';
 import type { ProviderCommandCatalog } from '../../../core/providers/commands/ProviderCommandCatalog';
 import type { ProviderVaultEntryRepository } from '../../../core/providers/commands/ProviderVaultEntryRepository';
@@ -53,7 +55,7 @@ export async function createClaudeWorkspaceServices(
   const claudeStorage = new StorageService(plugin, adapter);
 
   const cliResolver = new ClaudeCliResolver();
-  const modelCatalog = new ClaudeModelCatalog(plugin);
+  const modelCatalog = new ClaudeModelCatalog(createClaudeCatalogHost(plugin));
   const mcpStorage = claudeStorage.mcp;
   const mcpManager = new McpServerManager(mcpStorage);
 
