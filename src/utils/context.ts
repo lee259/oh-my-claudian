@@ -4,7 +4,7 @@
  * Note and context file formatting for prompts.
  */
 
-import { parser } from '@lezer/markdown';
+import type * as Markdown from '@lezer/markdown';
 
 import { escapePromptXmlAttribute, formatPromptXmlCdata } from './promptXml';
 
@@ -31,6 +31,9 @@ const BRACKET_CONTEXT_PATTERN = /\n\[(?:Current note|Editor selection from|Brows
 /** Indented code and closed Markdown literals protect examples; unclosed fences stay unchanged. */
 function getCodeLiteralRanges(text: string): Array<{ from: number; to: number }> {
   const ranges: Array<{ from: number; to: number }> = [];
+  // Most prompts have no XML boundaries. Only load the parser for a candidate match.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { parser } = require('@lezer/markdown') as typeof Markdown;
   parser.parse(text).iterate({
     enter(node) {
       if (node.name !== 'InlineCode' && node.name !== 'FencedCode' && node.name !== 'CodeBlock') return;

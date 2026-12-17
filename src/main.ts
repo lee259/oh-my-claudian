@@ -5,7 +5,6 @@ patchSetMaxListenersForElectron();
 
 StartupProfiler.finishModuleEvaluation();
 
-import { EditorView } from '@codemirror/view';
 import type { TAbstractFile, WorkspaceLeaf } from 'obsidian';
 import { Notice, Plugin, TFolder } from 'obsidian';
 
@@ -76,8 +75,7 @@ import {
   VIEW_TYPE_CLAUDIAN,
 } from './core/types';
 import type { ChatViewPlacement, EnvironmentScope } from './core/types/settings';
-import { ClaudianView } from './features/chat/ClaudianView';
-import { editorSelectionEvents } from './features/chat/controllers/EditorSelectionEvents';
+import type { ClaudianView } from './features/chat/ClaudianView';
 import type { ChatExecutionPersistence } from './features/chat/execution/ChatExecutionCoordinator';
 import {
   DEFAULT_MAX_WARM_AGENT_PROCESSES,
@@ -88,8 +86,6 @@ import { registerFileMenu } from './features/chat/fileMenu';
 import { InactiveSessionArchiver } from './features/chat/session-manager/InactiveSessionArchiver';
 import { ConversationRuntimeRegistry } from './features/chat/sessions/ConversationRuntimeRegistry';
 import { ZenModeController } from './features/chat/zen/ZenModeController';
-import { registerPluginCommands } from './features/registerPluginCommands';
-import { ClaudianSettingTab } from './features/settings/ClaudianSettings';
 import { resolveLocale, setLocale, t } from './i18n/i18n';
 import { getObsidianLanguage, revealWorkspaceLeaf } from './utils/obsidianCompat';
 import { getVaultPath, rewriteVaultPathAfterRename } from './utils/path';
@@ -116,6 +112,7 @@ function ensureProviderModulesLoaded(): Promise<void> {
 
 export default class ClaudianPlugin extends Plugin {
   cliLifecycle!: ProviderCliLifecycleService;
+  private chatViewClass?: typeof ClaudianView;
   private cliUpdateTimer: number | null = null;
   private disposeCliUpdateNotice: (() => void) | null = null;
   settings!: ClaudianSettings;
@@ -189,11 +186,16 @@ export default class ClaudianPlugin extends Plugin {
       // Obsidian can quit or reload without calling plugin onunload.
       this.registerDomEvent(window, 'pagehide', terminateAppProcesses);
       this.registerEvent(this.app.workspace.on('quit', terminateAppProcesses));
-      this.registerEditorExtension(EditorView.updateListener.of(update => editorSelectionEvents.notify(update)));
-      await StartupProfiler.runAsync(
-        'settings-load',
-        () => this.loadSettings({ deferNonRestoredSessionMetadata: true }),
-      );
+      const [ui] = await Promise.all([
+        import('./features/pluginUi'),
+        StartupProfiler.runAsync(
+          'settings-load',
+          () => this.loadSettings({ deferNonRestoredSessionMetadata: true }),
+        ),
+      ]);
+      if (this.isUnloading) return;
+      this.chatViewClass = ui.ClaudianView;
+      this.registerEditorExtension(ui.createSelectionExtension());
       this.cliLifecycle = new ProviderCliLifecycleService({
         prepareDetection: options => loadLoginShellPath(options),
         providers: () => ProviderRegistry.getRegisteredProviderIds().flatMap(providerId => {
@@ -245,7 +247,7 @@ export default class ClaudianPlugin extends Plugin {
 
       this.registerView(
         VIEW_TYPE_CLAUDIAN,
-        (leaf) => new ClaudianView(leaf, this)
+        (leaf) => new ui.ClaudianView(leaf, this)
       );
       registerFileMenu(this);
       this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
@@ -254,12 +256,12 @@ export default class ClaudianPlugin extends Plugin {
         });
       }));
 
-      registerPluginCommands(this, {
+      ui.registerPluginCommands(this, {
         canCreateNewTab: () => this.canCreateNewTab(),
         openNewTab: () => this.openNewTab(),
       });
 
-      this.addSettingTab(new ClaudianSettingTab(this.app, this));
+      this.addSettingTab(new ui.ClaudianSettingTab(this.app, this));
       this.zenMode.start();
       const cliAvailability = new Map<ProviderId, string>();
       this.cliLifecycle.subscribe(snapshot => {
@@ -1203,7 +1205,8 @@ export default class ClaudianPlugin extends Plugin {
   }
 
   private focusedChatLeaf(leaves: WorkspaceLeaf[]): WorkspaceLeaf | undefined {
-    const active = this.app.workspace.getActiveViewOfType?.(ClaudianView);
+    if (!this.chatViewClass || !leaves.length) return undefined;
+    const active = this.app.workspace.getActiveViewOfType?.(this.chatViewClass);
     return active ? leaves.find(leaf => leaf.view === active) : undefined;
   }
 
