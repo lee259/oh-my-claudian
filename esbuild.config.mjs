@@ -15,6 +15,7 @@ import rendererSafeUnrefHelpers from './scripts/rendererSafeUnref.js';
 import sdkImportMetaHelpers from './scripts/sdkImportMeta.js';
 import compressedStaticAssetsHelpers from './scripts/compressedStaticAssets.js';
 import { getDevelopmentWatchFiles } from './scripts/devWatchFiles.mjs';
+import { packPlugin, splitOptions } from './scripts/singleFilePlugin.mjs';
 import { resolveObsidianPluginPath } from './scripts/obsidianPluginPath.mjs';
 
 const {
@@ -123,16 +124,19 @@ const watchDevelopmentResources = {
   },
 };
 
-const writeBundleMetafile = {
-  name: 'write-bundle-metafile',
+const packageProductionPlugin = {
+  name: 'package-production-plugin',
   setup(build) {
-    build.onEnd(async (result) => {
-      if (!prod || result.errors.length > 0 || !result.metafile) return;
-      await fsPromises.writeFile(
-        path.join(process.cwd(), '.context', 'esbuild-meta.json'),
-        JSON.stringify(result.metafile),
-        'utf8',
-      );
+    build.onEnd(async result => {
+      if (result.errors.length) return;
+      const { contents, modules } = await packPlugin(result, process.cwd());
+      const bundle = DISTRIBUTED_LICENSE_BANNER + '\n' + contents;
+      await fsPromises.writeFile('main.js', bundle);
+      await fsPromises.writeFile('.context/esbuild-meta.json', JSON.stringify({
+        ...result.metafile,
+        packedBytes: Buffer.byteLength(bundle),
+        outputs: Object.fromEntries(modules.map(file => [file, result.metafile.outputs[file]])),
+      }));
     });
   },
 };
@@ -203,8 +207,7 @@ const mainContext = await esbuild.context({
     patchSdkImportMeta,
     ...(prod ? [createCompressedStaticAssetsPlugin()] : []),
     watchDevelopmentResources,
-    writeBundleMetafile,
-    createPatchRendererUnsafeUnref(['main.js']),
+    prod ? packageProductionPlugin : createPatchRendererUnsafeUnref(['main.js']),
     copyToObsidian,
   ],
   external,
@@ -213,11 +216,10 @@ const mainContext = await esbuild.context({
   charset: 'utf8',
   logLevel: 'info',
   minify: prod,
-  banner: { js: DISTRIBUTED_LICENSE_BANNER },
+  banner: prod ? {} : { js: DISTRIBUTED_LICENSE_BANNER },
   sourcemap: prod ? false : 'inline',
   treeShaking: true,
-  metafile: prod,
-  outfile: 'main.js',
+  ...(prod ? splitOptions : { outfile: 'main.js' }),
 });
 
 if (prod) {
