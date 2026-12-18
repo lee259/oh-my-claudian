@@ -530,6 +530,13 @@
       "scrollToBottom": "Nach unten scrollen",
       "emptyDirectory": "Keine Benutzer-Prompts in dieser Unterhaltung"
     },
+    "fileUndo": {
+      "label": "Änderungen an {path} rückgängig machen",
+      "confirm": "Änderungen an {path} ({count}) rückgängig machen und den ursprünglichen Inhalt wiederherstellen?",
+      "action": "Rückgängig machen",
+      "success": "{path} wiederhergestellt",
+      "conflict": "Datei oder Chat nicht überprüfbar. Warte das Ende der Bearbeitung ab und prüfe die Änderungen."
+    },
     "saveNote": {
       "title": "Als Notiz speichern",
       "newNote": "Neue Notiz",

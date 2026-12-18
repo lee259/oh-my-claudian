@@ -81,6 +81,55 @@ body.claudian-selection-highlight-active ::highlight(claudian-selection) {
   animation: claudian-spin 0.8s linear infinite;
 }
 
+/* Promote to sidebar chat button - shares trailing slot when idle */
+.claudian-inline-input-wrap button.claudian-inline-promote-btn,
+.claudian-inline-input-wrap button.claudian-inline-promote-btn:hover,
+.claudian-inline-input-wrap button.claudian-inline-promote-btn:focus,
+.claudian-inline-input-wrap button.claudian-inline-promote-btn:active,
+.claudian-inline-input-wrap button.claudian-inline-promote-btn:disabled {
+  appearance: none;
+  position: absolute;
+  inset-inline-end: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.claudian-inline-input-wrap button.claudian-inline-promote-btn.claudian-hidden {
+  display: none;
+}
+
+.claudian-inline-input-wrap button.claudian-inline-promote-btn:hover,
+.claudian-inline-input-wrap button.claudian-inline-promote-btn:focus-visible {
+  color: var(--text-normal);
+}
+
+.claudian-inline-input-wrap button.claudian-inline-promote-btn:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.claudian-inline-input-wrap button.claudian-inline-promote-btn:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -1px;
+}
+
+.claudian-inline-input-wrap button.claudian-inline-promote-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
 /* Agent reply - shown when agent asks clarifying question */
 .claudian-inline-agent-reply {
   padding: 8px;

@@ -33,6 +33,7 @@ import {
   updateClaudeProviderSettings,
 } from './settings';
 import { ClaudeSkillMigration } from './skills/ClaudeSkillMigration';
+import { readFileEditEvidence } from './stream/readFileEditEvidence';
 import { claudeSubagentAdapter } from './subagentAdapter';
 import { claudeChatUIConfig } from './ui/ClaudeChatUIConfig';
 
@@ -59,6 +60,7 @@ export const claudeProviderRegistration: ProviderModule = {
   blankTabOrder: 20,
   isEnabled: settings => getClaudeProviderSettings(settings).enabled,
   setEnabled: (settings, enabled) => updateClaudeProviderSettings(settings, { enabled }),
+  readFileEditEvidence,
   capabilities: CLAUDE_PROVIDER_CAPABILITIES,
   environmentKeyPatterns: [/^ANTHROPIC_/i, /^CLAUDE_/i],
   projectCliInputs: projectClaudeCliInputs,

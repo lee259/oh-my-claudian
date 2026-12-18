@@ -20,6 +20,10 @@
   outline-offset: 1px;
 }
 
+.claudian-context-meter--open {
+  position: static;
+}
+
 .claudian-context-meter--open::after,
 .claudian-context-meter--open:hover::after {
   opacity: 0;
@@ -92,13 +96,13 @@
   color: var(--color-orange);
 }
 
-/* Working Context Popover */
+/* Working Context Popover — anchored to .claudian-input-toolbar so it never clips */
 .claudian-context-popover {
   position: absolute;
   bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(272px, calc(100cqi - 16px));
+  inset-inline: 8px;
+  max-width: 300px;
+  margin-inline: auto;
   padding: 10px 12px;
   border: 1px solid var(--background-modifier-border);
   border-radius: 10px;
@@ -196,6 +200,7 @@
   appearance: none;
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 6px;
   width: 100%;
   min-width: 0;
@@ -239,7 +244,6 @@
 }
 
 .claudian-context-popover-file-name {
-  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -247,7 +251,18 @@
   color: var(--text-normal);
 }
 
+.claudian-context-popover-file-parent {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-faint);
+  font-size: calc(11 * var(--claudian-font-px));
+}
+
 .claudian-context-popover-file-stats {
+  margin-inline-start: auto;
   display: inline-flex;
   align-items: center;
   gap: 4px;
