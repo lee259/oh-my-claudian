@@ -247,9 +247,10 @@ describe('idle retention', () => {
     });
     const trimming = registry.trimDetached();
     await releasing;
-    registry.attach(runtime.id, 'replacement');
+    const replacement = registry.attach(runtime.id, 'replacement');
     resume();
     await trimming;
+    expect(registry.getAttachment(runtime.id)).toEqual(replacement.handle);
     expect(registry.get('one')).toBe(runtime);
     expect(runtime.lifecycleState).toBe('cold');
     await registry.dispose();
