@@ -530,6 +530,13 @@
       "scrollToBottom": "滚动到底部",
       "emptyDirectory": "此对话中暂无用户提示词"
     },
+    "fileUndo": {
+      "label": "撤销对 {path} 的编辑",
+      "confirm": "撤销对 {path} 的 {count} 次编辑并恢复原始内容？",
+      "action": "撤销编辑",
+      "success": "已恢复 {path}",
+      "conflict": "无法确认文件或会话状态。请等待编辑结束，并检查文件是否已更改。"
+    },
     "saveNote": {
       "title": "保存为笔记",
       "newNote": "新建笔记",

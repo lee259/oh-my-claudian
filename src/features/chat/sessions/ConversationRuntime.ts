@@ -11,6 +11,7 @@ import { SubagentManager } from '../services/SubagentManager';
 import { ChatState } from '../state/ChatState';
 import type { ChatStateCallbacks, QuotedMessage } from '../state/types';
 import type { TabControllers, TabHydrationState, TabLifecycleState, TabServices } from '../tabs/types';
+import { FileEditUndo } from './FileEditUndo';
 import { NativeHistoryGuard } from './NativeHistoryGuard';
 import { RuntimeComposer } from './RuntimeComposer';
 import { RuntimeContext } from './RuntimeContext';
@@ -33,6 +34,7 @@ export interface RuntimePresentationCallbacks extends ChatStateCallbacks {
 }
 
 export class ConversationRuntime {
+  readonly fileEditUndo = new FileEditUndo();
   private readonly listeners = new Set<() => void>();
   private readonly presentationCallbacks = new Map<string, { callbacks: RuntimePresentationCallbacks }>();
   presentation: RuntimePresentation | null = null;
@@ -300,6 +302,7 @@ export class ConversationRuntime {
   get conversationId(): string | null { return this.binding.conversationId; }
   set conversationId(value: string | null) {
     if (this.binding.conversationId === value) return;
+    this.fileEditUndo.clear();
     this.binding.conversationId = value;
     this.draftPersistence?.rebind(value
       ? { scope: 'conversation', id: value }
@@ -374,6 +377,7 @@ export class ConversationRuntime {
   }
 
   disposeModels(): void {
+    this.fileEditUndo.clear();
     this.controllers.streamController?.dispose();
     this.subagents?.clear();
     this.state.response.reset();

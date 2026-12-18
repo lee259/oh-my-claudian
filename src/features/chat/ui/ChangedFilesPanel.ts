@@ -3,21 +3,20 @@ import { setIcon } from 'obsidian';
 import type { ChatMessage, DiffLine } from '../../../core/types';
 import { t } from '../../../i18n/i18n';
 import { renderDiffContent } from '../rendering/DiffRenderer';
+import { getFileBasename, getFileParentLabels } from '../utils/activityFilePath';
+import type { ChangedFileUndo } from './changedFilesSummary';
 import { type ChangedFileSummary, collectChangedFiles, snapshotDiffLines } from './changedFilesSummary';
 
 export interface ChangedFilesPanelCallbacks {
+  undo?: ChangedFileUndo;
   onOpenFile: (path: string) => void;
   onJumpToMessage?: (messageId: string, toolId: string) => void;
 }
 
 let nextListId = 1;
 
-function getFileBasename(filePath: string): string {
-  const parts = filePath.split(/[/\\]/);
-  return parts[parts.length - 1] || filePath;
-}
-
 interface FileEntry {
+  parentLabel?: HTMLElement;
   el: HTMLElement;
   file: ChangedFileSummary;
   expanded: boolean;
@@ -27,7 +26,7 @@ interface FileEntry {
 
 function canReuseEntry(entry: FileEntry, next: ChangedFileSummary): boolean {
   const file = entry.file;
-  if (file.editCount !== next.editCount || file.added !== next.added || file.removed !== next.removed
+  if (file.undo !== next.undo || file.editCount !== next.editCount || file.added !== next.added || file.removed !== next.removed
     || file.hasDiffStats !== next.hasDiffStats || file.latestMessageId !== next.latestMessageId
     || file.latestToolId !== next.latestToolId) return false;
   if (!entry.preview) return Boolean(file.diffChunks.length) === Boolean(next.diffChunks.length);
@@ -117,7 +116,7 @@ export class ChangedFilesPanel {
   update(messages: readonly ChatMessage[], conversationId: string | null = null): void {
     if (!this.panelEl || !this.labelEl || !this.headerStatsEl || !this.listEl) return;
 
-    const collection = collectChangedFiles(messages);
+    const collection = collectChangedFiles(messages, this.callbacks.undo);
     if (!collection.files.length && !this.headerSignature) return;
     if (this.conversationId !== conversationId || collection.files.length === 0) {
       this.pendingFiles = null;
@@ -160,6 +159,7 @@ export class ChangedFilesPanel {
     const files = this.pendingFiles;
     if (!list || !files) return;
     this.pendingFiles = null;
+    const parents = getFileParentLabels(files.map(file => file.path));
     files.forEach((file, index) => {
       let entry = this.entries.get(file.path);
       if (!entry || !canReuseEntry(entry, file)) {
@@ -169,6 +169,8 @@ export class ChangedFilesPanel {
       } else {
         entry.file.diffChunks = file.diffChunks;
       }
+      const parent = parents.get(file.path) ?? '';
+      if (entry.parentLabel && entry.parentLabel.textContent !== parent) entry.parentLabel.setText(parent);
       if (list.children[index] !== entry.el) list.insertBefore(entry.el, list.children[index]);
     });
   }
@@ -204,6 +206,7 @@ export class ChangedFilesPanel {
       cls: 'claudian-changed-files-file-name',
       text: getFileBasename(file.path),
     });
+    entry.parentLabel = fileBtn.createSpan({ cls: 'claudian-changed-files-file-parent' });
     if (file.editCount > 1) {
       fileBtn.createSpan({
         cls: 'claudian-changed-files-edit-count',
@@ -238,7 +241,7 @@ export class ChangedFilesPanel {
         cls: 'claudian-changed-files-action',
         attr: {
           type: 'button',
-          'aria-label': `Open ${file.path}`,
+          'aria-label': `${t('chat.saveNote.open')} ${file.path}`,
           'data-tooltip-position': 'top',
         },
       });
@@ -252,6 +255,23 @@ export class ChangedFilesPanel {
       });
     }
 
+    const { undo } = this.callbacks;
+    const receipt = file.undo;
+    if (undo && receipt) {
+      const button = actionsEl.createEl('button', {
+        cls: 'claudian-changed-files-action claudian-changed-files-revert',
+        attr: { type: 'button', 'aria-label': t('chat.fileUndo.label', { path: file.path }) },
+      });
+      setIcon(button, 'rotate-ccw');
+      button.addEventListener('click', () => {
+        if (button.disabled || this.entries.get(file.path) !== entry) return;
+        button.disabled = true;
+        void undo.restore(receipt).then(restored => {
+          if (restored) button.remove();
+        }).finally(() => { button.disabled = false; });
+      });
+    }
+
     if (this.callbacks.onJumpToMessage) {
       const jumpBtn = actionsEl.createEl('button', {
         cls: 'claudian-changed-files-action claudian-changed-files-jump',
@@ -261,7 +281,7 @@ export class ChangedFilesPanel {
           'data-tooltip-position': 'top',
         },
       });
-      setIcon(jumpBtn, 'corner-up-left');
+      setIcon(jumpBtn, 'message-square');
       jumpBtn.addEventListener('click', () => {
         this.callbacks.onJumpToMessage?.(file.latestMessageId, file.latestToolId);
       });

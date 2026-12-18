@@ -14,6 +14,7 @@ import { TOOL_SUBAGENT } from '@/core/tools/toolNames';
 import { type Conversation, VIEW_TYPE_CLAUDIAN } from '@/core/types';
 import { InactiveSessionArchiver } from '@/features/chat/session-manager/InactiveSessionArchiver';
 import { ConversationRuntime } from '@/features/chat/sessions/ConversationRuntime';
+import { InlineEditModal } from '@/features/inline-edit/ui/InlineEditModal';
 import * as sdkSession from '@/providers/claude/history/ClaudeHistoryStore';
 import { createCustomSpawnFunction } from '@/providers/claude/runtime/customSpawn';
 import { SessionStorage } from '@/providers/claude/storage/SessionStorage';
@@ -2863,6 +2864,41 @@ describe('ClaudianPlugin', () => {
     expect(plugin.getActiveModelSelection()).toEqual({ providerId: 'codex', model: 'codex:test' });
     view.mockReturnValue(null);
     expect(plugin.getActiveModelSelection()).toBeNull();
+  });
+
+  it('appends an inline selection without sending, changing context or trimming the draft', async () => {
+    await plugin.onload();
+    const editor = { getSelection: () => 'one\r\ntwo', replaceRange: jest.fn() };
+    const view = { editor, file: { path: 'excluded.md' } };
+    mockApp.workspace.getActiveViewOfType = jest.fn(() => view);
+    const session = new ConversationRuntime({
+      id: 'handoff', providerId: 'claude', lifecycleState: 'cold', conversationId: null, draftModel: null,
+    });
+    const skill = { token: '/plan', id: 'plan', providerId: 'claude', from: 0, to: 5 };
+    session.composer.snapshot = { text: '/plan  ', pickedSkills: [skill] };
+    const flush = jest.spyOn(session, 'flushComposerDraft');
+    const focus = jest.spyOn(session.composer, 'focus');
+    const setCurrentNote = jest.fn();
+    const sendMessage = jest.fn();
+    const tab = { session, ui: { fileContextManager: { setCurrentNote } }, controllers: { inputController: { sendMessage } } };
+    jest.spyOn(plugin, 'getView').mockReturnValue({ getActiveTab: () => tab } as any);
+    jest.spyOn(plugin, 'activateView').mockResolvedValue();
+    const modal = jest.spyOn(InlineEditModal.prototype, 'openAndWait').mockResolvedValue({
+      decision: 'chat', chatHandoff: { selectedText: editor.getSelection(), instruction: 'Explain' },
+    });
+    try {
+      await getRegisteredCommand('inline-edit').editorCallback(editor, view);
+      expect(session.composer.snapshot).toEqual({
+        text: '/plan  \n\n> one\n> two\n\nExplain', pickedSkills: [skill],
+      });
+      expect(flush).toHaveBeenCalled();
+      expect(focus).toHaveBeenCalled();
+      expect(setCurrentNote).not.toHaveBeenCalled();
+      expect(sendMessage).not.toHaveBeenCalled();
+      expect(editor.replaceRange).not.toHaveBeenCalled();
+    } finally {
+      modal.mockRestore();
+    }
   });
 
   it('captures the selected passage before chat activation and never sends it', async () => {

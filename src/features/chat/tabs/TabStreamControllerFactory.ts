@@ -23,6 +23,7 @@ export function createTabStreamController(
   const { state, services } = tab;
   return new StreamController({
     plugin,
+    fileEditUndo: tab.session.fileEditUndo,
     state,
     renderer: tab.session.messagePresentation,
     subagentManager: services.subagentManager,

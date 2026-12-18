@@ -416,6 +416,7 @@ export class ClaudianView extends ItemView {
   getWelcomeHomeOptions() {
     return {
       getConversations: () => this.plugin.getConversationList(),
+      getActiveNotePath: () => this.plugin.app?.workspace?.getActiveFile?.()?.path ?? null,
       isConversationRunning: (conversationId: string) => this.plugin.conversationRuntimes?.isRunning(conversationId)
         ?? this.getHistoryConversationStatus(conversationId).isRunning,
       onStopConversation: (conversationId: string) => {
@@ -1469,6 +1470,7 @@ export class ClaudianView extends ItemView {
         if (file) {
           this.handleWorkspaceFileOpen(file);
         }
+        this.refreshWelcomeHomeSurface();
       })
     );
 

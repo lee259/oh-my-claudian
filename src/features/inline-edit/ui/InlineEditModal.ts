@@ -2,7 +2,7 @@ import { StateEffect, StateField, type Text } from '@codemirror/state';
 import type { DecorationSet } from '@codemirror/view';
 import { Decoration, EditorView, WidgetType } from '@codemirror/view';
 import type { App, Component, Editor, EventRef, MarkdownView } from 'obsidian';
-import { Notice } from 'obsidian';
+import { Notice, setIcon } from 'obsidian';
 
 import { getEnabledProviderForModel } from '@/core/providers/modelRouting';
 import { t } from '@/i18n/i18n';
@@ -186,7 +186,18 @@ export function resolveInlineEditProposal(
   return mode === 'cursor' ? { kind: 'insertion', text } : { kind: 'replacement', text };
 }
 
-export type InlineEditDecision = 'accept' | 'edit' | 'reject';
+export type InlineEditDecision = 'accept' | 'edit' | 'reject' | 'chat';
+
+export interface InlineEditChatHandoff {
+  instruction: string;
+  selectedText?: string;
+}
+
+export interface InlineEditResult {
+  decision: InlineEditDecision;
+  editedText?: string;
+  chatHandoff?: InlineEditChatHandoff;
+}
 
 interface InlineEditSourceSnapshot {
   doc: Text;
@@ -226,7 +237,7 @@ export class InlineEditModal {
     private getExternalContexts: () => string[] = () => []
   ) {}
 
-  async openAndWait(): Promise<{ decision: InlineEditDecision; editedText?: string }> {
+  async openAndWait(): Promise<InlineEditResult> {
     if (rejectActiveController()) {
       return { decision: 'reject' };
     }
@@ -303,6 +314,8 @@ export class InlineEditModal {
 export class InlineEditSession {
   private inputEl: HTMLInputElement | null = null;
   private spinnerEl: HTMLElement | null = null;
+  private promoteButton: HTMLButtonElement | null = null;
+  private lastInstruction = '';
   private agentReplyEl: HTMLElement | null = null;
   private containerEl: HTMLElement | null = null;
   private acceptButton: HTMLButtonElement | null = null;
@@ -337,7 +350,7 @@ export class InlineEditSession {
     editContext: InlineEditContext,
     private notePath: string,
     private getExternalContexts: () => string[],
-    private resolve: (result: { decision: InlineEditDecision; editedText?: string }) => void,
+    private resolve: (result: InlineEditResult) => void,
     providerContext?: InlineEditProviderContext,
   ) {
     const resolvedProviderContext = providerContext ?? resolveInlineEditProviderContext(plugin);
@@ -480,6 +493,21 @@ export class InlineEditSession {
     this.inputEl = inputEl;
 
     this.spinnerEl = inputWrap.createDiv({ cls: 'claudian-inline-spinner claudian-hidden' });
+    const promoteButton = inputWrap.createEl('button', {
+      cls: 'claudian-inline-promote-btn',
+      attr: {
+        type: 'button',
+        'aria-label': t('commands.openChat'),
+        'data-tooltip-position': 'top',
+      },
+    });
+    setIcon(promoteButton, 'panel-right-open');
+    promoteButton.addEventListener('click', (event: MouseEvent) => {
+      event.preventDefault?.();
+      event.stopPropagation?.();
+      this.promoteToChat();
+    });
+    this.promoteButton = promoteButton;
 
     const inlineCatalog = ProviderWorkspaceRegistry.getCommandCatalog(this.resolvedProviderId);
     // Keep fixed panels outside the editor's clipping and inside the plugin's CSS scope.
@@ -641,7 +669,9 @@ export class InlineEditSession {
 
     this.removeSelectionListeners();
 
+    this.lastInstruction = userMessage;
     this.inputEl.disabled = true;
+    this.promoteButton?.addClass('claudian-hidden');
     this.spinnerEl.removeClass('claudian-hidden');
 
     const contextFiles = this.resolveContextFilesFromMessage(userMessage);
@@ -680,6 +710,7 @@ export class InlineEditSession {
     } finally {
       if (this.isGenerationActive(generation)) {
         this.spinnerEl?.addClass('claudian-hidden');
+        this.promoteButton?.removeClass('claudian-hidden');
         if (this.acceptButton) this.acceptButton.disabled = false;
       }
     }
@@ -864,6 +895,25 @@ export class InlineEditSession {
     this.restoreSelectionHighlight();
     this.focusEditor();
     this.resolve({ decision: 'reject' });
+  }
+
+  private promoteToChat(): void {
+    if (this.settled || !this.inputEl || this.inputEl.disabled) return;
+    if (this.sourceSnapshot && !this.isSourceUnchanged()) {
+      this.rejectStaleSource();
+      return;
+    }
+    const instruction = this.inputEl.value.trim() || this.lastInstruction;
+    const selectedText = this.mode === 'selection' && this.selectedText ? this.selectedText : undefined;
+    this.settled = true;
+    this.cleanup();
+    this.resolve({
+      decision: 'chat',
+      chatHandoff: {
+        instruction,
+        ...(selectedText ? { selectedText } : {}),
+      },
+    });
   }
 
   private removeSelectionListeners() {
