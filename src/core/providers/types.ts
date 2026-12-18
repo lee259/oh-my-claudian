@@ -1,3 +1,6 @@
+import type { FileEditEvidence } from '@/core/obsidian/FileEditVault';
+import type { SDKToolUseResult } from '@/core/types';
+
 import type { CursorContext } from '../../utils/editor';
 import type { ConversationInputRecord } from '../bootstrap/ConversationInputLedgerStorage';
 import type { SharedAppStorage } from '../bootstrap/storage';
@@ -99,6 +102,8 @@ export interface ProviderRegistration {
   isEnabled: (settings: Record<string, unknown>) => boolean;
   setEnabled?: (settings: Record<string, unknown>, enabled: boolean) => void;
   capabilities: ProviderCapabilities;
+  /** Undefined permits local observation. Null rejects inconsistent native evidence. */
+  readFileEditEvidence?: (input: Record<string, unknown>, result: SDKToolUseResult) => FileEditEvidence | null | undefined;
   getConversationCapabilities?: (providerState?: Record<string, unknown>) => ProviderCapabilities;
   environmentKeyPatterns?: RegExp[];
   projectCliInputs(settings: Record<string, unknown>): ProviderCliSettingsProjection;

@@ -71,6 +71,10 @@ export class ProviderRegistry {
     return registration;
   }
 
+  static getFileEditEvidenceReader(providerId: ProviderId): ProviderRegistration['readFileEditEvidence'] {
+    return this.getProviderRegistration(providerId).readFileEditEvidence;
+  }
+
   static createExecutionBackend(
     plugin: ProviderHost,
     providerId: ProviderId = DEFAULT_CHAT_PROVIDER_ID,

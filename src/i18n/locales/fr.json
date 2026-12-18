@@ -530,6 +530,13 @@
       "scrollToBottom": "Défiler vers le bas",
       "emptyDirectory": "Aucun prompt utilisateur dans cette conversation"
     },
+    "fileUndo": {
+      "label": "Annuler les modifications de {path}",
+      "confirm": "Annuler les modifications de {path} ({count}) et restaurer le contenu initial ?",
+      "action": "Annuler les modifications",
+      "success": "Fichier restauré — {path}",
+      "conflict": "Impossible de vérifier le fichier ou la conversation. Attendez la fin de la modification et vérifiez les changements."
+    },
     "saveNote": {
       "title": "Enregistrer comme note",
       "newNote": "Nouvelle note",

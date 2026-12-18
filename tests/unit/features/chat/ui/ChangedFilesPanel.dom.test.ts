@@ -62,6 +62,30 @@ describe('ChangedFilesPanel', () => {
     host.remove();
   });
 
+  it('only offers undo for a complete live chain and drops it on history replay', async () => {
+    const messages = makeMessages();
+    const receipt = { path: 'notes/2026-review.md', count: 2 };
+    const restore = jest.fn(async () => false);
+    panel = new ChangedFilesPanel({ onOpenFile: jest.fn(), undo: {
+      resolve: path => path.replace('/vault/', ''),
+      lookup: (_, tool) => tool === messages[0].toolCalls![1] ? receipt : null,
+      reverted: () => false, restore,
+    } });
+    panel.mount(host);
+    panel.update(messages);
+    fireEvent.click(within(host).getByRole('button', { name: /Edited 1 file/i }));
+    const button = within(host).getByRole('button', { name: /Undo edits.*2026-review/ });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(restore).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+    messages[0].toolCalls!.unshift({ id: 'w', name: 'Write', status: 'completed', input: { file_path: '/vault/' + receipt.path } });
+    panel.update(messages);
+    expect(host.contains(button)).toBe(false);
+    panel.update(makeMessages());
+    expect(within(host).queryByRole('button', { name: /Undo edits/ })).toBeNull();
+  });
+
   it('defers collapsed rows and opens the latest edit even when totals stay the same', () => {
     const onJumpToMessage = jest.fn();
     panel = new ChangedFilesPanel({ onOpenFile: jest.fn(), onJumpToMessage });

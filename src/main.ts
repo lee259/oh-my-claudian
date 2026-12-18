@@ -1,6 +1,7 @@
 import { Cleanup } from '@/core/Cleanup';
 import type { ConversationUpdate } from '@/core/types/chat';
 
+import { VaultFileEdits } from './app/obsidian/VaultFileEdits';
 import { StartupProfiler } from './core/performance/StartupProfiler';
 // Must run before any SDK imports to patch Electron/Node.js realm incompatibility
 import { patchSetMaxListenersForElectron } from './utils/electronCompat';
@@ -121,6 +122,7 @@ export default class ClaudianPlugin extends Plugin {
   settings!: ClaudianSettings;
   storage!: SharedAppStorage;
   readonly obsidianWorkspace = new ObsidianCapabilityAdapter(this.app);
+  readonly fileEditVault = new VaultFileEdits(this.app);
   readonly replyNoteWriter = new VaultReplyNoteWriter(this.app);
   readonly obsidianWorkspaceToolBridge = new ObsidianWorkspaceToolBridgeServer(this.obsidianWorkspace);
   readonly conversationRuntimes = new ConversationRuntimeRegistry(undefined, () => {

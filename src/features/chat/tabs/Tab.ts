@@ -3,6 +3,7 @@ import { Notice } from 'obsidian';
 
 import { encodeProviderModelSelectionId } from '@/core/providers/modelSelection';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
+import { confirm } from '@/shared/modals/ConfirmModal';
 
 import {
   getProviderSettingsSnapshotWithModel,
@@ -35,6 +36,7 @@ import { clearPromptScroll } from '../rendering/promptScroll';
 import { BangBashService } from '../services/BangBashService';
 import { BangBashModeManager as BangBashModeManagerClass } from '../ui/BangBashModeManager';
 import { ChangedFilesPanel } from '../ui/ChangedFilesPanel';
+import { type ChangedFileUndo,collectChangedFiles } from '../ui/changedFilesSummary';
 import { ComposerContextTray } from '../ui/ComposerContextTray';
 import { FileContextManager } from '../ui/FileContext';
 import { ImageContextManager } from '../ui/ImageContext';
@@ -345,7 +347,33 @@ function initializeInstructionAndTodo(tab: TabData, plugin: ChatFeatureHost): vo
   tab.ui.statusPanel = new StatusPanel();
   tab.ui.statusPanel.mount(dom.statusPanelContainerEl);
 
+  const vault = plugin.fileEditVault;
+  const undo: ChangedFileUndo = {
+    resolve: path => vault.resolve(path),
+    lookup: (path, tool) => tab.session.fileEditUndo.lookup(path, tool),
+    reverted: tool => tab.session.fileEditUndo.reverted(tool),
+    restore: async receipt => {
+      const session = tab.session;
+      const presentation = session.presentation;
+      const valid = () => tab.session === session && session.presentation === presentation
+        && presentation?.isActive?.() === true && session.lifecycleState !== 'closing'
+        && !session.hasWork
+        && collectChangedFiles(session.state.messages, undo).files.some(file => file.undo === receipt);
+      try {
+        if (!valid()) throw new Error('Inactive file edit');
+        if (!await confirm(plugin.app, t('chat.fileUndo.confirm', { path: receipt.path, count: receipt.count }),
+          t('chat.fileUndo.action'))) return false;
+        await session.fileEditUndo.restore(vault, receipt, valid);
+        new Notice(t('chat.fileUndo.success', { path: receipt.path }));
+        return true;
+      } catch {
+        new Notice(t('chat.fileUndo.conflict'));
+        return false;
+      }
+    },
+  };
   tab.ui.changedFilesPanel = new ChangedFilesPanel({
+    undo: vault ? undo : undefined,
     onOpenFile: (path) => {
       void openVaultFile(plugin.app, { path });
     },

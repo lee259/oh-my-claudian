@@ -4,9 +4,11 @@ import type { ChatMessage, DiffLine } from '../../../core/types';
 import { t } from '../../../i18n/i18n';
 import { renderDiffContent } from '../rendering/DiffRenderer';
 import { getFileBasename, getFileParentLabels } from '../utils/activityFilePath';
+import type { ChangedFileUndo } from './changedFilesSummary';
 import { type ChangedFileSummary, collectChangedFiles, snapshotDiffLines } from './changedFilesSummary';
 
 export interface ChangedFilesPanelCallbacks {
+  undo?: ChangedFileUndo;
   onOpenFile: (path: string) => void;
   onJumpToMessage?: (messageId: string, toolId: string) => void;
 }
@@ -24,7 +26,7 @@ interface FileEntry {
 
 function canReuseEntry(entry: FileEntry, next: ChangedFileSummary): boolean {
   const file = entry.file;
-  if (file.editCount !== next.editCount || file.added !== next.added || file.removed !== next.removed
+  if (file.undo !== next.undo || file.editCount !== next.editCount || file.added !== next.added || file.removed !== next.removed
     || file.hasDiffStats !== next.hasDiffStats || file.latestMessageId !== next.latestMessageId
     || file.latestToolId !== next.latestToolId) return false;
   if (!entry.preview) return Boolean(file.diffChunks.length) === Boolean(next.diffChunks.length);
@@ -114,7 +116,7 @@ export class ChangedFilesPanel {
   update(messages: readonly ChatMessage[], conversationId: string | null = null): void {
     if (!this.panelEl || !this.labelEl || !this.headerStatsEl || !this.listEl) return;
 
-    const collection = collectChangedFiles(messages);
+    const collection = collectChangedFiles(messages, this.callbacks.undo);
     if (!collection.files.length && !this.headerSignature) return;
     if (this.conversationId !== conversationId || collection.files.length === 0) {
       this.pendingFiles = null;
@@ -250,6 +252,23 @@ export class ChangedFilesPanel {
     } else {
       fileBtn.addEventListener('click', () => {
         this.callbacks.onOpenFile(file.path);
+      });
+    }
+
+    const { undo } = this.callbacks;
+    const receipt = file.undo;
+    if (undo && receipt) {
+      const button = actionsEl.createEl('button', {
+        cls: 'claudian-changed-files-action claudian-changed-files-revert',
+        attr: { type: 'button', 'aria-label': t('chat.fileUndo.label', { path: file.path }) },
+      });
+      setIcon(button, 'rotate-ccw');
+      button.addEventListener('click', () => {
+        if (button.disabled || this.entries.get(file.path) !== entry) return;
+        button.disabled = true;
+        void undo.restore(receipt).then(restored => {
+          if (restored) button.remove();
+        }).finally(() => { button.disabled = false; });
       });
     }
 
