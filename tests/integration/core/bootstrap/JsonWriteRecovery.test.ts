@@ -2,8 +2,12 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
+import { ClaudianSettingsStorage } from '@/app/settings/ClaudianSettingsStorage';
+import { SettingsCoordinator } from '@/app/settings/SettingsCoordinator';
+import { ConversationInputLedgerStorage } from '@/core/bootstrap/ConversationInputLedgerStorage';
 import { ConversationPersistenceStore } from '@/core/bootstrap/ConversationPersistenceStore';
 import { VaultFileAdapter } from '@/core/storage/VaultFileAdapter';
+import { DEFAULT_SETTINGS } from '@/providers/claude/types/settings';
 
 jest.mock('node:fs/promises', () => {
   const actual = jest.requireActual<typeof fs>('node:fs/promises');
@@ -51,9 +55,6 @@ it('retains committed metadata when a replacement write fails partway', async ()
 });
 
 it('retains committed settings when a transaction write fails partway', async () => {
-  const { ClaudianSettingsStorage } = await import('@/app/settings/ClaudianSettingsStorage');
-  const { SettingsCoordinator } = await import('@/app/settings/SettingsCoordinator');
-  const { DEFAULT_SETTINGS } = await import('@/providers/claude/types/settings');
   const settings = structuredClone(DEFAULT_SETTINGS);
   const storage = new ClaudianSettingsStorage(vault);
   await storage.save(settings);
@@ -65,7 +66,6 @@ it('retains committed settings when a transaction write fails partway', async ()
 });
 
 it('retains the input ledger when replacement fails partway', async () => {
-  const { ConversationInputLedgerStorage } = await import('@/core/bootstrap/ConversationInputLedgerStorage');
   const ledger = new ConversationInputLedgerStorage(vault);
   const original = { schemaVersion: 1 as const, conversationId: 'sample', records: [] };
   await ledger.save('sample', original);

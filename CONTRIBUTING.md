@@ -62,9 +62,14 @@ pnpm run typecheck
 pnpm run lint
 pnpm run test
 pnpm run check:open-handles
+pnpm run test:mutations
 pnpm run build
 pnpm run check:performance
 ```
+
+Each pull request runs CI once. Its read-only rehearsal downloads the verified build by artifact ID and checks the release files. Tag pushes independently run reusable CI before publishing. Use `pnpm run test:native` to reproduce the Windows checks and the targeted macOS checks for process, storage, launch and tooling changes. Manual and weekly Platform regression runs still exercise the full suite on both platforms.
+
+For real desktop checks, see the [isolated empty and mixed workloads](scripts/desktop/README.md). The mutation runner uses a temporary copy and requires a named test to detect each change. When moving a guarded invariant, update its exact source match and verify that the intended assertion still fails.
 
 The production build ships a single `main.js`. Static imports remain ordinary JavaScript. Modules behind dynamic imports ship as compressed literals in the same file. Node compiles those bundled bytes on first use. Keep vault, network and runtime strings out of the compiler. Run `pnpm run analyze:bundle --unpack` to inspect the deferred sources under `.context/` without executing the plugin. Development keeps the ordinary esbuild watch bundle.
 
