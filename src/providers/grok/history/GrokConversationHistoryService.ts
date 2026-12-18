@@ -13,6 +13,7 @@ import type { GrokSessionLeases } from '../execution/GrokSessionLeases';
 import type { GrokCliBuildDetector } from '../runtime/GrokCliBuild';
 import { GrokCliResolver } from '../runtime/GrokCliResolver';
 import { buildGrokRuntimeEnv } from '../runtime/GrokRuntimeEnvironment';
+import { projectGrokCliInputs } from '../settings';
 import {
   buildPersistedGrokProviderState,
   parseGrokProviderState,
@@ -176,7 +177,7 @@ export class GrokConversationHistoryService implements ProviderConversationHisto
 
   private resolveCli(settings: Record<string, unknown>): string {
     this.cliResolver ??= new GrokCliResolver();
-    return this.cliResolver.resolveFromSettings(settings) ?? 'grok';
+    return this.cliResolver.resolveFromInputs(projectGrokCliInputs(settings)) ?? 'grok';
   }
 
   private async hydrateUnified(

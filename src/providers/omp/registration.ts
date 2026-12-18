@@ -13,7 +13,12 @@ import { ompSettingsReconciler } from './env/OmpSettingsReconciler';
 import { OmpExecutionBackend } from './execution/OmpExecutionBackend';
 import { OmpConversationHistoryService } from './history/OmpConversationHistoryService';
 import { ompCliLifecycle } from './runtime/OmpCliLifecycle';
-import { getOmpProviderSettings, isOmpProviderEnabled, updateOmpProviderSettings } from './settings';
+import {
+  getOmpProviderSettings,
+  isOmpProviderEnabled,
+  projectOmpCliInputs,
+  updateOmpProviderSettings,
+} from './settings';
 import { ompChatUIConfig } from './ui/OmpChatUIConfig';
 
 export const ompProviderRegistration: ProviderModule = {
@@ -31,6 +36,7 @@ export const ompProviderRegistration: ProviderModule = {
   id: 'omp',
   blankTabOrder: 12,
   capabilities: OMP_PROVIDER_CAPABILITIES,
+  projectCliInputs: projectOmpCliInputs,
   modelPolicy: createModelPolicy(ompChatUIConfig),
   chatUIConfig: ompChatUIConfig,
   createExecutionBackend: plugin => new OmpExecutionBackend(plugin),

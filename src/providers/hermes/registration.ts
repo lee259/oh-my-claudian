@@ -16,7 +16,11 @@ import { hermesSettingsReconciler } from './env/HermesSettingsReconciler';
 import { HermesExecutionBackend } from './execution/HermesExecutionBackend';
 import { HermesConversationHistoryService } from './history/HermesConversationHistoryService';
 import { resolveHermesHome } from './history/HermesHistoryStore';
-import { getHermesProviderSettings, updateHermesProviderSettings } from './settings';
+import {
+  getHermesProviderSettings,
+  projectHermesCliInputs,
+  updateHermesProviderSettings,
+} from './settings';
 import { hermesChatUIConfig } from './ui/HermesChatUIConfig';
 export const hermesProviderRegistration: ProviderModule = {
   officialSkillRoot: '.agents/skills',
@@ -37,7 +41,9 @@ export const hermesProviderRegistration: ProviderModule = {
     return { userRoots: [join(home, 'skills')], disabled };
   },
   id: 'hermes', displayName: 'Hermes', blankTabOrder: 12,
-  capabilities: HERMES_PROVIDER_CAPABILITIES, modelPolicy: createModelPolicy(hermesChatUIConfig),
+  capabilities: HERMES_PROVIDER_CAPABILITIES,
+  projectCliInputs: projectHermesCliInputs,
+  modelPolicy: createModelPolicy(hermesChatUIConfig),
   chatUIConfig: hermesChatUIConfig,
   cliLifecycle: hermesCliLifecycle, createExecutionBackend: plugin => new HermesExecutionBackend(plugin, {
     commandCatalog: maybeGetHermesWorkspaceServices()?.commandCatalog ?? undefined,

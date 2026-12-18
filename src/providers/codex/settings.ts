@@ -1,3 +1,6 @@
+import type { ProviderCliSettingsProjection } from '@/core/providers/cli/CachedProviderCliResolver';
+import { projectCliInputs } from '@/core/providers/cli/projectCliInputs';
+
 import { getProviderConfig, setProviderConfig } from '../../core/providers/providerConfig';
 import { getProviderEnvironmentVariables } from '../../core/providers/providerEnvironment';
 import { DEFAULT_REASONING_VALUE } from '../../core/providers/reasoning';
@@ -650,4 +653,12 @@ export function updateCodexProviderSettings(
     retargetRemovedCodexSelections(settings, next);
   }
   return next;
+}
+
+export function projectCodexCliInputs(settings: Record<string, unknown>): ProviderCliSettingsProjection {
+  const config = getCodexProviderSettings(settings);
+  return {
+    ...projectCliInputs(settings, 'codex', config),
+    targetConfig: { installationMethod: config.installationMethod, wslDistroOverride: config.wslDistroOverride },
+  };
 }

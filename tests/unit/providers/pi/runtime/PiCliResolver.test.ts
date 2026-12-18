@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import { PiCliResolver } from '@/providers/pi/runtime/PiCliResolver';
+import { projectPiCliInputs } from '@/providers/pi/settings';
 
 jest.mock('fs');
 jest.mock('@/utils/env', () => ({
@@ -96,11 +97,11 @@ describe('PiCliResolver', () => {
       },
     };
 
-    expect(resolver.resolveFromSettings(firstSettings)).toBe('/current/pi');
-    expect(resolver.resolveFromSettings(firstSettings)).toBe('/current/pi');
+    expect(resolver.resolveFromInputs(projectPiCliInputs(firstSettings))).toBe('/current/pi');
+    expect(resolver.resolveFromInputs(projectPiCliInputs(firstSettings))).toBe('/current/pi');
     expect(mockedStat).toHaveBeenCalledTimes(1);
 
-    expect(resolver.resolveFromSettings(secondSettings)).toBe('/current/pi');
+    expect(resolver.resolveFromInputs(projectPiCliInputs(secondSettings))).toBe('/current/pi');
     expect(mockedStat).toHaveBeenCalledTimes(2);
   });
 
@@ -111,14 +112,14 @@ describe('PiCliResolver', () => {
     const resolver = new PiCliResolver();
     const settings = { providerConfigs: { pi: {} } };
 
-    expect(resolver.resolveFromSettings(settings)).toBeNull();
+    expect(resolver.resolveFromInputs(projectPiCliInputs(settings))).toBeNull();
     const firstCallCount = mockedStat.mock.calls.length;
     expect(firstCallCount).toBeGreaterThan(0);
-    expect(resolver.resolveFromSettings(settings)).toBeNull();
+    expect(resolver.resolveFromInputs(projectPiCliInputs(settings))).toBeNull();
     expect(mockedStat).toHaveBeenCalledTimes(firstCallCount);
 
     resolver.reset();
-    expect(resolver.resolveFromSettings(settings)).toBeNull();
+    expect(resolver.resolveFromInputs(projectPiCliInputs(settings))).toBeNull();
     expect(mockedStat.mock.calls.length).toBeGreaterThan(firstCallCount);
   });
 });

@@ -11,6 +11,7 @@ import { isSupportedHermesCommand } from '../commands/HermesNativeCommands';
 import { parseHermesSkillTokens } from '../commands/HermesSkillTokens';
 import { buildHermesPrompt } from '../prompt/HermesPrompt';
 import { HermesCliResolver } from '../runtime/HermesCliResolver';
+import { projectHermesCliInputs } from '../settings';
 import { hermesDatabaseSignature, isHermesCompactionSummary, loadHermesSessionMessages, resolveHermesHome } from './HermesHistoryStore';
 import { loadHermesSessionModels } from './HermesNativeSessionCatalog';
 import { forkHermesSession } from './HermesSessionFork';
@@ -110,7 +111,7 @@ export class HermesConversationHistoryService implements ProviderConversationHis
     const cwd = vaultPath ?? context?.vaultPath;
     if (!cwd) throw new Error('Hermes fork requires a workspace directory.');
     const settings = context?.settings ?? {};
-    const cliPath = new HermesCliResolver().resolveFromSettings(settings) ?? 'hermes';
+    const cliPath = new HermesCliResolver().resolveFromInputs(projectHermesCliInputs(settings)) ?? 'hermes';
     const sessionId = await this.forkSession({ cliPath, cwd, environment: context?.environment ?? process.env,
       additionalArguments: getProviderAdditionalArguments(settings, 'hermes'), sourceSessionId });
     const state: Record<string, unknown> = { ...sourceState, sessionId };

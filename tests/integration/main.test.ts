@@ -1878,15 +1878,15 @@ describe('ClaudianPlugin', () => {
       await plugin.onload();
       const cliResolver = {
         reset: jest.fn(),
-        resolveFromSettings: jest.fn().mockReturnValue('/owned/codex'),
+        resolveFromInputs: jest.fn().mockReturnValue('/owned/codex'),
       };
       ProviderWorkspaceRegistry.setServices('codex', { cliResolver });
 
       await expect(plugin.getResolvedProviderCliPath('codex', {
         providerTransitionOwner: true,
       })).resolves.toBe('/owned/codex');
-      expect(cliResolver.resolveFromSettings).toHaveBeenCalledWith(
-        plugin.settings,
+      expect(cliResolver.resolveFromInputs).toHaveBeenCalledWith(
+        ProviderRegistry.projectCliInputs('codex', plugin.settings),
         { providerTransitionOwner: true },
       );
     });
@@ -1897,7 +1897,7 @@ describe('ClaudianPlugin', () => {
       const initialize = jest.fn(async () => ({
         cliResolver: {
           reset: jest.fn(),
-          resolveFromSettings: jest.fn().mockReturnValue('/cold/grok'),
+          resolveFromInputs: jest.fn().mockReturnValue('/cold/grok'),
         },
       }));
       ProviderWorkspaceRegistry.register('grok', { initialize });
@@ -1969,7 +1969,7 @@ describe('ClaudianPlugin', () => {
       const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(plugin as any), discovery);
       const cliResolver = {
         reset: jest.fn(),
-        resolveFromSettings: jest.fn().mockReturnValue('/owned/codex'),
+        resolveFromInputs: jest.fn().mockReturnValue('/owned/codex'),
       };
       ProviderWorkspaceRegistry.setServices('codex', {
         cliResolver,
@@ -1987,7 +1987,7 @@ describe('ClaudianPlugin', () => {
         expect.any(AbortSignal),
         { providerTransitionOwner: true },
       );
-      expect(cliResolver.resolveFromSettings).toHaveBeenCalled();
+      expect(cliResolver.resolveFromInputs).toHaveBeenCalled();
 
       await refresh;
     });

@@ -26,7 +26,11 @@ import {
 import { toClaudeRuntimeModelId } from './modelSelection';
 import { claudeCliLifecycle } from './runtime/ClaudeCliLifecycle';
 import { ClaudeTaskResultInterpreter } from './runtime/ClaudeTaskResultInterpreter';
-import { getClaudeProviderSettings, updateClaudeProviderSettings } from './settings';
+import {
+  getClaudeProviderSettings,
+  projectClaudeCliInputs,
+  updateClaudeProviderSettings,
+} from './settings';
 import { ClaudeSkillMigration } from './skills/ClaudeSkillMigration';
 import { claudeSubagentAdapter } from './subagentAdapter';
 import { claudeChatUIConfig } from './ui/ClaudeChatUIConfig';
@@ -56,6 +60,7 @@ export const claudeProviderRegistration: ProviderModule = {
   setEnabled: (settings, enabled) => updateClaudeProviderSettings(settings, { enabled }),
   capabilities: CLAUDE_PROVIDER_CAPABILITIES,
   environmentKeyPatterns: [/^ANTHROPIC_/i, /^CLAUDE_/i],
+  projectCliInputs: projectClaudeCliInputs,
   modelPolicy: createModelPolicy(claudeChatUIConfig),
   chatUIConfig: claudeChatUIConfig,
   collectDiagnostics: async (context) => {

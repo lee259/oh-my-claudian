@@ -1,3 +1,6 @@
+import type { ProviderCliSettingsProjection } from '@/core/providers/cli/CachedProviderCliResolver';
+import { projectCliInputs } from '@/core/providers/cli/projectCliInputs';
+
 import { getProviderConfig, setProviderConfig } from '../../core/providers/providerConfig';
 import { getProviderEnvironmentVariables } from '../../core/providers/providerEnvironment';
 import { normalizeHostnameStringMap } from '../../core/providers/settings/HostnameStringMap';
@@ -449,4 +452,9 @@ function retargetRemovedPiSelections(
     settings.model = nextTopLevelModel;
     settings.effortLevel = fallbackEffort;
   }
+}
+
+export function projectPiCliInputs(settings: Record<string, unknown>): ProviderCliSettingsProjection {
+  const config = getPiProviderSettings(settings);
+  return projectCliInputs(settings, 'pi', config);
 }

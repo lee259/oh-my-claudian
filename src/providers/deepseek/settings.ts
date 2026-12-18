@@ -1,3 +1,5 @@
+import type { ProviderCliSettingsProjection } from '@/core/providers/cli/CachedProviderCliResolver';
+import { projectCliInputs } from '@/core/providers/cli/projectCliInputs';
 import { getProviderConfig, setProviderConfig } from '@/core/providers/providerConfig';
 import { getProviderEnvironmentVariables } from '@/core/providers/providerEnvironment';
 import { normalizeHostnameStringMap } from '@/core/providers/settings/HostnameStringMap';
@@ -85,4 +87,9 @@ export function updateDeepSeekProviderSettings(
 function decodeModelAliases(value: unknown): Record<string, string> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
   return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].trim().length > 0).map(([key, alias]) => [key, alias.trim()]));
+}
+
+export function projectDeepSeekCliInputs(settings: Record<string, unknown>): ProviderCliSettingsProjection {
+  const config = getDeepSeekProviderSettings(settings);
+  return projectCliInputs(settings, 'deepseek', config);
 }

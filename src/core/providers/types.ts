@@ -24,6 +24,7 @@ import type {
   UsageInfo,
 } from '../types';
 import type { ProviderId } from '../types/provider';
+import type { ProviderCliSettingsProjection } from './cli/CachedProviderCliResolver';
 import type { ProviderCliLifecycleAdapter } from './cli/ProviderCliLifecycle';
 import type { ProviderCommandCatalog } from './commands/ProviderCommandCatalog';
 import type { ProviderCommandDiscoveryResult } from './commands/ProviderCommandDiscoveryResult';
@@ -100,6 +101,7 @@ export interface ProviderRegistration {
   capabilities: ProviderCapabilities;
   getConversationCapabilities?: (providerState?: Record<string, unknown>) => ProviderCapabilities;
   environmentKeyPatterns?: RegExp[];
+  projectCliInputs(settings: Record<string, unknown>): ProviderCliSettingsProjection;
   modelPolicy: ProviderModelPolicy;
   chatUIConfig: ProviderChatUIConfig;
   settingsReconciler: ProviderSettingsReconciler;
@@ -470,8 +472,8 @@ export interface ProviderCliResolutionContext extends ProviderTransitionOwnerCon
 }
 
 export interface ProviderCliResolver {
-  resolveFromSettings(
-    settings: Record<string, unknown>,
+  resolveFromInputs(
+    inputs: ProviderCliSettingsProjection,
     context?: ProviderCliResolutionContext,
   ): string | null | Promise<string | null>;
   reset(): void;

@@ -3,6 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 
 import { CodexCliResolver } from '@/providers/codex/runtime/CodexCliResolver';
+import { projectCodexCliInputs } from '@/providers/codex/settings';
 
 jest.mock('@/core/process/ProcessProbe', () => ({ runProcessProbe: async () => null }));
 
@@ -34,11 +35,11 @@ it('discovers an updated desktop runtime when the previous runtime is retained',
         platformOs: 'windows' as const,
       },
     };
-    expect(await resolver.resolveFromSettings(settings, context)).toBe(oldPath);
+    expect(await resolver.resolveFromInputs(projectCodexCliInputs(settings), context)).toBe(oldPath);
     fs.utimesSync(oldPath, new Date('2020-01-01'), new Date('2020-01-01'));
     const replacementPath = createRuntime('new-hash');
 
-    expect(await resolver.resolveFromSettings(settings, context)).toBe(replacementPath);
+    expect(await resolver.resolveFromInputs(projectCodexCliInputs(settings), context)).toBe(replacementPath);
   } finally {
     Object.defineProperty(process, 'platform', originalPlatform);
     if (originalLocal === undefined) delete process.env.LOCALAPPDATA;

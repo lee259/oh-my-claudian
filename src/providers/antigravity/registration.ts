@@ -22,6 +22,7 @@ import { detectAntigravityCheckpoints } from './runtime/AntigravityCLIResolver';
 import {
   ANTIGRAVITY_PROVIDER_ID,
   getAntigravityProviderSettings,
+  projectAntigravityCliInputs,
   updateAntigravityProviderSettings,
 } from './settings';
 import { antigravityChatUIConfig } from './ui/AntigravityChatUIConfig';
@@ -36,6 +37,7 @@ export const antigravityProviderRegistration: ProviderModule = {
   blankTabOrder: 14,
   capabilities: ANTIGRAVITY_PROVIDER_CAPABILITIES,
   getConversationCapabilities: getAntigravityConversationCapabilities,
+  projectCliInputs: projectAntigravityCliInputs,
   modelPolicy: createModelPolicy(antigravityChatUIConfig),
   chatUIConfig: antigravityChatUIConfig,
   createExecutionBackend: plugin => new AntigravityExecutionBackend(plugin.getRuntimeHost(ANTIGRAVITY_PROVIDER_ID), {
@@ -58,7 +60,9 @@ export const antigravityProviderRegistration: ProviderModule = {
   environmentKeyPatterns: [/^AGY_/i, /^ANTIGRAVITY_/i, /^GEMINI_/i],
   historyService: new AntigravityConversationHistoryService(
     (sessionId, step) => getAntigravityWorkspaceServices().sessionForker.fork(sessionId, step),
-    detectAntigravityCheckpoints,
+    (settings, cwd) => getAntigravityProviderSettings(settings).enabled
+      ? detectAntigravityCheckpoints(projectAntigravityCliInputs(settings), cwd)
+      : Promise.resolve(false),
   ),
   isEnabled: settings => getAntigravityProviderSettings(settings).enabled,
   setEnabled: (settings, enabled) => updateAntigravityProviderSettings(settings, { enabled }),
