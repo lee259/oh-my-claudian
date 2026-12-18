@@ -24,6 +24,7 @@
     "test:affected": "node scripts/run-affected-tests.mjs",
     "check:open-handles": "node scripts/check-open-handles.mjs",
     "test:unit": "node scripts/run-jest.js",
+    "test:shuffle": "node scripts/run-jest.js --randomize --showSeed",
     "test:native": "node scripts/run-native-tests.mjs",
     "test:mutations": "node scripts/check-state-mutations.mjs",
     "test:architecture": "node --test scripts/check-architecture-boundaries.test.mjs",

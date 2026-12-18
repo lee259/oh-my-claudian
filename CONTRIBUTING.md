@@ -75,6 +75,10 @@ The production build ships a single `main.js`. Static imports remain ordinary Ja
 
 Place Jest suites under `tests/unit/` or `tests/integration/` with a `.test.ts` or `.test.tsx` suffix. The engineering checks compare the on-disk inventory to Jest discovery, including during affected runs.
 
+Use `pnpm run test:shuffle --seed=20261218` to reproduce the original order-dependent failures. Weekly and manual Platform regression runs also print a second seed derived from the run ID. Jest randomizes tests within each suite. Pass the reported seed and the same test paths to reproduce a failure locally.
+
+The native runner discovers process, storage, bootstrap, CLI, vault and provider runtime suites, plus direct filesystem or child process fixtures. For indirect native work outside those areas, name the suite `*.native.test.ts` or `*.native.test.tsx`. Run `node --test scripts/nativeTestSelection.test.mjs` to check the macOS pull request triggers. Include the corresponding source path when adding a new platform-sensitive area.
+
 For a short feedback loop, use `pnpm run test:affected` or pass a comparison ref such as `pnpm run test:affected HEAD~1`. The default base is the merge base with `fork/main`. The command includes unstaged and untracked files, asks Jest for related suites, and always runs the engineering checks. It falls back to full testing for missing refs, deletions, configuration changes, unmapped files or more than eight changed paths. Dynamic imports may escape Jest dependency analysis. Keep the full pre-PR checks.
 
 `pnpm run check:open-handles` checks process, ACP, settings, chat session and execution tests serially. Pass a Jest path pattern to investigate another suite. The platform regression workflow runs weekly and can be dispatched manually.
