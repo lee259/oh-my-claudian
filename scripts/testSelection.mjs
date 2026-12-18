@@ -4,7 +4,7 @@ export function selectTests(changes, exists, related) {
   const tests = new Set();
   for (const file of changes) {
     if (!exists(file)) return null;
-    if (/^tests\/(unit|integration)\/.+\.test\.ts$/.test(file)) {
+    if (/^tests\/(unit|integration)\/.+\.test\.tsx?$/.test(file)) {
       tests.add(file);
       continue;
     }

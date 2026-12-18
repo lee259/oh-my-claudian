@@ -68,6 +68,8 @@ pnpm run check:performance
 
 The production build ships a single `main.js`. Static imports remain ordinary JavaScript. Modules behind dynamic imports ship as compressed literals in the same file. Node compiles those bundled bytes on first use. Keep vault, network and runtime strings out of the compiler. Run `pnpm run analyze:bundle --unpack` to inspect the deferred sources under `.context/` without executing the plugin. Development keeps the ordinary esbuild watch bundle.
 
+Place Jest suites under `tests/unit/` or `tests/integration/` with a `.test.ts` or `.test.tsx` suffix. The engineering checks compare the on-disk inventory to Jest discovery, including during affected runs.
+
 For a short feedback loop, use `pnpm run test:affected` or pass a comparison ref such as `pnpm run test:affected HEAD~1`. The default base is the merge base with `fork/main`. The command includes unstaged and untracked files, asks Jest for related suites, and always runs the engineering checks. It falls back to full testing for missing refs, deletions, configuration changes, unmapped files or more than eight changed paths. Dynamic imports may escape Jest dependency analysis. Keep the full pre-PR checks.
 
 `pnpm run check:open-handles` checks process, ACP, settings, chat session and execution tests serially. Pass a Jest path pattern to investigate another suite. The platform regression workflow runs weekly and can be dispatched manually.

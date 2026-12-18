@@ -29,16 +29,16 @@ module.exports = {
     {
       ...baseConfig,
       displayName: 'unit',
-      testMatch: ['<rootDir>/tests/unit/**/*.test.ts'],
+      testMatch: ['<rootDir>/tests/unit/**/*.test.{ts,tsx}'],
     },
     {
       ...baseConfig,
       displayName: 'integration',
-      testMatch: ['<rootDir>/tests/integration/**/*.test.ts'],
+      testMatch: ['<rootDir>/tests/integration/**/*.test.{ts,tsx}'],
     },
   ],
   collectCoverageFrom: [
-    'src/**/*.ts',
+    'src/**/*.{ts,tsx}',
     '!src/**/*.d.ts',
   ],
   coverageDirectory: 'coverage',

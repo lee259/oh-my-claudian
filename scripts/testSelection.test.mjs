@@ -22,3 +22,8 @@ test('recognize Jest handle diagnostics even when tests pass', () => {
   assert.ok(hasOpenHandles('Jest has detected the following 1 open handle potentially keeping Jest from exiting:'));
   assert.ok(hasOpenHandles('Jest has detected the following 2 open handles potentially keeping Jest from exiting:'));
 });
+
+test('explicit TSX suites participate in affected test selection', () => {
+  const paths = ['tests/unit/Component.test.tsx', 'tests/integration/Panel.test.tsx'];
+  assert.deepEqual(selectTests(paths, () => true, () => []), [...paths].sort());
+});
