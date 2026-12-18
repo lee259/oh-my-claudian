@@ -887,3 +887,17 @@ describe('GrokModelCatalogCoordinator', () => {
     expect(service.discoverCatalog).not.toHaveBeenCalled();
   });
 });
+
+it('does not publish a successful response from a cancelled Grok probe', async () => {
+  const host = makeHost();
+  let finish!: (result: GrokModelCatalogDiscoveryResult) => void;
+  const pending = new Promise<GrokModelCatalogDiscoveryResult>(resolve => { finish = resolve; });
+  const service = { ...makeService(completedResult()), discoverCatalog: jest.fn(() => pending) };
+  const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(host), service);
+  const previous = coordinator.getCachedCatalog();
+  const refresh = coordinator.refresh();
+  coordinator.cancel();
+  finish(completedResult());
+  await expect(refresh).resolves.toMatchObject({ kind: 'skipped' });
+  expect(coordinator.getCachedCatalog()).toEqual(previous);
+});

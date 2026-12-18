@@ -697,3 +697,17 @@ describe('CodexModelCatalogCoordinator', () => {
     expect(resolved).toBe(true);
   });
 });
+
+it('never publishes a late successful discovery after explicit cancellation', async () => {
+  const host = createFakeHost();
+  const held = deferred<CodexModelDiscoveryResult>();
+  const discovery = { discoverModels: jest.fn(() => held.promise) };
+  const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(host), discovery);
+  const refresh = coordinator.refresh();
+  await waitForCondition(() => discovery.discoverModels.mock.calls.length > 0);
+  coordinator.cancel();
+  held.resolve({ kind: 'completed', models: [makeModel('late')] });
+  await expect(refresh).resolves.toMatchObject({ kind: 'skipped' });
+  expect(getCodexProviderSettings(host.settings).discoveredModels).toEqual([]);
+  expect(coordinator.getState()).toBe('idle');
+});
