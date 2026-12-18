@@ -1421,6 +1421,17 @@ describe('CodexHistoryStore', () => {
   });
 
   describe('parseCodexSessionFile - persisted tools', () => {
+    it('keeps a dynamic patch as a script in native history', () => {
+      const raw = 'let patch = "*** Begin Patch"; patch += body; text(await tools.apply_patch(patch));';
+      const records = [
+        { type: 'custom_tool_call', name: 'exec', call_id: 'dynamic', input: raw },
+        { type: 'custom_tool_call_output', call_id: 'dynamic', output: 'Script completed' },
+      ];
+      const history = records.map(payload => JSON.stringify({ type: 'response_item', payload })).join('\n');
+      expect(parseCodexSessionContent(history).flatMap(message => message.toolCalls ?? []))
+        .toMatchObject([{ name: 'exec', input: { raw }, status: 'completed' }]);
+    });
+
     it('replays a command passed as a multiline template without exposing its result envelope', () => {
       const command = 'pwd;\nnode --version';
       const records = [

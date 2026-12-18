@@ -1923,6 +1923,20 @@ describe('CodexNotificationRouter', () => {
       expect(chunks.filter(chunk => chunk.type === 'tool_result')).toHaveLength(1);
     });
 
+    it('preserves dynamic patch scripts in live tool calls', () => {
+      router.beginTurn({ isPlanTurn: false });
+      const raw = 'text(await tools.apply_patch("*** Begin Patch" + body));';
+      router.handleNotification('rawResponseItem/completed', { item: {
+        type: 'custom_tool_call', name: 'exec', call_id: 'dynamic', input: raw,
+      } });
+      router.handleNotification('rawResponseItem/completed', { item: {
+        type: 'custom_tool_call_output', call_id: 'dynamic', output: 'Script completed',
+      } });
+      expect(chunks.filter(chunk => chunk.type === 'tool_use')).toMatchObject([
+        { name: 'exec', input: { raw } },
+      ]);
+    });
+
     it('matches requested update context when the native diff includes surrounding lines', () => {
       router.beginTurn({ isPlanTurn: false });
       const patch = [

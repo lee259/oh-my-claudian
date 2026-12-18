@@ -357,13 +357,15 @@ function decodeExecEnvelopeToolInput(
   tokens: readonly JavaScriptToken[],
   call: ExecEnvelopeToolCall,
 ): Record<string, unknown> | null {
+  const closeParenTokenIndex = findMatchingToken(tokens, call.openParenTokenIndex, '(', ')');
+  if (closeParenTokenIndex === null) return null;
   if (call.name === 'apply_patch') {
+    // Only one complete literal or identifier is a supported patch argument.
+    if (closeParenTokenIndex !== call.openParenTokenIndex + 2) return null;
     const patch = extractApplyPatch(tokens, call);
     return patch ? { patch } : null;
   }
 
-  const closeParenTokenIndex = findMatchingToken(tokens, call.openParenTokenIndex, '(', ')');
-  if (closeParenTokenIndex === null) return null;
   if (call.openParenTokenIndex + 1 === closeParenTokenIndex) return {};
 
   const parsedArgument = parseStaticJavaScriptValue(tokens, call.openParenTokenIndex + 1);
@@ -497,36 +499,30 @@ function extractApplyPatch(
   if (argumentToken?.kind === 'string') return argumentToken.value;
   if (argumentToken?.kind !== 'identifier') return null;
 
+  // Recognize only a straight-line literal initializer and literal appends.
+  // Anything else (including conditional writes and shadowing) needs the original script.
+  const name = argumentToken.value;
   let patch: string | null = null;
-  let declarationIndex = -1;
-  for (let index = 0; index <= call.toolTokenIndex - 4; index += 1) {
-    const declarationToken = tokens[index];
-    if (
-      declarationToken?.kind === 'identifier'
-      && (declarationToken.value === 'const'
-        || declarationToken.value === 'let'
-        || declarationToken.value === 'var')
-      && tokens[index + 1]?.value === argumentToken.value
-      && tokens[index + 2]?.value === '='
-      && tokens[index + 3]?.kind === 'string'
-    ) {
-      patch = tokens[index + 3]?.value ?? null;
-      declarationIndex = index;
+  let statementStart = 0;
+  for (let i = 0; i < call.toolTokenIndex; i++) {
+    const token = tokens[i];
+    if (token.kind === 'punctuation' && (token.value === '{' || token.value === '}')) return null;
+    if (token.kind !== 'identifier' || token.value !== name) continue;
+    const previous = tokens[i - 1];
+    if (previous?.kind === 'identifier' && ['const', 'let', 'var'].includes(previous.value)) {
+      if (patch !== null || (i > 1 && tokens[i - 2].value !== ';')) return null;
+      if (tokens[i + 1]?.value !== '=' || tokens[i + 2]?.kind !== 'string'
+        || tokens[i + 3]?.value !== ';') return null;
+      patch = tokens[i + 2].value;
+      i += 3;
+    } else if (patch !== null) {
+      if (i !== statementStart || tokens[i + 1]?.value !== '+' || tokens[i + 2]?.value !== '='
+        || tokens[i + 3]?.kind !== 'string' || tokens[i + 4]?.value !== ';') return null;
+      patch += tokens[i + 3].value;
+      i += 4;
     }
+    statementStart = i + 1;
   }
-
-  // Real apply_patch scripts append after the declaration (`patch += "..."`). Earlier += runs before that initializer.
-  if (patch !== null) {
-    const name = argumentToken.value;
-    for (let index = declarationIndex + 4; index + 3 < call.openParenTokenIndex; index += 1) {
-      if (tokens[index]?.kind === 'identifier' && tokens[index]?.value === name
-        && tokens[index + 1]?.value === '+' && tokens[index + 2]?.value === '='
-        && tokens[index + 3]?.kind === 'string') {
-        patch += tokens[index + 3]?.value ?? '';
-      }
-    }
-  }
-
   return patch;
 }
 
@@ -539,7 +535,8 @@ function findMatchingToken(
   let depth = 0;
 
   for (let index = openTokenIndex; index < tokens.length; index += 1) {
-    const value = tokens[index]?.value;
+    if (tokens[index]?.kind !== 'punctuation') continue;
+    const value = tokens[index].value;
     if (value === open) {
       depth += 1;
     } else if (value === close) {
