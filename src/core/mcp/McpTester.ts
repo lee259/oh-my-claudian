@@ -1,5 +1,4 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
@@ -10,6 +9,7 @@ import { getEnhancedPath } from '../../utils/env';
 import { parseCommand } from '../../utils/mcp';
 import type { ManagedMcpServer } from '../types';
 import { getMcpServerType } from '../types';
+import { createLegacySseTransport } from './LegacySseTransport';
 import { tryDiscoverModernHttp } from './ModernHttpDiscovery';
 
 const MCP_TEST_TIMEOUT_MS = 10_000;
@@ -242,13 +242,9 @@ export async function testMcpServer(server: ManagedMcpServer): Promise<McpTestRe
         fetch: nodeFetch,
         requestInit: config.headers ? { headers: config.headers } : undefined,
       };
-      if (type === 'sse') {
-        // Legacy sse server configs still need the deprecated transport during the MCP migration.
-        // eslint-disable-next-line @typescript-eslint/no-deprecated -- Some configured servers still use legacy SSE endpoints.
-        transport = new SSEClientTransport(url, options);
-      } else {
-        transport = new StreamableHTTPClientTransport(url, options);
-      }
+      transport = type === 'sse'
+        ? createLegacySseTransport(url, options)
+        : new StreamableHTTPClientTransport(url, options);
     }
   } catch (error) {
     return {
