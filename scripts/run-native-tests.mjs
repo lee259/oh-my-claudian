@@ -7,7 +7,7 @@ const root = path.resolve(import.meta.dirname, '..');
 const suites = nativeTestInventory(root);
 if (!suites.length) throw new Error('Empty native test inventory');
 const result = spawnSync(process.execPath, [
-  'scripts/run-jest.js', '--runInBand', '--runTestsByPath', ...suites,
+  'scripts/run-jest.js', '--maxWorkers=2', '--runTestsByPath', ...suites,
 ], { cwd: root, stdio: 'inherit' });
 if (result.error) throw result.error;
 process.exitCode = result.status ?? 1;

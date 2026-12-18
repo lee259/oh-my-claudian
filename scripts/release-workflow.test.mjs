@@ -91,6 +91,7 @@ test('native PR checks share a suite and scheduled and manual runs retain the co
   assert.equal(mac.if, "github.event_name == 'pull_request'");
   assert.equal(mac['runs-on'], 'macos-latest');
   for (const job of [mac, ci.jobs['windows-provider-runtime']]) {
+    assert.equal(job['timeout-minutes'], 15);
     assert.ok(job.steps.some(step => step.run === 'pnpm run test:native'));
   }
 });
