@@ -1,5 +1,5 @@
-import { isWriteEditTool, TOOL_APPLY_PATCH, TOOL_NOTEBOOK_EDIT, TOOL_READ } from '../../../core/tools/toolNames';
-import type { ChatMessage, ToolCallInfo } from '../../../core/types';
+import type { ChatMessage } from '../../../core/types';
+import { classifyFileActivity, extractActivityFilePath } from '../utils/activityFilePath';
 
 export interface WorkingContextFile {
   path: string;
@@ -9,34 +9,6 @@ export interface WorkingContextFile {
   added: number;
   removed: number;
   hasDiffStats: boolean;
-}
-
-function extractContextFilePath(toolCall: ToolCallInfo): string | undefined {
-  const presentationName = toolCall.presentation?.name;
-  const raw = presentationName === TOOL_READ || (presentationName !== undefined && isWriteEditTool(presentationName))
-    ? toolCall.presentation?.summary
-    : (toolCall.input?.file_path ?? toolCall.input?.notebook_path);
-  if (typeof raw !== 'string') return undefined;
-  const trimmed = raw.trim();
-  return trimmed ? trimmed.replace(/:\d+(?:-\d+)?$/, '') : undefined;
-}
-
-function classifyTool(toolCall: ToolCallInfo): 'edited' | 'read' | null {
-  if (toolCall.status !== 'completed') return null;
-  if (toolCall.presentation?.countsAsActivity === false) return null;
-  const effectiveName = toolCall.presentation?.name ?? toolCall.name;
-  if (
-    isWriteEditTool(toolCall.name)
-    || toolCall.name === TOOL_APPLY_PATCH
-    || toolCall.name === TOOL_NOTEBOOK_EDIT
-    || isWriteEditTool(effectiveName)
-  ) {
-    return 'edited';
-  }
-  if (toolCall.name === TOOL_READ || effectiveName === TOOL_READ) {
-    return 'read';
-  }
-  return null;
 }
 
 /**
@@ -51,9 +23,9 @@ export function collectWorkingContextFiles(messages: readonly ChatMessage[]): Wo
   for (const msg of messages) {
     if (msg.role !== 'assistant' || !msg.toolCalls?.length) continue;
     for (const toolCall of msg.toolCalls) {
-      const kind = classifyTool(toolCall);
+      const kind = classifyFileActivity(toolCall);
       if (!kind) continue;
-      const path = extractContextFilePath(toolCall);
+      const path = extractActivityFilePath(toolCall);
       if (!path) continue;
 
       seq += 1;

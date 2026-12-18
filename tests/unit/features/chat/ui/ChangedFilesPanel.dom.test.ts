@@ -244,4 +244,46 @@ describe('ChangedFilesPanel', () => {
     panel.clear();
     expect(root.classList.contains('claudian-hidden')).toBe(true);
   });
+
+  it('preserves an expanded file diff across subsequent edits and disambiguates duplicate basenames', () => {
+    panel = new ChangedFilesPanel({ onOpenFile: jest.fn() });
+    panel.mount(host);
+
+    const initial = makeMessages();
+    panel.update(initial);
+    const view = within(host);
+    fireEvent.click(view.getByRole('button', { name: /Edited 1 file/i }));
+    fireEvent.click(view.getByRole('button', { name: 'notes/2026-review.md' }));
+
+    const nextMessages: ChatMessage[] = [
+      ...initial,
+      {
+        id: 'a2',
+        role: 'assistant',
+        content: 'Updated archive copy',
+        timestamp: 1,
+        toolCalls: [
+          {
+            id: 'e3',
+            name: 'Edit',
+            input: { file_path: 'archive/2026-review.md' },
+            status: 'completed',
+            diffData: {
+              filePath: 'archive/2026-review.md',
+              diffLines: [{ type: 'insert', text: 'archived', newLineNum: 1 }],
+              stats: { added: 1, removed: 0 },
+            },
+          },
+        ],
+      },
+    ];
+    panel.update(nextMessages);
+
+    const notesBtn = view.getByRole('button', { name: 'notes/2026-review.md' });
+    const archiveBtn = view.getByRole('button', { name: 'archive/2026-review.md' });
+    expect(notesBtn.getAttribute('aria-expanded')).toBe('true');
+    expect(notesBtn.textContent).toContain('notes');
+    expect(archiveBtn.textContent).toContain('archive');
+    expect(archiveBtn.getAttribute('aria-expanded')).toBe('false');
+  });
 });
