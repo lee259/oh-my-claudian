@@ -868,6 +868,10 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
     }
     if (notification.sessionId !== this.providerSessionId) return;
     let update = notification.update as ACPSessionNotification['update'] & { name?: unknown };
+    // agy can end a subagent call without cancelling its permission request.
+    if (update.sessionUpdate === 'tool_call_update' && (update.status === 'failed' || update.status === 'completed')) {
+      this.interactionController.dismissToolCall(notification.sessionId, update.toolCallId);
+    }
     switch (update.sessionUpdate) {
       // Claudian emits its own user boundaries and owns conversation titles.
       case 'user_message_chunk':

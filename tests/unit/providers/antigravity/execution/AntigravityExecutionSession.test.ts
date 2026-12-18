@@ -202,6 +202,41 @@ describe('AntigravityExecutionSession agy 1.5.10 streaming', () => {
     mockVersion = '1.5.25';
   });
 
+  it.each(['failed', 'completed'])('releases only the approval whose native call is %s', async status => {
+    mockVersion = '1.6.0';
+    const { session, interactionPort } = createSession();
+    const release: Array<() => void> = [];
+    interactionPort.requestApproval.mockImplementation(approval => new Promise(resolve => {
+      release.push(() => resolve({ decision: 'allow', interactionId: approval.interactionId }));
+    }));
+    const events = collect(session.execute(request()).events);
+    await until(() => mockNativeConnections[0]?.prompts === 1);
+    const peer = mockNativeConnections[0];
+    const [expired, sibling] = ['sub-1:call-1', 'sub-2:call-1'].map(toolCallId => {
+      const toolCall = { kind: 'execute' as const, title: 'Run command', toolCallId };
+      peer.emit({ ...toolCall, sessionUpdate: 'tool_call', status: 'pending' });
+      return peer.requestPermission({
+        sessionId: 'session-1', toolCall,
+        options: [{ kind: 'allow_once', name: 'Allow', optionId: 'allow' }],
+      });
+    });
+    const update = { sessionUpdate: 'tool_call_update', toolCallId: 'sub-1:call-1' };
+    peer.emit({ ...update, status: 'in_progress' });
+    expect(interactionPort.dismissInteraction).not.toHaveBeenCalled();
+    peer.emit({ ...update, status });
+    peer.emit({ ...update, status });
+    expect(interactionPort.dismissInteraction.mock.calls).toEqual([
+      [interactionPort.requestApproval.mock.calls[0][0].interactionId, 'native-rejected'],
+    ]);
+    // A UI that ignores abort must not block the native permission response.
+    await expect(expired).resolves.toEqual({ outcome: { outcome: 'cancelled' } });
+    release.forEach(approve => approve());
+    await expect(sibling).resolves.toEqual({ outcome: { outcome: 'selected', optionId: 'allow' } });
+    peer.finishPrompt();
+    await events;
+    await session.dispose();
+  });
+
   it('binds the live user id only when agy accepts the first prompt', async () => {
     mockVersion = '1.5.31';
     const { session } = createSession();
@@ -350,6 +385,38 @@ describe('AntigravityExecutionSession agy 1.5.10 streaming', () => {
         reason: 'completed',
         type: 'background_turn_completed',
       });
+    } finally {
+      jest.useRealTimers();
+      await session.dispose();
+    }
+  });
+
+  it('admits the next prompt after a background approval expires', async () => {
+    const { session, interactionPort } = createSession();
+    const first = collect(session.execute(request()).events);
+    await until(() => mockNativeConnections[0]?.prompts === 1);
+    const peer = mockNativeConnections[0];
+    peer.finishPrompt();
+    await first;
+
+    jest.useFakeTimers();
+    try {
+      interactionPort.requestApproval.mockImplementation(() => new Promise(() => {}));
+      const toolCall = { title: 'Background command', toolCallId: 'background:1' };
+      peer.emit({ ...toolCall, sessionUpdate: 'tool_call', status: 'pending' });
+      const pending = peer.requestPermission({
+        sessionId: 'session-1', toolCall,
+        options: [{ kind: 'allow_once', name: 'Allow', optionId: 'allow' }],
+      });
+      expect(interactionPort.requestApproval).toHaveBeenCalledTimes(1);
+      const next = collect(session.execute(request('next')).events);
+      peer.emit({ ...toolCall, sessionUpdate: 'tool_call_update', status: 'failed' });
+      await expect(pending).resolves.toEqual({ outcome: { outcome: 'cancelled' } });
+      peer.emit({ sessionUpdate: 'usage_update', used: 100, size: 1_000 });
+      await jest.advanceTimersByTimeAsync(1_000);
+      expect(peer.prompts).toBe(2);
+      peer.finishPrompt();
+      await next;
     } finally {
       jest.useRealTimers();
       await session.dispose();

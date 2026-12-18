@@ -268,6 +268,26 @@ describe('normalizeCodexToolCall', () => {
     });
   });
 
+  it.each([
+    'tools.apply_patch("header" + item.name + "end")',
+    'tools.apply_patch("header", value)',
+    'let patch = "header"; tools.apply_patch(patch + value)',
+    'let patch = "header" + value; tools.apply_patch(patch)',
+    'let patch = "header"; patch += value; tools.apply_patch(patch)',
+    'let patch = "header"; patch += "body" + value; tools.apply_patch(patch)',
+    'let patch = "header"; patch = value; tools.apply_patch(patch)',
+    'let patch = "header"; for (; patch += "body";) break; tools.apply_patch(patch)',
+    'let patch = "header"; if (enabled) patch += "body"; tools.apply_patch(patch)',
+    'let patch = "header"; { let patch = "other"; } tools.apply_patch(patch)',
+  ])('keeps an uncertain patch as its original script: %s', raw => {
+    expect(normalizeCodexToolCall('exec', { raw })).toEqual({ name: 'exec', input: { raw } });
+  });
+
+  it('keeps parentheses inside literal patch text', () => {
+    expect(normalizeCodexToolCall('exec', { raw: 'tools.apply_patch(")")' }))
+      .toEqual({ name: 'apply_patch', input: { patch: ')' } });
+  });
+
   it('unwraps exec envelopes containing apply_patch as a native patch', () => {
     const patch = '*** Begin Patch\n*** Update File: note.md\n@@\n-old\n+new\n*** End Patch';
     const source = `const patch = ${JSON.stringify(patch)};\ntext(await tools.apply_patch(patch));`;
