@@ -39,8 +39,8 @@ export function findProviderModelOption(
   model: string,
   settings: Record<string, unknown>,
 ): string | null {
-  const uiConfig = ProviderRegistry.getChatUIConfig(providerId);
-  const options = uiConfig.getModelOptions(settings);
+  const modelPolicy = ProviderRegistry.getModelPolicy(providerId);
+  const options = modelPolicy.getModelOptions(settings);
   const findOption = (candidateModel: string): string | null => {
     const runtimeModel = toProviderRuntimeModelId(providerId, candidateModel);
     const option = options.find(candidate =>
@@ -54,7 +54,7 @@ export function findProviderModelOption(
     return exactOption;
   }
 
-  const normalizedModel = trimModel(uiConfig.normalizeAvailableModelSelection?.(model, {
+  const normalizedModel = trimModel(modelPolicy.normalizeAvailableModelSelection?.(model, {
     ...settings,
     model,
   }));
@@ -75,7 +75,7 @@ export function getConversationModelLabel(
     settings,
   );
   if (!model) return undefined;
-  return ProviderRegistry.getChatUIConfig(conversation.providerId)
+  return ProviderRegistry.getModelPolicy(conversation.providerId)
     .getModelOptions(settings)
     .find(option => option.value === model)?.label;
 }
@@ -84,13 +84,13 @@ export function resolveProviderDefaultModel(
   providerId: ProviderId,
   settings: Record<string, unknown>,
 ): string | null {
-  const uiConfig = ProviderRegistry.getChatUIConfig(providerId);
-  const options = uiConfig.getModelOptions(settings);
+  const modelPolicy = ProviderRegistry.getModelPolicy(providerId);
+  const options = modelPolicy.getModelOptions(settings);
   if (options.length === 0) {
     return null;
   }
 
-  const preferred = trimModel(uiConfig.getDefaultModel?.(settings));
+  const preferred = trimModel(modelPolicy.getDefaultModel?.(settings));
   if (preferred) {
     const preferredRuntimeModel = toProviderRuntimeModelId(providerId, preferred);
     const option = options.find(candidate => (
@@ -173,7 +173,7 @@ export function normalizeProviderModelSelection(
     return null;
   }
 
-  const uiConfig = ProviderRegistry.getChatUIConfig(providerId);
+  const modelPolicy = ProviderRegistry.getModelPolicy(providerId);
   const baseSettings = ProviderSettingsCoordinator.getProviderSettingsSnapshot(
     settings,
     providerId,
@@ -187,11 +187,11 @@ export function normalizeProviderModelSelection(
   if (rawOption) {
     return rawOption;
   }
-  if (uiConfig.ownsModel(rawModel, rawSettings)) {
+  if (modelPolicy.ownsModel(rawModel, rawSettings)) {
     return rawModel;
   }
 
-  const normalizedModel = trimModel(uiConfig.normalizeModelVariant(rawModel, rawSettings));
+  const normalizedModel = trimModel(modelPolicy.normalizeModelVariant(rawModel, rawSettings));
   if (!normalizedModel) {
     return null;
   }
@@ -205,7 +205,7 @@ export function normalizeProviderModelSelection(
     return normalizedOption;
   }
 
-  return normalizedModel === rawModel && uiConfig.ownsModel(normalizedModel, normalizedSettings)
+  return normalizedModel === rawModel && modelPolicy.ownsModel(normalizedModel, normalizedSettings)
     ? normalizedModel
     : null;
 }
@@ -216,7 +216,7 @@ export function resolveConversationModel(
   conversation?: Conversation | null,
 ): ConversationModelResolution {
   const rawSelectedModel = trimModel(conversation?.selectedModel);
-  const modelOptions = ProviderRegistry.getChatUIConfig(providerId).getModelOptions(settings);
+  const modelOptions = ProviderRegistry.getModelPolicy(providerId).getModelOptions(settings);
   const selectedModel = rawSelectedModel
     ? findProviderModelOption(providerId, rawSelectedModel, settings)
     : null;

@@ -1,6 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { createModelPolicy } from '@/core/providers/createModelPolicy';
+
 import { getProviderConfig } from '../../core/providers/providerConfig';
 import { assessProviderReadiness } from '../../core/providers/ProviderReadiness';
 import { hasStoredConfigNormalization } from '../../core/providers/settings/storedSettings';
@@ -54,6 +56,7 @@ export const claudeProviderRegistration: ProviderModule = {
   setEnabled: (settings, enabled) => updateClaudeProviderSettings(settings, { enabled }),
   capabilities: CLAUDE_PROVIDER_CAPABILITIES,
   environmentKeyPatterns: [/^ANTHROPIC_/i, /^CLAUDE_/i],
+  modelPolicy: createModelPolicy(claudeChatUIConfig),
   chatUIConfig: claudeChatUIConfig,
   collectDiagnostics: async (context) => {
     const settings = getClaudeProviderSettings(context.settings);
