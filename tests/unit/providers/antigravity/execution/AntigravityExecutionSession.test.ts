@@ -202,29 +202,6 @@ describe('AntigravityExecutionSession agy 1.5.10 streaming', () => {
     mockVersion = '1.5.25';
   });
 
-  it('bounds cold replay and keeps the current prompt outside the history budget', async () => {
-    const { session } = createSession();
-    const onResolved = jest.fn();
-    const run = session.execute({
-      ...request('current request'),
-      diagnostics: { onResolved },
-      conversationHistory: [
-        { id: 'old', timestamp: 0, role: 'user', content: 'old'.repeat(20_000) },
-        { id: 'new', timestamp: 1, role: 'user', content: 'latest' },
-      ],
-    });
-    const events = collect(run.events);
-    await until(() => mockNativeConnections[0]?.prompts === 1);
-    const peer = mockNativeConnections[0];
-    peer.finishPrompt();
-    await events;
-    await session.dispose();
-    expect(peer.lastPrompt).toEqual([{
-      type: 'text', text: '[Earlier conversation omitted due to context budget.]\n\nUser: latest\n\nUser: current request',
-    }]);
-    expect(onResolved).toHaveBeenCalledWith({ historyReplay: expect.objectContaining({ omittedTurns: 1 }) });
-  });
-
   it('binds the live user id only when agy accepts the first prompt', async () => {
     mockVersion = '1.5.31';
     const { session } = createSession();
@@ -296,6 +273,29 @@ describe('AntigravityExecutionSession agy 1.5.10 streaming', () => {
     expect(output.at(-1)).toMatchObject({ type: 'turn_completed', nativeAssistantId: 'step-3' });
     expect(session.getSnapshot().providerState).toMatchObject({ checkpointForks: true });
     await session.dispose();
+  });
+
+  it('bounds cold replay and keeps the current prompt outside the history budget', async () => {
+    const { session } = createSession();
+    const onResolved = jest.fn();
+    const run = session.execute({
+      ...request('current request'),
+      diagnostics: { onResolved },
+      conversationHistory: [
+        { id: 'old', timestamp: 0, role: 'user', content: 'old'.repeat(20_000) },
+        { id: 'new', timestamp: 1, role: 'user', content: 'latest' },
+      ],
+    });
+    const events = collect(run.events);
+    await until(() => mockNativeConnections[0]?.prompts === 1);
+    const peer = mockNativeConnections[0];
+    peer.finishPrompt();
+    await events;
+    await session.dispose();
+    expect(peer.lastPrompt).toEqual([{
+      type: 'text', text: '[Earlier conversation omitted due to context budget.]\n\nUser: latest\n\nUser: current request',
+    }]);
+    expect(onResolved).toHaveBeenCalledWith({ historyReplay: expect.objectContaining({ omittedTurns: 1 }) });
   });
 
   it('streams the prompt reply without waiting for an echo', async () => {
