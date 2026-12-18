@@ -1,7 +1,16 @@
-import { isWriteEditTool, TOOL_APPLY_PATCH, TOOL_NOTEBOOK_EDIT, TOOL_READ } from '../../../core/tools/toolNames';
 import type { ChatMessage, DiffLine, ToolCallInfo } from '../../../core/types';
+import type { FileUndoReceipt } from '../sessions/FileEditUndo';
+import { classifyFileActivity, extractActivityFilePath } from '../utils/activityFilePath';
+
+export interface ChangedFileUndo {
+  resolve(path: string): string | null;
+  lookup(path: string, tool: ToolCallInfo): FileUndoReceipt | null;
+  reverted(tool: ToolCallInfo): boolean;
+  restore(receipt: FileUndoReceipt): Promise<boolean>;
+}
 
 export interface ChangedFileSummary {
+  undo?: FileUndoReceipt;
   path: string;
   editCount: number;
   added: number;
@@ -28,45 +37,35 @@ export interface ChangedFilesCollection {
   hasDiffStats: boolean;
 }
 
-function extractEditedFilePath(toolCall: ToolCallInfo): string | undefined {
-  const presentationName = toolCall.presentation?.name;
-  const raw = presentationName === TOOL_READ || (presentationName !== undefined && isWriteEditTool(presentationName))
-    ? toolCall.presentation?.summary
-    : (toolCall.input?.file_path ?? toolCall.input?.notebook_path);
-  if (typeof raw !== 'string') return undefined;
-  const trimmed = raw.trim();
-  return trimmed ? trimmed.replace(/:\d+(?:-\d+)?$/, '') : undefined;
-}
-
-function isCompletedFileEdit(toolCall: ToolCallInfo): boolean {
-  if (toolCall.status !== 'completed') return false;
-  if (toolCall.presentation?.countsAsActivity === false) return false;
-  const effectiveName = toolCall.presentation?.name ?? toolCall.name;
-  return isWriteEditTool(toolCall.name)
-    || toolCall.name === TOOL_APPLY_PATCH
-    || toolCall.name === TOOL_NOTEBOOK_EDIT
-    || isWriteEditTool(effectiveName);
-}
-
 /**
  * Aggregates completed file edits across a conversation's messages,
  * deduplicating repeated edits to the same file and ordering most recently
  * modified files first.
  */
-export function collectChangedFiles(messages: readonly ChatMessage[]): ChangedFilesCollection {
+export function collectChangedFiles(messages: readonly ChatMessage[], undo?: ChangedFileUndo): ChangedFilesCollection {
+  const pending = new Map<string, number>();
   const byPath = new Map<string, ChangedFileSummary>();
 
   for (const msg of messages) {
     if (msg.role !== 'assistant' || !msg.toolCalls?.length) continue;
     for (const toolCall of msg.toolCalls) {
-      if (!isCompletedFileEdit(toolCall)) continue;
-      const path = extractEditedFilePath(toolCall);
-      if (!path) continue;
+      if (classifyFileActivity(toolCall) !== 'edited') continue;
+      const displayPath = extractActivityFilePath(toolCall);
+      if (!displayPath) continue;
+      const path = undo?.resolve(displayPath) ?? displayPath;
+      let receipt: FileUndoReceipt | undefined;
+      if (undo) {
+        const count = undo.reverted(toolCall) ? 0 : (pending.get(path) ?? 0) + 1;
+        pending.set(path, count);
+        const latest = undo.lookup(path, toolCall);
+        if (latest?.count === count) receipt = latest;
+      }
 
       const stats = toolCall.diffData?.stats;
       const diffLines = toolCall.diffData?.diffLines;
       const existing = byPath.get(path);
       if (existing) {
+        existing.undo = receipt;
         existing.editCount += 1;
         if (stats) {
           existing.added += stats.added;
@@ -82,6 +81,7 @@ export function collectChangedFiles(messages: readonly ChatMessage[]): ChangedFi
       } else {
         byPath.set(path, {
           path,
+          undo: receipt,
           editCount: 1,
           added: stats?.added ?? 0,
           removed: stats?.removed ?? 0,

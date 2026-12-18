@@ -23,6 +23,7 @@ import {
   isWriteEditTool,
   TOOL_APPLY_PATCH,
   TOOL_ASK_USER_QUESTION,
+  TOOL_EDIT,
   TOOL_SUBAGENT,
   TOOL_TODO_WRITE,
   TOOL_WRITE,
@@ -94,13 +95,16 @@ import {
 } from '../rendering/WriteEditRenderer';
 import type { SubagentManager } from '../services/SubagentManager';
 import type { AsyncSubagentCompletion } from '../services/SubagentManager';
+import type { FileEditUndo } from '../sessions/FileEditUndo';
 import type { MessagePresentation } from '../sessions/RuntimeMessagePresentation';
 import type { ChatState } from '../state/ChatState';
 import type { FileContextManager } from '../ui/FileContext';
+import { classifyFileActivity } from '../utils/activityFilePath';
 import { recalculateUsageForModel } from '../utils/usageInfo';
 import { StreamingRenderCoordinator } from './StreamingRenderCoordinator';
 
 export interface StreamControllerDeps {
+  fileEditUndo?: FileEditUndo;
   plugin: ChatFeatureHost;
   state: ChatState;
   renderer: MessagePresentation;
@@ -447,6 +451,10 @@ export class StreamController {
         }
 
         this.handleRegularToolUse(chunk, msg);
+        if (this.deps.fileEditUndo && this.deps.plugin.fileEditVault) {
+          const tool = msg.toolCalls?.find(call => call.id === chunk.id);
+          if (tool) this.deps.fileEditUndo.begin(this.deps.plugin.fileEditVault, tool);
+        }
         break;
       }
 
@@ -1468,6 +1476,14 @@ export class StreamController {
       const diffData = isWriteEditTool(existingToolCall.name) && !chunk.isError && !isBlocked && !chunk.outcomeUnknown
         ? extractDiffData(chunk.toolUseResult, existingToolCall) : undefined;
       if (diffData) existingToolCall.diffData = diffData;
+      const { fileEditUndo, plugin } = this.deps;
+      if (fileEditUndo && plugin.fileEditVault && existingToolCall.name === TOOL_EDIT) {
+        const evidence = chunk.toolUseResult
+          ? ProviderRegistry.getFileEditEvidenceReader(this.getActiveProviderId())?.(existingToolCall.input, chunk.toolUseResult)
+          : undefined;
+        await fileEditUndo.finish(plugin.fileEditVault, existingToolCall, evidence);
+      }
+      if (classifyFileActivity(existingToolCall)) state.callbacks.onMessagesChanged?.();
       const writeEditState = state.writeEditStates.get(chunk.id);
       if (writeEditState && existingToolCall.status === 'unknown') {
         this.rebuildRenderedToolRenderer(existingToolCall);

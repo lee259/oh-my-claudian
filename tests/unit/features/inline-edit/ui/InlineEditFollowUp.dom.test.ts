@@ -131,3 +131,40 @@ it('ignores acceptance and duplicate submission while revising and drops late re
   expect(settled).toHaveBeenCalledWith({ decision: 'reject' });
   expect(editor.replaceRange).not.toHaveBeenCalled();
 });
+
+it('promotes the inline edit instruction and selection to sidebar chat without modifying the note', async () => {
+  const { dom, editor, settled } = await preview();
+  const promoteBtn = dom.querySelector<HTMLButtonElement>('.claudian-inline-promote-btn');
+  expect(promoteBtn).not.toBeNull();
+  promoteBtn!.click();
+
+  expect(settled).toHaveBeenCalledWith({
+    decision: 'chat',
+    chatHandoff: {
+      instruction: 'Improve',
+      selectedText: 'draft',
+    },
+  });
+  expect(editor.replaceRange).not.toHaveBeenCalled();
+});
+
+it('does not hand off an in-flight request and uses the next typed instruction', async () => {
+  const { dom, service, send, settled } = await preview();
+  const promote = dom.querySelector<HTMLButtonElement>('.claudian-inline-promote-btn')!;
+  let finish!: () => void;
+  service.continueConversation.mockImplementation(() => new Promise(resolve => {
+    finish = () => resolve({ success: true, editedText: 'Revised' });
+  }));
+  send('Revise');
+  promote.click();
+  expect(settled).not.toHaveBeenCalled();
+  finish();
+  await waitFor(() => expect(dom.querySelector('input')?.disabled).toBe(false));
+  dom.querySelector('input')!.value = 'Explain instead';
+  promote.click();
+  promote.click();
+  expect(settled).toHaveBeenCalledTimes(1);
+  expect(settled).toHaveBeenCalledWith({
+    decision: 'chat', chatHandoff: { instruction: 'Explain instead', selectedText: 'draft' },
+  });
+});

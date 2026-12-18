@@ -530,6 +530,13 @@
       "scrollToBottom": "捲動至底端",
       "emptyDirectory": "此對話中尚無使用者提示詞"
     },
+    "fileUndo": {
+      "label": "復原對 {path} 的編輯",
+      "confirm": "要復原對 {path} 的 {count} 次編輯並還原原始內容嗎？",
+      "action": "復原編輯",
+      "success": "已還原 {path}",
+      "conflict": "無法確認檔案或對話狀態。請等候編輯結束並檢查檔案是否已變更。"
+    },
     "saveNote": {
       "title": "儲存為筆記",
       "newNote": "新增筆記",
