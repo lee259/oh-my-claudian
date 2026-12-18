@@ -41,6 +41,7 @@ import {
   type ProviderSessionInvalidation,
   type ProviderSessionSnapshot,
   type ProviderSessionStatus,
+  reportHistoryReplay,
   RequestedRunChannel,
   type RewindableExecutionSession,
   SessionSnapshotState,
@@ -53,8 +54,9 @@ import { appendCanvasContext } from '../../../utils/canvas';
 import { appendContextFiles, appendCurrentNote } from '../../../utils/context';
 import { appendEditorContext } from '../../../utils/editor';
 import {
-  buildContextFromHistory,
   buildPromptWithHistoryContext,
+  compileHistoryContext,
+  DEFAULT_HISTORY_REPLAY_BUDGET,
 } from '../../../utils/session';
 import { isAntigravityAccessFailure } from '../AntigravityErrors';
 import { supportsAntigravityCheckpoints } from '../capabilities';
@@ -1201,7 +1203,9 @@ function buildPromptBlocks(request: ProviderExecutionRequest, replayConversation
   if (context?.contextFiles?.length) text = appendContextFiles(text, [...context.contextFiles]);
   if (replayConversationHistory && request.conversationHistory?.length) {
     const history = [...request.conversationHistory] as ChatMessage[];
-    text = buildPromptWithHistoryContext(buildContextFromHistory(history), text, text, history);
+    const compiled = compileHistoryContext(history, DEFAULT_HISTORY_REPLAY_BUDGET);
+    reportHistoryReplay(request, compiled.stats);
+    text = buildPromptWithHistoryContext(compiled.text, text, text, history);
   }
   if (text) blocks.push({ text, type: 'text' });
   for (const block of request.input) {
