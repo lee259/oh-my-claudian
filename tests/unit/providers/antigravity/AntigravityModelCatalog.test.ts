@@ -33,6 +33,10 @@ function createHost() {
 }
 
 describe('AntigravityModelCatalog', () => {
+  beforeEach(() => {
+    jest.mocked(runProcessProbe).mockReset();
+  });
+
   it('discovers models from the standalone CLI list', async () => {
     jest.mocked(runProcessProbe).mockResolvedValueOnce([
       'gemini-3.8-flash-high\tGemini 3.8 Flash (High)',

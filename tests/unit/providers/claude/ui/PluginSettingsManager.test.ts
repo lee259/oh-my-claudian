@@ -4,6 +4,10 @@ import { NotifiedMutationError } from '@/core/storage/NotifiedMutationError';
 import { PluginSettingsManager } from '@/providers/claude/ui/PluginSettingsManager';
 
 describe('PluginSettingsManager persistence failure', () => {
+  beforeEach(() => {
+    jest.mocked(Notice).mockClear();
+  });
+
   it('does not toggle a second time or duplicate a storage-owned Notice', async () => {
     const togglePlugin = jest.fn().mockRejectedValue(
       new NotifiedMutationError(
