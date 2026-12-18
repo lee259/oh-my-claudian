@@ -26,17 +26,20 @@ function makeShape(value) {
   return Object.entries(value).map(([key, child]) => [key, makeShape(child)]);
 }
 
-function packValues(shape, value, locale) {
+// Store nesting only in the shared shape. Each locale follows its leaf order.
+function packValues(shape, value, locale, values = []) {
   if (shape === null) {
     if (typeof value !== 'string') throw new Error(`Invalid translation in ${locale}`);
-    return value;
+    values.push(value);
+    return values;
   }
   if (!value || typeof value !== 'object' || Array.isArray(value)
     || Object.keys(value).length !== shape.length
     || shape.some(([key]) => !Object.hasOwn(value, key))) {
     throw new Error(`Locale keys do not match English in ${locale}`);
   }
-  return shape.map(([key, child]) => packValues(child, value[key], locale));
+  for (const [key, child] of shape) packValues(child, value[key], locale, values);
+  return values;
 }
 
 function createCompressedStaticAssetsPlugin({ root = process.cwd() } = {}) {
@@ -74,14 +77,14 @@ function createCompressedStaticAssetsPlugin({ root = process.cwd() } = {}) {
             'const decode = value => JSON.parse(brotliDecompressSync(Buffer.from(value, "base64")).toString("utf8"));',
             'let shape;',
             'function unpack(shape, values) {',
-            '  if (shape === null) return values;',
-            '  return Object.fromEntries(shape.map(([key, child], index) => [key, unpack(child, values[index])]));',
+            '  if (shape === null) return values.next().value;',
+            '  return Object.fromEntries(shape.map(([key, child]) => [key, unpack(child, values)]));',
             '}',
             'export function loadCompressedLocale(locale) {',
             '  const compressed = compressedCatalog[locale];',
             '  if (!compressed) throw new Error(`Unsupported compressed locale: ${locale}`);',
             '  shape ??= decode(compressedShape);',
-            '  return unpack(shape, decode(compressed));',
+            '  return unpack(shape, decode(compressed).values());',
             '}',
           ].join('\n'),
           loader: 'js',

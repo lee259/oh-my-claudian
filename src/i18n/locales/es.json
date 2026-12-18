@@ -199,6 +199,14 @@
       "newConversation": "Nueva conversación"
     },
     "composer": {
+      "pdfInput": "Insertar texto de PDF",
+      "pdfPages": "Páginas (1–{count})",
+      "pdfInsert": "Insertar en borrador",
+      "pdfHint": "Solo texto local, sin subir el PDF.",
+      "pdfEmpty": "Sin texto seleccionable ni OCR.",
+      "pdfError": "PDF ilegible, dañado o cifrado.",
+      "pdfStale": "Borrador distinto. Reabre el PDF.",
+      "pdfLimit": "Un PDF de hasta 25 MB, 1–10 páginas consecutivas y hasta 24.000 caracteres.",
       "addContext": "Añadir contexto",
       "modes": "Modos",
       "shiftKey": "Mayús",

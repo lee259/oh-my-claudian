@@ -199,6 +199,14 @@
       "newConversation": "新增對話"
     },
     "composer": {
+      "pdfInput": "插入 PDF 文字",
+      "pdfPages": "頁碼（1–{count}）",
+      "pdfInsert": "插入草稿",
+      "pdfHint": "本機擷取文字，不上傳原檔或圖片。",
+      "pdfEmpty": "沒有可擷取的文字，暫不支援 OCR。",
+      "pdfError": "無法讀取 PDF，請檢查是否加密或損壞。",
+      "pdfStale": "草稿已切換，請重新開啟 PDF。",
+      "pdfLimit": "每次一個 PDF，最大 25 MB，連續 1–10 頁，最多 24,000 字元。",
       "addContext": "新增上下文",
       "modes": "模式",
       "shiftKey": "Shift",

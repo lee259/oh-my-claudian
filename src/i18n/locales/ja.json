@@ -199,6 +199,14 @@
       "newConversation": "新しい会話"
     },
     "composer": {
+      "pdfInput": "PDF のテキストを挿入",
+      "pdfPages": "ページ (1–{count})",
+      "pdfInsert": "下書きに挿入",
+      "pdfHint": "端末で抽出した文字のみ。PDF は送信しません。",
+      "pdfEmpty": "文字なし。OCR は非対応です。",
+      "pdfError": "PDF の暗号化や破損を確認してください。",
+      "pdfStale": "下書きが変わりました。PDF を開き直してください。",
+      "pdfLimit": "PDF は 1 件、25 MB 以下、連続 1～10 ページ、24,000 文字まで。",
       "addContext": "コンテキストを追加",
       "modes": "モード",
       "shiftKey": "Shift",

@@ -1,3 +1,4 @@
+import { t } from '../../../i18n/i18n';
 import { ObsidianIcon } from '../../../shared/ui/ObsidianIcon';
 import {
   type PermissionModeMenuOption,
@@ -22,6 +23,7 @@ export interface InputToolbarViewProps {
   selectedMode: string;
   modeMenuVisible: boolean;
   onAddContext: () => void;
+  onAddPdf?: () => void;
   onMenuToggle: () => void;
   onModeMenuOpenChange: (open: boolean) => void;
   onPermissionModeChange: (mode: string) => void;
@@ -49,6 +51,7 @@ export function InputToolbarView({
   selectedMode,
   modeMenuVisible,
   onAddContext,
+  onAddPdf,
   onMenuToggle,
   onModeMenuOpenChange,
   onPermissionModeChange,
@@ -85,6 +88,12 @@ export function InputToolbarView({
             <ObsidianIcon className="claudian-context-action-icon" icon="file-plus" />
             <span>{addContextLabel}</span>
           </button>
+          {onAddPdf && (
+            <button className="claudian-context-action-button" type="button" onClick={onAddPdf}>
+              <ObsidianIcon className="claudian-context-action-icon" icon="file-text" />
+              <span>{t('chat.composer.pdfInput')}</span>
+            </button>
+          )}
           <div className="claudian-context-action-section claudian-context-action-section--external">
             <Slot name="context-external" onSlot={onSlot} />
           </div>

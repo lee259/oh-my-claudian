@@ -47,6 +47,10 @@ Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCod
 
 <img src="assets/screenshots/inline-edit.png" width="744" alt="行内编辑展示原文、修改建议和继续追问的输入框">
 
+### 引用 PDF 中的几页
+
+点击 **＋ → 插入 PDF 文本**，也可将 PDF 文件拖入或粘贴到聊天输入框。输入单页或连续页码（如 `2-4`），检查并编辑后插入草稿。Obsidian 在本地提取文字，发送时各 Agent 收到的是文字摘录，不会上传原件和图片。每次选择一个不超过 25 MB 的文件，最多连续 10 页、24,000 个字符。纯扫描件需先做 OCR。
+
 ### 选模型，调推理强度
 
 先在提供商设置里启用需要的模型。要换提供商，请新建会话。

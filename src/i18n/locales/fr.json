@@ -199,6 +199,14 @@
       "newConversation": "Nouvelle conversation"
     },
     "composer": {
+      "pdfInput": "Insérer le texte d’un PDF",
+      "pdfPages": "Pages (1–{count})",
+      "pdfInsert": "Insérer au brouillon",
+      "pdfHint": "Texte extrait localement. Aucun PDF envoyé.",
+      "pdfEmpty": "Aucun texte. OCR indisponible.",
+      "pdfError": "PDF illisible, chiffré ou endommagé.",
+      "pdfStale": "Brouillon modifié. Rouvrez le PDF.",
+      "pdfLimit": "Un PDF de 25 Mo maximum, 1 à 10 pages consécutives et 24 000 caractères au plus.",
       "addContext": "Ajouter du contexte",
       "modes": "Modes",
       "shiftKey": "Maj",

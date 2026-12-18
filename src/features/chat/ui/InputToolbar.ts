@@ -95,6 +95,7 @@ export interface ToolbarCallbacks {
   onServiceTierChange: (serviceTier: string) => Promise<void>;
   onPermissionModeChange: (mode: string) => Promise<void>;
   onAddContext?: () => void;
+  onAddPdf?: () => void;
   onExternalFilesSelected?: (paths: string[]) => void;
   onContextPathActivate?: (path: string) => void;
   onCloseContextActionsMenu?: () => void;
@@ -1069,6 +1070,10 @@ export function createInputToolbar(
         contextActionsMenu.toggle();
         callbacks.onAddContext?.();
       },
+      onAddPdf: callbacks.onAddPdf ? () => {
+        contextActionsMenu.close();
+        callbacks.onAddPdf?.();
+      } : undefined,
       onMenuToggle: () => contextActionsMenu.toggle(),
       onModeMenuOpenChange: (open: boolean) => {
         if (permissionModeMenuOpen === open) return;

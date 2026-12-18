@@ -47,6 +47,10 @@ Select text in a note and run **Oh My Claudian: Inline edit**. Compare the propo
 
 <img src="assets/screenshots/inline-edit.png" width="744" alt="Inline edit showing the original and proposed wording, a follow-up request, and Accept and Reject controls">
 
+### Quote pages from a PDF
+
+Choose **+ → Insert PDF text**, or drop or paste a PDF file into chat. Enter a page or range such as `2-4`, review the text, then insert it into the draft. Obsidian extracts the text locally. All agents receive the excerpt as text when you send it. Images and the original PDF stay local. Choose one file up to 25 MB and up to 10 pages or 24,000 characters at a time. Scanned pages need OCR first.
+
 ### Choose a model
 
 Enable models in provider settings. Start a new chat to switch providers.
