@@ -146,20 +146,6 @@ let mockSupportedCommandsImplementation: (() => Promise<Array<{
   description: string;
   argumentHint?: string;
 }>>) | null = null;
-export interface MockContextUsage {
-  rawMaxTokens: number;
-  totalTokens?: number;
-  percentage?: number;
-  model?: string;
-  apiUsage?: {
-    input_tokens: number;
-    cache_creation_input_tokens: number;
-    cache_read_input_tokens: number;
-  } | null;
-}
-
-let mockContextUsage: MockContextUsage | null = null;
-let mockContextUsageImplementation: (() => Promise<MockContextUsage>) | null = null;
 let lastResponse: (AsyncGenerator<any> & {
   interrupt: jest.Mock;
   setModel: jest.Mock;
@@ -188,8 +174,6 @@ export function resetMockMessages() {
   lastOptions = undefined;
   mockSupportedCommands = [];
   mockSupportedCommandsImplementation = null;
-  mockContextUsage = null;
-  mockContextUsageImplementation = null;
   lastResponse = null;
   shouldThrowOnIteration = false;
   throwAfterChunks = 0;
@@ -211,16 +195,6 @@ export function setMockSupportedCommandsImplementation(
   }>>,
 ) {
   mockSupportedCommandsImplementation = implementation;
-}
-
-export function setMockContextUsage(contextUsage: MockContextUsage | null) {
-  mockContextUsage = contextUsage;
-}
-
-export function setMockContextUsageImplementation(
-  implementation: (() => Promise<MockContextUsage>) | null,
-) {
-  mockContextUsageImplementation = implementation;
 }
 
 /**
@@ -383,13 +357,7 @@ export function query({ prompt, options }: { prompt: any; options: Options }): A
       ? mockSupportedCommandsImplementation()
       : Promise.resolve(mockSupportedCommands)
   ));
-  gen.getContextUsage = jest.fn().mockImplementation(() => (
-    mockContextUsageImplementation
-      ? mockContextUsageImplementation()
-      : mockContextUsage
-      ? Promise.resolve(mockContextUsage)
-      : Promise.reject(new Error('Context usage unavailable'))
-  ));
+  gen.getContextUsage = jest.fn().mockRejectedValue(new Error('Context usage unavailable'));
   lastResponse = gen;
 
   return gen;
