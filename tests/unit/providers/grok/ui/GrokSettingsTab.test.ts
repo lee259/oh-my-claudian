@@ -407,9 +407,11 @@ describe('GrokSettingsTab', () => {
     grokSettingsTabRenderer.render(createContainer(), createContext(plugin));
 
     const cliPath = mockHostnameCliPathOptions.at(-1);
-    mockedAccessSync.mockImplementation(() => {
-      throw new Error('not executable');
-    });
+    if (process.platform === 'win32') {
+      mockedStatSync.mockImplementationOnce(() => { throw new Error('not accessible'); });
+    } else {
+      mockedAccessSync.mockImplementationOnce(() => { throw new Error('not executable'); });
+    }
     expect(cliPath?.validate?.('/opt/grok')).not.toBeNull();
     expect(plugin.mutateSettings).not.toHaveBeenCalled();
 

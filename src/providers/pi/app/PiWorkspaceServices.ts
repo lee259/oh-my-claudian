@@ -1,3 +1,6 @@
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
+import { createPiDiscoveryHost } from '@/providers/pi/app/PiDiscoveryHost';
+
 import type { ProviderCommandCatalog } from '../../../core/providers/commands/ProviderCommandCatalog';
 import type {
   ProviderHost,
@@ -35,7 +38,7 @@ export async function createPiWorkspaceServices(
   options: PiWorkspaceServicesOptions = {},
 ): Promise<PiWorkspaceServices> {
   const commandMetadataProbe = options.commandMetadataProbe
-    ?? new PiCommandMetadataProbe(plugin);
+    ?? new PiCommandMetadataProbe(createProviderWorkerHost(plugin, 'pi', 'metadata'));
   const unregisterTransitionHook = plugin.executionLifecycleRegistry
     .registerTransitionHook('pi', {
       beforeTransition: () => {
@@ -54,7 +57,7 @@ export async function createPiWorkspaceServices(
   return {
     cliResolver: new PiCliResolver(),
     async refreshModelCatalog(context) {
-      const result = await new PiModelDiscoveryService(plugin).discoverModels(context?.signal);
+      const result = await new PiModelDiscoveryService(createPiDiscoveryHost(plugin)).discoverModels(context?.signal);
       context?.signal?.throwIfAborted();
       if (result.kind === 'skipped') return { changed: false };
       if (result.diagnostics) return { changed: false, diagnostics: result.diagnostics };

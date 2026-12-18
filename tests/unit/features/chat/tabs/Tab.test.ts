@@ -1,5 +1,7 @@
 /** @jest-environment jsdom */
 
+import { tmpdir } from 'node:os';
+
 import { createMockEl } from '@test/helpers/MockElement';
 import { Menu, setIcon } from 'obsidian';
 import { act } from 'preact/test-utils';
@@ -107,6 +109,9 @@ jest.mock('@/core/providers/ProviderRegistry', () => ({
       supportsPlanMode: true,
     }),
     getCliLifecycleAdapter: jest.fn().mockReturnValue(null),
+    getModelPolicy(id: string) {
+      return { ...this.getChatUIConfig(id), getPermissionPolicy: () => null, getServiceTierPolicy: () => null };
+    },
     getChatUIConfig: jest.fn().mockReturnValue({
       applyPermissionMode: (_mode: string, settings: Record<string, unknown>) => {
         settings.permissionMode = _mode;
@@ -436,6 +441,15 @@ describe('Tab provider execution ownership', () => {
     expect(invalidate).not.toHaveBeenCalled();
   });
 
+  it('keeps an explicit unavailable draft and composer until the user reselects', () => {
+    const plugin = createPlugin();
+    const tab = createTab({ plugin, containerEl: createMockEl() as any, draftModel: 'missing-choice' });
+    tab.session.composer.value = 'pending input';
+    expect(onProviderAvailabilityChanged(tab, plugin)).toBe(false);
+    expect(tab.draftModel).toBe('missing-choice');
+    expect(tab.session.composer.value).toBe('pending input');
+  });
+
   it('keeps provider commands while replacing an unavailable model within the same provider', () => {
     const plugin = createPlugin();
     const tab = createTab({ plugin, containerEl: createMockEl() as any });
@@ -659,12 +673,12 @@ describe('Tab provider execution ownership', () => {
     });
     initializeTabUI(tab, plugin);
 
-    const result = tab.ui.externalContextSelector?.addExternalContext('/tmp');
+    const result = tab.ui.externalContextSelector?.addExternalContext(tmpdir());
     await new Promise<void>(resolve => window.setTimeout(resolve, 0));
 
     expect(result?.success).toBe(true);
     expect(updateConversation).toHaveBeenCalledWith(conversation.id, {
-      externalContextPaths: ['/tmp'],
+      externalContextPaths: [tmpdir()],
     });
     globalThis.ResizeObserver = originalResizeObserver;
   });

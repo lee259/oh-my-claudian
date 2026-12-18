@@ -5,15 +5,12 @@
  * app-server will report. When any input changes, the cached catalog is
  * considered stale and will be refreshed.
  */
-
 import { createHash } from 'node:crypto';
 
-import { getRuntimeEnvironmentText } from '../../../core/providers/providerEnvironment';
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
+import type { ProviderLaunchHost } from '@/core/providers/ProviderRuntimeHost';
+
 import type { ProviderTransitionOwnerContext } from '../../../core/providers/types';
-import { getVaultPath } from '../../../utils/path';
 import { computeCodexEnvHash } from '../env/CodexSettingsReconciler';
-import { getCodexProviderSettings } from '../settings';
 import { resolveCodexExecutionTargetAsync } from './CodexExecutionTargetResolver';
 
 const CATALOG_FINGERPRINT_VERSION = '2';
@@ -39,16 +36,15 @@ export function buildCodexCatalogFingerprint(
 }
 
 export async function computeCodexCatalogFingerprint(
-  plugin: ProviderHost,
+  plugin: Pick<ProviderLaunchHost, 'vaultPath' | 'config' | 'environmentText' | 'resolveCliPath'>,
   context?: ProviderTransitionOwnerContext,
 ): Promise<string> {
-  const settings = plugin.settings;
-  const hostVaultPath = getVaultPath(plugin.app) ?? null;
+  const hostVaultPath = plugin.vaultPath;
   const executionTarget = await resolveCodexExecutionTargetAsync({
-    settings,
+    config: plugin.config,
     hostVaultPath,
   });
-  const resolvedCliCommand = await plugin.getResolvedProviderCliPath('codex', {
+  const resolvedCliCommand = await plugin.resolveCliPath({
     ...context,
     executionTarget,
   });
@@ -58,7 +54,7 @@ export async function computeCodexCatalogFingerprint(
     executionTarget.platformOs,
     executionTarget.distroName ?? '',
   ].join(':');
-  const envText = getRuntimeEnvironmentText(settings, 'codex');
+  const envText = plugin.environmentText;
   const envHash = computeCodexEnvHash(envText);
 
   return buildCodexCatalogFingerprint({
@@ -66,16 +62,4 @@ export async function computeCodexCatalogFingerprint(
     executionTargetKey,
     envHash,
   });
-}
-
-export function getCodexCatalogFingerprintFromSettings(
-  settings: Record<string, unknown>,
-): string {
-  return getCodexProviderSettings(settings).catalogFingerprint;
-}
-
-export function getCodexCatalogTimestampFromSettings(
-  settings: Record<string, unknown>,
-): number {
-  return getCodexProviderSettings(settings).catalogTimestamp;
 }

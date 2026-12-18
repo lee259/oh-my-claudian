@@ -2,7 +2,7 @@ import { getInstallationKey } from '@/core/device/InstallationKey';
 import { runProcessProbe } from '@/core/process/ProcessProbe';
 import { t } from '@/i18n/i18n';
 
-import type { ProviderRuntimeHost } from '../../../core/providers/ProviderRuntimeHost';
+import type { ProviderConfigWriter, ProviderRuntimeHost } from '../../../core/providers/ProviderRuntimeHost';
 import type { ProviderModelCatalogRefreshResult } from '../../../core/providers/types';
 import {
   type AntigravityCatalogSnapshot,
@@ -19,7 +19,7 @@ export class AntigravityModelCatalog {
   /** Latest live report, retained so an unsuccessful settings write can be retried without probing. */
   private liveReport: { contextKey: string; models: AntigravityModel[]; defaultModelId: string | null } | null = null;
 
-  constructor(private readonly host: ProviderRuntimeHost) {}
+  constructor(private readonly host: ProviderRuntimeHost, private readonly writer: ProviderConfigWriter) {}
 
   async refresh(signal: AbortSignal): Promise<ProviderModelCatalogRefreshResult> {
     if (this.disposed || signal.aborted || !decodeAntigravityConfig(this.host.config, this.host.selection).enabled) {
@@ -64,7 +64,7 @@ export class AntigravityModelCatalog {
     signal?: AbortSignal,
   ): Promise<ProviderModelCatalogRefreshResult> {
     let result: ProviderModelCatalogRefreshResult = { changed: false };
-    await this.host.updateConfig((config, selection) => {
+    await this.writer.updateConfig((config, selection) => {
       const current = decodeAntigravityConfig(config, selection);
       // Reports from a superseded CLI or environment must not overwrite the current catalog.
       if (this.disposed || signal?.aborted || computeAntigravityRuntimeInputHash(current, this.host.environmentText) !== contextKey) {
@@ -86,7 +86,7 @@ export class AntigravityModelCatalog {
       result = { changed: true, persistedSettingsChanged: true };
       return true;
     });
-    if (result.changed) this.host.notifyChatOptionsChanged();
+    if (result.changed) this.writer.notifyChatOptionsChanged();
     return result;
   }
 

@@ -18,7 +18,7 @@ describe('DeepSeek CLI preflight', () => {
     try {
       const adapter = ProviderRegistry.getCliLifecycleAdapter('deepseek');
       expect(adapter).toBeDefined();
-      const host = { settings: { providerConfigs: { deepseek: { environmentVariables: 'DSH_HOME=/isolated/native' } } },
+      const host = { getActiveEnvironmentVariables: (id: string) => id === 'deepseek' ? 'DSH_HOME=/isolated/native' : '',
         getResolvedProviderCliPath: async () => entry,
         app: { vault: { adapter: { basePath: root } } },
       } as unknown as ProviderHost;
@@ -34,7 +34,7 @@ describe('DeepSeek CLI preflight', () => {
     const path = process.platform === 'win32' ? 'C:/Users/probe/DeepSeek Harness/resources/runtime/cli/bin/dsh.cmd' : '/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh';
     const adapter = ProviderRegistry.getCliLifecycleAdapter('deepseek');
     expect(adapter).toBeDefined();
-    const host = { settings: {}, getResolvedProviderCliPath: async () => path,
+    const host = { getActiveEnvironmentVariables: () => '', getResolvedProviderCliPath: async () => path,
       app: { vault: { adapter: { basePath: '/vault' } } },
     } as unknown as ProviderHost;
     const target = await adapter!.resolveTarget(host);

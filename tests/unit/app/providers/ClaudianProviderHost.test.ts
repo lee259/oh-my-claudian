@@ -132,8 +132,16 @@ describe('runtime config isolation', () => {
       mutateSettings: coordinator.mutate.bind(coordinator),
       mutateSettingsConditionally: coordinator.mutateConditionally.bind(coordinator),
     }));
-    return { settings, persist, host, runtime: host.getRuntimeHost('codex') };
+    return { settings, persist, host, runtime: host.getRuntimeHost('codex'), writer: host.getRuntimeConfigWriter('codex') };
   }
+
+  it('does not give session readers the catalog writer or notification authority', () => {
+    const { runtime } = setup();
+    expect(runtime).not.toHaveProperty('updateConfig');
+    expect(runtime).not.toHaveProperty('notifyChatOptionsChanged');
+    expect(runtime).not.toHaveProperty('settings');
+    expect(runtime).not.toHaveProperty('storage');
+  });
 
   it('keeps nested runtime reads out of unrelated settings saves', async () => {
     const { settings, host, runtime } = setup();
@@ -144,8 +152,8 @@ describe('runtime config isolation', () => {
   });
 
   it('waits for an asynchronous decision and discards declined nested changes', async () => {
-    const { settings, persist, runtime } = setup();
-    const changed = await runtime.updateConfig(async config => {
+    const { settings, persist, writer } = setup();
+    const changed = await writer.updateConfig(async config => {
       await Promise.resolve();
       (config.modelAliases as Record<string, string>).model = 'Declined';
       return false;
@@ -156,9 +164,9 @@ describe('runtime config isolation', () => {
   });
 
   it('commits accepted updates once without retaining caller-owned nested values', async () => {
-    const { settings, persist, runtime } = setup();
+    const { settings, persist, writer } = setup();
     const aliases = { model: 'Saved' };
-    expect(await runtime.updateConfig(async config => {
+    expect(await writer.updateConfig(async config => {
       await Promise.resolve();
       config.modelAliases = aliases;
       return true;

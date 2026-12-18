@@ -1,8 +1,6 @@
-import type { ProviderHost } from '@/core/providers/ProviderHost';
-
 import { type DeepSeekModel, encodeDeepSeekModelId } from '../models';
 import { isRecord } from '../remote/DeepSeekRemoteClient';
-import { getDeepSeekProviderSettings, isDeepSeekModelSelectable, updateDeepSeekProviderSettings } from '../settings';
+import { getDeepSeekProviderSettings, isDeepSeekModelSelectable } from '../settings';
 
 export function assertDeepSeekModelAvailable(settings: Record<string, unknown>, requestedModel: string | undefined): void {
   const model = requestedModel ?? (typeof settings.model === 'string' ? settings.model : '');
@@ -12,12 +10,16 @@ export function assertDeepSeekModelAvailable(settings: Record<string, unknown>, 
   }
 }
 
+export interface DeepSeekCatalogHost {
+  commit(propose: (models: DeepSeekModel[], visible: string[]) => DeepSeekModel[]): Promise<void>;
+}
+
 export class DeepSeekModelCatalog {
   private transition = false;
   private ended = false;
   private running?: Promise<{ changed: boolean; persistedSettingsChanged?: boolean }>;
   private abort?: AbortController;
-  constructor(private readonly host: ProviderHost, private readonly discover: (signal: AbortSignal) => Promise<unknown>) {}
+  constructor(private readonly host: DeepSeekCatalogHost, private readonly discover: (signal: AbortSignal) => Promise<unknown>) {}
   refresh(context?: { signal?: AbortSignal; providerTransitionOwner?: boolean }): Promise<{ changed: boolean; persistedSettingsChanged?: boolean }> {
     if (this.ended || (this.transition && !context?.providerTransitionOwner)) return Promise.resolve({ changed: false });
     if (this.running) return this.running;
@@ -32,14 +34,13 @@ export class DeepSeekModelCatalog {
     const models = decodeCatalog(await this.discover(signal));
     signal.throwIfAborted();
     let changed = false;
-    await this.host.mutateSettings(settings => {
+    await this.host.commit((previous, visible) => {
       signal.throwIfAborted();
-      const current = getDeepSeekProviderSettings(settings);
       const ids = new Set(models.map(model => model.encodedId));
-      const missing = current.discoveredModels.filter(model => current.visibleModels.includes(model.encodedId) && !ids.has(model.encodedId)).map(model => ({ ...model, available: false }));
+      const missing = previous.filter(model => visible.includes(model.encodedId) && !ids.has(model.encodedId)).map(model => ({ ...model, available: false }));
       const discoveredModels = [...models, ...missing];
-      changed = JSON.stringify(current.discoveredModels) !== JSON.stringify(discoveredModels);
-      updateDeepSeekProviderSettings(settings, { discoveredModels });
+      changed = JSON.stringify(previous) !== JSON.stringify(discoveredModels);
+      return discoveredModels;
     });
     return { changed, persistedSettingsChanged: changed };
   }
@@ -49,7 +50,7 @@ export class DeepSeekModelCatalog {
   async dispose(): Promise<void> { this.ended = true; this.beginTransition(); await this.quiesce(); }
 }
 
-export function createDeepSeekModels(host: ProviderHost, discover: (signal: AbortSignal) => Promise<unknown>): DeepSeekModelCatalog {
+export function createDeepSeekModels(host: DeepSeekCatalogHost, discover: (signal: AbortSignal) => Promise<unknown>): DeepSeekModelCatalog {
   return new DeepSeekModelCatalog(host, discover);
 }
 

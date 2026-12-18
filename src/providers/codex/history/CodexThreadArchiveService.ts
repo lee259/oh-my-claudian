@@ -1,3 +1,5 @@
+import { createProviderLaunchHost } from '@/core/providers/createProviderLaunchHost';
+
 import { ProviderTransitionFence } from '../../../core/providers/metadata/ProviderTransitionFence';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import type {
@@ -67,7 +69,7 @@ export class CodexThreadArchiveService implements ProviderSessionArchive {
   private async apply(
     requests: ReadonlyArray<{ threadId: string; isArchived: boolean }>,
   ): Promise<void> {
-    const launchSpec = await resolveCodexAppServerLaunchSpec(this.plugin, 'codex');
+    const launchSpec = await resolveCodexAppServerLaunchSpec(createProviderLaunchHost(this.plugin, 'codex'));
     const process = new CodexAppServerProcess(launchSpec);
     process.start();
     const transport = new CodexRpcTransport(process);

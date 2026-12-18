@@ -1,10 +1,8 @@
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
+import type { ProviderLaunchHost } from '../../../core/providers/ProviderRuntimeHost';
 import type {
-  ProviderId,
   ProviderTransitionOwnerContext,
 } from '../../../core/providers/types';
 import { getEnhancedPath, parseEnvironmentVariables } from '../../../utils/env';
-import { getVaultPath } from '../../../utils/path';
 import type { InitializeResult } from './codexAppServerTypes';
 import { resolveCodexExecutionTargetAsync } from './CodexExecutionTargetResolver';
 import { buildCodexLaunchSpec } from './CodexLaunchSpecBuilder';
@@ -16,10 +14,6 @@ const CODEX_APP_SERVER_CLIENT_INFO = Object.freeze({
   version: '1.0.0',
 });
 
-export function getCodexAppServerWorkingDirectory(plugin: ProviderHost): string {
-  return getVaultPath(plugin.app) ?? process.cwd();
-}
-
 /**
  * Codex 0.124 added strict per-turn approval grants and `thread/approveGuardianDeniedAction`.
  * A CLI that does not advertise them would ignore the extra field, so the option is not offered.
@@ -30,10 +24,9 @@ export function supportsCodexReviewGrants(userAgent: string | null | undefined):
 }
 
 export function buildCodexAppServerEnvironment(
-  plugin: ProviderHost,
-  providerId: ProviderId = 'codex',
+  plugin: ProviderLaunchHost,
 ): Record<string, string> {
-  const customEnv = parseEnvironmentVariables(plugin.getActiveEnvironmentVariables(providerId));
+  const customEnv = parseEnvironmentVariables(plugin.environmentText);
   const baseEnv = Object.fromEntries(
     Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined),
   );
@@ -47,24 +40,24 @@ export function buildCodexAppServerEnvironment(
 }
 
 export async function resolveCodexAppServerLaunchSpec(
-  plugin: ProviderHost,
-  providerId: ProviderId = 'codex',
+  plugin: ProviderLaunchHost,
   context?: ProviderTransitionOwnerContext,
 ): Promise<CodexLaunchSpec> {
-  const hostVaultPath = getCodexAppServerWorkingDirectory(plugin);
+  const hostVaultPath = plugin.workingDirectory;
   const executionTarget = await resolveCodexExecutionTargetAsync({
-    settings: plugin.settings,
+    config: plugin.config,
     hostVaultPath,
   });
 
   return buildCodexLaunchSpec({
-    settings: plugin.settings,
-    resolvedCliCommand: await plugin.getResolvedProviderCliPath(providerId, {
+    config: plugin.config,
+    resolvedCliCommand: await plugin.resolveCliPath({
       ...context,
       executionTarget,
     }),
     hostVaultPath,
-    env: buildCodexAppServerEnvironment(plugin, providerId),
+    env: buildCodexAppServerEnvironment(plugin),
+    additionalArguments: plugin.additionalArguments,
     executionTarget,
   });
 }

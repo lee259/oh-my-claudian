@@ -12,6 +12,7 @@ import type {
   ProviderSessionEvent,
 } from '@/core/execution';
 import { isRewindableExecutionSession, isSteerableExecutionSession } from '@/core/execution';
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import type { ProviderHost } from '@/core/providers/ProviderHost';
 import * as codexHistoryStore from '@/providers/codex/history/CodexHistoryStore';
 import type { SandboxPolicy } from '@/providers/codex/runtime/codexAppServerTypes';
@@ -378,7 +379,7 @@ function configureSteerTransport(
 }
 
 async function createActiveSteerSession() {
-  const session = new CodexExecutionBackend(createPlugin())
+  const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
     .createSession(createSessionConfig());
   const run = session.execute(createRequest());
   await waitForCondition(() => mockTransportRequest.mock.calls.some(
@@ -404,7 +405,7 @@ describe('CodexExecutionBackend', () => {
       if (method === 'thread/revert') return { thread: { ...thread, path: replacement } };
       throw new Error(`Unexpected request ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin()).createSession(createSessionConfig({
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(createSessionConfig({
       resumeSeed: { providerSessionId: 'thread', providerState: { threadId: 'thread', sessionFilePath: thread.path } },
     }));
     try {
@@ -452,7 +453,7 @@ describe('CodexExecutionBackend', () => {
       if (method === 'thread/revert') return { thread: { ...thread, path: replacement } };
       throw new Error(`Unexpected request ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin()).createSession(createSessionConfig({
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(createSessionConfig({
       resumeSeed: { providerSessionId: 'thread', providerState: { threadId: 'thread', sessionFilePath: thread.path } },
     }));
     try {
@@ -472,7 +473,7 @@ describe('CodexExecutionBackend', () => {
 
   it('keeps parent output flowing after a child messages its parent', async () => {
     configureSteerTransport('parent', 'parent-turn', () => ({}));
-    const session = new CodexExecutionBackend(createPlugin()).createSession(createSessionConfig());
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(createSessionConfig());
     const updates: ProviderSessionEvent[] = [];
     session.onEvent(event => updates.push(event));
     let completionTimeout: ReturnType<typeof setTimeout> | undefined;
@@ -505,7 +506,7 @@ describe('CodexExecutionBackend', () => {
 
   it('tracks a child agent descendant without claiming unrelated threads', async () => {
     configureSteerTransport('parent', 'parent-turn', () => ({}));
-    const session = new CodexExecutionBackend(createPlugin()).createSession(createSessionConfig());
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(createSessionConfig());
     const updates: ProviderSessionEvent[] = [];
     session.onEvent(event => updates.push(event));
     try {
@@ -535,7 +536,7 @@ describe('CodexExecutionBackend', () => {
 
   it('keeps a sibling message from replacing the receiving subagent invocation', async () => {
     configureSteerTransport('parent', 'parent-turn', () => ({}));
-    const session = new CodexExecutionBackend(createPlugin()).createSession(createSessionConfig());
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(createSessionConfig());
     const updates: ProviderSessionEvent[] = [];
     session.onEvent(event => updates.push(event));
     try {
@@ -629,7 +630,7 @@ describe('CodexExecutionBackend', () => {
       throw new Error(`Unexpected method: ${method}`);
     });
 
-    const session = new CodexExecutionBackend(createPlugin()).createSession(createSessionConfig());
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(createSessionConfig());
     const updates: ProviderSessionEvent[] = [];
     session.onEvent(event => updates.push(event));
     const completion = collectEvents(session.execute(createRequest()).events);
@@ -725,7 +726,7 @@ describe('CodexExecutionBackend', () => {
       throw new Error(`Unexpected method: ${method}`);
     });
 
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
     const run = session.execute(createRequest());
     const events = await collectEvents(run.events);
@@ -809,7 +810,7 @@ describe('CodexExecutionBackend', () => {
       throw new Error(`Unexpected method: ${method}`);
     });
 
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
     const sessionEvents: ProviderSessionEvent[] = [];
     session.onEvent(event => sessionEvents.push(event));
@@ -853,7 +854,7 @@ describe('CodexExecutionBackend', () => {
       visibleModels: [model],
       discoveredModels: [{ model, supportedReasoningEfforts: [], defaultReasoningEffort: 'none' }],
     } };
-    const session = new CodexExecutionBackend(plugin).createSession(createSessionConfig());
+    const session = new CodexExecutionBackend(createProviderWorkerHost(plugin, 'codex', 'tools')).createSession(createSessionConfig());
     const request = createRequest();
     const run = session.execute({
       ...request,
@@ -892,7 +893,7 @@ describe('CodexExecutionBackend', () => {
       throw new Error(`Unexpected method: ${method}`);
     });
 
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
     const run = session.execute(createRequest(undefined, {
       configuration: {
@@ -940,7 +941,7 @@ describe('CodexExecutionBackend', () => {
       throw new Error(`Unexpected method: ${method}`);
     });
 
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
     const run = session.execute(createRequest());
     const eventsPromise = collectEvents(run.events);
@@ -991,7 +992,7 @@ describe('CodexExecutionBackend', () => {
       throw new Error(`Unexpected method: ${method}`);
     });
 
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
     const run = session.execute(createRequest());
     const eventsPromise = collectEvents(run.events);
@@ -1045,7 +1046,7 @@ describe('CodexExecutionBackend', () => {
       }
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin()).createSession(createSessionConfig());
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(createSessionConfig());
     try {
       await collectEvents(session.execute(createRequest(undefined, {
         input: names.map((name, index) => ({
@@ -1084,7 +1085,7 @@ describe('CodexExecutionBackend', () => {
       }
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
 
     await collectEvents(session.execute(createRequest(
@@ -1118,7 +1119,7 @@ describe('CodexExecutionBackend', () => {
       }
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
 
     await collectEvents(session.execute(createRequest(
@@ -1194,7 +1195,7 @@ describe('CodexExecutionBackend', () => {
         throw new Error(`Unexpected method: ${method}`);
       });
 
-      const session = new CodexExecutionBackend(createPlugin()).createSession(
+      const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(
         createSessionConfig({
           lifecycle,
           nativePersistence: 'provider-default',
@@ -1237,7 +1238,7 @@ describe('CodexExecutionBackend', () => {
       }
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin()).createSession(createSessionConfig({
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(createSessionConfig({
       resumeSeed: { providerSessionId: 'thread-existing', providerState: { threadId: 'thread-existing' } },
     }));
     try {
@@ -1271,7 +1272,7 @@ describe('CodexExecutionBackend', () => {
       throw new Error(`Unexpected method: ${method}`);
     });
 
-    const session = new CodexExecutionBackend(createPlugin()).createSession(
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(
       createSessionConfig({
         resumeSeed: {
           providerSessionId: 'thread-existing',
@@ -1316,7 +1317,7 @@ describe('CodexExecutionBackend', () => {
       }
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
     const conversationHistory = [
       { id: 'history-user', role: 'user' as const, content: 'prior question', timestamp: 1 },
@@ -1376,7 +1377,7 @@ describe('CodexExecutionBackend', () => {
       }
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
     const conversationHistory = [
       { id: 'history-user', role: 'user' as const, content: 'retry prior question', timestamp: 1 },
@@ -1394,7 +1395,7 @@ describe('CodexExecutionBackend', () => {
     }));
     await session.dispose();
 
-    const replacement = new CodexExecutionBackend(createPlugin()).createSession(
+    const replacement = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(
       createSessionConfig({
         resumeSeed: {
           providerSessionId: preHandoffSnapshot.providerSessionId,
@@ -1446,7 +1447,7 @@ describe('CodexExecutionBackend', () => {
       }
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
     const conversationHistory = [
       { id: 'history-user', role: 'user' as const, content: 'early prior question', timestamp: 1 },
@@ -1510,7 +1511,7 @@ describe('CodexExecutionBackend', () => {
       }
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
     const conversationHistory = [
       { id: 'history-user', role: 'user' as const, content: 'cancel prior question', timestamp: 1 },
@@ -1537,7 +1538,7 @@ describe('CodexExecutionBackend', () => {
     }));
     await session.dispose();
 
-    const replacement = new CodexExecutionBackend(createPlugin()).createSession(
+    const replacement = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(
       createSessionConfig({
         resumeSeed: {
           providerSessionId: cancelledSnapshot.providerSessionId,
@@ -1577,7 +1578,7 @@ describe('CodexExecutionBackend', () => {
       if (method === 'turn/start') return turnStart.promise;
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
     const sessionEvents: ProviderSessionEvent[] = [];
     const unsubscribe = session.onEvent(event => sessionEvents.push(event));
@@ -1644,7 +1645,7 @@ describe('CodexExecutionBackend', () => {
       }
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
 
     const cancelledEvents = await collectEvents(session.execute(createRequest(
@@ -1666,7 +1667,7 @@ describe('CodexExecutionBackend', () => {
     expect(cancelledSnapshot.providerSessionId).toBe('thread-cancelled-start');
     await session.dispose();
 
-    const replacement = new CodexExecutionBackend(createPlugin()).createSession(
+    const replacement = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(
       createSessionConfig({
         resumeSeed: {
           providerSessionId: cancelledSnapshot.providerSessionId,
@@ -1700,7 +1701,7 @@ describe('CodexExecutionBackend', () => {
       if (method === 'thread/start') return threadStart.promise;
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
     const sessionEvents: ProviderSessionEvent[] = [];
     const unsubscribe = session.onEvent(event => sessionEvents.push(event));
@@ -1760,7 +1761,7 @@ describe('CodexExecutionBackend', () => {
       }
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin()).createSession(
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(
       createSessionConfig({
         lifecycle: 'ephemeral',
         nativePersistence: 'provider-default',
@@ -1832,7 +1833,7 @@ describe('CodexExecutionBackend', () => {
       throw new Error(`Unexpected method: ${method}`);
     });
 
-    const session = new CodexExecutionBackend(createPlugin()).createSession(
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(
       createSessionConfig({
         resumeSeed: {
           providerState: {
@@ -1961,7 +1962,7 @@ describe('CodexExecutionBackend', () => {
       }
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin()).createSession(
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(
       createForkSessionConfig(),
     );
 
@@ -2042,7 +2043,7 @@ describe('CodexExecutionBackend', () => {
         throw new Error(`Unexpected method: ${method}`);
       });
 
-      let session = new CodexExecutionBackend(createPlugin()).createSession(
+      let session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(
         createForkSessionConfig(),
       );
       const failedEvents = await collectEvents(session.execute(createRequest()).events);
@@ -2063,7 +2064,7 @@ describe('CodexExecutionBackend', () => {
       if (failureBoundary === 'checkpoint') {
         const pendingSnapshot = session.getSnapshot();
         await session.dispose();
-        session = new CodexExecutionBackend(createPlugin()).createSession(
+        session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(
           createSessionConfig({
             resumeSeed: {
               providerSessionId: pendingSnapshot.providerSessionId,
@@ -2138,7 +2139,7 @@ describe('CodexExecutionBackend', () => {
       }
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin()).createSession(
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(
       createForkSessionConfig(),
     );
     const run = session.execute(createRequest());
@@ -2209,7 +2210,7 @@ describe('CodexExecutionBackend', () => {
       }
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin()).createSession(
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(
       createForkSessionConfig(),
     );
     const run = session.execute(createRequest());
@@ -2235,7 +2236,7 @@ describe('CodexExecutionBackend', () => {
     expectPendingForkOwnership(session, 'disposed');
 
     const disposedSnapshot = session.getSnapshot();
-    const recreated = new CodexExecutionBackend(createPlugin()).createSession(
+    const recreated = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(
       createSessionConfig({
         resumeSeed: {
           providerSessionId: disposedSnapshot.providerSessionId,
@@ -2289,7 +2290,7 @@ describe('CodexExecutionBackend', () => {
       }
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin()).createSession(
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(
       createForkSessionConfig(),
     );
     const run = session.execute(createRequest());
@@ -2362,7 +2363,7 @@ describe('CodexExecutionBackend', () => {
         }
         throw new Error(`Unexpected method: ${method}`);
       });
-      const session = new CodexExecutionBackend(createPlugin()).createSession(
+      const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(
         createForkSessionConfig(),
       );
       mockTransportDispose.mockImplementationOnce(() => {
@@ -2411,7 +2412,7 @@ describe('CodexExecutionBackend', () => {
       expect(resumeCount).toBe(0);
 
       const retrySession = lifecycle === 'disposal'
-        ? new CodexExecutionBackend(createPlugin()).createSession(
+        ? new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(
           createSessionConfig({
             resumeSeed: {
               providerSessionId: session.getSnapshot().providerSessionId,
@@ -2460,7 +2461,7 @@ describe('CodexExecutionBackend', () => {
         throw new Error(`Unexpected method: ${method}`);
       });
 
-      const session = new CodexExecutionBackend(createPlugin()).createSession(
+      const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(
         createSessionConfig({
           lifecycle: 'ephemeral',
           nativePersistence: 'disabled-if-supported',
@@ -2531,7 +2532,7 @@ describe('CodexExecutionBackend', () => {
       throw new Error(`Unexpected method: ${method}`);
     });
 
-    const session = new CodexExecutionBackend(createPlugin()).createSession(createSessionConfig());
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(createSessionConfig());
     await collectEvents(session.execute(createRequest()).events);
 
     expect(mockTransportRequest).toHaveBeenCalledWith(
@@ -2582,7 +2583,7 @@ describe('CodexExecutionBackend', () => {
     const plugin = createPlugin();
     const codexSettings = (plugin.settings.providerConfigs as Record<string, Record<string, unknown>>).codex;
     codexSettings.safeMode = 'read-only';
-    const session = new CodexExecutionBackend(plugin).createSession(createSessionConfig());
+    const session = new CodexExecutionBackend(createProviderWorkerHost(plugin, 'codex', 'tools')).createSession(createSessionConfig());
     await collectEvents(session.execute(createRequest()).events);
 
     codexSettings.safeMode = 'workspace-write';
@@ -2625,7 +2626,7 @@ describe('CodexExecutionBackend', () => {
       }
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
 
     const events = await collectEvents(session.execute(createRequest(
@@ -2668,7 +2669,7 @@ describe('CodexExecutionBackend', () => {
       if (method === 'turn/interrupt') return {};
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
     const first = session.execute(createRequest());
 
@@ -2694,7 +2695,7 @@ describe('CodexExecutionBackend', () => {
       if (method === 'turn/interrupt') return {};
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
     const run = session.execute(createRequest());
 
@@ -2746,7 +2747,7 @@ describe('CodexExecutionBackend', () => {
       if (method === 'turn/interrupt') return {};
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
     const firstRun = session.execute(createRequest());
     await waitForCondition(() => turnStartCount === 1);
@@ -2826,7 +2827,7 @@ describe('CodexExecutionBackend', () => {
         }
         throw new Error(`Unexpected method: ${method}`);
       });
-      const session = new CodexExecutionBackend(createPlugin())
+      const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
         .createSession(createSessionConfig());
 
       const events = await collectEvents(session.execute(createRequest()).events);
@@ -2851,7 +2852,7 @@ describe('CodexExecutionBackend', () => {
   it('honors an already-aborted request without launching the app-server', async () => {
     const controller = new AbortController();
     controller.abort();
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
 
     const events = await collectEvents(
@@ -2878,7 +2879,7 @@ describe('CodexExecutionBackend', () => {
       if (method === 'turn/interrupt') return {};
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
     const run = session.execute(createRequest());
     await new Promise(resolve => setImmediate(resolve));
@@ -2953,7 +2954,7 @@ describe('CodexExecutionBackend', () => {
       throw new Error(`Unexpected method: ${method}`);
     });
 
-    const session = new CodexExecutionBackend(createPlugin()).createSession(
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(
       createSessionConfig({ interactionPort }),
     );
     await collectEvents(session.execute(createRequest()).events);
@@ -3002,7 +3003,7 @@ describe('CodexExecutionBackend', () => {
       }
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
     const events = await collectEvents(session.execute(createRequest()).events);
 
@@ -3056,7 +3057,7 @@ describe('CodexExecutionBackend', () => {
         defaultReasoningEffort: 'high',
       },
     ];
-    const session = new CodexExecutionBackend(plugin).createSession(createSessionConfig());
+    const session = new CodexExecutionBackend(createProviderWorkerHost(plugin, 'codex', 'tools')).createSession(createSessionConfig());
     await collectEvents(session.execute(createRequest()).events);
     await collectEvents(session.execute(createRequest(
       new AbortController().signal,
@@ -3137,7 +3138,7 @@ describe('CodexExecutionBackend', () => {
         },
       ],
     };
-    const session = new CodexExecutionBackend(plugin).createSession(createSessionConfig());
+    const session = new CodexExecutionBackend(createProviderWorkerHost(plugin, 'codex', 'tools')).createSession(createSessionConfig());
     const createAuxiliaryRequest = (model: string): ProviderExecutionRequest => createRequest(
       new AbortController().signal,
       {
@@ -3197,7 +3198,7 @@ describe('CodexExecutionBackend', () => {
       }
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin()).createSession(
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(
       createSessionConfig({
         resumeSeed: {
           providerSessionId: 'thread-compact',
@@ -3231,7 +3232,7 @@ describe('CodexExecutionBackend', () => {
   });
 
   it('rejects compact before handoff while canonical history still needs recovery', async () => {
-    const session = new CodexExecutionBackend(createPlugin()).createSession(
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools')).createSession(
       createSessionConfig({
         resumeSeed: {
           providerSessionId: 'thread-recovery',
@@ -3324,7 +3325,7 @@ describe('CodexExecutionBackend', () => {
       if (method === 'turn/interrupt') return {};
       throw new Error(`Unexpected method: ${method}`);
     });
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
     const run = session.execute(createRequest());
 
@@ -3505,7 +3506,7 @@ describe('CodexExecutionBackend', () => {
   });
 
   it('returns false before native steer handoff when no active turn exists', async () => {
-    const session = new CodexExecutionBackend(createPlugin())
+    const session = new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig());
     if (!isSteerableExecutionSession(session)) {
       throw new Error('Codex session should be steerable');
@@ -3570,7 +3571,7 @@ describe('Codex provider execution contract', () => {
 
   it.each(createProviderExecutionContractCases({
     createRequest: signal => signal ? createRequest(signal) : createRequest(),
-    createSession: () => new CodexExecutionBackend(createPlugin())
+    createSession: () => new CodexExecutionBackend(createProviderWorkerHost(createPlugin(), 'codex', 'tools'))
       .createSession(createSessionConfig()),
   }))('%s', async (_name, test) => {
     expect(typeof test).toBe('function');

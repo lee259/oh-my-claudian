@@ -1,3 +1,6 @@
+import type { ProviderCliSettingsProjection } from '@/core/providers/cli/CachedProviderCliResolver';
+import { projectCliInputs } from '@/core/providers/cli/projectCliInputs';
+
 import { getProviderConfig, setProviderConfig } from '../../core/providers/providerConfig';
 import { getProviderEnvironmentVariables } from '../../core/providers/providerEnvironment';
 import { normalizeHostnameStringMap } from '../../core/providers/settings/HostnameStringMap';
@@ -79,4 +82,9 @@ export function updateHermesProviderSettings(
   };
   setProviderConfig(settings, 'hermes', { ...getProviderConfig(settings, 'hermes'), ...next });
   return next;
+}
+
+export function projectHermesCliInputs(settings: Record<string, unknown>): ProviderCliSettingsProjection {
+  const config = getHermesProviderSettings(settings);
+  return projectCliInputs(settings, 'hermes', config);
 }

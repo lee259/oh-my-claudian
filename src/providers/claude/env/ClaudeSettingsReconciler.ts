@@ -12,6 +12,7 @@ import type { ProviderSettingsReconciler } from '../../../core/providers/types';
 import type { Conversation } from '../../../core/types';
 import { getHostnameKey, parseEnvironmentVariables } from '../../../utils/env';
 import {
+  findClaudeModelOption,
   findClaudeModelOptionForEnvironmentType,
   getClaudeModelOptions,
   resolveClaudeModelEnvironmentTypePreference,
@@ -290,7 +291,7 @@ export const claudeSettingsReconciler: ProviderSettingsReconciler = {
           titleModelEnvironmentType,
         )?.value
         : undefined
-    ) ?? (titleModel ? normalize(titleModel) : '');
+    ) ?? (titleModel ? findClaudeModelOption(modelOptions, titleModel)?.value ?? titleModel : '');
     if (titleModel !== normalizedTitleModel) {
       settings.titleGenerationModel = normalizedTitleModel;
       changed = true;

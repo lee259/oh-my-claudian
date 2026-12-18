@@ -3,6 +3,8 @@ import { join } from 'node:path';
 
 import { parse } from 'yaml';
 
+import { createModelPolicy } from '@/core/providers/createModelPolicy';
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import { NOOP_TASK_RESULT_INTERPRETER } from '@/core/providers/NoopTaskResultInterpreter';
 import { getProviderConfig } from '@/core/providers/providerConfig';
 import { hasStoredConfigNormalization } from '@/core/providers/settings/storedSettings';
@@ -15,7 +17,11 @@ import { hermesSettingsReconciler } from './env/HermesSettingsReconciler';
 import { HermesExecutionBackend } from './execution/HermesExecutionBackend';
 import { HermesConversationHistoryService } from './history/HermesConversationHistoryService';
 import { resolveHermesHome } from './history/HermesHistoryStore';
-import { getHermesProviderSettings, updateHermesProviderSettings } from './settings';
+import {
+  getHermesProviderSettings,
+  projectHermesCliInputs,
+  updateHermesProviderSettings,
+} from './settings';
 import { hermesChatUIConfig } from './ui/HermesChatUIConfig';
 export const hermesProviderRegistration: ProviderModule = {
   officialSkillRoot: '.agents/skills',
@@ -36,8 +42,11 @@ export const hermesProviderRegistration: ProviderModule = {
     return { userRoots: [join(home, 'skills')], disabled };
   },
   id: 'hermes', displayName: 'Hermes', blankTabOrder: 12,
-  capabilities: HERMES_PROVIDER_CAPABILITIES, chatUIConfig: hermesChatUIConfig,
-  cliLifecycle: hermesCliLifecycle, createExecutionBackend: plugin => new HermesExecutionBackend(plugin, {
+  capabilities: HERMES_PROVIDER_CAPABILITIES,
+  projectCliInputs: projectHermesCliInputs,
+  modelPolicy: createModelPolicy(hermesChatUIConfig),
+  chatUIConfig: hermesChatUIConfig,
+  cliLifecycle: hermesCliLifecycle, createExecutionBackend: plugin => new HermesExecutionBackend(createProviderWorkerHost(plugin, 'hermes', 'execution'), {
     commandCatalog: maybeGetHermesWorkspaceServices()?.commandCatalog ?? undefined,
   }),
   historyService: new HermesConversationHistoryService(),

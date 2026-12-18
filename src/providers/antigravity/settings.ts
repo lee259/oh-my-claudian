@@ -1,3 +1,6 @@
+import type { ProviderCliSettingsProjection } from '@/core/providers/cli/CachedProviderCliResolver';
+import { projectCliInputs } from '@/core/providers/cli/projectCliInputs';
+
 import { getProviderConfig, getProviderSelectionInputs, setProviderConfig } from '../../core/providers/providerConfig';
 import {
   type AntigravityProviderSettings,
@@ -56,4 +59,9 @@ function selectMetadata<T>(
   return Object.fromEntries(
     Object.entries(values).filter(([id]) => selected.has(id)),
   );
+}
+
+export function projectAntigravityCliInputs(settings: Record<string, unknown>): ProviderCliSettingsProjection {
+  const config = getAntigravityProviderSettings(settings);
+  return projectCliInputs(settings, 'antigravity', config);
 }

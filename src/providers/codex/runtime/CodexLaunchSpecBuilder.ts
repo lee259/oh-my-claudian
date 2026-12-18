@@ -1,4 +1,3 @@
-import { getProviderAdditionalArguments } from '../../../core/providers/ProviderAdditionalArguments';
 import {
   inferWslDistroFromWindowsPath,
   resolveCodexExecutionTarget,
@@ -9,7 +8,8 @@ import { createCodexPathMapper } from './CodexPathMapper';
 export interface BuildCodexLaunchSpecOptions {
   /** Exact CLI lifecycle arguments; app-server user arguments do not apply. */
   cliArguments?: readonly string[];
-  settings: Record<string, unknown>;
+  config: Readonly<Record<string, unknown>>;
+  additionalArguments?: readonly string[];
   resolvedCliCommand: string | null;
   hostVaultPath: string | null;
   env: Record<string, string>;
@@ -24,7 +24,7 @@ export function buildCodexLaunchSpec(
   options: BuildCodexLaunchSpecOptions,
 ): CodexLaunchSpec {
   const target = options.executionTarget ?? resolveCodexExecutionTarget({
-    settings: options.settings,
+    config: options.config,
     hostPlatform: options.hostPlatform,
     hostVaultPath: options.hostVaultPath,
     resolveDefaultWslDistro: options.resolveDefaultWslDistro,
@@ -54,7 +54,7 @@ export function buildCodexLaunchSpec(
   const targetCwd = pathMapper.toTargetPath(spawnCwd);
   const appServerArgs = options.cliArguments ? [...options.cliArguments] : [
     ...CODEX_APP_SERVER_ARGS,
-    ...getProviderAdditionalArguments(options.settings, 'codex'),
+    ...(options.additionalArguments ?? []),
   ];
 
   if (!targetCwd) {

@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import { CursorCliResolver } from '@/providers/cursor/runtime/CursorCliResolver';
+import { projectCursorCliInputs } from '@/providers/cursor/settings';
 
 jest.mock('fs');
 jest.mock('@/utils/env', () => ({
@@ -23,9 +24,9 @@ describe('CursorCliResolver', () => {
       throw new Error('ENOENT');
     });
 
-    expect(new CursorCliResolver().resolveFromSettings({
+    expect(new CursorCliResolver().resolveFromInputs(projectCursorCliInputs({
       providerConfigs: { cursor: { environmentVariables: `PATH=${['/other/bin', '/cursor/bin'].join(path.delimiter)}` } },
-    })).toBe(cursorPath);
+    }))).toBe(cursorPath);
   });
 
   it('preserves explicit current-host and legacy paths ahead of automatic discovery', () => {
@@ -35,10 +36,10 @@ describe('CursorCliResolver', () => {
       cliPathsByHost: { 'current-host': '/custom/agent', 'other-host': '/synced/agent' },
       cliPath: '/legacy/agent',
     } } };
-    expect(resolver.resolveFromSettings(settings)).toBe('/custom/agent');
-    expect(resolver.resolveFromSettings({ providerConfigs: { cursor: {
+    expect(resolver.resolveFromInputs(projectCursorCliInputs(settings))).toBe('/custom/agent');
+    expect(resolver.resolveFromInputs(projectCursorCliInputs({ providerConfigs: { cursor: {
       cliPathsByHost: { 'other-host': '/synced/agent' }, cliPath: '/legacy/agent',
-    } } })).toBe('/legacy/agent');
+    } } }))).toBe('/legacy/agent');
   });
 
   it('supports older installations with only agent and rediscovers cursor-agent after reset', () => {
@@ -51,15 +52,15 @@ describe('CursorCliResolver', () => {
     });
     const settings = { providerConfigs: { cursor: { environmentVariables: 'PATH=/cursor/bin' } } };
     const resolver = new CursorCliResolver();
-    expect(resolver.resolveFromSettings(settings)).toBe(oldPath);
+    expect(resolver.resolveFromInputs(projectCursorCliInputs(settings))).toBe(oldPath);
     installed = newPath;
-    expect(resolver.resolveFromSettings(settings)).toBe(oldPath);
+    expect(resolver.resolveFromInputs(projectCursorCliInputs(settings))).toBe(oldPath);
     resolver.reset();
-    expect(resolver.resolveFromSettings(settings)).toBe(newPath);
+    expect(resolver.resolveFromInputs(projectCursorCliInputs(settings))).toBe(newPath);
   });
 
   it('returns null when neither Cursor executable exists', () => {
     (fs.statSync as jest.Mock).mockImplementation(() => { throw new Error('ENOENT'); });
-    expect(new CursorCliResolver().resolveFromSettings({})).toBeNull();
+    expect(new CursorCliResolver().resolveFromInputs(projectCursorCliInputs({}))).toBeNull();
   });
 });

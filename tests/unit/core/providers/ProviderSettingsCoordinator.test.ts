@@ -273,7 +273,7 @@ describe('ProviderSettingsCoordinator', () => {
       expect(settings.settingsProvider).toBe('claude');
     });
 
-    it('atomically disables a provider and clears dependent shared selections', () => {
+    it('atomically disables a provider and keeps the explicit title selection', () => {
       const settings: Record<string, unknown> = {
         settingsProvider: 'codex',
         titleGenerationModel: TEST_CODEX_MODEL,
@@ -289,7 +289,7 @@ describe('ProviderSettingsCoordinator', () => {
 
       expect(ProviderRegistry.isEnabled('codex', settings)).toBe(false);
       expect(settings.settingsProvider).toBe('claude');
-      expect(settings.titleGenerationModel).toBe('');
+      expect(settings.titleGenerationModel).toBe(TEST_CODEX_MODEL);
     });
 
     it('disables Claude and selects another enabled provider', () => {
@@ -323,7 +323,7 @@ describe('ProviderSettingsCoordinator', () => {
       expect(ProviderRegistry.isEnabled('claude', settings)).toBe(false);
       expect(settings.settingsProvider).toBe('codex');
       expect(settings.model).toBe(TEST_CODEX_MODEL);
-      expect(settings.titleGenerationModel).toBe('');
+      expect(settings.titleGenerationModel).toBe('sonnet');
     });
   });
 
@@ -382,7 +382,7 @@ describe('ProviderSettingsCoordinator', () => {
       const originalGetSettingsReconciler = ProviderRegistry.getSettingsReconciler.bind(
         ProviderRegistry,
       );
-      const originalGetChatUIConfig = ProviderRegistry.getChatUIConfig.bind(ProviderRegistry);
+      const originalGetModelPolicy = ProviderRegistry.getModelPolicy.bind(ProviderRegistry);
       const reconcilerSpy = jest.spyOn(ProviderRegistry, 'getSettingsReconciler')
         .mockImplementation((providerId) => {
           if (providerId === 'fake-invalidate') return defaultReconciler;
@@ -391,11 +391,11 @@ describe('ProviderSettingsCoordinator', () => {
         });
       const settingsProviderSpy = jest.spyOn(ProviderRegistry, 'resolveSettingsProviderId')
         .mockReturnValue('fake-invalidate');
-      const uiConfigSpy = jest.spyOn(ProviderRegistry, 'getChatUIConfig')
+      const uiConfigSpy = jest.spyOn(ProviderRegistry, 'getModelPolicy')
         .mockImplementation((providerId) => (
           providerId === 'fake-invalidate' || providerId === 'fake-reload'
-            ? originalGetChatUIConfig('claude')
-            : originalGetChatUIConfig(providerId)
+            ? originalGetModelPolicy('claude')
+            : originalGetModelPolicy(providerId)
         ));
       const invalidatedConversation = {
         id: 'invalidate-conversation',
@@ -489,7 +489,7 @@ describe('ProviderSettingsCoordinator', () => {
       expect(settings.titleGenerationModel).toBe('claude-code/claude-opus-4-6');
     });
 
-    it('clears titleGenerationModel when no provider exposes the saved model', () => {
+    it('preserves titleGenerationModel when no provider exposes the saved model', () => {
       const settings: Record<string, unknown> = {
         titleGenerationModel: 'claude-opus-4-6',
         providerConfigs: {
@@ -502,11 +502,11 @@ describe('ProviderSettingsCoordinator', () => {
 
       expect(
         ProviderSettingsCoordinator.reconcileTitleGenerationModelSelection(settings),
-      ).toBe(true);
-      expect(settings.titleGenerationModel).toBe('');
+      ).toBe(false);
+      expect(settings.titleGenerationModel).toBe('claude-opus-4-6');
     });
 
-    it('clears stale provider-qualified custom title models instead of retargeting to a fallback', () => {
+    it('preserves stale provider-qualified custom title models instead of retargeting to a fallback', () => {
       const settings: Record<string, unknown> = {
         titleGenerationModel: 'openai-codex/my-custom-model',
         providerConfigs: {
@@ -519,11 +519,11 @@ describe('ProviderSettingsCoordinator', () => {
 
       expect(
         ProviderSettingsCoordinator.reconcileTitleGenerationModelSelection(settings),
-      ).toBe(true);
-      expect(settings.titleGenerationModel).toBe('');
+      ).toBe(false);
+      expect(settings.titleGenerationModel).toBe('openai-codex/my-custom-model');
     });
 
-    it('clears title models owned by a disabled provider', () => {
+    it('preserves title models owned by a disabled provider', () => {
       const settings: Record<string, unknown> = {
         titleGenerationModel: TEST_CODEX_MODEL,
         providerConfigs: {
@@ -536,8 +536,8 @@ describe('ProviderSettingsCoordinator', () => {
 
       expect(
         ProviderSettingsCoordinator.reconcileTitleGenerationModelSelection(settings),
-      ).toBe(true);
-      expect(settings.titleGenerationModel).toBe('');
+      ).toBe(false);
+      expect(settings.titleGenerationModel).toBe(TEST_CODEX_MODEL);
     });
 
     it('migrates available Codex custom title models to provider-qualified ids', () => {
@@ -666,7 +666,7 @@ describe('ProviderSettingsCoordinator', () => {
 
       ProviderSettingsCoordinator.reconcileProviders(settings, [], ['claude']);
 
-      expect(settings.titleGenerationModel).toBe('');
+      expect(settings.titleGenerationModel).toBe('claude-code/fable-old');
       expect((settings.providerConfigs as Record<string, Record<string, unknown>>).claude)
         .toMatchObject({ titleModelEnvironmentType: 'fable' });
 
@@ -1138,5 +1138,44 @@ describe('ProviderSettingsCoordinator', () => {
         codex: 'priority',
       });
     });
+  });
+});
+
+describe('explicit title ownership during settings reconciliation', () => {
+  const createSettings = (titleGenerationModel: string) => ({
+    settingsProvider: 'claude', model: 'sonnet', titleGenerationModel,
+    providerConfigs: {
+      claude: { enabled: true, customModels: 'shared-name' },
+      codex: { enabled: true, customModels: 'shared-name' },
+    },
+  });
+
+  it.each(['claude', 'codex'])('does not let %s startup projection claim an ambiguous title', active => {
+    const settings = { ...createSettings('shared-name'), settingsProvider: active };
+    expect(ProviderRegistry.resolveTitleGenerationProviderId(settings)).toBeNull();
+    ProviderSettingsCoordinator.normalizeAllModelVariants(settings);
+    expect(settings.titleGenerationModel).toBe('shared-name');
+    ProviderSettingsCoordinator.reconcileProviders(settings, [], ['codex', 'claude']);
+    expect(settings.titleGenerationModel).toBe('shared-name');
+    expect(ProviderRegistry.resolveTitleGenerationProviderId(settings)).toBeNull();
+  });
+
+  it('preserves a qualified choice when a different provider updates its environment', () => {
+    const settings = createSettings('openai-codex/shared-name');
+    const reconciler = ProviderRegistry.getSettingsReconciler('claude');
+    const change = jest.spyOn(ProviderRegistry, 'getSettingsReconciler').mockReturnValue({
+      ...reconciler,
+      handleEnvironmentChange(draft) {
+        if (draft.titleGenerationModel) draft.titleGenerationModel = 'claude-code/shared-name';
+        return true;
+      },
+    });
+    try {
+      ProviderSettingsCoordinator.handleEnvironmentChange(settings, ['claude']);
+      expect(settings.titleGenerationModel).toBe('openai-codex/shared-name');
+      expect(ProviderRegistry.resolveTitleGenerationProviderId(settings)).toBe('codex');
+    } finally {
+      change.mockRestore();
+    }
   });
 });

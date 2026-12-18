@@ -3,6 +3,7 @@ import * as os from 'node:os';
 import { dirname, join } from 'node:path';
 
 import { DeepSeekCliResolver } from '@/providers/deepseek/runtime/DeepSeekCliResolver';
+import { projectDeepSeekCliInputs } from '@/providers/deepseek/settings';
 import { findCliBinaryPath, resolveConfiguredCliPath } from '@/utils/cliBinaryLocator';
 
 jest.mock('@/utils/env', () => ({ ...jest.requireActual('@/utils/env'), getHostnameKey: () => 'device:test' }));
@@ -47,27 +48,27 @@ describe('DeepSeek installation selection', () => {
   });
 
   it('discovers Desktop without a registered dsh command and notices removal and reinstall', () => {
-    expect(resolver.resolveFromSettings(settings())).toBe(cli);
+    expect(resolver.resolveFromInputs(projectDeepSeekCliInputs(settings()))).toBe(cli);
     rmSync(app, { recursive: true });
-    expect(resolver.resolveFromSettings(settings())).toBeNull();
+    expect(resolver.resolveFromInputs(projectDeepSeekCliInputs(settings()))).toBeNull();
     mkdirSync(dirname(cli), { recursive: true });
     writeFileSync(cli, '#!/bin/sh\n');
     if (windows) writeFileSync(join(app, 'DeepSeek Harness.exe'), '');
-    expect(resolver.resolveFromSettings(settings())).toBe(cli);
+    expect(resolver.resolveFromInputs(projectDeepSeekCliInputs(settings()))).toBe(cli);
   });
 
   it('keeps npm first in Auto but an explicit app wins, including a renamed Unicode app and symlinks', () => {
     const npm = join(root, 'dsh');
     writeFileSync(npm, '#!/usr/bin/env node\n');
     jest.mocked(findCliBinaryPath).mockReturnValue(npm);
-    expect(resolver.resolveFromSettings(settings())).toBe(npm);
-    expect(resolver.resolveFromSettings(settings(app))).toBe(cli);
+    expect(resolver.resolveFromInputs(projectDeepSeekCliInputs(settings()))).toBe(npm);
+    expect(resolver.resolveFromInputs(projectDeepSeekCliInputs(settings(app)))).toBe(cli);
     const alias = join(root, windows ? '深度 求索' : '深度 求索.app');
     symlinkSync(app, alias, windows ? 'junction' : 'dir');
-    expect(resolver.resolveFromSettings(settings(alias))).toBe(cli);
+    expect(resolver.resolveFromInputs(projectDeepSeekCliInputs(settings(alias)))).toBe(cli);
     const command = join(root, 'registered-dsh');
     symlinkSync(cli, command);
-    expect(resolver.resolveFromSettings(settings(command))).toBe(cli);
+    expect(resolver.resolveFromInputs(projectDeepSeekCliInputs(settings(command)))).toBe(cli);
   });
 
   it('discovers the per-user Windows Desktop under LOCALAPPDATA, else the profile\'s AppData\\Local, and maps an explicit install directory', () => {
@@ -84,22 +85,22 @@ describe('DeepSeek installation selection', () => {
     };
     try {
       process.env.LOCALAPPDATA = join(root, 'Roaming Local');
-      expect(resolver.resolveFromSettings(settings())).toBeNull();
+      expect(resolver.resolveFromInputs(projectDeepSeekCliInputs(settings()))).toBeNull();
       const roaming = install(process.env.LOCALAPPDATA);
-      expect(resolver.resolveFromSettings(settings())).toBe(roaming);
+      expect(resolver.resolveFromInputs(projectDeepSeekCliInputs(settings()))).toBe(roaming);
       delete process.env.LOCALAPPDATA;
       const local = install(join(root, 'AppData', 'Local'));
-      expect(resolver.resolveFromSettings(settings())).toBe(local);
-      expect(resolver.resolveFromSettings(settings(dirname(dirname(dirname(dirname(dirname(roaming)))))))).toBe(roaming);
+      expect(resolver.resolveFromInputs(projectDeepSeekCliInputs(settings()))).toBe(local);
+      expect(resolver.resolveFromInputs(projectDeepSeekCliInputs(settings(dirname(dirname(dirname(dirname(dirname(roaming))))))))).toBe(roaming);
     } finally {
       if (localAppData === undefined) delete process.env.LOCALAPPDATA; else process.env.LOCALAPPDATA = localAppData;
     }
   });
 
   it('does not silently change installations when the explicit path disappears', () => {
-    expect(resolver.resolveFromSettings(settings(app))).toBe(cli);
+    expect(resolver.resolveFromInputs(projectDeepSeekCliInputs(settings(app)))).toBe(cli);
     rmSync(app, { recursive: true });
     jest.mocked(findCliBinaryPath).mockReturnValue('/another/dsh');
-    expect(resolver.resolveFromSettings(settings(app))).toBeNull();
+    expect(resolver.resolveFromInputs(projectDeepSeekCliInputs(settings(app)))).toBeNull();
   });
 });

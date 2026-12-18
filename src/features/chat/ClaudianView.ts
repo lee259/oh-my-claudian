@@ -416,6 +416,7 @@ export class ClaudianView extends ItemView {
   getWelcomeHomeOptions() {
     return {
       getConversations: () => this.plugin.getConversationList(),
+      getActiveNotePath: () => this.plugin.app?.workspace?.getActiveFile?.()?.path ?? null,
       isConversationRunning: (conversationId: string) => this.plugin.conversationRuntimes?.isRunning(conversationId)
         ?? this.getHistoryConversationStatus(conversationId).isRunning,
       onStopConversation: (conversationId: string) => {
@@ -611,9 +612,8 @@ export class ClaudianView extends ItemView {
       notice.hide();
       new SessionHandoffModal(this.plugin.app, text, async () => {
         const { settings } = this.plugin;
-        const model = draftModel
-          ? findProviderModelOption(getEnabledProviderForModel(draftModel, settings), draftModel, settings)
-          : null;
+        const owner = draftModel && getEnabledProviderForModel(draftModel, settings);
+        const model = draftModel && owner ? findProviderModelOption(owner, draftModel, settings) : draftModel;
         const tab = await this.tabManager?.createTab(null, undefined, { draftModel: model ?? undefined });
         if (!tab) throw new Error('New conversation input is unavailable');
         tab.session.composer.value = text;
@@ -1470,6 +1470,7 @@ export class ClaudianView extends ItemView {
         if (file) {
           this.handleWorkspaceFileOpen(file);
         }
+        this.refreshWelcomeHomeSurface();
       })
     );
 

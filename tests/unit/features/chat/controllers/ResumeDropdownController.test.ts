@@ -69,8 +69,8 @@ it('shows saved conversations while native discovery is still pending', async ()
 
 it('initializes provider services when native history is opened on a cold start', async () => {
   const listNativeSessions = jest.fn().mockResolvedValue([{ sessionId: 'native-cold' }]);
-  jest.mocked(ProviderWorkspaceRegistry.getServices).mockReset().mockReturnValueOnce(null).mockReturnValue({ listNativeSessions } as never);
-  jest.mocked(ProviderWorkspaceRegistry.ensureInitialized).mockResolvedValue(undefined);
+  jest.mocked(ProviderWorkspaceRegistry.getServices).mockReset().mockReturnValue(null);
+  jest.mocked(ProviderWorkspaceRegistry.ensureInitialized).mockResolvedValue({ listNativeSessions });
   const host = {};
   const controller = new ResumeDropdownController({ plugin: { providerHost: host, getConversationList: () => [] } as never,
     conversationController: {} as never, getInputContainerEl: () => ({}) as never,

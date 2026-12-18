@@ -5,27 +5,24 @@
  * initialization promise so concurrent callers cannot repeat work.
  */
 
-import type { ProviderExecutionTransitionScope } from '../execution';
 import type { ProviderHost } from './ProviderHost';
 import type {
   ProviderId,
-  ProviderWorkspaceInitContext,
   ProviderWorkspaceRegistration,
   ProviderWorkspaceServices,
 } from './types';
 
-interface ProviderInitializationAttempt {
-  promise: Promise<void>;
-}
+type Workspace =
+  | { phase: 'initializing'; promise: Promise<ProviderWorkspaceServices> }
+  | { phase: 'ready'; services: ProviderWorkspaceServices };
 
 export class ProviderInitializationBoundary {
-  private registrations: Partial<Record<ProviderId, ProviderWorkspaceRegistration>> = {};
-  private services: Partial<Record<ProviderId, ProviderWorkspaceServices>> = {};
-  private initAttempts: Partial<Record<ProviderId, ProviderInitializationAttempt>> = {};
-  private generation = 0;
+  private readonly registrations = new Map<ProviderId, ProviderWorkspaceRegistration>();
+  private workspaces = new Map<ProviderId, Workspace>();
+  private owner: ProviderHost | null = null;
 
   getRegisteredProviderIds(): ProviderId[] {
-    return Object.keys(this.registrations);
+    return [...this.registrations.keys()];
   }
 
   setServices(
@@ -33,10 +30,9 @@ export class ProviderInitializationBoundary {
     services: ProviderWorkspaceServices | undefined,
   ): void {
     if (services) {
-      this.services[providerId] = services;
+      this.workspaces.set(providerId, { phase: 'ready', services });
     } else {
-      delete this.services[providerId];
-      delete this.initAttempts[providerId];
+      this.workspaces.delete(providerId);
     }
   }
 
@@ -44,98 +40,86 @@ export class ProviderInitializationBoundary {
     providerId: ProviderId,
     registration: ProviderWorkspaceRegistration,
   ): void {
-    this.registrations[providerId] = registration;
+    this.registrations.set(providerId, registration);
   }
 
   providesSessionArchive(providerId: ProviderId): boolean {
-    return this.registrations[providerId]?.providesSessionArchive === true;
+    return this.registrations.get(providerId)?.providesSessionArchive === true;
   }
 
   providesNativeSessionList(providerId: ProviderId): boolean {
-    return this.registrations[providerId]?.providesNativeSessionList === true;
+    return this.registrations.get(providerId)?.providesNativeSessionList === true;
   }
 
   async ensureInitialized(
     plugin: ProviderHost,
     providerId: ProviderId,
     _reason: string,
-  ): Promise<void> {
-    if (this.services[providerId]) {
-      return;
+  ): Promise<ProviderWorkspaceServices> {
+    if (this.owner && this.owner !== plugin) {
+      throw new Error('Provider workspace owner changed without disposal.');
     }
+    this.owner = plugin;
+    const workspaces = this.workspaces;
+    const existing = workspaces.get(providerId);
+    if (existing) return existing.phase === 'ready' ? existing.services : existing.promise;
 
-    const existing = this.initAttempts[providerId];
-    if (existing) {
-      await existing.promise;
-      return;
-    }
-
-    const generation = this.generation;
-    const promise = plugin.runProviderExecutionTransition(
-      [providerId],
-      (transitionScope) => this.runInitialize(
-        plugin,
-        providerId,
-        generation,
-        transitionScope,
-      ),
-    );
-    const attempt: ProviderInitializationAttempt = {
-      promise,
-    };
-    this.initAttempts[providerId] = attempt;
+    const promise = this.initialize(plugin, providerId, workspaces, () => workspaces.get(providerId) === attempt);
+    const attempt: Workspace = { phase: 'initializing', promise };
+    workspaces.set(providerId, attempt);
     try {
-      await promise;
+      return await promise;
     } finally {
-      if (this.initAttempts[providerId] === attempt) {
-        delete this.initAttempts[providerId];
-      }
+      if (workspaces.get(providerId) === attempt) workspaces.delete(providerId);
     }
   }
 
-  getIfInitialized(providerId: ProviderId): ProviderWorkspaceServices | null {
-    return this.services[providerId] ?? null;
+  getIfInitialized(providerId: ProviderId, owner?: ProviderHost): ProviderWorkspaceServices | null {
+    if (owner && this.owner && owner !== this.owner) return null;
+    const entry = this.workspaces.get(providerId);
+    return entry?.phase === 'ready' ? entry.services : null;
   }
 
-  async disposeInitialized(): Promise<void> {
-    this.generation += 1;
-    const services = Object.values(this.services);
-    this.services = {};
-    this.initAttempts = {};
-    await Promise.allSettled(services.map(async service => { await service?.dispose?.(); }));
+  async disposeInitialized(owner?: ProviderHost): Promise<void> {
+    if (owner && this.owner && owner !== this.owner) return;
+    const previous = this.workspaces;
+    this.workspaces = new Map();
+    this.owner = null;
+    await Promise.allSettled([...previous.values()].map(async entry => {
+      if (entry.phase === 'ready') await entry.services.dispose?.();
+    }));
   }
 
-  private async runInitialize(
+  private async initialize(
     plugin: ProviderHost,
     providerId: ProviderId,
-    generation: number,
-    transitionScope: ProviderExecutionTransitionScope,
-  ): Promise<void> {
-    const registration = this.registrations[providerId];
-    if (!registration) {
-      throw new Error(`Provider workspace "${providerId}" is not registered.`);
-    }
-
-    const storage = plugin.storage;
-    const vaultAdapter = storage.getAdapter();
-
-    const context: ProviderWorkspaceInitContext = {
-      plugin,
-      storage,
-      vaultAdapter,
-      transitionScope,
-    };
-
-    const services = await registration.initialize(context);
-    if (generation !== this.generation) {
-      if (typeof services.dispose === 'function') {
-        await Promise.resolve()
-          .then(() => services.dispose?.())
-          .catch(() => undefined);
+    workspaces: Map<ProviderId, Workspace>,
+    isCurrent: () => boolean,
+  ): Promise<ProviderWorkspaceServices> {
+    const registration = this.registrations.get(providerId);
+    if (!registration) throw new Error(`Provider workspace "${providerId}" is not registered.`);
+    let candidate: ProviderWorkspaceServices | undefined;
+    try {
+      const services = await plugin.runProviderExecutionTransition([providerId], async transitionScope => {
+        const storage = plugin.storage;
+        candidate = await registration.initialize({
+          plugin, storage, vaultAdapter: storage.getAdapter(), transitionScope,
+        });
+        return candidate;
+      });
+      // Transition hooks may fail or retire the owner after initialize returned.
+      if (workspaces !== this.workspaces || !isCurrent()) {
+        throw new Error(`Provider workspace "${providerId}" initialization was superseded.`);
       }
-      throw new Error(`Provider workspace "${providerId}" initialization was superseded.`);
+      workspaces.set(providerId, { phase: 'ready', services });
+      return services;
+    } catch (error) {
+      try {
+        await candidate?.dispose?.();
+      } catch (cleanupError) {
+        throw new AggregateError([error, cleanupError], 'Provider workspace initialization and cleanup failed.', { cause: cleanupError });
+      }
+      throw error;
     }
-
-    this.services[providerId] = services;
   }
 }

@@ -4,6 +4,7 @@ import { createRuntimeInputFingerprint } from '../settings/RuntimeInputFingerpri
 import { createCliPathFingerprintInputs } from './CliPathFingerprintInputs';
 
 export interface ProviderCliSettingsProjection {
+  readonly targetConfig?: Readonly<Record<string, unknown>>;
   cliPathsByHost?: Readonly<Record<string, string>>;
   environmentText: string;
   legacyCliPath?: string;
@@ -23,7 +24,6 @@ type ProviderCliResolution = (
 
 export interface CachedProviderCliResolverOptions {
   binaryName: string;
-  getSettingsProjection: (settings: Record<string, unknown>) => ProviderCliSettingsProjection;
   hostnameKey?: string;
   providerId: string;
   resolve?: ProviderCliResolution;
@@ -37,10 +37,6 @@ export class CachedProviderCliResolver {
 
   constructor(private readonly options: CachedProviderCliResolverOptions) {
     this.hostnameKey = options.hostnameKey ?? getHostnameKey();
-  }
-
-  resolveFromSettings(settings: Record<string, unknown>): string | null {
-    return this.resolve(this.options.getSettingsProjection(settings));
   }
 
   resolve(projection: ProviderCliSettingsProjection): string | null {

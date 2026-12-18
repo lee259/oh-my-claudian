@@ -1,7 +1,9 @@
 import type { Component } from 'obsidian';
 import { Notice } from 'obsidian';
 
+import { encodeProviderModelSelectionId } from '@/core/providers/modelSelection';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
+import { confirm } from '@/shared/modals/ConfirmModal';
 
 import {
   getProviderSettingsSnapshotWithModel,
@@ -34,6 +36,7 @@ import { clearPromptScroll } from '../rendering/promptScroll';
 import { BangBashService } from '../services/BangBashService';
 import { BangBashModeManager as BangBashModeManagerClass } from '../ui/BangBashModeManager';
 import { ChangedFilesPanel } from '../ui/ChangedFilesPanel';
+import { type ChangedFileUndo,collectChangedFiles } from '../ui/changedFilesSummary';
 import { ComposerContextTray } from '../ui/ComposerContextTray';
 import { FileContextManager } from '../ui/FileContext';
 import { ImageContextManager } from '../ui/ImageContext';
@@ -344,7 +347,33 @@ function initializeInstructionAndTodo(tab: TabData, plugin: ChatFeatureHost): vo
   tab.ui.statusPanel = new StatusPanel();
   tab.ui.statusPanel.mount(dom.statusPanelContainerEl);
 
+  const vault = plugin.fileEditVault;
+  const undo: ChangedFileUndo = {
+    resolve: path => vault.resolve(path),
+    lookup: (path, tool) => tab.session.fileEditUndo.lookup(path, tool),
+    reverted: tool => tab.session.fileEditUndo.reverted(tool),
+    restore: async receipt => {
+      const session = tab.session;
+      const presentation = session.presentation;
+      const valid = () => tab.session === session && session.presentation === presentation
+        && presentation?.isActive?.() === true && session.lifecycleState !== 'closing'
+        && !session.hasWork
+        && collectChangedFiles(session.state.messages, undo).files.some(file => file.undo === receipt);
+      try {
+        if (!valid()) throw new Error('Inactive file edit');
+        if (!await confirm(plugin.app, t('chat.fileUndo.confirm', { path: receipt.path, count: receipt.count }),
+          t('chat.fileUndo.action'))) return false;
+        await session.fileEditUndo.restore(vault, receipt, valid);
+        new Notice(t('chat.fileUndo.success', { path: receipt.path }));
+        return true;
+      } catch {
+        new Notice(t('chat.fileUndo.conflict'));
+        return false;
+      }
+    },
+  };
   tab.ui.changedFilesPanel = new ChangedFilesPanel({
+    undo: vault ? undo : undefined,
     onOpenFile: (path) => {
       void openVaultFile(plugin.app, { path });
     },
@@ -392,18 +421,22 @@ function initializeInputToolbar(
     readDraft: () => ({
       providerId: tab.providerId,
       model: tab.draftModel,
+      explicit: tab.session.explicitDraftModel,
     }),
     applyModel: (model) => {
+      tab.session.explicitDraftModel = true;
       tab.draftModel = model;
     },
     applyProviderTarget: ({ providerId, model }) => {
+      tab.session.explicitDraftModel = true;
       tab.draftModel = model;
       tab.providerId = providerId;
       syncTabProviderServices(tab, plugin);
       tab.ui.slashCommandDropdown?.clearProviderCatalog?.();
       tab.controllers.conversationController?.initializeWelcome();
     },
-    restoreDraft: ({ providerId, model }) => {
+    restoreDraft: ({ providerId, model, explicit }) => {
+      tab.session.explicitDraftModel = !!explicit;
       tab.draftModel = model;
       tab.providerId = providerId;
       syncTabProviderServices(tab, plugin);
@@ -452,7 +485,16 @@ function initializeInputToolbar(
       if (tab.conversationId === null) {
         const selectionIntent = plugin.chatModelSelection.beginIntent();
         const request = modelSelection.beginRequest();
-        const newProvider = selectedProviderId ?? getEnabledProviderForModel(model, plugin.settings);
+        const resolved = getEnabledProviderForModel(model, plugin.settings);
+        const newProvider = selectedProviderId ?? resolved;
+        if (selectedProviderId && !resolved) {
+          model = encodeProviderModelSelectionId(selectedProviderId, model);
+        }
+        if (!newProvider) {
+          new Notice(t('chat.modelPicker.chooseModelTitle'));
+          tab.ui.modelSelector?.updateDisplay();
+          return;
+        }
         const result = await modelSelection.selectBlank(request, {
           providerId: newProvider,
           model,
@@ -486,7 +528,7 @@ function initializeInputToolbar(
 
       // For bound tabs, reject cross-provider model changes
       const boundProvider = tab.providerId;
-      const modelProvider = getProviderForModel(model, plugin.settings);
+      const modelProvider = selectedProviderId ?? getProviderForModel(model, plugin.settings);
       if (modelProvider !== boundProvider) {
         new Notice(t('chat.errors.boundProvider'));
         tab.ui.modelSelector?.updateDisplay();
@@ -803,8 +845,13 @@ function initializeTabRuntimeControllersImpl(
     }
 
     try {
-      if (tab.conversationId === null && tab.draftModel) {
-        tab.providerId = getEnabledProviderForModel(tab.draftModel, plugin.settings);
+      if (tab.conversationId === null && tab.draftModel && tab.session.explicitDraftModel) {
+        const provider = getEnabledProviderForModel(tab.draftModel, plugin.settings);
+        if (!provider || (tab.session.explicitDraftModel && provider !== tab.providerId)) {
+          new Notice(t('chat.modelPicker.chooseModelTitle'));
+          return false;
+        }
+        tab.providerId = provider;
       }
 
       await initializeTabExecution(tab, plugin);
@@ -882,6 +929,7 @@ function initializeTabRuntimeControllersImpl(
       }
 
       tab.conversationId = conversation?.id ?? null;
+      tab.session.explicitDraftModel = false;
       tab.draftModel = null;
       if (tab.lifecycleState !== 'provisional') {
         tab.lifecycleState = 'cold';
@@ -901,6 +949,7 @@ function initializeTabRuntimeControllersImpl(
       const nextModel = resolveNewConversationModel(plugin.settings);
       void tab.executionCoordinator?.bindConversation(null);
       tab.lifecycleState = 'cold';
+      tab.session.explicitDraftModel = false;
       tab.draftModel = nextModel?.model ?? null;
       tab.conversationId = null;
       tab.providerId = nextModel?.providerId ?? DEFAULT_CHAT_PROVIDER_ID;

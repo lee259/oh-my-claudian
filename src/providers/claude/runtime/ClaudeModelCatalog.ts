@@ -1,7 +1,15 @@
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
+import type { ProviderLaunchHost } from '@/core/providers/ProviderRuntimeHost';
+
 import type { ProviderModelCatalogRefreshResult } from '../../../core/providers/types';
-import { getClaudeProviderSettings, updateClaudeProviderSettings } from '../settings';
+import type { ClaudeDiscoveredModel } from '../modelCatalog';
 import { probeClaudeModels } from './probeClaudeModels';
+
+export interface ClaudeCatalogHost extends Pick<ProviderLaunchHost, 'vaultPath' | 'environmentText' | 'resolveCliPath'> {
+  readonly enabled: boolean;
+  readonly loadUserSettings: boolean;
+  commit(models: ClaudeDiscoveredModel[], isCurrent: () => boolean): Promise<void>;
+  notify(): void;
+}
 
 /** Explicit, cancellable SDK discovery for the Claude settings model list. */
 export class ClaudeModelCatalog {
@@ -9,10 +17,10 @@ export class ClaudeModelCatalog {
   private flight: Promise<ProviderModelCatalogRefreshResult> | null = null;
   private disposed = false;
 
-  constructor(private readonly host: ProviderHost) {}
+  constructor(private readonly host: ClaudeCatalogHost) {}
 
   async refresh(signal?: AbortSignal): Promise<ProviderModelCatalogRefreshResult> {
-    if (signal?.aborted || this.disposed || !getClaudeProviderSettings(this.host.settings).enabled) {
+    if (signal?.aborted || this.disposed || !this.host.enabled) {
       return { changed: false };
     }
     if (this.flight) return this.flight;
@@ -35,17 +43,13 @@ export class ClaudeModelCatalog {
   private async discover(controller: AbortController): Promise<ProviderModelCatalogRefreshResult> {
     const isCurrent = (): boolean => !controller.signal.aborted
       && !this.disposed
-      && getClaudeProviderSettings(this.host.settings).enabled;
+      && this.host.enabled;
     try {
       const models = await probeClaudeModels(this.host, controller.signal);
       if (!isCurrent()) return { changed: false };
-      await this.host.mutateSettingsConditionally(settings => {
-        if (!isCurrent()) return false;
-        updateClaudeProviderSettings(settings, { discoveredModels: models });
-        return true;
-      });
+      await this.host.commit(models, isCurrent);
       if (!isCurrent()) return { changed: false };
-      this.host.notifyProviderChatOptionsChanged('claude');
+      this.host.notify();
       return { changed: true, persistedSettingsChanged: true };
     } catch (error) {
       if (!isCurrent()) return { changed: false };

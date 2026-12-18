@@ -1,7 +1,7 @@
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import { OwnedProbeRegistry } from '@/core/providers/metadata/OwnedProbeRegistry';
 import { ProviderTransitionFence } from '@/core/providers/metadata/ProviderTransitionFence';
 import { getRuntimeEnvironmentText } from '@/core/providers/providerEnvironment';
-import type { ProviderHost } from '@/core/providers/ProviderHost';
 import type { SlashCommand } from '@/core/types';
 import { parseEnvironmentVariables } from '@/utils/env';
 
@@ -29,7 +29,7 @@ export class PiCommandMetadataProbe {
   });
 
   constructor(
-    private readonly host: ProviderHost,
+    private readonly host: ProviderWorkerHost,
     private readonly createKernel: PiExecutionKernelFactory =
       createPiExecutionKernel,
   ) {

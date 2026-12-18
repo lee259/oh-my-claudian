@@ -13,7 +13,7 @@ import type {
 } from '@/core/execution';
 import { reportResolvedTurnPrompt } from '@/core/execution';
 import { buildHostCliEnvironment } from '@/core/providers/cli/HostCliLifecycleAdapter';
-import type { ProviderHost } from '@/core/providers/ProviderHost';
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import { TOOL_EDIT, TOOL_WRITE } from '@/core/tools/toolNames';
 import type { ChatMessage, SlashCommand, UsageInfo } from '@/core/types';
 import type { SDKToolUseResult } from '@/core/types/diff';
@@ -146,7 +146,7 @@ export class HermesExecutionSession implements ProviderExecutionSession {
   private pendingCommands = new Map<string, SlashCommand[]>();
 
   constructor(
-    private readonly plugin: ProviderHost,
+    private readonly plugin: ProviderWorkerHost,
     private readonly config: ProviderSessionConfig,
     private readonly options: HermesExecutionSessionOptions = {},
   ) {

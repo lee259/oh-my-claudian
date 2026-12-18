@@ -175,7 +175,7 @@ export const piSettingsReconciler: ProviderSettingsReconciler = {
     const titleModelSelection = normalizeSelection(settings.titleGenerationModel);
     if (
       typeof settings.titleGenerationModel === 'string'
-      && titleModelSelection !== null
+      && titleModelSelection
       && settings.titleGenerationModel !== titleModelSelection
     ) {
       settings.titleGenerationModel = titleModelSelection;

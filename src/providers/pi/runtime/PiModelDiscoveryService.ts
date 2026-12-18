@@ -1,12 +1,11 @@
-import { getRuntimeEnvironmentText } from '../../../core/providers/providerEnvironment';
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
+import type { ProviderLaunchHost } from '@/core/providers/ProviderRuntimeHost';
+
 import { parseEnvironmentVariables } from '../../../utils/env';
-import { getVaultPath } from '../../../utils/path';
 import {
   normalizePiDiscoveredModels,
   type PiDiscoveredModel,
 } from '../models';
-import { getPiProviderSettings } from '../settings';
+import type { PiProviderSettings } from '../settings';
 import { buildPiLaunchSpec } from './PiLaunchSpec';
 import { PiRpcTransport } from './PiRpcTransport';
 import { PiSubprocess } from './PiSubprocess';
@@ -22,18 +21,22 @@ export type PiModelDiscoveryResult =
     reason: 'provider-disabled';
   };
 
+export interface PiDiscoveryHost extends Pick<ProviderLaunchHost, 'workingDirectory' | 'environmentText' | 'resolveCliPath'> {
+  readonly current: PiProviderSettings;
+}
+
 export class PiModelDiscoveryService {
-  constructor(private readonly plugin: ProviderHost) {}
+  constructor(private readonly host: PiDiscoveryHost) {}
 
   async discoverModels(signal?: AbortSignal): Promise<PiModelDiscoveryResult> {
-    const settings = getPiProviderSettings(this.plugin.settings);
+    const settings = this.host.current;
     if (!settings.enabled) {
       return { kind: 'skipped', reason: 'provider-disabled' };
     }
 
-    const cwd = getVaultPath(this.plugin.app) ?? process.cwd();
-    const command = await this.plugin.getResolvedProviderCliPath('pi') ?? 'pi';
-    const envText = getRuntimeEnvironmentText(this.plugin.settings, 'pi');
+    const cwd = this.host.workingDirectory;
+    const command = await this.host.resolveCliPath() ?? 'pi';
+    const envText = this.host.environmentText;
     const env = {
       ...process.env,
       ...parseEnvironmentVariables(envText),

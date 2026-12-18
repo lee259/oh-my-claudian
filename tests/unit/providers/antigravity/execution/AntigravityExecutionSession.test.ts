@@ -139,10 +139,8 @@ function createSession(options: AntigravityExecutionSessionOptions = {}) {
     clientVersion: 'test',
     config: {},
     environmentText: '',
-    notifyChatOptionsChanged: jest.fn(),
     resolveCliPath: async () => '/usr/local/bin/agy',
     selection: { referencedModelIds: [] },
-    updateConfig: async () => false,
     workingDirectory: '/vault',
   } satisfies ProviderRuntimeHost;
   const interactionPort = createInteractionPort();

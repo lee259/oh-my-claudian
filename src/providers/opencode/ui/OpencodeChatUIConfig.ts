@@ -1,3 +1,5 @@
+import { createOpencodeWorkerHost } from '@/providers/opencode/app/OpencodeWorkerHost';
+
 import { formatReasoningValueLabel } from '../../../core/providers/reasoning';
 import type {
   ProviderChatUIConfig,
@@ -141,7 +143,7 @@ export const opencodeChatUIConfig: ProviderChatUIConfig = {
 
     const workspaceService = maybeGetOpencodeWorkspaceServices()?.metadataService;
     const metadataService = workspaceService
-      ?? new OpencodeMetadataService(context.plugin);
+      ?? new OpencodeMetadataService(createOpencodeWorkerHost(context.plugin, 'metadata'));
     try {
       await metadataService.warmModelMetadata(model);
     } catch {

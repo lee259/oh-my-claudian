@@ -7,7 +7,7 @@ const childProcess = jest.requireActual<typeof ChildProcess>('child_process');
 describe('buildCodexLaunchSpec', () => {
   it('runs lifecycle arguments against the selected WSL binary without app-server flags', () => {
     const spec = buildCodexLaunchSpec({
-      settings: { providerAdditionalArguments: { codex: '--config\nignored=true' } },
+      config: {}, additionalArguments: ['--config', 'ignored=true'],
       resolvedCliCommand: '/custom/codex', hostVaultPath: 'C:\\vault', env: {},
       executionTarget: { method: 'wsl', platformFamily: 'unix', platformOs: 'linux', distroName: 'Ubuntu' },
       cliArguments: ['update'],
@@ -29,7 +29,7 @@ describe('buildCodexLaunchSpec', () => {
 
   it('appends configured literal arguments after app-server protocol flags', () => {
     const spec = buildCodexLaunchSpec({
-      settings: { providerAdditionalArguments: { codex: ['--config', 'model_reasoning_effort="high"'].join('\n') } },
+      config: {}, additionalArguments: ['--config', 'model_reasoning_effort="high"'],
       resolvedCliCommand: 'codex',
       hostVaultPath: '/repo',
       env: {},
@@ -43,12 +43,8 @@ describe('buildCodexLaunchSpec', () => {
 
   it('builds a native Windows launch spec with a direct codex executable', () => {
     const spec = buildCodexLaunchSpec({
-      settings: {
-        providerConfigs: {
-          codex: {
-            installationMethod: 'native-windows',
-          },
-        },
+      config: {
+        installationMethod: 'native-windows',
       },
       resolvedCliCommand: 'C:\\Users\\user\\AppData\\Roaming\\npm\\codex.exe',
       hostVaultPath: 'C:\\repo',
@@ -69,13 +65,9 @@ describe('buildCodexLaunchSpec', () => {
 
   it('builds a WSL launch spec with translated cwd and distro targeting', () => {
     const spec = buildCodexLaunchSpec({
-      settings: {
-        providerConfigs: {
-          codex: {
-            installationMethod: 'wsl',
-            wslDistroOverride: 'Ubuntu',
-          },
-        },
+      config: {
+        installationMethod: 'wsl',
+        wslDistroOverride: 'Ubuntu',
       },
       resolvedCliCommand: 'codex',
       hostVaultPath: 'C:\\repo',
@@ -105,12 +97,8 @@ describe('buildCodexLaunchSpec', () => {
 
   it('uses the default WSL distro when no override is configured', () => {
     const spec = buildCodexLaunchSpec({
-      settings: {
-        providerConfigs: {
-          codex: {
-            installationMethod: 'wsl',
-          },
-        },
+      config: {
+        installationMethod: 'wsl',
       },
       resolvedCliCommand: 'codex',
       hostVaultPath: 'C:\\repo',
@@ -144,7 +132,7 @@ describe('buildCodexLaunchSpec', () => {
     ));
 
     const spec = buildCodexLaunchSpec({
-      settings: { providerConfigs: { codex: { installationMethod: 'wsl' } } },
+      config: { installationMethod: 'wsl' },
       resolvedCliCommand: 'codex',
       hostVaultPath: 'C:\\repo',
       env: {},
@@ -157,7 +145,7 @@ describe('buildCodexLaunchSpec', () => {
 
   it('infers the distro from wsl.localhost and maps the workspace and attachments', () => {
     const spec = buildCodexLaunchSpec({
-      settings: { providerConfigs: { codex: { installationMethod: 'wsl' } } },
+      config: { installationMethod: 'wsl' },
       resolvedCliCommand: 'codex',
       hostVaultPath: '\\\\wsl.localhost\\Ubuntu\\home\\user\\my vault',
       env: {},
@@ -173,13 +161,9 @@ describe('buildCodexLaunchSpec', () => {
 
   it('fails fast when the workspace path cannot be represented inside WSL', () => {
     expect(() => buildCodexLaunchSpec({
-      settings: {
-        providerConfigs: {
-          codex: {
-            installationMethod: 'wsl',
-            wslDistroOverride: 'Ubuntu',
-          },
-        },
+      config: {
+        installationMethod: 'wsl',
+        wslDistroOverride: 'Ubuntu',
       },
       resolvedCliCommand: 'codex',
       hostVaultPath: '\\\\server\\share\\repo',
@@ -190,13 +174,9 @@ describe('buildCodexLaunchSpec', () => {
 
   it('fails fast when the selected distro does not match a \\\\wsl$ workspace path', () => {
     expect(() => buildCodexLaunchSpec({
-      settings: {
-        providerConfigs: {
-          codex: {
-            installationMethod: 'wsl',
-            wslDistroOverride: 'Debian',
-          },
-        },
+      config: {
+        installationMethod: 'wsl',
+        wslDistroOverride: 'Debian',
       },
       resolvedCliCommand: 'codex',
       hostVaultPath: '\\\\wsl$\\Ubuntu\\home\\user\\repo',
@@ -207,12 +187,8 @@ describe('buildCodexLaunchSpec', () => {
 
   it('fails fast when WSL mode cannot determine a distro for transcript mapping', () => {
     expect(() => buildCodexLaunchSpec({
-      settings: {
-        providerConfigs: {
-          codex: {
-            installationMethod: 'wsl',
-          },
-        },
+      config: {
+        installationMethod: 'wsl',
       },
       resolvedCliCommand: 'codex',
       hostVaultPath: 'C:\\repo',

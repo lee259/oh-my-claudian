@@ -12,7 +12,7 @@ import type {
   ProviderSessionStatus,
 } from '@/core/execution';
 import { reportResolvedTurnPrompt } from '@/core/execution';
-import type { ProviderHost } from '@/core/providers/ProviderHost';
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import type { UsageInfo } from '@/core/types';
 import {
   type AcpContentBlock,
@@ -122,7 +122,7 @@ export class CursorExecutionSession implements ProviderExecutionSession {
   private disposed = false;
 
   constructor(
-    private readonly plugin: ProviderHost,
+    private readonly plugin: ProviderWorkerHost,
     private readonly config: ProviderSessionConfig,
     options: CursorExecutionSessionOptions = {},
   ) {

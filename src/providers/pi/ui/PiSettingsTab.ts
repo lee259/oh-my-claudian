@@ -2,6 +2,8 @@ import * as fs from 'node:fs';
 
 import { Notice, Setting } from 'obsidian';
 
+import { createPiDiscoveryHost } from '@/providers/pi/app/PiDiscoveryHost';
+
 import { assessProviderReadiness } from '../../../core/providers/ProviderReadiness';
 import { ProviderSettingsCoordinator } from '../../../core/providers/ProviderSettingsCoordinator';
 import type {
@@ -62,7 +64,7 @@ export const piSettingsTabRenderer: ProviderSettingsTabRenderer = {
         });
       },
       async onRefresh() {
-        const result = await new PiModelDiscoveryService(context.plugin).discoverModels();
+        const result = await new PiModelDiscoveryService(createPiDiscoveryHost(context.plugin)).discoverModels();
         if (result.kind === 'skipped') return;
         if (result.diagnostics) {
           new Notice(t('settings.discoveryFailed', { provider: 'Pi', error: result.diagnostics }));
@@ -235,7 +237,7 @@ function renderPiModelPicker(
     failedCatalogText: 'Could not load the Pi model catalog. Check the CLI path and login state, then try again.',
     getState,
     async loadCatalog() {
-      const result = await new PiModelDiscoveryService(context.plugin).discoverModels();
+      const result = await new PiModelDiscoveryService(createPiDiscoveryHost(context.plugin)).discoverModels();
       if (result.kind === 'skipped') {
         return getPiProviderSettings(settingsBag).discoveredModels.length > 0 ? 'loaded' : 'empty';
       }

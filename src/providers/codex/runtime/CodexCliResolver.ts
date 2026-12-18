@@ -1,9 +1,9 @@
-import { getRuntimeEnvironmentText } from '../../../core/providers/providerEnvironment';
+import type { ProviderCliSettingsProjection } from '@/core/providers/cli/CachedProviderCliResolver';
+
 import type { ProviderCliResolutionContext } from '../../../core/providers/types';
 import type { HostnameCliPaths } from '../../../core/types/settings';
 import { getHostnameKey } from '../../../utils/env';
 import type { CodexInstallationMethod } from '../settings';
-import { getCodexProviderSettings } from '../settings';
 import { resolveCodexCliPath, resolveWindowsCodexCliPath } from './CodexBinaryLocator';
 import { resolveCodexExecutionTargetAsync } from './CodexExecutionTargetResolver';
 import type { CodexExecutionTarget } from './codexLaunchTypes';
@@ -16,20 +16,19 @@ export class CodexCliResolver {
   private lastExecutionTargetKey = '';
   private readonly cachedHostname = getHostnameKey();
 
-  resolveFromSettings(
-    settings: Record<string, unknown>,
+  resolveFromInputs(
+    inputs: ProviderCliSettingsProjection,
     context: ProviderCliResolutionContext = {},
   ): string | null | Promise<string | null> {
-    const codexSettings = getCodexProviderSettings(settings);
-    const hostnamePath = (codexSettings.cliPathsByHost[this.cachedHostname] ?? '').trim();
-    const legacyPath = codexSettings.cliPath.trim();
-    const envText = getRuntimeEnvironmentText(settings, 'codex');
+    const hostnamePath = (inputs.cliPathsByHost?.[this.cachedHostname] ?? '').trim();
+    const legacyPath = (inputs.legacyCliPath ?? '').trim();
+    const envText = inputs.environmentText;
     const executionTarget = getCodexExecutionTargetFromContext(context);
     if (executionTarget) {
       return this.resolveAndCache(hostnamePath, legacyPath, envText, executionTarget);
     }
 
-    return resolveCodexExecutionTargetAsync({ settings }).then((resolvedTarget) => (
+    return resolveCodexExecutionTargetAsync({ config: inputs.targetConfig ?? {} }).then((resolvedTarget) => (
       this.resolveAndCache(hostnamePath, legacyPath, envText, resolvedTarget)
     ));
   }

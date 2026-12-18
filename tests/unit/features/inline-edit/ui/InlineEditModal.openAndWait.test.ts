@@ -57,7 +57,7 @@ function createInertInlineEditService() {
 describe('InlineEditModal - openAndWait', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.spyOn(ProviderWorkspaceRegistry, 'ensureInitialized').mockResolvedValue(undefined);
+    jest.spyOn(ProviderWorkspaceRegistry, 'ensureInitialized').mockResolvedValue({});
     jest
       .spyOn(ProviderRegistry, 'createInlineEditService')
       .mockReturnValue(createInertInlineEditService() as any);
@@ -69,7 +69,7 @@ describe('InlineEditModal - openAndWait', () => {
 
   it.each(['document', 'selection'] as const)('rejects when the %s changes during provider initialization', async change => {
     const pending = createDeferred();
-    jest.spyOn(ProviderWorkspaceRegistry, 'ensureInitialized').mockReturnValue(pending.promise);
+    jest.spyOn(ProviderWorkspaceRegistry, 'ensureInitialized').mockReturnValue(pending.promise.then(() => ({})));
     const editorView = { state: { doc: {}, selection: { main: { anchor: 1, head: 2 } } } } as any;
     jest.spyOn(editorUtils, 'getEditorView').mockReturnValue(editorView);
     const editor = {} as any;
@@ -124,6 +124,21 @@ describe('InlineEditModal - openAndWait', () => {
     expect(noticeMock).toHaveBeenCalledWith(
       'Inline edit unavailable: could not access the active editor. Try reopening the note.'
     );
+  });
+
+  it('refuses to redirect an unavailable explicit draft to the settings provider', async () => {
+    const editor = {} as any;
+    const plugin = {
+      settings: { settingsProvider: 'claude', providerConfigs: { codex: { enabled: false } } },
+      getActiveModelSelection: () => ({ providerId: 'codex', model: 'openai-codex/missing', explicitDraft: true }),
+    } as any;
+    plugin.providerHost = plugin;
+    jest.spyOn(editorUtils, 'getEditorView').mockReturnValue({} as any);
+    jest.mocked(ProviderWorkspaceRegistry.ensureInitialized).mockRejectedValue(new Error('unexpected startup'));
+    const modal = new InlineEditModal({} as any, plugin, editor, { editor } as any, { mode: 'selection', selectedText: 'keep' }, 'note.md');
+    await expect(modal.openAndWait()).resolves.toEqual({ decision: 'reject' });
+    expect(ProviderWorkspaceRegistry.ensureInitialized).not.toHaveBeenCalled();
+    expect(Notice).toHaveBeenCalled();
   });
 
   it('uses an enabled settings provider when no chat tab is open', async () => {

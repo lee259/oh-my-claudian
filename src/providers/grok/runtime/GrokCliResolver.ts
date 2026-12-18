@@ -1,26 +1,18 @@
+import type { ProviderCliSettingsProjection } from '@/core/providers/cli/CachedProviderCliResolver';
+
 import { CachedProviderCliResolver } from '../../../core/providers/cli/CachedProviderCliResolver';
-import { getRuntimeEnvironmentText } from '../../../core/providers/providerEnvironment';
 import { findCliBinaryPath } from '../../../utils/cliBinaryLocator';
-import { getGrokProviderSettings } from '../settings';
 
 export class GrokCliResolver {
   private readonly resolver = new CachedProviderCliResolver({
     binaryName: 'grok',
-    getSettingsProjection: (settings) => {
-      const providerSettings = getGrokProviderSettings(settings);
-      return {
-        cliPathsByHost: providerSettings.cliPathsByHost,
-        environmentText: getRuntimeEnvironmentText(settings, 'grok'),
-        legacyCliPath: providerSettings.cliPath,
-      };
-    },
     providerId: 'grok',
     resolve: (context, resolveDefault) => resolveDefault()
       ?? findCliBinaryPath('agent-host', context.environmentVariables.PATH),
   });
 
-  resolveFromSettings(settings: Record<string, unknown>): string | null {
-    return this.resolver.resolveFromSettings(settings);
+  resolveFromInputs(inputs: ProviderCliSettingsProjection): string | null {
+    return this.resolver.resolve(inputs);
   }
 
   resolve(

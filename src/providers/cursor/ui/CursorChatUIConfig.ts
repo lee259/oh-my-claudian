@@ -1,3 +1,5 @@
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
+
 import type {
   ProviderChatUIConfig,
   ProviderPermissionModeOption,
@@ -43,7 +45,7 @@ export const cursorChatUIConfig: ProviderChatUIConfig = {
     const selected = getCursorProviderSettings(plugin.settings).discoveredModels.find(entry => entry.rawId === rawId);
     if (!selected || selected.reasoning !== undefined) return;
     try {
-      const catalog = await new CursorModelDiscoveryService(plugin).discoverCatalog();
+      const catalog = await new CursorModelDiscoveryService(createProviderWorkerHost(plugin, 'cursor', 'metadata')).discoverCatalog();
       await plugin.mutateSettings(settings => {
         const current = getCursorProviderSettings(settings);
         const discoveredModels = current.discoveredModels.map(entry => {

@@ -11,9 +11,10 @@ import type { ProviderCapabilities, ProviderId } from '../providers/types';
 
 export type BuiltInCommandAction = 'clear' | 'add-dir' | 'resume' | 'fork' | 'fast' | 'approve';
 type BuiltInCommandCapability = 'supportsNativeHistory' | 'supportsFork';
+type RoutingCapability = 'supportsFastCommand' | 'supportsApprovalCommand';
 type BuiltInCommandCapabilityContext =
   Pick<ProviderCapabilities, BuiltInCommandCapability>
-  & Partial<Pick<ProviderCapabilities, 'providerId'>>;
+  & Partial<Pick<ProviderCapabilities, 'providerId' | RoutingCapability>>;
 type BuiltInCommandSupportContext = ProviderId | BuiltInCommandCapabilityContext;
 
 export interface BuiltInCommand {
@@ -27,8 +28,8 @@ export interface BuiltInCommand {
   argumentHint?: string;
   /** When set, provider capabilities must expose this feature. */
   requiredCapability?: BuiltInCommandCapability;
-  /** When set, only these providers expose and execute the command. */
-  supportedProviderIds?: ProviderId[];
+  /** Without this capability the slash command belongs to the provider, even at parse time. */
+  routingCapability?: RoutingCapability;
 }
 
 export interface BuiltInCommandResult {
@@ -67,13 +68,13 @@ export const BUILT_IN_COMMANDS: BuiltInCommand[] = [
     name: 'fast',
     get description() { return t('chat.commands.fast'); },
     action: 'fast',
-    supportedProviderIds: ['codex'],
+    routingCapability: 'supportsFastCommand',
   },
   {
     name: 'approve',
     get description() { return t('chat.approval.review.chooseRetry'); },
     action: 'approve',
-    supportedProviderIds: ['codex'],
+    routingCapability: 'supportsApprovalCommand',
   },
 ];
 
@@ -107,12 +108,11 @@ function isBuiltInCommandProviderSupported(
   command: BuiltInCommand,
   context?: BuiltInCommandSupportContext,
 ): boolean {
-  if (!command.supportedProviderIds || !context) {
-    return true;
-  }
-
-  const providerId = typeof context === 'string' ? context : context.providerId;
-  return Boolean(providerId && command.supportedProviderIds.includes(providerId));
+  const key = command.routingCapability;
+  if (!key || !context) return true;
+  if (typeof context !== 'string' && context[key] !== undefined) return context[key];
+  const id = typeof context === 'string' ? context : context.providerId;
+  return id !== undefined && resolveCapabilities(id)?.[key] === true;
 }
 
 export function isBuiltInCommandSupported(

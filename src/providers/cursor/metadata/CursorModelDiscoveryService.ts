@@ -1,4 +1,5 @@
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
+
 import {
   type CursorAcpSessionKernel,
   type CursorAcpSessionKernelOptions,
@@ -28,7 +29,7 @@ export class CursorModelDiscoveryService {
   private readonly removeProbeSession: (sessionId: string) => Promise<void>;
 
   constructor(
-    private readonly plugin: ProviderHost,
+    private readonly plugin: ProviderWorkerHost,
     options: CursorModelDiscoveryServiceOptions = {},
   ) {
     this.createKernel = options.createKernel

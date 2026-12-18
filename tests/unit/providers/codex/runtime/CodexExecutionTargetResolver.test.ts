@@ -29,12 +29,8 @@ const wslListOutput = (distro: string): WslListOutput => ({
 describe('resolveCodexExecutionTarget', () => {
   it('infers the WSL distro from a \\\\wsl$ workspace path', () => {
     const target = resolveCodexExecutionTarget({
-      settings: {
-        providerConfigs: {
-          codex: {
-            installationMethod: 'wsl',
-          },
-        },
+      config: {
+        installationMethod: 'wsl',
       },
       hostPlatform: 'win32',
       hostVaultPath: '\\\\wsl$\\Ubuntu\\home\\user\\repo',
@@ -50,13 +46,9 @@ describe('resolveCodexExecutionTarget', () => {
 
   it('uses the explicit WSL distro override when the workspace path is a Windows drive path', () => {
     const target = resolveCodexExecutionTarget({
-      settings: {
-        providerConfigs: {
-          codex: {
-            installationMethod: 'wsl',
-            wslDistroOverride: 'Debian',
-          },
-        },
+      config: {
+        installationMethod: 'wsl',
+        wslDistroOverride: 'Debian',
       },
       hostPlatform: 'win32',
       hostVaultPath: 'C:\\repo',
@@ -70,12 +62,8 @@ describe('resolveCodexExecutionTarget', () => {
 
   it('falls back to the default WSL distro when the workspace path is a Windows drive path', () => {
     const target = resolveCodexExecutionTarget({
-      settings: {
-        providerConfigs: {
-          codex: {
-            installationMethod: 'wsl',
-          },
-        },
+      config: {
+        installationMethod: 'wsl',
       },
       hostPlatform: 'win32',
       hostVaultPath: 'C:\\repo',
@@ -90,12 +78,8 @@ describe('resolveCodexExecutionTarget', () => {
 
   it('preserves native host execution on non-Windows hosts', () => {
     const target = resolveCodexExecutionTarget({
-      settings: {
-        providerConfigs: {
-          codex: {
-            installationMethod: 'wsl',
-          },
-        },
+      config: {
+        installationMethod: 'wsl',
       },
       hostPlatform: 'darwin',
       hostVaultPath: '/Users/example/repo',
@@ -111,7 +95,7 @@ describe('resolveCodexExecutionTarget', () => {
 
 describe('resolveCodexExecutionTargetAsync', () => {
   const options = {
-    settings: { providerConfigs: { codex: { installationMethod: 'wsl' } } },
+    config: { installationMethod: 'wsl' },
     hostPlatform: 'win32' as const,
     hostVaultPath: 'C:/vault',
   };
@@ -152,7 +136,7 @@ describe('resolveCodexExecutionTargetAsync', () => {
     const inferred = resolveCodexExecutionTargetAsync({ ...options, hostVaultPath: '//wsl$/Ubuntu/home/vault' });
     const configured = resolveCodexExecutionTargetAsync({
       ...options,
-      settings: { providerConfigs: { codex: { installationMethod: 'wsl', wslDistroOverride: 'Fedora' } } },
+      config: { installationMethod: 'wsl', wslDistroOverride: 'Fedora' },
     });
     await expect(inferred).resolves.toMatchObject({ distroName: 'Ubuntu' });
     await expect(configured).resolves.toMatchObject({ distroName: 'Fedora' });

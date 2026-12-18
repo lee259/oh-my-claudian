@@ -51,23 +51,40 @@ Provider contributions should preserve provider isolation, use provider-native b
 Oh My Claudian requires the Node.js version declared in `.node-version`.
 
 ```bash
-npm install
-npm run dev
+pnpm install --frozen-lockfile
+pnpm run dev
 ```
 
 For a bug fix or new behavior, add or update a failing test first, then make the narrowest implementation change that passes it. Use focused checks while iterating. Before submitting a pull request, run the full verification suite:
 
 ```bash
-npm run typecheck
-npm run lint
-npm run test
-npm run build
+pnpm run typecheck
+pnpm run lint
+pnpm run test
+pnpm run check:open-handles
+pnpm run test:mutations
+pnpm run build
+pnpm run check:performance
 ```
 
-For user-facing settings changes, manually check every provider tab (Claude Code, Codex, Cursor, Grok Build, OpenCode, OMP, and Pi) when the provider is available. Confirm that readiness status reflects the provider's own CLI and model configuration, and that refreshing the panel does not mutate provider-native files. For Cursor, usage counts are currently unavailable from upstream ACP and should not be treated as a Claudian regression; persisted transcript hydration is read-only and only applies to Claudian conversations with a saved Cursor session ID.
+Each pull request runs CI once. Its read-only rehearsal downloads the verified build by artifact ID and checks the release files. Tag pushes independently run reusable CI before publishing. Use `pnpm run test:native` to reproduce the Windows checks and the targeted macOS checks for process, storage, launch and tooling changes. Manual and weekly Platform regression runs still exercise the full suite on both platforms.
+
+For real desktop checks, see the [isolated empty and mixed workloads](scripts/desktop/README.md). The mutation runner uses a temporary copy and requires a named test to detect each change. When moving a guarded invariant, update its exact source match and verify that the intended assertion still fails.
+
+The production build ships a single `main.js`. Static imports remain ordinary JavaScript. Modules behind dynamic imports ship as compressed literals in the same file. Node compiles those bundled bytes on first use. Keep vault, network and runtime strings out of the compiler. Run `pnpm run analyze:bundle --unpack` to inspect the deferred sources under `.context/` without executing the plugin. Development keeps the ordinary esbuild watch bundle.
+
+Place Jest suites under `tests/unit/` or `tests/integration/` with a `.test.ts` or `.test.tsx` suffix. The engineering checks compare the on-disk inventory to Jest discovery, including during affected runs.
+
+For a short feedback loop, use `pnpm run test:affected` or pass a comparison ref such as `pnpm run test:affected HEAD~1`. The default base is the merge base with `fork/main`. The command includes unstaged and untracked files, asks Jest for related suites, and always runs the engineering checks. It falls back to full testing for missing refs, deletions, configuration changes, unmapped files or more than eight changed paths. Dynamic imports may escape Jest dependency analysis. Keep the full pre-PR checks.
+
+`pnpm run check:open-handles` checks process, ACP, settings, chat session and execution tests serially. Pass a Jest path pattern to investigate another suite. The platform regression workflow runs weekly and can be dispatched manually.
+
+Windows and macOS run the same full test command. Every failure blocks its platform job. The full Jest reports are available in the workflow artifacts for seven days. The separate Windows provider runtime check continues to run on every pull request to main.
+
+For user-facing settings changes, manually check the settings tab of each available provider listed in `BUILT_IN_PROVIDER_MODULES` in `src/providers/index.ts`. Confirm that readiness status reflects the provider's own CLI and model configuration, and that refreshing the panel does not mutate provider-native files. For Cursor, usage counts are currently unavailable from upstream ACP and should not be treated as a Claudian regression; persisted transcript hydration is read-only and only applies to Claudian conversations with a saved Cursor session ID.
 
 When changing provider settings, also verify that enabling or disabling a provider immediately refreshes its readiness panel. For model catalog changes, check the cached/stale/failed state, default model label, and all-versus-explicit selection behavior for the affected provider.
 
-During development, `npm run dev` also watches styles and `manifest.json`. Set `OBSIDIAN_VAULT` in `.env.local` to copy rebuilt resources into a test vault automatically.
+During development, `pnpm run dev` also watches styles and `manifest.json`. Set `OBSIDIAN_VAULT` in `.env.local` to copy rebuilt resources into a test vault automatically.
 
 The project architecture and area-specific development rules are documented in `AGENTS.md` and the scoped `AGENTS.md` files under `src/`.

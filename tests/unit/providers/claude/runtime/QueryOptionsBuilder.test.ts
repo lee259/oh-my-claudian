@@ -1,4 +1,5 @@
 import type { ClaudianSettings } from '@/core/types/settings';
+import { projectClaudeQuerySettings } from '@/providers/claude/app/ClaudeQueryInputs';
 import type { QueryOptionsContext } from '@/providers/claude/runtime/ClaudeQueryOptionsBuilder';
 import { QueryOptionsBuilder } from '@/providers/claude/runtime/ClaudeQueryOptionsBuilder';
 import type { PersistentQueryConfig } from '@/providers/claude/runtime/types';
@@ -34,8 +35,8 @@ function createMockPluginManager() {
 }
 
 // Create a mock settings object
-function createMockSettings(overrides: Partial<ClaudianSettings> = {}): ClaudianSettings {
-  return {
+function createMockSettings(overrides: Partial<ClaudianSettings> = {}) {
+  return projectClaudeQuerySettings({
     permissions: [],
     permissionMode: 'yolo',
     claudeSafeMode: 'acceptEdits',
@@ -57,7 +58,7 @@ function createMockSettings(overrides: Partial<ClaudianSettings> = {}): Claudian
     claudeCliPath: '',
     enableChrome: false,
     ...overrides,
-  } as ClaudianSettings;
+  } as ClaudianSettings);
 }
 
 function createMockPersistentQueryConfig(

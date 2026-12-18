@@ -17,10 +17,11 @@ function getStoredConversationProviderId(
   }
 
   if (tab.conversationId === null && tab.draftModel) {
+    if (tab.session?.explicitDraftModel) return tab.providerId;
     return getEnabledProviderForModel(
       tab.draftModel,
       plugin.settings,
-    );
+    ) ?? tab.providerId;
   }
 
   return tab.providerId;

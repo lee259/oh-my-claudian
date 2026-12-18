@@ -1,6 +1,8 @@
 /** @jest-environment jsdom */
 import '@test/helpers/ObsidianSettingsDOM';
 
+import * as path from 'node:path';
+
 import { createMockEl } from '@test/helpers/MockElement';
 import { TFile, TFolder } from 'obsidian';
 
@@ -142,7 +144,7 @@ describe('FileContextManager', () => {
     manager.handleFileOpen(createMockTFile('other.md'));
     manager.handleActiveFileMetadataChanged(null);
     expect(manager.getCurrentNotePath()).toBeNull();
-    expect([...manager.getAttachedFiles()]).toEqual(['/outside/manual.md']);
+    expect([...manager.getAttachedFiles()]).toEqual([path.normalize('/outside/manual.md')]);
     manager.destroy();
   });
 
@@ -156,7 +158,7 @@ describe('FileContextManager', () => {
     enabled = false;
     manager.refreshAutoAttachSetting();
     expect(manager.getCurrentNotePath()).toBeNull();
-    expect([...manager.getAttachedFiles()]).toEqual(['/outside/manual.md']);
+    expect([...manager.getAttachedFiles()]).toEqual([path.normalize('/outside/manual.md')]);
     enabled = true;
     manager.refreshAutoAttachSetting();
     expect(manager.getCurrentNotePath()).toBe('active.md');
@@ -186,7 +188,7 @@ describe('FileContextManager', () => {
     ]);
 
     expect([...manager.getAttachedFiles()]).toEqual([
-      'Active.md', '/outside/already-attached.md', 'Notes/Reference.md',
+      'Active.md', path.normalize('/outside/already-attached.md'), 'Notes/Reference.md',
     ]);
     expect(manager.getManualFiles()).toEqual(['Notes/Reference.md']);
     expect(manager.getCurrentNotePath()).toBe('Active.md');
@@ -286,7 +288,7 @@ describe('FileContextManager', () => {
 
     manager.addExternalFiles(['/outside/brief.md']);
 
-    expect(manager.getAttachedFiles()).toEqual(new Set(['/outside/brief.md']));
+    expect(manager.getAttachedFiles()).toEqual(new Set([path.normalize('/outside/brief.md')]));
     const chip = findByClass(containerEl, 'claudian-context-chip');
     expect(chip).toBeDefined();
     expect(findByClass(containerEl, 'claudian-context-chip-label')?.textContent).toBe('brief.md');
@@ -1379,7 +1381,7 @@ describe('FileContextManager', () => {
         manager.activateContextPath('/vault/notes/guide.md');
         await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
         expect(NoticeMock).toHaveBeenCalledWith('Could not reveal file or folder.');
-        expect(manager.getAttachedFiles().has('/vault/notes/guide.md')).toBe(true);
+        expect(manager.getAttachedFiles().has(path.normalize('/vault/notes/guide.md'))).toBe(true);
         manager.activateContextPath('/vault/notes/guide.md');
         await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
         expect(app.revealInFolder).toHaveBeenCalledTimes(2);

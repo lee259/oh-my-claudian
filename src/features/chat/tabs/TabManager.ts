@@ -203,6 +203,7 @@ export class TabManager implements TabManagerInterface {
     let conversation = conversationId ? this.plugin.getCachedConversation(conversationId) : undefined;
     const registry = this.plugin.conversationRuntimes;
     let runtime = tabId ? registry?.getByRuntimeId(tabId) : null;
+    if (runtime?.lifecycleState === 'closing' && conversationId) runtime = null;
     if (registry && !runtime) {
       if (conversationId) runtime = await registry.getOrCreate(conversationId, async () => {
         conversation ??= await this.plugin.getConversationById(conversationId) ?? undefined;
@@ -214,20 +215,33 @@ export class TabManager implements TabManagerInterface {
         registry.register(runtime);
       }
     }
+    if (runtime && registry) {
+      registry.claimPresentation(runtime);
+      let ready = false;
+      try {
+        if (this.destroyed) return null;
+        const storage = this.plugin.storage?.composerDrafts;
+        if (storage) {
+          await Promise.all([
+            runtime.initializeComposerDraft(storage, () => { new Notice(t('chat.errors.draftPersistence')); }),
+            runtime.initializeFollowUps(storage, () => { new Notice(t('chat.followUp.persistenceFailed')); }),
+          ]);
+          if (this.destroyed) return null;
+        }
+        if (runtime.conversationId && !conversation) {
+          conversation = this.plugin.getCachedConversation(runtime.conversationId) ?? undefined;
+        }
+        if (conversation) {
+          const id = conversation.id;
+          await runtime.retryIncompleteHistory(conversation, () => this.plugin.getConversationById(id));
+          if (this.destroyed) return null;
+        }
+        ready = true;
+      } finally {
+        if (!ready) registry.trackDetached(runtime);
+      }
+    }
     if (this.destroyed) return null;
-    if (runtime && this.plugin.storage?.composerDrafts) {
-      const storage = this.plugin.storage.composerDrafts;
-      await Promise.all([
-        runtime.initializeComposerDraft(storage, () => { new Notice(t('chat.errors.draftPersistence')); }),
-        runtime.initializeFollowUps(storage, () => { new Notice(t('chat.followUp.persistenceFailed')); }),
-      ]);
-      if (this.destroyed) return null;
-    }
-    if (runtime?.conversationId && !conversation) conversation = this.plugin.getCachedConversation(runtime.conversationId) ?? undefined;
-    if (runtime && conversation) {
-      await runtime.retryIncompleteHistory(conversation, () => this.plugin.getConversationById(conversation!.id));
-      if (this.destroyed) return null;
-    }
     const attachment = runtime && registry ? registry.attach(runtime.id, this.presentationOwnerId) : null;
     if (attachment?.kind === 'existing') {
       const owner = runtime?.presentation?.viewHost;
@@ -509,6 +523,7 @@ export class TabManager implements TabManagerInterface {
       await tab.controllers.conversationController?.save();
       if (!this.plugin.conversationRuntimes && !tab.conversationId) await tab.session.discardComposerDraft();
     } catch (error) {
+      tab.state.hasPendingConversationSave = true;
       didSaveFail = true;
       saveError = error;
     }
@@ -1286,7 +1301,7 @@ export class TabManager implements TabManagerInterface {
     }
 
     const providerId = getTabProviderId(targetTab, this.plugin);
-    if (!ProviderWorkspaceRegistry.getIfInitialized(providerId)) {
+    if (!ProviderWorkspaceRegistry.getIfInitialized(providerId, this.plugin.providerHost)) {
       await ProviderWorkspaceRegistry.ensureInitialized(this.plugin.providerHost, providerId, 'command-picker');
       throwIfAborted(signal, 'Provider command discovery aborted');
     }
@@ -1393,7 +1408,7 @@ export class TabManager implements TabManagerInterface {
     providerId: ProviderId,
     reason: string,
   ): Promise<boolean> {
-    if (!ProviderWorkspaceRegistry.getIfInitialized(providerId)) {
+    if (!ProviderWorkspaceRegistry.getIfInitialized(providerId, this.plugin.providerHost)) {
       await ProviderWorkspaceRegistry.ensureInitialized(
         this.plugin.providerHost,
         providerId,

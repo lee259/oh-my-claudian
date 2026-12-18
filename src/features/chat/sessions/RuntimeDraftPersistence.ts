@@ -60,7 +60,7 @@ export class RuntimeDraftPersistence {
       this.enqueue(async () => {
         try {
           await this.storage.write(identity.scope, identity.id, text, pickedSkills);
-          for (const old of removals) await this.storage.write(old.scope, old.id, '');
+          for (const old of removals) await this.storage.write(old.scope, old.id, '', [], 'move');
         } catch (error) {
           this.pendingRemovals.push(...removals);
           if (this.identity === identity && this.revision === revision) this.pending = true;

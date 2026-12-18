@@ -16,7 +16,7 @@ import {
 import type { ProviderExecutionContext } from '@/core/execution/ProviderExecutionRequest';
 import { ObsidianWorkspaceToolSession } from '@/core/obsidian/ObsidianWorkspaceToolSession';
 import { buildSystemPrompt } from '@/core/prompt/mainAgent';
-import type { ProviderHost } from '@/core/providers/ProviderHost';
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import { getActionDescription } from '@/core/security/approvalRules';
 import type { SlashCommand } from '@/core/types';
 import { t } from '@/i18n/i18n';
@@ -143,7 +143,7 @@ export class DeepSeekExecutionSession implements ProviderExecutionSession {
   private readonly subagents = new DeepSeekSubagents(subagent => this.snapshots.emit({ type: 'subagent_updated', subagent }));
 
   constructor(
-    private readonly host: ProviderHost,
+    private readonly host: ProviderWorkerHost,
     private readonly config: ProviderSessionConfig,
     private readonly deepseek: DeepSeekHost,
     private readonly commandCatalog?: { setCommandSnapshot(commands: SlashCommand[]): void },

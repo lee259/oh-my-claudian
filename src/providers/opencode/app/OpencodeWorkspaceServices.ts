@@ -1,3 +1,5 @@
+import { createOpencodeWorkerHost } from '@/providers/opencode/app/OpencodeWorkerHost';
+
 import type { ProviderCommandCatalog } from '../../../core/providers/commands/ProviderCommandCatalog';
 import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import type {
@@ -35,7 +37,7 @@ export async function createOpencodeWorkspaceServices(
   const agentStorage = new OpencodeAgentStorage(vaultAdapter);
   const agentMentionProvider = new OpencodeAgentMentionProvider(agentStorage);
   const commandCatalog = new OpencodeCommandCatalog();
-  const metadataService = new OpencodeMetadataService(plugin, { commandCatalog });
+  const metadataService = new OpencodeMetadataService(createOpencodeWorkerHost(plugin, 'metadata'), { commandCatalog });
   const settings = getOpencodeProviderSettings(plugin.settings);
   if (settings.enabled && settings.availableModes.length === 0) {
     void metadataService.loadCatalog();

@@ -1,3 +1,6 @@
+import type { ProviderCliSettingsProjection } from '@/core/providers/cli/CachedProviderCliResolver';
+import { projectCliInputs } from '@/core/providers/cli/projectCliInputs';
+
 import { getProviderConfig, setProviderConfig } from '../../core/providers/providerConfig';
 import { getProviderEnvironmentVariables } from '../../core/providers/providerEnvironment';
 import { normalizeHostnameStringMap } from '../../core/providers/settings/HostnameStringMap';
@@ -376,12 +379,6 @@ function retargetRemovedOpencodeSelections(
   next: OpencodeProviderSettings,
 ): void {
   if (next.visibleModels.length === 0) {
-    if (
-      typeof settings.titleGenerationModel === 'string'
-      && isOpencodeModelSelectionId(settings.titleGenerationModel)
-    ) {
-      settings.titleGenerationModel = '';
-    }
     return;
   }
 
@@ -417,9 +414,9 @@ function retargetRemovedOpencodeSelections(
     settings.model = nextTopLevelModel;
     settings.effortLevel = fallbackEffort;
   }
+}
 
-  const nextTitleGenerationModel = maybeRetargetModel(settings.titleGenerationModel);
-  if (nextTitleGenerationModel) {
-    settings.titleGenerationModel = nextTitleGenerationModel;
-  }
+export function projectOpencodeCliInputs(settings: Record<string, unknown>): ProviderCliSettingsProjection {
+  const config = getOpencodeProviderSettings(settings);
+  return projectCliInputs(settings, 'opencode', config);
 }

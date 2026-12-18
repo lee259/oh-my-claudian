@@ -6,7 +6,14 @@ export function buildOpencodeRuntimeEnv(
   cliPath: string,
   databasePathOverride?: string | null,
 ): NodeJS.ProcessEnv {
-  const envText = getRuntimeEnvironmentText(settings, 'opencode');
+  return buildOpencodeLaunchEnvironment(getRuntimeEnvironmentText(settings, 'opencode'), cliPath, databasePathOverride);
+}
+
+export function buildOpencodeLaunchEnvironment(
+  envText: string,
+  cliPath: string,
+  databasePathOverride?: string | null,
+): NodeJS.ProcessEnv {
   const envVars = parseEnvironmentVariables(envText);
   return {
     ...process.env,

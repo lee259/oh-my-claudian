@@ -149,6 +149,34 @@ describe('prepareOpencodeLaunchArtifacts', () => {
     }
   });
 
+  it('publishes the next snapshot separately when replacement stays busy', async () => {
+    const workspaceRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'opencode-reader-'));
+    const params = { workspaceRoot, runtimeEnv: { HOME: workspaceRoot }, systemPrompt: { kind: 'none' as const } };
+    const replace = jest.spyOn(fileReplace, 'replaceFile');
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    try {
+      Object.defineProperty(process, 'platform', { value: 'win32' });
+      const first = await prepareOpencodeLaunchArtifacts({ ...params, userName: 'First' });
+      replace.mockRejectedValueOnce(Object.assign(new Error('sharing violation'), { code: 'EPERM' }));
+      const second = await prepareOpencodeLaunchArtifacts({ ...params, userName: 'Second' });
+      expect(second.configPath).not.toBe(first.configPath);
+      expect(await fs.readFile(second.configPath, 'utf8')).toBe(second.configContent);
+      expect(await fs.readFile(first.configPath, 'utf8')).toBe(first.configContent);
+      const third = await prepareOpencodeLaunchArtifacts({ ...params, userName: 'Third' });
+      expect(third.configPath).toBe(first.configPath);
+      const link = path.join(workspaceRoot, 'linked-copy');
+      await fs.link(second.configPath, link);
+      replace.mockRejectedValueOnce(Object.assign(new Error('sharing violation'), { code: 'EPERM' }));
+      await expect(prepareOpencodeLaunchArtifacts({ ...params, userName: 'Fourth' }))
+        .rejects.toThrow('Unsafe linked OpenCode fallback artifact');
+      expect(await fs.readFile(link, 'utf8')).toBe(second.configContent);
+    } finally {
+      Object.defineProperty(process, 'platform', platform);
+      replace.mockRestore();
+      await fs.rm(workspaceRoot, { recursive: true, force: true });
+    }
+  });
+
   it('preserves linked launch files when updating their contents', async () => {
     const workspaceRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'opencode-linked-'));
     const params = { workspaceRoot, runtimeEnv: { HOME: workspaceRoot }, systemPrompt: { kind: 'none' as const } };
@@ -220,7 +248,9 @@ describe('prepareOpencodeLaunchArtifacts', () => {
 
     expect(result.configPath).toBe(path.join(tmpRoot, '.claudian', 'opencode', 'config.json'));
     expect(result.systemPromptPath).toBe(path.join(tmpRoot, '.claudian', 'opencode', 'system.md'));
-    expect(result.configContent).toContain(`"prompt": "{file:${result.systemPromptPath}}"`);
+    expect(JSON.parse(result.configContent)).toMatchObject({
+      agent: { build: { prompt: `{file:${result.systemPromptPath}}` } },
+    });
     const generatedConfig = JSON.parse(await fs.readFile(result.configPath, 'utf8'));
     expect(generatedConfig).toMatchObject({
       default_agent: 'build',

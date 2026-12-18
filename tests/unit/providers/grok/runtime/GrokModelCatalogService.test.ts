@@ -1,4 +1,5 @@
 import type { ProviderHost } from '@/core/providers/ProviderHost';
+import { createGrokDiscoveryHost } from '@/providers/grok/app/GrokCatalogHost';
 import type { GrokModelCatalogProbeRequest } from '@/providers/grok/runtime/GrokModelCatalogProbe';
 import {
   buildGrokCatalogFingerprint,
@@ -150,7 +151,7 @@ describe('GrokModelCatalogService', () => {
       })),
     };
 
-    const result = await new GrokModelCatalogService(makeHost(), {
+    const result = await new GrokModelCatalogService(createGrokDiscoveryHost(makeHost()), {
       runner,
       probe,
     } as any).discoverCatalog();
@@ -175,7 +176,7 @@ describe('GrokModelCatalogService', () => {
       exitCode: 0,
       stdout: 'Default model: kimi-coding\nAvailable models:\n  kimi-coding\n',
     });
-    const service = new GrokModelCatalogService(makeHost(), { runner, probe: unavailableProbe });
+    const service = new GrokModelCatalogService(createGrokDiscoveryHost(makeHost()), { runner, probe: unavailableProbe });
 
     const result = await service.discoverCatalog();
 
@@ -208,7 +209,7 @@ describe('GrokModelCatalogService', () => {
     const host = makeHost(false);
     const runner = makeRunner({ exitCode: 0, stdout: '' });
 
-    await expect(new GrokModelCatalogService(host, { runner, probe: unavailableProbe }).discoverCatalog()).resolves.toEqual({
+    await expect(new GrokModelCatalogService(createGrokDiscoveryHost(host), { runner, probe: unavailableProbe }).discoverCatalog()).resolves.toEqual({
       kind: 'skipped',
       reason: 'provider-disabled',
     });
@@ -220,7 +221,7 @@ describe('GrokModelCatalogService', () => {
     const rawOutput = 'Account user@example.com token=super-secret';
     const runner = makeRunner({ exitCode: 0, stdout: rawOutput });
 
-    const result = await new GrokModelCatalogService(makeHost(), { runner, probe: unavailableProbe }).discoverCatalog();
+    const result = await new GrokModelCatalogService(createGrokDiscoveryHost(makeHost()), { runner, probe: unavailableProbe }).discoverCatalog();
 
     expect(result).toMatchObject({
       diagnostics: 'Grok Build models returned no available models',
@@ -237,7 +238,7 @@ describe('GrokModelCatalogService', () => {
       stdout: 'secret stdout',
     });
 
-    const result = await new GrokModelCatalogService(makeHost(), { runner, probe: unavailableProbe }).discoverCatalog();
+    const result = await new GrokModelCatalogService(createGrokDiscoveryHost(makeHost()), { runner, probe: unavailableProbe }).discoverCatalog();
 
     expect(result).toMatchObject({
       diagnostics: 'Grok Build models exited with code 17',
@@ -254,7 +255,7 @@ describe('GrokModelCatalogService', () => {
       termination: 'timeout',
     });
 
-    const result = await new GrokModelCatalogService(makeHost(), { runner, probe: unavailableProbe }).discoverCatalog();
+    const result = await new GrokModelCatalogService(createGrokDiscoveryHost(makeHost()), { runner, probe: unavailableProbe }).discoverCatalog();
 
     expect(result).toMatchObject({
       diagnostics: 'Grok Build models timed out',

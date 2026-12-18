@@ -1,9 +1,10 @@
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
+
 import type {
   ProviderExecutionBackend,
   ProviderExecutionSession,
   ProviderSessionConfig,
 } from '../../../core/execution';
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import type { SlashCommand } from '../../../core/types';
 import type {
   AcpLoadSessionRequest,
@@ -127,7 +128,7 @@ export class GrokExecutionBackend implements ProviderExecutionBackend {
   private readonly nativeFactory: GrokExecutionNativeFactory;
 
   constructor(
-    private readonly plugin: ProviderHost,
+    private readonly plugin: ProviderWorkerHost,
     private readonly options: GrokExecutionBackendOptions = {},
   ) {
     this.nativeFactory = options.nativeFactory ?? {

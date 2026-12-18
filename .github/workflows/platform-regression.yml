@@ -1,0 +1,71 @@
+name: Platform regression
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/platform-regression.yml'
+      - '.github/actions/setup-project/**'
+      - '.node-version'
+      - 'pnpm-lock.yaml'
+      - 'scripts/run-native-tests.mjs'
+      - 'scripts/run-jest.js'
+      - 'scripts/run-tests.js'
+      - 'scripts/testSelection.mjs'
+      - 'jest.config.js'
+      - 'src/core/process/**'
+      - 'src/core/storage/**'
+      - 'src/core/bootstrap/**'
+      - 'src/core/providers/cli/**'
+      - 'src/app/providers/ProviderCliLifecycleService.ts'
+      - 'src/providers/**/runtime/**'
+      - 'src/providers/**/execution/*Kernel.ts'
+      - 'src/providers/acp/**'
+      - 'src/utils/*ath*.ts'
+      - 'src/utils/env.ts'
+      - 'tests/**/process/**'
+      - 'tests/**/runtime/**'
+      - 'tests/**/bootstrap/**'
+  workflow_dispatch:
+  schedule:
+    - cron: '17 2 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  macos-native:
+    if: github.event_name == 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-project
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run test:native
+
+  regression:
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-project
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - name: Run all tests
+        run: pnpm run test --maxWorkers=2 --json --outputFile=jest-results.json
+      - name: Upload Jest report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jest-${{ matrix.os }}
+          path: jest-results.json
+          retention-days: 7
+          if-no-files-found: error
+      - run: pnpm run check:open-handles
+      - run: pnpm run build
+      - run: pnpm run check:performance

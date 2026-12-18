@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import { OpencodeCliResolver } from '@/providers/opencode/runtime/OpencodeCliResolver';
+import { projectOpencodeCliInputs } from '@/providers/opencode/settings';
 
 jest.mock('fs');
 jest.mock('@/utils/env', () => ({
@@ -98,14 +99,14 @@ describe('OpencodeCliResolver', () => {
     const resolver = new OpencodeCliResolver();
     const settings = { providerConfigs: { opencode: {} } };
 
-    expect(resolver.resolveFromSettings(settings)).toBeNull();
+    expect(resolver.resolveFromInputs(projectOpencodeCliInputs(settings))).toBeNull();
     const firstCallCount = mockedStat.mock.calls.length;
     expect(firstCallCount).toBeGreaterThan(0);
-    expect(resolver.resolveFromSettings(settings)).toBeNull();
+    expect(resolver.resolveFromInputs(projectOpencodeCliInputs(settings))).toBeNull();
     expect(mockedStat).toHaveBeenCalledTimes(firstCallCount);
 
     resolver.reset();
-    expect(resolver.resolveFromSettings(settings)).toBeNull();
+    expect(resolver.resolveFromInputs(projectOpencodeCliInputs(settings))).toBeNull();
     expect(mockedStat.mock.calls.length).toBeGreaterThan(firstCallCount);
   });
 });

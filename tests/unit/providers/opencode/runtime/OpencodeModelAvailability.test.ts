@@ -49,7 +49,7 @@ describe('OpenCode model availability', () => {
     });
 
     await ensureOpencodeModelAvailable(
-      settings,
+      () => structuredClone(settings),
       undefined,
       refreshCatalog,
     );

@@ -1,10 +1,10 @@
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
+import type { ProviderLaunchHost } from '@/core/providers/ProviderRuntimeHost';
+
 import type { ProviderTransitionOwnerContext } from '../../../core/providers/types';
 import {
   type CodexDiscoveredModel,
   normalizeCodexDiscoveredModels,
 } from '../models';
-import { getCodexProviderSettings } from '../settings';
 import { CodexAppServerProcess } from './CodexAppServerProcess';
 import {
   initializeCodexAppServerTransport,
@@ -33,14 +33,19 @@ export interface CodexModelDiscoveryServiceLike {
 
 const MODEL_LIST_PAGE_SIZE = 100;
 
+export interface CodexDiscoveryHost {
+  readonly enabled: boolean;
+  readonly launch: ProviderLaunchHost;
+}
+
 export class CodexModelDiscoveryService implements CodexModelDiscoveryServiceLike {
-  constructor(private readonly plugin: ProviderHost) {}
+  constructor(private readonly host: CodexDiscoveryHost) {}
 
   async discoverModels(
     signal?: AbortSignal,
     context?: ProviderTransitionOwnerContext,
   ): Promise<CodexModelDiscoveryResult> {
-    if (!getCodexProviderSettings(this.plugin.settings).enabled) {
+    if (!this.host.enabled) {
       return { kind: 'skipped', reason: 'provider-disabled' };
     }
 
@@ -58,8 +63,7 @@ export class CodexModelDiscoveryService implements CodexModelDiscoveryServiceLik
 
     try {
       const launchSpec = await resolveCodexAppServerLaunchSpec(
-        this.plugin,
-        'codex',
+        this.host.launch,
         context,
       );
       if (signal?.aborted) {

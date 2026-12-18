@@ -1,3 +1,4 @@
+import { Cleanup } from '@/core/Cleanup';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 
 import type { ComposerDraftStorage } from '../../../core/bootstrap/ComposerDraftStorage';
@@ -10,6 +11,7 @@ import { SubagentManager } from '../services/SubagentManager';
 import { ChatState } from '../state/ChatState';
 import type { ChatStateCallbacks, QuotedMessage } from '../state/types';
 import type { TabControllers, TabHydrationState, TabLifecycleState, TabServices } from '../tabs/types';
+import { FileEditUndo } from './FileEditUndo';
 import { NativeHistoryGuard } from './NativeHistoryGuard';
 import { RuntimeComposer } from './RuntimeComposer';
 import { RuntimeContext } from './RuntimeContext';
@@ -32,6 +34,7 @@ export interface RuntimePresentationCallbacks extends ChatStateCallbacks {
 }
 
 export class ConversationRuntime {
+  readonly fileEditUndo = new FileEditUndo();
   private readonly listeners = new Set<() => void>();
   private readonly presentationCallbacks = new Map<string, { callbacks: RuntimePresentationCallbacks }>();
   presentation: RuntimePresentation | null = null;
@@ -211,21 +214,33 @@ export class ConversationRuntime {
       || this.state.hasPendingConversationSave || !!this.state.pendingNewSessionPlan;
   }
 
+  /** Presentation-only input and review state have no durable replacement. */
+  get canReleaseHistory(): boolean {
+    if (!this.conversationId || this.lifecycleState === 'closing' || this.presentation
+      || this.hasWork || this.stopping || this.historyRetryWork || this.hydrationState === 'loading'
+      || this.nativeHistoryPreflightCount || this.state.isSwitchingConversation || this.state.isCreatingConversation
+      || this.state.attention || this.state.diffNotes.length || this.state.followUps.items.length
+      || this.state.followUps.editingMessage || this.retainedImages.length || this.retainedQuotes.length
+      || this.retainedFileContext?.manualFiles?.length || this.composer.value || this.composer.snapshot.pickedSkills.length) {
+      return false;
+    }
+    return !this.coordinator || this.coordinator.state === 'absent' || this.coordinator.canCool();
+  }
+
   /** Cancels only this runtime; completion includes turn persistence. */
   stop(): Promise<void> {
     if (this.stopping) return this.stopping;
     const activeTurn = this.activeTurn;
     this.state.pendingNewSessionPlan = null;
-    this.controllers.inputController?.cancelStreaming();
-    const sessionStop = this.coordinator?.stopSessionWork(activeTurn);
-    this.state.dismissInteractions('cancelled');
+    const cleanup = new Cleanup();
+    cleanup.attempt(() => this.controllers.inputController?.cancelStreaming());
+    const sessionStop = cleanup.run(() => this.coordinator?.stopSessionWork(activeTurn));
+    cleanup.attempt(() => this.state.dismissInteractions('cancelled'));
     this.stopping = (async () => {
-      const results = await Promise.allSettled([activeTurn, sessionStop]);
+      await Promise.all([cleanup.run(() => activeTurn ?? undefined), sessionStop]);
       await this.awaitBackgroundWork();
       this.state.pendingNewSessionPlan = null;
-      for (const result of results) {
-        if (result.status === 'rejected') throw result.reason;
-      }
+      cleanup.throwIfFailed('Conversation stop failed.');
     })().finally(() => { this.stopping = null; });
     return this.stopping;
   }
@@ -287,6 +302,7 @@ export class ConversationRuntime {
   get conversationId(): string | null { return this.binding.conversationId; }
   set conversationId(value: string | null) {
     if (this.binding.conversationId === value) return;
+    this.fileEditUndo.clear();
     this.binding.conversationId = value;
     this.draftPersistence?.rebind(value
       ? { scope: 'conversation', id: value }
@@ -335,6 +351,9 @@ export class ConversationRuntime {
     this.draftPersistence = null;
     await persistence?.discard();
   }
+  /** An explicit draft must survive a disappearing catalog entry until the user reselects. */
+  explicitDraftModel = false;
+
   get draftModel(): string | null { return this.binding.draftModel; }
   set draftModel(value: string | null) { this.binding.draftModel = value; }
   get executionCoordinator(): ChatExecutionCoordinator | null { return this.coordinator; }
@@ -358,6 +377,7 @@ export class ConversationRuntime {
   }
 
   disposeModels(): void {
+    this.fileEditUndo.clear();
     this.controllers.streamController?.dispose();
     this.subagents?.clear();
     this.state.response.reset();

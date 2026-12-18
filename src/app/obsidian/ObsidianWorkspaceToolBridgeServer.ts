@@ -1,9 +1,6 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-
 import type {
   ObsidianWorkspaceAdapter,
   ObsidianWorkspaceOperation,
@@ -13,13 +10,15 @@ import {
   OBSIDIAN_VAULT_TOOL_NAME,
   OBSIDIAN_WORKSPACE_OPERATIONS,
   OBSIDIAN_WORKSPACE_TOOL_DESCRIPTION,
-  OBSIDIAN_WORKSPACE_TOOL_INPUT_SCHEMA,
 } from '../../core/obsidian/ObsidianWorkspaceTool';
 import type {
   ObsidianWorkspaceToolBridge,
   ObsidianWorkspaceToolBridgeConnection,
   WorkspaceToolMetadata,
 } from '../../core/obsidian/ObsidianWorkspaceToolBridge';
+import type * as workspaceServerSdk from './workspaceServerSdk';
+
+type WorkspaceServerSdk = typeof workspaceServerSdk;
 
 const TOOL_PATH = '/mcp';
 const OPERATIONS = new Set<ObsidianWorkspaceOperation>(OBSIDIAN_WORKSPACE_OPERATIONS);
@@ -39,8 +38,11 @@ export class ObsidianWorkspaceToolBridgeServer implements ObsidianWorkspaceToolB
   constructor(private readonly adapter: ObsidianWorkspaceAdapter) {}
 
   async createConnection(toolMetadata?: WorkspaceToolMetadata): Promise<ObsidianWorkspaceToolBridgeConnection> {
-    if (this.disposed) throw new Error('Obsidian tool bridge has been disposed.');
-    const origin = await this.ensureListening();
+    this.assertOpen();
+    const sdk = await import('./workspaceServerSdk');
+    this.assertOpen();
+    const origin = await this.ensureListening(sdk);
+    this.assertOpen();
     const token = randomBytes(32).toString('base64url');
     this.credentials.set(token, { allowedOperations: new Set(), toolMetadata });
     return { endpoint: `${origin}${TOOL_PATH}`, token };
@@ -67,10 +69,14 @@ export class ObsidianWorkspaceToolBridgeServer implements ObsidianWorkspaceToolB
     await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 
-  private ensureListening(): Promise<string> {
+  private assertOpen(): void {
+    if (this.disposed) throw new Error('Obsidian tool bridge has been disposed.');
+  }
+
+  private ensureListening(sdk: WorkspaceServerSdk): Promise<string> {
     if (this.startPromise) return this.startPromise;
     const server = createServer((request, response) => {
-      void this.handleRequest(request, response);
+      void this.handleRequest(request, response, sdk);
     });
     this.server = server;
     const pending = new Promise<string>((resolve, reject) => {
@@ -99,7 +105,7 @@ export class ObsidianWorkspaceToolBridgeServer implements ObsidianWorkspaceToolB
     return pending;
   }
 
-  private async handleRequest(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  private async handleRequest(request: IncomingMessage, response: ServerResponse, sdk: WorkspaceServerSdk): Promise<void> {
     if (!['POST', 'GET', 'DELETE'].includes(request.method ?? '') || request.url !== TOOL_PATH) {
       writeJson(response, 404, { error: 'Not found.' });
       return;
@@ -115,13 +121,13 @@ export class ObsidianWorkspaceToolBridgeServer implements ObsidianWorkspaceToolB
       return;
     }
 
-    const mcp = new McpServer({ name: 'claudian-obsidian', version: '1.0.0' });
+    const mcp = new sdk.McpServer({ name: 'claudian-obsidian', version: '1.0.0' });
     mcp.registerTool(
       OBSIDIAN_VAULT_TOOL_NAME,
       {
         ...(credential.toolMetadata && { _meta: credential.toolMetadata }),
         description: OBSIDIAN_WORKSPACE_TOOL_DESCRIPTION,
-        inputSchema: OBSIDIAN_WORKSPACE_TOOL_INPUT_SCHEMA,
+        inputSchema: sdk.OBSIDIAN_WORKSPACE_TOOL_INPUT_SCHEMA,
       },
       async (input) => {
         if (!credential.allowedOperations.has(input.operation)) {
@@ -137,7 +143,7 @@ export class ObsidianWorkspaceToolBridgeServer implements ObsidianWorkspaceToolB
         };
       },
     );
-    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+    const transport = new sdk.StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
     try {
       await mcp.connect(transport);
       await transport.handleRequest(request, response);

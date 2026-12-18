@@ -2239,3 +2239,225 @@ it('passes native history context lazily to the provider save projection', async
     expect(persistence.saveMetadata).toHaveBeenCalledWith(expect.objectContaining({ providerState: projected }));
   } finally { spy.mockRestore(); }
 });
+
+describe('committed conversation mutations', () => {
+  it('does not expose or re-save a rejected rename through a queued pin', async () => {
+    const conversation = createConversation();
+    const { repository, persistence } = createRepository(conversation);
+    const started = deferred();
+    const write = deferred();
+    persistence.saveMetadata.mockImplementationOnce(() => { started.resolve(); return write.promise; });
+    const rename = repository.rename(conversation.id, 'Failed');
+    await started.promise;
+    const pin = repository.setPinned(conversation.id, true);
+    const pendingTitle = repository.getMetadata(conversation.id)?.title;
+    write.reject(new Error('disk'));
+    await expect(rename).rejects.toThrow('disk');
+    await pin;
+    expect(pendingTitle).toBe('Conversation');
+    expect(persistence.saveMetadata).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Conversation', isPinned: true }));
+  });
+
+  it('keeps the first durable title and original fields when the next write fails', async () => {
+    const conversation = createConversation();
+    const { repository, persistence } = createRepository(conversation);
+    persistence.saveMetadata.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('disk'));
+    const first = repository.rename(conversation.id, 'First');
+    const next = repository.update(conversation.id, { title: 'Second', sessionId: 'bad', currentNote: 'bad.md' });
+    await first;
+    await expect(next).rejects.toThrow('disk');
+    expect(conversation.title).toBe('First');
+    expect(conversation.sessionId).toBe('session-1');
+    expect(conversation.currentNote).toBeUndefined();
+    expect(persistence.saveMetadata.mock.calls[0][0].title).toBe('First');
+  });
+
+  it.each(['id', 'providerId', 'createdAt', 'origin', 'turnModels', 'isUnread', 'modelRecoverySource'])(
+    'rejects the entire patch containing %s', async field => {
+      const conversation = createConversation();
+      const { repository, persistence } = createRepository(conversation);
+      await expect(repository.update(conversation.id, { title: 'bad', [field]: 'invalid' })).rejects.toThrow(field);
+      expect(conversation.title).toBe('Conversation');
+      expect(persistence.saveMetadata).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not retain an uncommitted conversation after creation fails', async () => {
+    const { repository, persistence } = createRepository();
+    persistence.saveMetadata.mockRejectedValueOnce(new Error('disk'));
+    await expect(repository.create({ sessionId: 'failed-create' })).rejects.toThrow('disk');
+    expect(repository.getSync('failed-create')).toBeNull();
+  });
+
+  it('does not leak a failed execution snapshot through a later rename', async () => {
+    const conversation = createConversation();
+    const { repository, persistence } = createRepository(conversation);
+    repository.registerExecutionBinding(conversation.id, 'b', 1);
+    persistence.saveMetadata.mockRejectedValueOnce(new Error('disk'));
+    await expect(repository.persistExecutionSnapshot(conversation.id, 'b', 1, {
+      providerId: 'claude', providerSessionId: 'new', status: 'idle', revision: 1,
+    })).rejects.toThrow('disk');
+    await repository.rename(conversation.id, 'Later');
+    expect(persistence.saveMetadata).toHaveBeenLastCalledWith(expect.objectContaining({ sessionId: 'session-1' }));
+  });
+});
+
+it('keeps the committed note path when its metadata write fails', async () => {
+  const conversation = createConversation();
+  conversation.currentNote = 'first.md';
+  const { repository, persistence } = createRepository(conversation);
+  persistence.saveMetadata.mockRejectedValueOnce(new Error('disk'));
+  await expect(repository.rewriteCurrentNotePaths('first.md', 'next.md')).rejects.toThrow('disk');
+  expect(conversation.currentNote).toBe('first.md');
+});
+
+it('isolates failed session resets from the live provider binding', async () => {
+  const conversation = createConversation();
+  const { repository, persistence } = createRepository(conversation);
+  const service = ProviderRegistry.getConversationHistoryService('claude');
+  const reset = jest.spyOn(service, 'resolveMissingConversationSession').mockImplementation(async draft => {
+    draft.sessionId = null;
+    return 'reset' as const;
+  });
+  try {
+    persistence.saveMetadata.mockRejectedValueOnce(new Error('disk'));
+    await expect(repository.handleMissingProviderSession(conversation.id)).rejects.toThrow('disk');
+    expect(conversation.sessionId).toBe('session-1');
+  } finally {
+    reset.mockRestore();
+  }
+});
+
+describe('title generation ownership', () => {
+  it('commits title and status together and rejects a late completion after a same-text manual rename', async () => {
+    const { repository, persistence } = createRepository();
+    const token = await repository.beginTitleGeneration('conversation-1', 'Conversation');
+    expect(token).not.toBeNull();
+    const manual = repository.rename('conversation-1', 'Conversation');
+    const late = repository.completeTitleGeneration('conversation-1', token!, 'Stale');
+    await manual;
+    await expect(late).resolves.toBe(false);
+    expect(repository.getSync('conversation-1')?.titleGenerationStatus).toBeUndefined();
+    expect(persistence.saveMetadata).toHaveBeenCalledTimes(2);
+  });
+
+  it('only publishes the newest generation and never applies it to a replacement record', async () => {
+    const { repository, persistence } = createRepository();
+    const id = 'conversation-1';
+    const older = await repository.beginTitleGeneration(id, 'Conversation');
+    const latest = await repository.beginTitleGeneration(id, 'Conversation');
+    await expect(repository.completeTitleGeneration(id, older!, null)).resolves.toBe(false);
+    await expect(repository.completeTitleGeneration(id, latest!, 'Latest')).resolves.toBe(true);
+    expect(persistence.saveMetadata).toHaveBeenCalledTimes(3);
+    expect(persistence.saveMetadata).toHaveBeenLastCalledWith(expect.objectContaining({
+      title: 'Latest', titleGenerationStatus: 'success',
+    }));
+    await expect(repository.completeTitleGeneration(id, latest!, 'Again')).resolves.toBe(false);
+    const replacement = await repository.beginTitleGeneration(id, 'Latest');
+    repository.replaceAll([createConversation()]);
+    await expect(repository.completeTitleGeneration(id, replacement!, 'Late')).resolves.toBe(false);
+    expect(repository.getSync(id)?.title).toBe('Conversation');
+  });
+
+  it('keeps ownership after a failed rename and refuses to resurrect deleted conversations', async () => {
+    const { repository, persistence } = createRepository();
+    const id = 'conversation-1';
+    await expect(repository.beginTitleGeneration(id, 'Old title')).resolves.toBeNull();
+    const token = await repository.beginTitleGeneration(id, 'Conversation');
+    persistence.saveMetadata.mockRejectedValueOnce(new Error('disk'));
+    await expect(repository.rename(id, 'Manual')).rejects.toThrow('disk');
+    await expect(repository.completeTitleGeneration(id, token!, 'AI')).resolves.toBe(true);
+    const late = await repository.beginTitleGeneration(id, 'AI');
+    await repository.delete(id);
+    await expect(repository.completeTitleGeneration(id, late!, 'Late')).resolves.toBe(false);
+  });
+});
+
+describe('releasing idle history', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it('releases and lazily reloads a native transcript without losing list metadata', async () => {
+    const conversation = createConversation();
+    const { repository, persistence } = createRepository(conversation);
+    const hydrate = jest.fn(async (target: Conversation) => {
+      target.messages = [{ id: 'u', role: 'user', timestamp: 1, content: 'History' }];
+    });
+    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
+      hydrateConversationHistory: hydrate,
+      resolveSessionIdForConversation: target => target?.sessionId ?? null,
+      isPendingForkConversation: () => false,
+      buildForkProviderState: () => ({}),
+    });
+    await repository.getById(conversation.id);
+    const before = repository.list();
+    await expect(repository.releaseHistory(conversation.id, () => true)).resolves.toBe(true);
+    expect(conversation.messages).toHaveLength(0);
+    expect(repository.list()).toEqual(before);
+    expect(repository.getMetadata(conversation.id)).toEqual(before[0]);
+    expect(repository.findEmpty()).toBeNull();
+    await repository.rename(conversation.id, 'New');
+    const restored = await repository.getById(conversation.id);
+    expect(restored?.messages[0].content).toBe('History');
+    expect(restored?.title).toBe('New');
+    expect(hydrate).toHaveBeenCalledTimes(2);
+    expect(persistence.loadInputLedger).toHaveBeenCalledTimes(2);
+  });
+
+  it('preserves a seed without a native transcript, including local content and turn models', async () => {
+    const conversation = createConversation();
+    conversation.sessionId = null;
+    const messages: Conversation['messages'] = [
+      { role: 'user', id: 'u', content: 'draft', timestamp: 1 },
+      { role: 'assistant', id: 'a', content: 'reply', timestamp: 2, modelName: 'test-model' },
+    ];
+    conversation.messages = structuredClone(messages);
+    const { repository } = createRepository(conversation);
+    await expect(repository.releaseHistory(conversation.id, () => false)).resolves.toBe(false);
+    expect(conversation.messages).toEqual(messages);
+    await expect(repository.releaseHistory(conversation.id, () => true)).resolves.toBe(true);
+    expect(conversation.messages).toHaveLength(0);
+    expect(repository.getMetadata(conversation.id)?.messageCount).toBe(2);
+    await repository.setPinned(conversation.id, true);
+    const [first, second] = await Promise.all([repository.getById(conversation.id), repository.getById(conversation.id)]);
+    expect(first?.messages).toEqual(messages);
+    expect(first).toBe(second);
+  });
+
+  it('cannot release a reattached session while queued behind a write', async () => {
+    const conversation = createConversation();
+    conversation.messages = [{ role: 'user', id: 'u', content: 'keep', timestamp: 1 }];
+    const { repository, persistence } = createRepository(conversation);
+    const save = deferred();
+    persistence.saveMetadata.mockReturnValueOnce(save.promise);
+    const renaming = repository.rename(conversation.id, 'Busy');
+    let attached = false;
+    const releasing = repository.releaseHistory(conversation.id, () => !attached);
+    attached = true;
+    save.resolve();
+    await renaming;
+    await expect(releasing).resolves.toBe(false);
+    expect(conversation.messages).toHaveLength(1);
+  });
+});
+
+it('preserves the last transcript when a provider binding is cleared before eviction', async () => {
+  const conversation = createConversation();
+  const { repository } = createRepository(conversation);
+  const history = jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
+    hydrateConversationHistory: async target => {
+      if (target.sessionId) target.messages = [{ id: 'u', role: 'user', timestamp: 1, content: 'keep' }];
+    },
+    resolveSessionIdForConversation: target => target?.sessionId ?? null,
+    isPendingForkConversation: () => false,
+    buildForkProviderState: () => ({}),
+  });
+  try {
+    await repository.getById(conversation.id);
+    await repository.update(conversation.id, { sessionId: null, providerState: undefined });
+    await expect(repository.releaseHistory(conversation.id, () => true)).resolves.toBe(true);
+    await expect(repository.reloadNativeHistory(conversation.id)).rejects.toThrow('Native history');
+    expect((await repository.getById(conversation.id))?.messages[0].content).toBe('keep');
+  } finally {
+    history.mockRestore();
+  }
+});

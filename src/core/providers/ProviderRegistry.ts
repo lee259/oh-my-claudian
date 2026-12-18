@@ -12,6 +12,8 @@ import { resolveTitleGenerationLocale } from '../prompt/titleGeneration';
 import type { SkillMigrationService } from '../skills/SkillMigration';
 import type { VaultFileAdapter } from '../storage/VaultFileAdapter';
 import type { AskUserAnswers, ToolCallInfo } from '../types';
+import { findAvailableModel } from './availableModel';
+import type { ProviderCliSettingsProjection } from './cli/CachedProviderCliResolver';
 import type { ProviderCliLifecycleAdapter } from './cli/ProviderCliLifecycle';
 import { decodeProviderModelSelectionId } from './modelSelection';
 import type {
@@ -28,6 +30,7 @@ import {
   type ProviderChatUIConfig,
   type ProviderConversationHistoryService,
   type ProviderId,
+  type ProviderModelPolicy,
   type ProviderQuestionReply,
   type ProviderRegistration,
   type ProviderSettingsReconciler,
@@ -68,6 +71,10 @@ export class ProviderRegistry {
     return registration;
   }
 
+  static getFileEditEvidenceReader(providerId: ProviderId): ProviderRegistration['readFileEditEvidence'] {
+    return this.getProviderRegistration(providerId).readFileEditEvidence;
+  }
+
   static createExecutionBackend(
     plugin: ProviderHost,
     providerId: ProviderId = DEFAULT_CHAT_PROVIDER_ID,
@@ -101,11 +108,12 @@ export class ProviderRegistry {
     return this.getRegisteredProviderIds().filter(id => this.getProviderRegistration(id).officialSkillRoot === root);
   }
 
-  static createSkillMigrationService(
-    providerId: ProviderId,
-    files: VaultFileAdapter,
-  ): SkillMigrationService | null {
-    return this.getProviderRegistration(providerId).createSkillMigrationService?.(files) ?? null;
+  static createRegisteredSkillMigrationService(files: VaultFileAdapter): SkillMigrationService | null {
+    for (const id of this.getRegisteredProviderIds()) {
+      const service = this.getProviderRegistration(id).createSkillMigrationService?.(files);
+      if (service) return service;
+    }
+    return null;
   }
 
   static createTitleGenerationService(plugin: ProviderHost, providerId?: ProviderId): TitleGenerationService {
@@ -122,7 +130,7 @@ export class ProviderRegistry {
     });
   }
 
-  static resolveTitleGenerationProviderId(settings: Record<string, unknown>): ProviderId {
+  static resolveTitleGenerationProviderId(settings: Record<string, unknown>): ProviderId | null {
     const titleModel = typeof settings.titleGenerationModel === 'string'
       ? settings.titleGenerationModel.trim()
       : '';
@@ -134,7 +142,6 @@ export class ProviderRegistry {
     }
 
     return this.resolveProviderForModel(titleModel, settings, {
-      fallbackProviderId: DEFAULT_CHAT_PROVIDER_ID,
       onlyEnabledProviders: true,
     });
   }
@@ -212,6 +219,14 @@ export class ProviderRegistry {
     return this.getProviderRegistration(providerId).environmentKeyPatterns ?? [];
   }
 
+  static projectCliInputs(providerId: ProviderId, settings: Record<string, unknown>): ProviderCliSettingsProjection {
+    return this.getProviderRegistration(providerId).projectCliInputs(settings);
+  }
+
+  static getModelPolicy(providerId: ProviderId = DEFAULT_CHAT_PROVIDER_ID): ProviderModelPolicy {
+    return this.getProviderRegistration(providerId).modelPolicy;
+  }
+
   static getChatUIConfig(providerId: ProviderId = DEFAULT_CHAT_PROVIDER_ID): ProviderChatUIConfig {
     return this.getProviderRegistration(providerId).chatUIConfig;
   }
@@ -227,7 +242,7 @@ export class ProviderRegistry {
         continue;
       }
 
-      for (const option of this.getChatUIConfig(providerId).getModelOptions(settings)) {
+      for (const option of this.getModelPolicy(providerId).getModelOptions(settings)) {
         if (seenValues.has(option.value)) {
           continue;
         }
@@ -322,49 +337,27 @@ export class ProviderRegistry {
   static resolveProviderForModel(
     model: string,
     settings: Record<string, unknown> = {},
-    options: {
-      onlyEnabledProviders?: boolean;
-      fallbackProviderId?: ProviderId;
-    } = {},
-  ): ProviderId {
-    const providerIds = options.onlyEnabledProviders
+    options: { onlyEnabledProviders?: boolean } = {},
+  ): ProviderId | null {
+    const value = model.trim();
+    if (!value) return null;
+    const ids = options.onlyEnabledProviders
       ? this.getEnabledProviderIds(settings)
       : this.getRegisteredProviderIds();
-    const fallbackProviderId = (
-      options.fallbackProviderId
-      && (!options.onlyEnabledProviders || this.isEnabled(options.fallbackProviderId, settings))
-    )
-      ? options.fallbackProviderId
-      : (options.onlyEnabledProviders
-        ? this.resolveSettingsProviderId(settings)
-        : DEFAULT_CHAT_PROVIDER_ID);
-    const decodedSelection = decodeProviderModelSelectionId(model);
-
-    if (
-      decodedSelection
-      && providerIds.includes(decodedSelection.providerId)
-      && (!options.onlyEnabledProviders || this.isEnabled(decodedSelection.providerId, settings))
-    ) {
-      return decodedSelection.providerId;
-    }
-
-    for (const providerId of providerIds) {
-      if (providerId === fallbackProviderId) {
-        continue;
-      }
-
-      if (this.getChatUIConfig(providerId).ownsModel(model, settings)) {
-        return providerId;
-      }
-    }
-
-    return fallbackProviderId;
+    const decoded = decodeProviderModelSelectionId(value);
+    if (decoded && !ids.includes(decoded.providerId)) return null;
+    const owners = (decoded ? [decoded.providerId] : ids).filter(id => {
+      const policy = this.getModelPolicy(id);
+      if (options.onlyEnabledProviders) return findAvailableModel(id, policy, value, settings) !== null;
+      return decoded !== null || policy.ownsModel(value, settings);
+    });
+    return owners.length === 1 ? owners[0] : null;
   }
 
   static getCustomModelIds(envVars: Record<string, string>): Set<string> {
     const ids = new Set<string>();
     for (const providerId of this.getRegisteredProviderIds()) {
-      for (const modelId of this.getChatUIConfig(providerId).getCustomModelIds(envVars)) {
+      for (const modelId of this.getModelPolicy(providerId).getCustomModelIds(envVars)) {
         ids.add(modelId);
       }
     }
@@ -389,13 +382,17 @@ const PASSIVE_AUXILIARY_INTERACTION_PORT: ProviderInteractionPort = {
 };
 
 interface ActiveTitleGeneration {
-  service: TitleGenerationService;
+  service?: TitleGenerationService;
 }
 
 class RoutedTitleGenerationService implements TitleGenerationService {
   private readonly activeGenerations = new Map<string, ActiveTitleGeneration>();
 
   constructor(private readonly plugin: ProviderHost) {}
+
+  canGenerate(): boolean {
+    return ProviderRegistry.resolveTitleGenerationProviderId(this.plugin.settings) !== null;
+  }
 
   async generateTitle(
     conversationId: string,
@@ -405,19 +402,19 @@ class RoutedTitleGenerationService implements TitleGenerationService {
     const providerId = ProviderRegistry.resolveTitleGenerationProviderId(
       this.plugin.settings,
     );
-    await ProviderWorkspaceRegistry.ensureInitialized(
-      this.plugin,
-      providerId,
-      'title-generation',
-    );
-    const service = ProviderRegistry.createTitleGenerationService(this.plugin, providerId);
-    const generation = { service };
+    const generation: ActiveTitleGeneration = {};
     const previous = this.activeGenerations.get(conversationId);
-
     this.activeGenerations.set(conversationId, generation);
-    previous?.service.cancel();
-
     try {
+      previous?.service?.cancel();
+      if (!providerId) return;
+      const requested = this.plugin.settings.titleGenerationModel;
+      await ProviderWorkspaceRegistry.ensureInitialized(this.plugin, providerId, 'title-generation');
+      if (this.plugin.settings.titleGenerationModel !== requested
+        || ProviderRegistry.resolveTitleGenerationProviderId(this.plugin.settings) !== providerId) return;
+      if (this.activeGenerations.get(conversationId) !== generation) return;
+      const service = ProviderRegistry.createTitleGenerationService(this.plugin, providerId);
+      generation.service = service;
       await service.generateTitle(conversationId, userMessage, async (convId, result) => {
         if (this.activeGenerations.get(conversationId) !== generation) {
           return;
@@ -433,7 +430,7 @@ class RoutedTitleGenerationService implements TitleGenerationService {
 
   cancel(): void {
     const services = new Set<TitleGenerationService>(
-      [...this.activeGenerations.values()].map(generation => generation.service),
+      [...this.activeGenerations.values()].flatMap(({ service }) => service ? [service] : []),
     );
     this.activeGenerations.clear();
     for (const service of services) {

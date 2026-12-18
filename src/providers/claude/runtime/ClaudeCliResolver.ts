@@ -1,12 +1,12 @@
 import * as fs from 'fs';
 
-import { getRuntimeEnvironmentText } from '../../../core/providers/providerEnvironment';
+import type { ProviderCliSettingsProjection } from '@/core/providers/cli/CachedProviderCliResolver';
+
 import type { HostnameCliPaths } from '../../../core/types/settings';
 import { getHostnameKey, parseEnvironmentVariables } from '../../../utils/env';
 import { getEnhancedPath } from '../../../utils/env';
 import { normalizeConfiguredCliPath } from '../../../utils/path';
 import { findClaudeCLIPath } from '../cli/findClaudeCLIPath';
-import { getClaudeProviderSettings } from '../settings';
 
 export class ClaudeCliResolver {
   private resolvedPath: string | null = null;
@@ -17,15 +17,13 @@ export class ClaudeCliResolver {
 
   /**
    * Resolves CLI path with priority: device-specific -> legacy -> auto-detect.
-   * @param settings Full app settings bag
    */
-  resolveFromSettings(settings: Record<string, unknown>): string | null {
+  resolveFromInputs(inputs: ProviderCliSettingsProjection): string | null {
     const hostnameKey = this.cachedHostname;
-    const claudeSettings = getClaudeProviderSettings(settings);
 
-    const hostnamePath = (claudeSettings.cliPathsByHost[hostnameKey] ?? '').trim();
-    const normalizedLegacy = claudeSettings.cliPath.trim();
-    const normalizedEnv = getRuntimeEnvironmentText(settings, 'claude');
+    const hostnamePath = (inputs.cliPathsByHost?.[hostnameKey] ?? '').trim();
+    const normalizedLegacy = (inputs.legacyCliPath ?? '').trim();
+    const normalizedEnv = inputs.environmentText;
 
     if (
       this.resolvedPath &&
@@ -49,14 +47,10 @@ export class ClaudeCliResolver {
     legacyPath: string | undefined,
     envText: string,
   ): string | null {
-    return this.resolveFromSettings({
-      sharedEnvironmentVariables: envText,
-      providerConfigs: {
-        claude: {
-          cliPath: legacyPath ?? '',
-          cliPathsByHost: hostnamePaths ?? {},
-        },
-      },
+    return this.resolveFromInputs({
+      environmentText: envText,
+      legacyCliPath: legacyPath,
+      cliPathsByHost: hostnamePaths,
     });
   }
 

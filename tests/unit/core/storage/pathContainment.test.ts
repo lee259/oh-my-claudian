@@ -57,6 +57,22 @@ describe('isPathWithinRoot', () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
+  it('checks the junction target before Windows collapses a parent segment', () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    const native = jest.spyOn(fs.realpathSync, 'native').mockImplementation(value => {
+      const normalized = path.win32.normalize(String(value));
+      return normalized === 'C:\\vault\\link' ? 'D:\\outside\\folder' : normalized;
+    });
+    try {
+      Object.defineProperty(process, 'platform', { value: 'win32' });
+      expect(isPathWithinRoot('C:\\vault\\link\\..\\missing', 'C:\\vault')).toBe(false);
+      expect(isPathWithinRoot('C:\\vault\\child\\..\\missing', 'C:\\vault')).toBe(true);
+    } finally {
+      Object.defineProperty(process, 'platform', platform);
+      native.mockRestore();
+    }
+  });
+
   it('resolves existing symlinked ancestors before admitting missing history paths', () => {
     const tempDir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'claudian-missing-path-')));
     try {

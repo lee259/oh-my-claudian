@@ -1,3 +1,6 @@
+import type { ProviderCliSettingsProjection } from '@/core/providers/cli/CachedProviderCliResolver';
+import { projectCliInputs } from '@/core/providers/cli/projectCliInputs';
+
 import { getProviderConfig, setProviderConfig } from '../../core/providers/providerConfig';
 import { getProviderEnvironmentVariables } from '../../core/providers/providerEnvironment';
 import { STANDARD_REASONING_VALUES } from '../../core/providers/reasoning';
@@ -437,4 +440,9 @@ function normalizeGrokBasePermissionMode(value: unknown): GrokPermissionMode {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+export function projectGrokCliInputs(settings: Record<string, unknown>): ProviderCliSettingsProjection {
+  const config = getGrokProviderSettings(settings);
+  return projectCliInputs(settings, 'grok', config);
 }

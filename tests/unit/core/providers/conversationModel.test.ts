@@ -4,6 +4,7 @@ import {
   resolveConversationModel,
   resolveNewConversationModel,
 } from '@/core/providers/conversationModel';
+import { createModelPolicy } from '@/core/providers/createModelPolicy';
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import type { ProviderChatUIConfig, ProviderId } from '@/core/providers/types';
 
@@ -47,8 +48,8 @@ describe('conversation model resolution', () => {
     providers.empty = { defaultModel: null, options: [] };
     jest.spyOn(ProviderRegistry, 'getRegisteredProviderIds')
       .mockReturnValue(Object.keys(providers));
-    jest.spyOn(ProviderRegistry, 'getChatUIConfig')
-      .mockImplementation(providerId => createUiConfig(providers[providerId ?? 'claude']!));
+    jest.spyOn(ProviderRegistry, 'getModelPolicy')
+      .mockImplementation(providerId => createModelPolicy(createUiConfig(providers[providerId ?? 'claude']!)));
     jest.spyOn(ProviderRegistry, 'isEnabled')
       .mockImplementation((providerId, settings) => (
         ((settings.enabledProviders as string[] | undefined) ?? []).includes(providerId)

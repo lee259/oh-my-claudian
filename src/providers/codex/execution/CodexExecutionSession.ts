@@ -3,6 +3,9 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import { createProviderLaunchHost } from '@/core/providers/createProviderLaunchHost';
+import type { WorkspaceToolHost } from '@/core/providers/createProviderWorkerHost';
+
 import {
   type ChatRewindMode,
   type ChatRewindOptions,
@@ -31,7 +34,6 @@ import {
   buildSystemPrompt,
   type SystemPromptSettings,
 } from '../../../core/prompt/mainAgent';
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import type { ChatMessage, ImageAttachment, StreamChunk, SubagentInfo } from '../../../core/types';
 import { createTurnStats, isTokenCount } from '../../../core/types';
 import { t } from '../../../i18n/i18n';
@@ -338,7 +340,7 @@ export class CodexExecutionSession
   private snapshot: ProviderSessionSnapshot;
 
   constructor(
-    private readonly plugin: ProviderHost,
+    private readonly plugin: WorkspaceToolHost,
     private readonly config: ProviderSessionConfig,
   ) {
     this.seedState = Object.freeze({ ...(config.resumeSeed?.providerState ?? {}) });
@@ -863,7 +865,7 @@ export class CodexExecutionSession
     if (this.disposed || generation !== this.lifecycleGeneration) {
       throw new Error('Codex execution session has been disposed.');
     }
-    const launchSpec = await resolveCodexAppServerLaunchSpec(this.plugin, 'codex');
+    const launchSpec = await resolveCodexAppServerLaunchSpec(createProviderLaunchHost(this.plugin, 'codex'));
     if (this.disposed || generation !== this.lifecycleGeneration) {
       throw new Error('Codex execution session has been disposed.');
     }

@@ -1,6 +1,9 @@
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { createModelPolicy } from '@/core/providers/createModelPolicy';
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
+
 import { NOOP_TASK_RESULT_INTERPRETER } from '../../core/providers/NoopTaskResultInterpreter';
 import { getProviderConfig } from '../../core/providers/providerConfig';
 import { ProviderWorkspaceRegistry } from '../../core/providers/ProviderWorkspaceRegistry';
@@ -19,7 +22,11 @@ import { isGrokModelSelectionId } from './models';
 import { grokSubagentLifecycleAdapter } from './normalization/grokSubagentNormalization';
 import { GrokCliBuildDetector } from './runtime/GrokCliBuild';
 import { grokCliLifecycle } from './runtime/GrokCliLifecycle';
-import { getGrokProviderSettings, updateGrokProviderSettings } from './settings';
+import {
+  getGrokProviderSettings,
+  projectGrokCliInputs,
+  updateGrokProviderSettings,
+} from './settings';
 import { grokChatUIConfig } from './ui/GrokChatUIConfig';
 
 const cliBuild = new GrokCliBuildDetector();
@@ -39,10 +46,12 @@ export const grokProviderRegistration: ProviderModule = {
   blankTabOrder: 12,
   capabilities: GROK_PROVIDER_CAPABILITIES,
   getConversationCapabilities: getGrokConversationCapabilities,
+  projectCliInputs: projectGrokCliInputs,
+  modelPolicy: createModelPolicy(grokChatUIConfig),
   chatUIConfig: grokChatUIConfig,
   createExecutionBackend: (plugin) => {
     const workspace = getGrokWorkspaceServices();
-    return new GrokExecutionBackend(plugin, {
+    return new GrokExecutionBackend(createProviderWorkerHost(plugin, 'grok', 'execution'), {
       commandCatalog: workspace.commandCatalog,
       modelCatalogCoordinator: workspace.modelCatalogCoordinator,
       cliBuild,

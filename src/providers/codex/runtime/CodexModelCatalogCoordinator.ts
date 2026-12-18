@@ -1,3 +1,5 @@
+import { CatalogRefreshCoordinator } from '@/core/providers/metadata/CatalogRefreshCoordinator';
+
 /**
  * Stale-while-revalidate coordinator for the Codex model catalog.
  *
@@ -8,10 +10,7 @@
  *   - Ensure freshness when the model picker opens.
  *   - Preserve cached models if refresh fails.
  */
-
 import { StartupProfiler } from '../../../core/performance/StartupProfiler';
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
-import { ProviderSettingsCoordinator } from '../../../core/providers/ProviderSettingsCoordinator';
 import type {
   ProviderModelCatalogRefreshResult,
   ProviderTransitionOwnerContext,
@@ -19,9 +18,8 @@ import type {
 import { CodexMetadataTransitionGate } from '../metadata/CodexMetadataTransitionGate';
 import type { CodexDiscoveredModel } from '../models';
 import {
-  getCodexProviderSettings,
+  type CodexProviderSettings,
   normalizeCodexVisibleModels,
-  updateCodexProviderSettings,
 } from '../settings';
 import {
   computeCodexCatalogFingerprint,
@@ -29,6 +27,17 @@ import {
 import type {
   CodexModelDiscoveryServiceLike,
 } from './CodexModelDiscoveryService';
+
+export type CodexCatalogStateView = Pick<CodexProviderSettings,
+  'enabled' | 'discoveredModels' | 'visibleModels' | 'catalogFingerprint' | 'catalogTimestamp'>;
+
+export interface CodexCatalogHost {
+  readonly current: CodexCatalogStateView;
+  readonly launch: Parameters<typeof computeCodexCatalogFingerprint>[0];
+  notify(): void;
+  /** False discards a stale proposal. Null reconciles selection without a catalog change. */
+  commit(propose: (current: CodexCatalogStateView) => Promise<Omit<CodexCatalogStateView, 'enabled'> | false | null>): Promise<boolean>;
+}
 
 export type CodexCatalogState = 'idle' | 'refreshing' | 'ready' | 'failed';
 
@@ -52,25 +61,19 @@ function sameCatalog(left: unknown, right: unknown): boolean {
 
 export class CodexModelCatalogCoordinator {
   private state: CodexCatalogState = 'idle';
-  private inFlightRefresh: {
-    generation: number;
-    promise: Promise<CodexCatalogResult>;
-    transitionOwner: boolean;
-  } | null = null;
-  private abortController: AbortController | null = null;
+  private readonly refreshes = new CatalogRefreshCoordinator<CodexCatalogResult>(() => this.supersededResult());
   private disposed = false;
   private disposePromise: Promise<void> | null = null;
   private environmentCacheInvalidated = false;
-  private refreshGeneration = 0;
 
   constructor(
-    private readonly plugin: ProviderHost,
+    private readonly host: CodexCatalogHost,
     private readonly discovery: CodexModelDiscoveryServiceLike,
     private readonly transitionGate = new CodexMetadataTransitionGate(),
   ) {}
 
   getCachedCatalog(): CodexDiscoveredModel[] {
-    return getCodexProviderSettings(this.plugin.settings).discoveredModels;
+    return this.host.current.discoveredModels;
   }
 
   getState(): CodexCatalogState {
@@ -87,8 +90,8 @@ export class CodexModelCatalogCoordinator {
     ) {
       return 'missing';
     }
-    const generation = this.refreshGeneration;
-    const settings = getCodexProviderSettings(this.plugin.settings);
+    const generation = this.refreshes.generation;
+    const settings = this.host.current;
     if (
       this.environmentCacheInvalidated
       || settings.discoveredModels.length === 0
@@ -97,10 +100,10 @@ export class CodexModelCatalogCoordinator {
       return 'missing';
     }
 
-    const currentFingerprint = await computeCodexCatalogFingerprint(this.plugin, context);
+    const currentFingerprint = await computeCodexCatalogFingerprint(this.host.launch, context);
     if (
       this.environmentCacheInvalidated
-      || generation !== this.refreshGeneration
+      || generation !== this.refreshes.generation
     ) {
       return 'missing';
     }
@@ -129,7 +132,7 @@ export class CodexModelCatalogCoordinator {
     if (this.disposed) {
       return { kind: 'skipped', models: this.getCachedCatalog(), refreshed: false };
     }
-    const settings = getCodexProviderSettings(this.plugin.settings);
+    const settings = this.host.current;
     if (!settings.enabled) {
       return { kind: 'skipped', models: this.getCachedCatalog(), refreshed: false };
     }
@@ -175,28 +178,8 @@ export class CodexModelCatalogCoordinator {
     if (this.disposed) {
       return { kind: 'skipped', models: this.getCachedCatalog(), refreshed: false };
     }
-    const transitionOwner = context?.providerTransitionOwner === true;
-    if (this.inFlightRefresh && (!transitionOwner || this.inFlightRefresh.transitionOwner)) {
-      return this.inFlightRefresh.promise;
-    }
-
-    if (this.inFlightRefresh) {
-      this.abortController?.abort();
-    }
-    const generation = ++this.refreshGeneration;
-    const flight = {
-      generation,
-      promise: this.runRefresh(generation, context),
-      transitionOwner,
-    };
-    this.inFlightRefresh = flight;
-    try {
-      return await flight.promise;
-    } finally {
-      if (this.inFlightRefresh === flight) {
-        this.inFlightRefresh = null;
-      }
-    }
+    return this.refreshes.run('codex', context, (generation, signal) =>
+      this.runRefresh(generation, signal, context));
   }
 
   async refreshModelCatalog(
@@ -238,7 +221,8 @@ export class CodexModelCatalogCoordinator {
   }
 
   cancel(): void {
-    this.abortController?.abort();
+    this.refreshes.cancel();
+    if (this.state === 'refreshing') this.state = 'idle';
   }
 
   beginEnvironmentTransition(): void {
@@ -250,16 +234,8 @@ export class CodexModelCatalogCoordinator {
   }
 
   async quiesceForEnvironmentChange(): Promise<void> {
-    const flight = this.inFlightRefresh;
     this.environmentCacheInvalidated = true;
-    this.refreshGeneration += 1;
-    this.abortController?.abort();
-    if (flight) {
-      await flight.promise.catch(() => undefined);
-      if (this.inFlightRefresh === flight) {
-        this.inFlightRefresh = null;
-      }
-    }
+    await this.refreshes.quiesce();
     this.state = 'idle';
   }
 
@@ -273,17 +249,9 @@ export class CodexModelCatalogCoordinator {
 
   private async runRefresh(
     generation: number,
+    signal: AbortSignal,
     context?: ProviderTransitionOwnerContext,
   ): Promise<CodexCatalogResult> {
-    this.abortController?.abort();
-    const abortController = new AbortController();
-    this.abortController = abortController;
-    const abort = (): void => {
-      abortController.abort();
-      if (this.refreshGeneration === generation) this.refreshGeneration += 1;
-    };
-    context?.signal?.addEventListener('abort', abort, { once: true });
-    if (context?.signal?.aborted) abort();
     this.state = 'refreshing';
 
     const span = StartupProfiler.start('codex-model-discovery');
@@ -291,7 +259,7 @@ export class CodexModelCatalogCoordinator {
       let catalogFingerprint: string | null = null;
       let catalogFingerprintError: unknown;
       try {
-        catalogFingerprint = await computeCodexCatalogFingerprint(this.plugin, context);
+        catalogFingerprint = await computeCodexCatalogFingerprint(this.host.launch, context);
       } catch (error) {
         catalogFingerprintError = error;
       }
@@ -300,7 +268,7 @@ export class CodexModelCatalogCoordinator {
       }
 
       const discoveryResult = await this.discovery.discoverModels(
-        abortController.signal,
+        signal,
         context,
       );
 
@@ -335,10 +303,8 @@ export class CodexModelCatalogCoordinator {
         generation,
         context,
       );
+      if (!this.isCurrentRefresh(generation)) return this.supersededResult();
       if (!persistedResult.accepted) {
-        if (!this.isCurrentRefresh(generation)) {
-          return this.supersededResult();
-        }
         this.state = this.getCachedCatalog().length > 0 ? 'ready' : 'idle';
         return {
           kind: 'completed',
@@ -350,7 +316,7 @@ export class CodexModelCatalogCoordinator {
       this.state = 'ready';
       this.environmentCacheInvalidated = false;
       if (persistedResult.changed) {
-        this.plugin.notifyProviderChatOptionsChanged('codex');
+        this.host.notify();
       }
       return {
         kind: 'completed',
@@ -370,10 +336,9 @@ export class CodexModelCatalogCoordinator {
         diagnostics: message,
       };
     } finally {
-      context?.signal?.removeEventListener('abort', abort);
       StartupProfiler.finish(span);
-      if (this.abortController === abortController) {
-        this.abortController = null;
+      if (signal.aborted && this.state === 'refreshing' && !this.refreshes.refreshing) {
+        this.state = 'idle';
       }
     }
   }
@@ -395,13 +360,13 @@ export class CodexModelCatalogCoordinator {
       changed: false,
       persistedSettingsChanged: false,
     };
-    await this.plugin.mutateSettingsConditionally(async (settings) => {
+    const selectionChanged = await this.host.commit(async currentSettings => {
       if (!this.isCurrentRefresh(generation)) {
         return false;
       }
       let currentFingerprint: string;
       try {
-        currentFingerprint = await computeCodexCatalogFingerprint(this.plugin, context);
+        currentFingerprint = await computeCodexCatalogFingerprint(this.host.launch, context);
       } catch {
         return false;
       }
@@ -411,7 +376,6 @@ export class CodexModelCatalogCoordinator {
       ) {
         return false;
       }
-      const currentSettings = getCodexProviderSettings(settings);
       const currentModels = currentSettings.discoveredModels;
       const visibleModels = normalizeCodexVisibleModels(
         currentSettings.visibleModels,
@@ -422,34 +386,22 @@ export class CodexModelCatalogCoordinator {
       const fingerprintChanged = currentSettings.catalogFingerprint !== fingerprint;
       const timestampChanged = currentSettings.catalogTimestamp !== timestamp;
 
-      if (catalogChanged || visibilityChanged || fingerprintChanged || timestampChanged) {
-        updateCodexProviderSettings(settings, {
-          discoveredModels: models,
-          visibleModels,
-          catalogFingerprint: fingerprint,
-          catalogTimestamp: timestamp,
-        });
-      }
-
-      const selectionChanged = ProviderSettingsCoordinator.normalizeAllModelVariants(settings);
-      const selectorStateChanged = visibilityChanged || selectionChanged;
-      const shouldPersist = catalogChanged
-        || selectorStateChanged
-        || fingerprintChanged
-        || timestampChanged;
-      refreshResult = {
-        accepted: true,
-        changed: catalogChanged || selectorStateChanged,
-        persistedSettingsChanged: shouldPersist,
-      };
-      return shouldPersist;
+      const changed = catalogChanged || visibilityChanged;
+      const persist = changed || fingerprintChanged || timestampChanged;
+      refreshResult = { accepted: true, changed, persistedSettingsChanged: persist };
+      return persist ? {
+        discoveredModels: models, visibleModels, catalogFingerprint: fingerprint, catalogTimestamp: timestamp,
+      } : null;
     });
-
+    if (selectionChanged) {
+      refreshResult.changed = true;
+      refreshResult.persistedSettingsChanged = true;
+    }
     return refreshResult;
   }
 
   private isCurrentRefresh(generation: number): boolean {
-    return !this.disposed && generation === this.refreshGeneration;
+    return !this.disposed && generation === this.refreshes.generation;
   }
 
   private supersededResult(): CodexCatalogResult {
@@ -458,6 +410,7 @@ export class CodexModelCatalogCoordinator {
     }
     return {
       kind: 'skipped',
+      diagnostics: 'Codex model refresh cancelled',
       models: this.getCachedCatalog(),
       refreshed: false,
     };

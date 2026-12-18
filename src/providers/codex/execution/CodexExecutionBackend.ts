@@ -1,9 +1,10 @@
+import type { WorkspaceToolHost } from '@/core/providers/createProviderWorkerHost';
+
 import type {
   ProviderExecutionBackend,
   ProviderExecutionSession,
   ProviderSessionConfig,
 } from '../../../core/execution';
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import { CodexExecutionSession } from './CodexExecutionSession';
 
 /**
@@ -13,7 +14,7 @@ import { CodexExecutionSession } from './CodexExecutionSession';
 export class CodexExecutionBackend implements ProviderExecutionBackend {
   readonly providerId = 'codex' as const;
 
-  constructor(private readonly plugin: ProviderHost) {}
+  constructor(private readonly plugin: WorkspaceToolHost) {}
 
   createSession(config: ProviderSessionConfig): ProviderExecutionSession {
     return new CodexExecutionSession(this.plugin, config);

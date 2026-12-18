@@ -1,6 +1,9 @@
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { createModelPolicy } from '@/core/providers/createModelPolicy';
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
+
 import { NOOP_TASK_RESULT_INTERPRETER } from '../../core/providers/NoopTaskResultInterpreter';
 import { getProviderConfig } from '../../core/providers/providerConfig';
 import { hasStoredConfigNormalization } from '../../core/providers/settings/storedSettings';
@@ -14,7 +17,12 @@ import { piSettingsReconciler } from './env/PiSettingsReconciler';
 import { PiExecutionBackend } from './execution/PiExecutionBackend';
 import { PiConversationHistoryService } from './history/PiConversationHistoryService';
 import { piCliLifecycle } from './runtime/PiCliLifecycle';
-import { getPiProviderSettings, isPiProviderEnabled, updatePiProviderSettings } from './settings';
+import {
+  getPiProviderSettings,
+  isPiProviderEnabled,
+  projectPiCliInputs,
+  updatePiProviderSettings,
+} from './settings';
 import { ObsidianPiExtensionUiRenderer } from './ui/ObsidianPiExtensionUiRenderer';
 import { piChatUIConfig } from './ui/PiChatUIConfig';
 
@@ -33,9 +41,11 @@ export const piProviderRegistration: ProviderModule = {
   id: 'pi',
   blankTabOrder: 11,
   capabilities: PI_PROVIDER_CAPABILITIES,
+  projectCliInputs: projectPiCliInputs,
+  modelPolicy: createModelPolicy(piChatUIConfig),
   chatUIConfig: piChatUIConfig,
   createExecutionBackend: (plugin) => new PiExecutionBackend(
-    plugin,
+    createProviderWorkerHost(plugin, 'pi', 'bridge'),
     getPiWorkspaceServices(),
     { extensionUiRenderer: new ObsidianPiExtensionUiRenderer(plugin.app) },
   ),

@@ -3,6 +3,7 @@ import { createInterface } from 'node:readline';
 import { createMockChildProcess } from '@test/helpers/MockChildProcess';
 import spawn from 'cross-spawn';
 
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import type { ProviderHost } from '@/core/providers/ProviderHost';
 import type { AcpRequestPermissionRequest } from '@/providers/acp';
 import { DefaultHermesAcpSessionKernel } from '@/providers/hermes/execution/HermesAcpSessionKernel';
@@ -40,9 +41,9 @@ describe('Hermes ACP session loading', () => {
       getActiveTurnId: () => null,
       onClosed: jest.fn(),
       onNotification: jest.fn(),
-      plugin: {
+      plugin: createProviderWorkerHost({
         settings: {}, getResolvedProviderCliPath: async () => 'hermes', getActiveEnvironmentVariables: () => '',
-      } as unknown as ProviderHost,
+      } as unknown as ProviderHost, 'hermes', 'execution'),
       sessionInstanceId: 'instance',
     });
     const receive = async () => JSON.parse((await outgoing.next()).value as string) as { id: string; method: string };
@@ -105,9 +106,9 @@ describe('Hermes ACP edit approval', () => {
       onApprovedEditPreview,
       onClosed: jest.fn(),
       onNotification,
-      plugin: {
+      plugin: createProviderWorkerHost({
         settings: {}, getResolvedProviderCliPath: async () => 'hermes', getActiveEnvironmentVariables: () => '',
-      } as unknown as ProviderHost,
+      } as unknown as ProviderHost, 'hermes', 'execution'),
       sessionInstanceId: 'instance',
     });
     const request: AcpRequestPermissionRequest = {

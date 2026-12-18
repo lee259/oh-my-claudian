@@ -1,3 +1,4 @@
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import type { ProviderHost } from '@/core/providers/ProviderHost';
 import { PiCommandMetadataProbe } from '@/providers/pi/execution/PiCommandMetadataProbe';
 
@@ -25,7 +26,7 @@ describe('PiCommandMetadataProbe', () => {
       getResolvedProviderCliPath: jest.fn(() => cliResolution.promise),
       settings: {},
     } as unknown as ProviderHost;
-    const probe = new PiCommandMetadataProbe(host, createKernel);
+    const probe = new PiCommandMetadataProbe(createProviderWorkerHost(host, 'pi', 'metadata'), createKernel);
 
     const load = probe.load('/vault');
     probe.beginEnvironmentTransition();
@@ -50,7 +51,7 @@ describe('PiCommandMetadataProbe', () => {
   it('normalizes a non-Error abort reason while waiting behind a transition fence', async () => {
     const createKernel = jest.fn();
     const probe = new PiCommandMetadataProbe(
-      {} as ProviderHost,
+      createProviderWorkerHost({} as ProviderHost, 'pi', 'metadata'),
       createKernel,
     );
     const controller = new AbortController();
@@ -90,7 +91,7 @@ describe('PiCommandMetadataProbe', () => {
       getResolvedProviderCliPath: jest.fn(async () => '/bin/pi'),
       settings: {},
     } as unknown as ProviderHost;
-    const probe = new PiCommandMetadataProbe(host, createKernel);
+    const probe = new PiCommandMetadataProbe(createProviderWorkerHost(host, 'pi', 'metadata'), createKernel);
 
     await expect(probe.load('/vault')).resolves.toEqual([
       expect.objectContaining({
@@ -127,7 +128,7 @@ describe('PiCommandMetadataProbe', () => {
       getResolvedProviderCliPath: jest.fn(async () => '/bin/pi'),
       settings: {},
     } as unknown as ProviderHost;
-    const probe = new PiCommandMetadataProbe(host, createKernel);
+    const probe = new PiCommandMetadataProbe(createProviderWorkerHost(host, 'pi', 'metadata'), createKernel);
 
     await expect(probe.load('/vault')).rejects.toThrow(
       'Request timeout: get_commands (10000ms)',

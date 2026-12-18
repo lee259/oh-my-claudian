@@ -173,6 +173,7 @@ describe('ContextUsageMeter', () => {
     meter.setWorkingContext(
       [
         { path: 'notes/Draft.md', kind: 'edited', readCount: 1, editCount: 2, added: 6, removed: 3, hasDiffStats: true },
+        { path: 'archive/Draft.md', kind: 'read', readCount: 1, editCount: 0, added: 0, removed: 0, hasDiffStats: false },
         { path: 'notes/Q2-OKR.md', kind: 'read', readCount: 1, editCount: 0, added: 0, removed: 0, hasDiffStats: false },
       ],
       { onOpenFile },
@@ -189,6 +190,8 @@ describe('ContextUsageMeter', () => {
     expect(popover?.textContent).toContain('50k / 200k');
     expect(popover?.textContent).toContain('Draft.md');
     expect(popover?.textContent).toContain('Q2-OKR.md');
+    expect([...parentEl.querySelectorAll('.claudian-context-popover-file-parent')]
+      .map(label => label.textContent)).toEqual(['notes', 'archive']);
 
     const fileBtn = parentEl.querySelector('button[aria-label="notes/Draft.md"]') as HTMLButtonElement | null;
     expect(fileBtn).not.toBeNull();

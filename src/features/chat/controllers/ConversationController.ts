@@ -1,5 +1,6 @@
 import { Menu, Notice, setIcon } from 'obsidian';
 
+import type { ConversationUpdate } from '@/core/types/chat';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 
 import type {
@@ -57,6 +58,7 @@ import type { StatusPanel } from '../ui/StatusPanel';
 import { SubagentTranscriptPanel } from '../ui/SubagentTranscriptPanel';
 import { formatActivity } from '../utils/formatActivity';
 import { recalculateUsageForModel } from '../utils/usageInfo';
+import { generateConversationTitle } from './generateConversationTitle';
 
 function runConversationAction(action: () => Promise<void>, failureMessage: string): void {
   void action().catch(() => {
@@ -1048,7 +1050,7 @@ export class ConversationController {
       }
     }
 
-    const updates: Partial<Conversation> = {
+    const updates: ConversationUpdate = {
       messages: state.messages,
       currentNote: currentNote,
       externalContextPaths: externalContextPaths.length > 0 ? externalContextPaths : undefined,
@@ -2282,7 +2284,7 @@ export class ConversationController {
     if (!fullConv || fullConv.messages.length < 1) return;
 
     const titleService = this.deps.getTitleGenerationService();
-    if (!titleService) return;
+    if (!titleService || titleService.canGenerate?.() === false) return;
 
     // Find first user message by role (not by index)
     const firstUserMsg = fullConv.messages.find(m => m.role === 'user');
@@ -2292,38 +2294,11 @@ export class ConversationController {
       ?? extractUserDisplayContent(firstUserMsg.content)
       ?? firstUserMsg.content;
 
-    // Store current title to check if user renames during generation
-    const expectedTitle = fullConv.title;
-
-    // Set pending status before starting generation
-    await plugin.updateConversation(conversationId, { titleGenerationStatus: 'pending' });
+    const token = await plugin.beginTitleGeneration(conversationId, fullConv.title);
+    if (!token) return;
     this.updateHistoryDropdown();
-
-    // Fire async AI title generation
-    await titleService.generateTitle(
-      conversationId,
-      userContent,
-      async (convId, result) => {
-        // Check if conversation still exists and user hasn't manually renamed
-        const currentConv = await plugin.getConversationById(convId);
-        if (!currentConv) return;
-
-        // Only apply AI title if user hasn't manually renamed (title still matches expected)
-        const userManuallyRenamed = currentConv.title !== expectedTitle;
-
-        if (result.success && !userManuallyRenamed) {
-          await plugin.renameConversation(convId, result.title);
-          await plugin.updateConversation(convId, { titleGenerationStatus: 'success' });
-        } else if (!userManuallyRenamed) {
-          // Keep existing title, mark as failed (only if user hasn't renamed)
-          await plugin.updateConversation(convId, { titleGenerationStatus: 'failed' });
-        } else {
-          // User manually renamed, clear the status (user's choice takes precedence)
-          await plugin.updateConversation(convId, { titleGenerationStatus: undefined });
-        }
-        this.updateHistoryDropdown();
-      }
-    );
+    await generateConversationTitle(plugin, titleService, conversationId, token, userContent,
+      () => this.updateHistoryDropdown());
   }
 
   /** Formats a timestamp for display. */

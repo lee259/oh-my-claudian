@@ -4,7 +4,7 @@ import type {
   ProviderSessionConfig,
 } from '@/core/execution';
 import type { ProviderCommandCatalog } from '@/core/providers/commands/ProviderCommandCatalog';
-import type { ProviderHost } from '@/core/providers/ProviderHost';
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 
 import type { DefaultHermesAcpSessionKernel} from './HermesAcpSessionKernel';
 import { type HermesAcpSessionKernel } from './HermesAcpSessionKernel';
@@ -19,7 +19,7 @@ export class HermesExecutionBackend implements ProviderExecutionBackend {
   readonly providerId = 'hermes' as const;
 
   constructor(
-    private readonly plugin: ProviderHost,
+    private readonly plugin: ProviderWorkerHost,
     private readonly options: HermesExecutionBackendOptions = {},
   ) {}
 

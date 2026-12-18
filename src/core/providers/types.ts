@@ -1,3 +1,6 @@
+import type { FileEditEvidence } from '@/core/obsidian/FileEditVault';
+import type { SDKToolUseResult } from '@/core/types';
+
 import type { CursorContext } from '../../utils/editor';
 import type { ConversationInputRecord } from '../bootstrap/ConversationInputLedgerStorage';
 import type { SharedAppStorage } from '../bootstrap/storage';
@@ -24,10 +27,12 @@ import type {
   UsageInfo,
 } from '../types';
 import type { ProviderId } from '../types/provider';
+import type { ProviderCliSettingsProjection } from './cli/CachedProviderCliResolver';
 import type { ProviderCliLifecycleAdapter } from './cli/ProviderCliLifecycle';
 import type { ProviderCommandCatalog } from './commands/ProviderCommandCatalog';
 import type { ProviderCommandDiscoveryResult } from './commands/ProviderCommandDiscoveryResult';
 import type { ProviderVaultEntryRepository } from './commands/ProviderVaultEntryRepository';
+import type { PermissionModePolicy } from './permissionModes';
 import type { ProviderDiagnosticCollector } from './ProviderDiagnostics';
 import type { ProviderHost } from './ProviderHost';
 
@@ -42,6 +47,8 @@ export interface ProviderCapabilities {
   supportsRewind: boolean;
   supportsUnansweredPromptWithdrawal?: boolean;
   rewindConversationOnly?: boolean;
+  supportsFastCommand?: boolean;
+  supportsApprovalCommand?: boolean;
   supportsFork: boolean;
   /**
    * True enables settled checkpoints during a turn. False also blocks the legacy
@@ -95,8 +102,12 @@ export interface ProviderRegistration {
   isEnabled: (settings: Record<string, unknown>) => boolean;
   setEnabled?: (settings: Record<string, unknown>, enabled: boolean) => void;
   capabilities: ProviderCapabilities;
+  /** Undefined permits local observation. Null rejects inconsistent native evidence. */
+  readFileEditEvidence?: (input: Record<string, unknown>, result: SDKToolUseResult) => FileEditEvidence | null | undefined;
   getConversationCapabilities?: (providerState?: Record<string, unknown>) => ProviderCapabilities;
   environmentKeyPatterns?: RegExp[];
+  projectCliInputs(settings: Record<string, unknown>): ProviderCliSettingsProjection;
+  modelPolicy: ProviderModelPolicy;
   chatUIConfig: ProviderChatUIConfig;
   settingsReconciler: ProviderSettingsReconciler;
   createExecutionBackend: (plugin: ProviderHost) => ProviderExecutionBackend;
@@ -341,13 +352,7 @@ export interface ProviderModeSelectorConfig {
   value: string;
 }
 
-/** Synchronous UI projection owned by the provider and backed by provider-owned metadata. */
-export interface ProviderChatUIConfig {
-  /** Render reasoning as a transient live status instead of expandable transcript blocks. */
-  thinkingPresentation?: 'expandable' | 'status';
-  /** Native slash entry for returning from Plan to the prior normal interaction mode. */
-  planExitSlashCommand?: 'default';
-
+export interface ProviderModelRules {
   /**
    * Model options for the selector dropdown. Provider extracts what it needs from the settings bag.
    * The shared selector renders this array in reverse display order, so return options in
@@ -370,16 +375,6 @@ export interface ProviderChatUIConfig {
   /** Default reasoning value for the model. */
   getDefaultReasoningValue(model: string, settings: Record<string, unknown>): string;
 
-  /** Optional provider-owned context snapshot for a restored conversation without usage data. */
-  getInitialUsage?(model: string, settings: Record<string, unknown>): UsageInfo | null;
-
-  /** Context window size in tokens. */
-  getContextWindowSize(
-    model: string,
-    customLimits?: Record<string, number>,
-    settings?: Record<string, unknown>,
-  ): number;
-
   /** Whether this is a built-in (default) model vs custom/env model. */
   isDefaultModel(model: string): boolean;
 
@@ -391,16 +386,6 @@ export interface ProviderChatUIConfig {
 
   /** Apply model-scoped defaults to an ephemeral conversation settings projection. */
   applyModelProjectionDefaults?(model: string, settings: unknown): void;
-
-  /** Optional provider hook to discover model-scoped metadata after a model is selected. */
-  prepareModelMetadata?(
-    model: string,
-    settings: Record<string, unknown>,
-    context: { plugin: ProviderHost },
-  ): Promise<void>;
-
-  /** Optional hook when the toolbar changes a reasoning selection. */
-  applyReasoningSelection?(model: string, value: string, settings: unknown): void;
 
   /** Normalize model variant based on visibility flags. Provider extracts what it needs from the settings bag. */
   normalizeModelVariant(model: string, settings: Record<string, unknown>): string;
@@ -414,11 +399,44 @@ export interface ProviderChatUIConfig {
   /** Extract custom model IDs from parsed environment variables. Used for per-model context limit UI. */
   getCustomModelIds(envVars: Record<string, string>): Set<string>;
 
-  /** Optional permission-mode toggle descriptor. Return null when the provider exposes no permission toggle UI. */
-  getPermissionModeToggle?(): ProviderPermissionModeToggleConfig | null;
-
   /** Optional provider-owned mapping back into the shared permission-mode contract. */
   resolvePermissionMode?(settings: Record<string, unknown>): string | null;
+}
+
+export interface ProviderModelPolicy extends ProviderModelRules {
+  getPermissionPolicy(settings: Record<string, unknown>): PermissionModePolicy | null;
+  getServiceTierPolicy(settings: Record<string, unknown>): { defaultValue?: string; selectedValue: string } | null;
+}
+
+/** Synchronous UI projection owned by the provider and backed by provider-owned metadata. */
+export interface ProviderChatUIConfig extends ProviderModelRules {
+  /** Render reasoning as a transient live status instead of expandable transcript blocks. */
+  thinkingPresentation?: 'expandable' | 'status';
+  /** Native slash entry for returning from Plan to the prior normal interaction mode. */
+  planExitSlashCommand?: 'default';
+
+  /** Optional provider-owned context snapshot for a restored conversation without usage data. */
+  getInitialUsage?(model: string, settings: Record<string, unknown>): UsageInfo | null;
+
+  /** Context window size in tokens. */
+  getContextWindowSize(
+    model: string,
+    customLimits?: Record<string, number>,
+    settings?: Record<string, unknown>,
+  ): number;
+
+  /** Optional provider hook to discover model-scoped metadata after a model is selected. */
+  prepareModelMetadata?(
+    model: string,
+    settings: Record<string, unknown>,
+    context: { plugin: ProviderHost },
+  ): Promise<void>;
+
+  /** Optional hook when the toolbar changes a reasoning selection. */
+  applyReasoningSelection?(model: string, value: string, settings: unknown): void;
+
+  /** Optional permission-mode toggle descriptor. Return null when the provider exposes no permission toggle UI. */
+  getPermissionModeToggle?(): ProviderPermissionModeToggleConfig | null;
 
   /** Optional provider-owned presentation of the selected chat permission mode. */
   resolvePermissionModeOption?(settings: Record<string, unknown>): string | null;
@@ -459,8 +477,8 @@ export interface ProviderCliResolutionContext extends ProviderTransitionOwnerCon
 }
 
 export interface ProviderCliResolver {
-  resolveFromSettings(
-    settings: Record<string, unknown>,
+  resolveFromInputs(
+    inputs: ProviderCliSettingsProjection,
     context?: ProviderCliResolutionContext,
   ): string | null | Promise<string | null>;
   reset(): void;
@@ -787,6 +805,7 @@ export type TitleGenerationCallback = (
 ) => Promise<void>;
 
 export interface TitleGenerationService {
+  canGenerate?(): boolean;
   generateTitle(
     conversationId: string,
     userMessage: string,

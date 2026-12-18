@@ -40,7 +40,7 @@ describe('AntigravityModelCatalog', () => {
       'gpt-oss-120b-medium\tGPT-OSS 120B (Medium)',
     ].join('\n'));
     const host = createHost();
-    const catalog = new AntigravityModelCatalog(host as never);
+    const catalog = new AntigravityModelCatalog(host as never, host as never);
 
     await expect(catalog.refresh(new AbortController().signal)).resolves.toMatchObject({ changed: true });
     expect(runProcessProbe).toHaveBeenCalledTimes(1);
@@ -52,7 +52,7 @@ describe('AntigravityModelCatalog', () => {
     let finishProbe!: (value: string | null) => void;
     jest.mocked(runProcessProbe).mockReturnValueOnce(new Promise(resolve => { finishProbe = resolve; }));
     const host = createHost();
-    const catalog = new AntigravityModelCatalog(host as never);
+    const catalog = new AntigravityModelCatalog(host as never, host as never);
     const refresh = catalog.refresh(new AbortController().signal);
     await catalog.mergeLiveModels([{
       displayName: 'Live model',

@@ -1,3 +1,4 @@
+import { createCodexDiscoveryHost } from '@/providers/codex/app/CodexCatalogHost';
 import { CodexModelDiscoveryService } from '@/providers/codex/runtime/CodexModelDiscoveryService';
 
 const mockTransportRequest = jest.fn();
@@ -79,7 +80,7 @@ describe('CodexModelDiscoveryService', () => {
   });
 
   it('does not launch Codex when the provider is disabled', async () => {
-    const result = await new CodexModelDiscoveryService(createPlugin(false)).discoverModels();
+    const result = await new CodexModelDiscoveryService(createCodexDiscoveryHost(createPlugin(false))).discoverModels();
 
     expect(result).toEqual({ kind: 'skipped', reason: 'provider-disabled' });
     expect(mockResolveLaunchSpec).not.toHaveBeenCalled();
@@ -99,7 +100,7 @@ describe('CodexModelDiscoveryService', () => {
         nextCursor: null,
       });
 
-    const result = await new CodexModelDiscoveryService(createPlugin()).discoverModels();
+    const result = await new CodexModelDiscoveryService(createCodexDiscoveryHost(createPlugin())).discoverModels();
 
     expect(result.kind).toBe('completed');
     if (result.kind !== 'completed') {
@@ -127,7 +128,7 @@ describe('CodexModelDiscoveryService', () => {
     mockTransportRequest.mockRejectedValueOnce(new Error('Method not found'));
     mockProcessStderr.mockReturnValueOnce('codex app-server stderr');
 
-    const result = await new CodexModelDiscoveryService(createPlugin()).discoverModels();
+    const result = await new CodexModelDiscoveryService(createCodexDiscoveryHost(createPlugin())).discoverModels();
 
     expect(result).toEqual({
       diagnostics: 'Method not found\n\ncodex app-server stderr',
@@ -144,7 +145,7 @@ describe('CodexModelDiscoveryService', () => {
     });
 
     await expect(
-      new CodexModelDiscoveryService(createPlugin()).discoverModels(),
+      new CodexModelDiscoveryService(createCodexDiscoveryHost(createPlugin())).discoverModels(),
     ).resolves.toEqual({
       diagnostics: 'Unable to determine the WSL distro',
       kind: 'completed',
@@ -165,7 +166,7 @@ describe('CodexModelDiscoveryService', () => {
       finishInitialization = resolve;
     }));
 
-    const service = new CodexModelDiscoveryService(createPlugin());
+    const service = new CodexModelDiscoveryService(createCodexDiscoveryHost(createPlugin()));
     const controller = new AbortController();
 
     const discoveryPromise = service.discoverModels(controller.signal);
@@ -188,7 +189,7 @@ describe('CodexModelDiscoveryService', () => {
   });
 
   it('returns cancellation diagnostics when already aborted before start', async () => {
-    const service = new CodexModelDiscoveryService(createPlugin());
+    const service = new CodexModelDiscoveryService(createCodexDiscoveryHost(createPlugin()));
     const controller = new AbortController();
     controller.abort();
 
@@ -214,7 +215,7 @@ describe('CodexModelDiscoveryService', () => {
       resolveLaunchSpec = resolve;
     }));
 
-    const service = new CodexModelDiscoveryService(createPlugin());
+    const service = new CodexModelDiscoveryService(createCodexDiscoveryHost(createPlugin()));
     const controller = new AbortController();
     const discoveryPromise = service.discoverModels(controller.signal);
 

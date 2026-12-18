@@ -66,7 +66,7 @@ describe('OmpModelDiscoveryService', () => {
       setModel: jest.fn(),
       setConfigOption: jest.fn(),
     };
-    const plugin = { app: { vault: { adapter: { basePath: '/vault' } } } } as never;
+    const plugin = { vaultPath: '/vault' } as never;
     const kernelOptions: any[] = [];
     const service = new OmpModelDiscoveryService(plugin, {
       createKernel: (options) => {
@@ -119,7 +119,7 @@ describe('OmpModelDiscoveryService', () => {
       setConfigOption: jest.fn(),
     };
     const plugin = {
-      app: { vault: { adapter: { basePath: '/vault' } } },
+      vaultPath: '/vault',
     } as never;
 
     const service = new OmpModelDiscoveryService(plugin, {
@@ -160,7 +160,7 @@ describe('OmpModelDiscoveryService', () => {
       setConfigOption: jest.fn(),
     };
     const plugin = {
-      app: { vault: { adapter: { basePath: '/vault' } } },
+      vaultPath: '/vault',
     } as never;
 
     const service = new OmpModelDiscoveryService(plugin, {
@@ -216,7 +216,7 @@ it('combines configured role selectors with the complete concrete model catalog'
       : { models: [{ provider: 'openai', id: 'gpt-5-mini' }] }),
   })) };
   const service = new OmpModelDiscoveryService({
-    settings: {}, app: { vault: { adapter: { basePath: '/vault' } } },
+    settings: {}, vaultPath: '/vault',
     getResolvedProviderCliPath: async () => '/configured/omp',
   } as never, { createKernel: () => kernel, runner });
   const result = await service.discoverCatalog();
@@ -240,7 +240,7 @@ it('resolves a role with native OMP selection and thinking without prompting or 
   };
   const createKernel = jest.fn(() => kernel);
   const service = new OmpModelDiscoveryService({
-    settings: {}, app: { vault: { adapter: { basePath: '/vault' } } },
+    settings: {}, vaultPath: '/vault',
   } as never, { createKernel, runner: createCatalogRunner() });
   await expect(service.resolveRole('@smol', new AbortController().signal, '/vault/project')).resolves.toEqual({
     modelId: 'openai/gpt-5-mini', thinking: 'off',
@@ -263,7 +263,7 @@ it('bounds role resolution even if the native metadata request never finishes', 
     openSession: jest.fn(() => new Promise<never>(() => undefined)),
   };
   const service = new OmpModelDiscoveryService({
-    settings: {}, app: { vault: { adapter: { basePath: '/vault' } } },
+    settings: {}, vaultPath: '/vault',
   } as never, { createKernel: () => kernel, runner: createCatalogRunner() });
   try {
     const pending = service.resolveRole('@smol', new AbortController().signal);

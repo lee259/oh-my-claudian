@@ -1,10 +1,16 @@
+import { Notice } from 'obsidian';
+
+import { getEnabledProviderForModel } from '@/core/providers/modelRouting';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
+import { t } from '@/i18n/i18n';
 
 import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
 import { formatDiffNote } from '../../../utils/diffNotes';
 import { InputController } from '../controllers/InputController';
 import { getTabProviderId } from './providerResolution';
 import type { TabData } from './types';
+
+class DraftModelError extends Error {}
 
 export interface TabInputControllerOptions {
   ensureExecutionInitialized: () => Promise<boolean>;
@@ -34,6 +40,13 @@ export function createTabInputController(
   options: TabInputControllerOptions,
 ): InputController {
   const { state, services, controllers } = tab;
+  const draftError = () => {
+    if (tab.conversationId !== null || !tab.draftModel || !tab.session.explicitDraftModel) return null;
+    const owner = getEnabledProviderForModel(tab.draftModel, plugin.settings);
+    return owner && owner === tab.providerId ? null : new DraftModelError(
+      t('chat.modelPicker.modelUnavailable') + '. ' + t('chat.modelPicker.chooseModelTitle'),
+    );
+  };
   return new InputController({
     plugin,
     state,
@@ -85,10 +98,15 @@ export function createTabInputController(
     toggleFastMode: options.toggleFastMode,
     restorePrePlanPermissionModeIfNeeded: options.restorePrePlanPermissionModeIfNeeded,
     captureReviewableSettlement: (outcome, target) => tab.session.captureReviewableSettlement(outcome, target),
-    onDiagnosticError: options.onDiagnosticError,
+    onDiagnosticError: error => {
+      if (error instanceof DraftModelError) new Notice(error.message);
+      else options.onDiagnosticError(error);
+    },
     onFollowUpStateChanged: options.onFollowUpStateChanged,
     flushFollowUps: () => tab.session.flushFollowUps(),
     preflightExecution: async () => {
+      const unavailable = draftError();
+      if (unavailable) return unavailable;
       if (tab.session.ensureNativeHistoryCurrent && !await tab.session.ensureNativeHistoryCurrent(plugin, { preflight: true })) {
         return new Error('Conversation history changed or could not be reloaded. Try again after current work finishes.');
       }
@@ -114,7 +132,7 @@ export function createTabInputController(
         return new Error('Provider is not enabled.');
       }
       const blockedCheck = diagnostics?.readiness?.checks.find(check => check.status === 'blocked');
-      if (!blockedCheck) return null;
+      if (!blockedCheck) return draftError();
       if (blockedCheck.id === 'cli') return new Error('Provider CLI not found.');
       if (blockedCheck.id === 'selection') return new Error('No chat model is selected.');
       if (blockedCheck.id === 'enabled') return new Error('Provider is not enabled.');

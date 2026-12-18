@@ -1,3 +1,7 @@
+import { Cleanup } from '@/core/Cleanup';
+import type { ConversationUpdate } from '@/core/types/chat';
+
+import { VaultFileEdits } from './app/obsidian/VaultFileEdits';
 import { StartupProfiler } from './core/performance/StartupProfiler';
 // Must run before any SDK imports to patch Electron/Node.js realm incompatibility
 import { patchSetMaxListenersForElectron } from './utils/electronCompat';
@@ -5,7 +9,6 @@ patchSetMaxListenersForElectron();
 
 StartupProfiler.finishModuleEvaluation();
 
-import { EditorView } from '@codemirror/view';
 import type { TAbstractFile, WorkspaceLeaf } from 'obsidian';
 import { Notice, Plugin, TFolder } from 'obsidian';
 
@@ -76,8 +79,7 @@ import {
   VIEW_TYPE_CLAUDIAN,
 } from './core/types';
 import type { ChatViewPlacement, EnvironmentScope } from './core/types/settings';
-import { ClaudianView } from './features/chat/ClaudianView';
-import { editorSelectionEvents } from './features/chat/controllers/EditorSelectionEvents';
+import type { ClaudianView } from './features/chat/ClaudianView';
 import type { ChatExecutionPersistence } from './features/chat/execution/ChatExecutionCoordinator';
 import {
   DEFAULT_MAX_WARM_AGENT_PROCESSES,
@@ -88,8 +90,6 @@ import { registerFileMenu } from './features/chat/fileMenu';
 import { InactiveSessionArchiver } from './features/chat/session-manager/InactiveSessionArchiver';
 import { ConversationRuntimeRegistry } from './features/chat/sessions/ConversationRuntimeRegistry';
 import { ZenModeController } from './features/chat/zen/ZenModeController';
-import { registerPluginCommands } from './features/registerPluginCommands';
-import { ClaudianSettingTab } from './features/settings/ClaudianSettings';
 import { resolveLocale, setLocale, t } from './i18n/i18n';
 import { getObsidianLanguage, revealWorkspaceLeaf } from './utils/obsidianCompat';
 import { getVaultPath, rewriteVaultPathAfterRename } from './utils/path';
@@ -116,15 +116,21 @@ function ensureProviderModulesLoaded(): Promise<void> {
 
 export default class ClaudianPlugin extends Plugin {
   cliLifecycle!: ProviderCliLifecycleService;
+  private chatViewClass?: typeof ClaudianView;
   private cliUpdateTimer: number | null = null;
   private disposeCliUpdateNotice: (() => void) | null = null;
   settings!: ClaudianSettings;
   storage!: SharedAppStorage;
   readonly obsidianWorkspace = new ObsidianCapabilityAdapter(this.app);
+  readonly fileEditVault = new VaultFileEdits(this.app);
   readonly replyNoteWriter = new VaultReplyNoteWriter(this.app);
   readonly obsidianWorkspaceToolBridge = new ObsidianWorkspaceToolBridgeServer(this.obsidianWorkspace);
   readonly conversationRuntimes = new ConversationRuntimeRegistry(undefined, () => {
     for (const view of this.getAllViews()) view.refreshConversationRuntimeState?.();
+  }, {
+    limit: 3,
+    release: (id, eligible) => this.conversationRepository.releaseHistory(id, eligible),
+    onError: () => { if (!this.isUnloading) new Notice(t('chat.errors.runtimeCleanup')); },
   });
   readonly executionLifecycleRegistry = new ProviderExecutionLifecycleRegistry();
   readonly diagnosticLog = new ProviderDiagnosticLogService(() => this.settings);
@@ -189,11 +195,16 @@ export default class ClaudianPlugin extends Plugin {
       // Obsidian can quit or reload without calling plugin onunload.
       this.registerDomEvent(window, 'pagehide', terminateAppProcesses);
       this.registerEvent(this.app.workspace.on('quit', terminateAppProcesses));
-      this.registerEditorExtension(EditorView.updateListener.of(update => editorSelectionEvents.notify(update)));
-      await StartupProfiler.runAsync(
-        'settings-load',
-        () => this.loadSettings({ deferNonRestoredSessionMetadata: true }),
-      );
+      const [ui] = await Promise.all([
+        import('./features/pluginUi'),
+        StartupProfiler.runAsync(
+          'settings-load',
+          () => this.loadSettings({ deferNonRestoredSessionMetadata: true }),
+        ),
+      ]);
+      if (this.isUnloading) return;
+      this.chatViewClass = ui.ClaudianView;
+      this.registerEditorExtension(ui.createSelectionExtension());
       this.cliLifecycle = new ProviderCliLifecycleService({
         prepareDetection: options => loadLoginShellPath(options),
         providers: () => ProviderRegistry.getRegisteredProviderIds().flatMap(providerId => {
@@ -206,7 +217,7 @@ export default class ClaudianPlugin extends Plugin {
         }),
         resolveTarget: (id, context) => ProviderRegistry.getCliLifecycleAdapter(id)!.resolveTarget(this.providerHost, context),
         resolveInstall: id => ProviderRegistry.getCliLifecycleAdapter(id)!.resolveInstallCommand(this.providerHost),
-        resetResolver: async id => { ProviderWorkspaceRegistry.getCliResolver(id)?.reset(); },
+        resetResolver: async id => { ProviderWorkspaceRegistry.getCliResolver(id, this.providerHost)?.reset(); },
         latestVersion: fetchLatestNpmVersion,
         run: request => new ManagedCommandRunner().run(request),
         transition: (id, work) => this.executionLifecycleRegistry.runTransition(
@@ -245,7 +256,7 @@ export default class ClaudianPlugin extends Plugin {
 
       this.registerView(
         VIEW_TYPE_CLAUDIAN,
-        (leaf) => new ClaudianView(leaf, this)
+        (leaf) => new ui.ClaudianView(leaf, this)
       );
       registerFileMenu(this);
       this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
@@ -254,12 +265,12 @@ export default class ClaudianPlugin extends Plugin {
         });
       }));
 
-      registerPluginCommands(this, {
+      ui.registerPluginCommands(this, {
         canCreateNewTab: () => this.canCreateNewTab(),
         openNewTab: () => this.openNewTab(),
       });
 
-      this.addSettingTab(new ClaudianSettingTab(this.app, this));
+      this.addSettingTab(new ui.ClaudianSettingTab(this.app, this));
       this.zenMode.start();
       const cliAvailability = new Map<ProviderId, string>();
       this.cliLifecycle.subscribe(snapshot => {
@@ -288,14 +299,16 @@ export default class ClaudianPlugin extends Plugin {
   }
 
   onunload(): void {
+    if (this.isUnloading) return;
     this.isUnloading = true;
-    this.zenMode.dispose();
+    const cleanup = new Cleanup();
+    cleanup.attempt(() => this.zenMode.dispose());
     if (this.cliUpdateTimer !== null) {
       window.clearTimeout(this.cliUpdateTimer);
       this.cliUpdateTimer = null;
     }
-    this.cliLifecycle?.dispose();
-    this.disposeCliUpdateNotice?.();
+    cleanup.attempt(() => this.cliLifecycle?.dispose());
+    cleanup.attempt(() => this.disposeCliUpdateNotice?.());
     if (this.sessionMetadataLoadTimer !== null) {
       window.clearTimeout(this.sessionMetadataLoadTimer);
       this.sessionMetadataLoadTimer = null;
@@ -305,22 +318,18 @@ export default class ClaudianPlugin extends Plugin {
       this.sessionArchiveTimer = null;
     }
     StartupProfiler.freeze();
-    void this.diagnosticLog.flush();
-    void Promise.all(
-      this.getAllViews().map(view => view.flushCurrentTabState()),
-    ).catch(() => undefined);
-    const runtimeDisposal = this.conversationRuntimes.dispose();
-    void (async () => {
-      try {
-        await runtimeDisposal;
-      } catch {
-        new Notice(t('chat.errors.runtimeCleanup'));
-      }
-      await this.nativeSessionArchives?.dispose();
-      await this.executionLifecycleRegistry.dispose();
-      await ProviderWorkspaceRegistry.disposeInitialized();
-      await this.obsidianWorkspaceToolBridge.dispose();
-    })();
+    // Start the runtime admission fence synchronously. Drain writes before their dependencies.
+    const log = cleanup.run(() => this.diagnosticLog.flush());
+    const views = cleanup.run(() => Promise.all(this.getAllViews().map(view =>
+      cleanup.run(() => view.flushCurrentTabState()))));
+    const runtimes = cleanup.run(() => this.conversationRuntimes.dispose());
+    void Promise.all([log, views, runtimes]).then(async () => {
+      await cleanup.run(() => this.nativeSessionArchives?.dispose());
+      await cleanup.run(() => this.executionLifecycleRegistry.dispose());
+      await cleanup.run(() => ProviderWorkspaceRegistry.disposeInitialized(this.providerHost));
+      await cleanup.run(() => this.obsidianWorkspaceToolBridge.dispose());
+      cleanup.throwIfFailed('Plugin shutdown failed.');
+    }).catch(() => { new Notice(t('chat.errors.runtimeCleanup')); });
   }
 
   async openProviderDiagnosticLogDirectory(): Promise<void> {
@@ -476,12 +485,12 @@ export default class ClaudianPlugin extends Plugin {
       getConversation: (id) => this.conversationRepository.getSync(id),
       getSessionArchive: async (providerId) => {
         if (!ProviderWorkspaceRegistry.providesSessionArchive(providerId)) return null;
-        await ProviderWorkspaceRegistry.ensureInitialized(
+        const workspace = await ProviderWorkspaceRegistry.ensureInitialized(
           this.providerHost,
           providerId,
           'session-archive',
         );
-        return ProviderWorkspaceRegistry.getIfInitialized(providerId)?.sessionArchive ?? null;
+        return workspace.sessionArchive ?? null;
       },
       onFailure: (providerId, error) => {
         const reason = error instanceof Error ? error.message : String(error);
@@ -941,14 +950,9 @@ export default class ClaudianPlugin extends Plugin {
     providerId: ProviderId,
     context?: ProviderCliResolutionContext,
   ): Promise<string | null> {
-    if (context?.providerTransitionOwner !== true) {
-      await ProviderWorkspaceRegistry.ensureInitialized(
-        this.providerHost,
-        providerId,
-        'cli-resolution',
-      );
-    }
-    const cliResolver = ProviderWorkspaceRegistry.getCliResolver(providerId);
+    const cliResolver = context?.providerTransitionOwner
+      ? ProviderWorkspaceRegistry.getCliResolver(providerId, this.providerHost)
+      : (await ProviderWorkspaceRegistry.ensureInitialized(this.providerHost, providerId, 'cli-resolution')).cliResolver;
     if (!cliResolver) {
       if (context?.providerTransitionOwner === true) {
         throw new Error(
@@ -958,7 +962,7 @@ export default class ClaudianPlugin extends Plugin {
       return null;
     }
 
-    return cliResolver.resolveFromSettings(this.settings, context);
+    return cliResolver.resolveFromInputs(ProviderRegistry.projectCliInputs(providerId, this.settings), context);
   }
 
   private reconcileModelWithEnvironment(
@@ -1063,6 +1067,19 @@ export default class ClaudianPlugin extends Plugin {
     return this.conversationRepository.handleMissingProviderSession(id, missingProviderSessionId);
   }
 
+  async beginTitleGeneration(id: string, expectedTitle: string): Promise<symbol | null> {
+    const token = await this.conversationRepository.beginTitleGeneration(id, expectedTitle);
+    if (token) this.notifyConversationViewsChanged();
+    return token;
+  }
+
+  async completeTitleGeneration(id: string, token: symbol, title: string | null): Promise<boolean> {
+    const changed = await this.conversationRepository.completeTitleGeneration(id, token, title);
+    if (changed) this.notifyConversationViewsChanged();
+    this.conversationRuntimes.scheduleTrim();
+    return changed;
+  }
+
   async renameConversation(id: string, title: string): Promise<void> {
     await this.conversationRepository.rename(id, title);
     this.notifyConversationViewsChanged();
@@ -1103,7 +1120,7 @@ export default class ClaudianPlugin extends Plugin {
     this.notifyConversationViewsChanged();
   }
 
-  async updateConversation(id: string, updates: Partial<Conversation>): Promise<void> {
+  async updateConversation(id: string, updates: ConversationUpdate): Promise<void> {
     await this.conversationRepository.update(id, updates);
     this.notifyConversationViewsChanged();
   }
@@ -1203,7 +1220,8 @@ export default class ClaudianPlugin extends Plugin {
   }
 
   private focusedChatLeaf(leaves: WorkspaceLeaf[]): WorkspaceLeaf | undefined {
-    const active = this.app.workspace.getActiveViewOfType?.(ClaudianView);
+    if (!this.chatViewClass || !leaves.length) return undefined;
+    const active = this.app.workspace.getActiveViewOfType?.(this.chatViewClass);
     return active ? leaves.find(leaf => leaf.view === active) : undefined;
   }
 
@@ -1211,7 +1229,10 @@ export default class ClaudianPlugin extends Plugin {
     const tab = this.getView()?.getActiveTab();
     if (!tab) return null;
     const conversation = tab.conversationId ? this.getConversationSync(tab.conversationId) : null;
-    if (!conversation) return { providerId: tab.providerId, model: tab.draftModel };
+    if (!conversation) return {
+      providerId: tab.providerId, model: tab.draftModel,
+      ...(tab.session?.explicitDraftModel ? { explicitDraft: true } : {}),
+    };
     const providerId = conversation.providerId;
     return {
       providerId,

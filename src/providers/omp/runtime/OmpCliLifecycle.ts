@@ -7,7 +7,7 @@ import { resolveOmpRuntimeEnvironment } from './OmpRuntimeEnvironment';
 export const ompCliLifecycle = createHostCliLifecycleAdapter('omp', ompCliMetadata, {
   identityPattern: /\bacp\b|\brpc\b/iu,
   environment: async (host, cliPath) => {
-    const configured = parseEnvironmentVariables(host.getActiveEnvironmentVariables('omp'));
+    const configured = parseEnvironmentVariables(host.environmentText);
     const env = await resolveOmpRuntimeEnvironment(process.env, configured);
     return { ...env, PATH: getEnhancedPath(env.PATH, cliPath ?? undefined) };
   },

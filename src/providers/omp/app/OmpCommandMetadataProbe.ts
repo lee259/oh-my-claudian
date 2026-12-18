@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import { OwnedProbeRegistry } from '@/core/providers/metadata/OwnedProbeRegistry';
 import { ProviderTransitionFence } from '@/core/providers/metadata/ProviderTransitionFence';
 import type { ProviderHost } from '@/core/providers/ProviderHost';
@@ -100,9 +101,10 @@ export class OmpCommandMetadataProbe {
     // Notifications can arrive before session/new resolves, so buffer them by session.
     const advertised = new Map<string, SlashCommand[]>();
     const waiters = new Set<() => void>();
+    const worker = createProviderWorkerHost(this.plugin, 'omp', 'metadata');
     const kernel = this.createKernel({
       approvalMode: 'always-ask',
-      config: getOmpMetadataSessionConfig(this.plugin),
+      config: getOmpMetadataSessionConfig(worker),
       getActiveTurnId: () => null,
       isolateNativeSessions: true,
       onClosed: () => undefined,
@@ -114,7 +116,7 @@ export class OmpCommandMetadataProbe {
         );
         for (const wake of [...waiters]) wake();
       },
-      plugin: this.plugin,
+      plugin: worker,
       sessionInstanceId: randomUUID(),
     });
 

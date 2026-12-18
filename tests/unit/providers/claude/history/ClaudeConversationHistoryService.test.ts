@@ -494,6 +494,30 @@ describe('ClaudeConversationHistoryService', () => {
       loadSpy.mockRestore();
     });
 
+    it('rehydrates a released transcript even when the file signature is unchanged', async () => {
+      const service = new ClaudeConversationHistoryService();
+      const conversation = createConversation();
+      const locations = jest.spyOn(historyStore, 'locateSDKSessions').mockResolvedValue(new Map([
+        ['session-1', { availability: 'available', sessionPath: '/vault/session-1.jsonl' }],
+      ]));
+      const signature = jest.spyOn(historyStore, 'getSDKSessionSignature').mockResolvedValue('unchanged');
+      const load = jest.spyOn(historyStore, 'loadSDKSessionMessages').mockResolvedValue({
+        messages: [{ id: 'm', role: 'user', content: 'Native', timestamp: 1 }], skippedLines: 0,
+      });
+      try {
+        await service.hydrateConversationHistory(conversation, '/vault');
+        expect(conversation.messages[0].content).toBe('Native');
+        conversation.messages = [];
+        await service.hydrateConversationHistory(conversation, '/vault');
+        expect(conversation.messages[0].content).toBe('Native');
+        expect(load).toHaveBeenCalledTimes(2);
+      } finally {
+        load.mockRestore();
+        locations.mockRestore();
+        signature.mockRestore();
+      }
+    });
+
     it('reloads the live transcript when an external process appends a turn', async () => {
       const service = new ClaudeConversationHistoryService();
       const conversation = createConversation();

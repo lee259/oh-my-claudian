@@ -1,3 +1,4 @@
+import type { FileEditVault } from '@/core/obsidian/FileEditVault';
 import type { ObsidianWorkspaceAdapter } from '@/core/obsidian/ObsidianWorkspaceAdapter';
 import type { ReplyNoteWriter } from '@/core/obsidian/ReplyNoteWriter';
 import type { ProviderCommandDiscoveryResult } from '@/core/providers/commands/ProviderCommandDiscoveryResult';
@@ -8,6 +9,7 @@ import type {
   ConversationMeta,
   StoredChatModelSelection,
 } from '@/core/types';
+import type { ConversationUpdate } from '@/core/types/chat';
 
 import type { FeatureHost } from '../FeatureHost';
 import type { ChatExecutionPersistence } from './execution/ChatExecutionCoordinator';
@@ -56,6 +58,7 @@ export interface ChatFeatureHost extends FeatureHost {
   readonly chatModelSelection: ChatModelSelectionPort;
   readonly executionPersistence: ChatExecutionPersistence;
   readonly obsidianWorkspace: ObsidianWorkspaceAdapter;
+  readonly fileEditVault: FileEditVault;
   readonly replyNoteWriter: ReplyNoteWriter;
   readonly warmExecutionPool: WarmExecutionPool;
   readonly conversationRuntimes: ConversationRuntimeRegistry;
@@ -78,6 +81,8 @@ export interface ChatFeatureHost extends FeatureHost {
     id: string,
     missingProviderSessionId?: string,
   ): Promise<'deleted' | 'reset' | 'preserved' | 'not_found'>;
+  beginTitleGeneration(id: string, expectedTitle: string): Promise<symbol | null>;
+  completeTitleGeneration(id: string, token: symbol, title: string | null): Promise<boolean>;
   renameConversation(id: string, title: string): Promise<void>;
   setConversationUnread(id: string, unread: boolean): Promise<void>;
   setConversationPinned(id: string, isPinned: boolean): Promise<void>;
@@ -86,7 +91,7 @@ export interface ChatFeatureHost extends FeatureHost {
     ids: readonly string[],
     isEligible: (conversation: Readonly<ConversationMeta>) => boolean,
   ): Promise<readonly string[]>;
-  updateConversation(id: string, updates: Partial<Conversation>): Promise<void>;
+  updateConversation(id: string, updates: ConversationUpdate): Promise<void>;
   getConversationById(id: string): Promise<Conversation | null>;
   readNativeHistoryRevision(id: string): Promise<string | null>;
   reloadNativeHistory(id: string): Promise<Conversation | null>;

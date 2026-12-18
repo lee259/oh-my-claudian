@@ -4,7 +4,7 @@ import * as path from 'node:path';
 
 import type { ProviderSessionConfig } from '@/core/execution';
 import { buildHostCliEnvironment } from '@/core/providers/cli/HostCliLifecycleAdapter';
-import type { ProviderHost } from '@/core/providers/ProviderHost';
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import type { SlashCommand } from '@/core/types';
 import { normalizeAcpAvailableCommands } from '@/providers/acp/AcpSessionUpdateNormalizer';
 
@@ -18,12 +18,11 @@ interface Options {
   isolate?: (environment: NodeJS.ProcessEnv) => Promise<Isolation>;
 }
 export class HermesModelDiscoveryService {
-  constructor(private readonly plugin: ProviderHost, private readonly options: Options = {}) {}
+  constructor(private readonly plugin: ProviderWorkerHost, private readonly options: Options = {}) {}
   async discover(signal?: AbortSignal): Promise<HermesDiscoveredModel[]> {
     signal?.throwIfAborted();
     const environment = buildHostCliEnvironment(this.plugin, 'hermes');
     const isolated = await (this.options.isolate ?? isolateHermesHome)(environment);
-    const adapter = this.plugin.app.vault.adapter as { basePath?: unknown };
     const config: ProviderSessionConfig = {
       interactionPort: {
         askUserQuestion: async ({ interactionId }) => ({ answers: null, interactionId }),
@@ -32,7 +31,7 @@ export class HermesModelDiscoveryService {
         requestPlanDecision: async ({ interactionId }) => ({ decision: null, interactionId }),
       },
       lifecycle: 'ephemeral', nativePersistence: 'disabled-if-supported',
-      vaultWorkingDirectory: typeof adapter.basePath === 'string' && adapter.basePath ? adapter.basePath : process.cwd(),
+      vaultWorkingDirectory: this.plugin.vaultPath || process.cwd(),
     };
     let kernel: HermesAcpSessionKernel | undefined;
     let abortDisposal: Promise<void> | undefined;
@@ -59,7 +58,6 @@ export class HermesModelDiscoveryService {
     signal?.throwIfAborted();
     const environment = buildHostCliEnvironment(this.plugin, 'hermes');
     const isolated = await (this.options.isolate ?? isolateHermesHome)(environment);
-    const adapter = this.plugin.app.vault.adapter as { basePath?: unknown };
     const config: ProviderSessionConfig = {
       interactionPort: {
         askUserQuestion: async ({ interactionId }) => ({ answers: null, interactionId }),
@@ -68,7 +66,7 @@ export class HermesModelDiscoveryService {
         requestPlanDecision: async ({ interactionId }) => ({ decision: null, interactionId }),
       },
       lifecycle: 'ephemeral', nativePersistence: 'disabled-if-supported',
-      vaultWorkingDirectory: typeof adapter.basePath === 'string' && adapter.basePath ? adapter.basePath : process.cwd(),
+      vaultWorkingDirectory: this.plugin.vaultPath || process.cwd(),
     };
     const snapshots = new Map<string, SlashCommand[]>();
     let wake: (() => void) | undefined;

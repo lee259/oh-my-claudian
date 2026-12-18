@@ -538,6 +538,13 @@
       "scrollToBottom": "最下部へスクロール",
       "emptyDirectory": "この会話にはユーザープロンプトがありません"
     },
+    "fileUndo": {
+      "label": "{path} の編集を元に戻す",
+      "confirm": "{path} の編集を {count} 件取り消し、元の内容に戻しますか？",
+      "action": "編集を元に戻す",
+      "success": "{path} を復元しました",
+      "conflict": "ファイルまたは会話を確認できません。編集が終わるまで待ち、変更を確認してください。"
+    },
     "saveNote": {
       "title": "ノートとして保存",
       "newNote": "新規ノート",

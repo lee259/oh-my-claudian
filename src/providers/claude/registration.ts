@@ -1,6 +1,9 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+import { createModelPolicy } from '@/core/providers/createModelPolicy';
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
+
 import { getProviderConfig } from '../../core/providers/providerConfig';
 import { assessProviderReadiness } from '../../core/providers/ProviderReadiness';
 import { hasStoredConfigNormalization } from '../../core/providers/settings/storedSettings';
@@ -24,8 +27,13 @@ import {
 import { toClaudeRuntimeModelId } from './modelSelection';
 import { claudeCliLifecycle } from './runtime/ClaudeCliLifecycle';
 import { ClaudeTaskResultInterpreter } from './runtime/ClaudeTaskResultInterpreter';
-import { getClaudeProviderSettings, updateClaudeProviderSettings } from './settings';
+import {
+  getClaudeProviderSettings,
+  projectClaudeCliInputs,
+  updateClaudeProviderSettings,
+} from './settings';
 import { ClaudeSkillMigration } from './skills/ClaudeSkillMigration';
+import { readFileEditEvidence } from './stream/readFileEditEvidence';
 import { claudeSubagentAdapter } from './subagentAdapter';
 import { claudeChatUIConfig } from './ui/ClaudeChatUIConfig';
 
@@ -52,8 +60,11 @@ export const claudeProviderRegistration: ProviderModule = {
   blankTabOrder: 20,
   isEnabled: settings => getClaudeProviderSettings(settings).enabled,
   setEnabled: (settings, enabled) => updateClaudeProviderSettings(settings, { enabled }),
+  readFileEditEvidence,
   capabilities: CLAUDE_PROVIDER_CAPABILITIES,
   environmentKeyPatterns: [/^ANTHROPIC_/i, /^CLAUDE_/i],
+  projectCliInputs: projectClaudeCliInputs,
+  modelPolicy: createModelPolicy(claudeChatUIConfig),
   chatUIConfig: claudeChatUIConfig,
   collectDiagnostics: async (context) => {
     const settings = getClaudeProviderSettings(context.settings);
@@ -102,7 +113,7 @@ export const claudeProviderRegistration: ProviderModule = {
   },
   createExecutionBackend: (plugin) => {
     const workspace = getClaudeWorkspaceServices();
-    return new ClaudeExecutionBackend(plugin, workspace);
+    return new ClaudeExecutionBackend(createProviderWorkerHost(plugin, 'claude', 'tools'), workspace);
   },
   createSubagentHistoryService: plugin => new ClaudeSubagentHistoryService(plugin),
   createSkillMigrationService: files => new ClaudeSkillMigration(files),

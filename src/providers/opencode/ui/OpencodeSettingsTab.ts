@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import { Setting } from 'obsidian';
 
+import { createOpencodeWorkerHost } from '@/providers/opencode/app/OpencodeWorkerHost';
+
 import { assessProviderReadiness } from '../../../core/providers/ProviderReadiness';
 import { ProviderSettingsCoordinator } from '../../../core/providers/ProviderSettingsCoordinator';
 import type {
@@ -72,7 +74,7 @@ export const opencodeSettingsTabRenderer: ProviderSettingsTabRenderer = {
       async onRefresh() {
         const workspaceService = maybeGetOpencodeWorkspaceServices()?.metadataService;
         const metadataService = workspaceService
-          ?? new OpencodeMetadataService(context.plugin);
+          ?? new OpencodeMetadataService(createOpencodeWorkerHost(context.plugin, 'metadata'));
         try {
           await metadataService.loadCatalog();
         } finally {
@@ -257,7 +259,7 @@ function renderOpencodeModelPicker(
   const warmModelMetadata = async (rawId: string): Promise<void> => {
     const workspaceService = maybeGetOpencodeWorkspaceServices()?.metadataService;
     const metadataService = workspaceService
-      ?? new OpencodeMetadataService(context.plugin);
+      ?? new OpencodeMetadataService(createOpencodeWorkerHost(context.plugin, 'metadata'));
     try {
       if (
         await metadataService.warmModelMetadata(encodeOpencodeModelId(rawId))
@@ -279,7 +281,7 @@ function renderOpencodeModelPicker(
     async loadCatalog() {
       const workspaceService = maybeGetOpencodeWorkspaceServices()?.metadataService;
       const metadataService = workspaceService
-        ?? new OpencodeMetadataService(context.plugin);
+        ?? new OpencodeMetadataService(createOpencodeWorkerHost(context.plugin, 'metadata'));
       try {
         const loaded = await metadataService.loadCatalog();
         const discoveredCount = getOpencodeProviderSettings(settingsBag).discoveredModels.length;

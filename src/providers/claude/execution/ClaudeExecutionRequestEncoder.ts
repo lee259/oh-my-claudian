@@ -4,6 +4,8 @@ import type {
   PermissionMode as SDKPermissionMode,
 } from '@anthropic-ai/claude-agent-sdk';
 
+import type { WorkspaceToolHost } from '@/core/providers/createProviderWorkerHost';
+
 import type {
   ProviderExecutionRequest,
   ProviderSessionConfig,
@@ -14,11 +16,14 @@ import {
 } from '../../../core/execution';
 import type { McpServerManager } from '../../../core/mcp/McpServerManager';
 import {
+  OBSIDIAN_WORKSPACE_MCP_SERVER_NAME,
+  OBSIDIAN_WORKSPACE_MCP_TOOL_NAME,
+} from '../../../core/obsidian/ObsidianWorkspaceTool';
+import {
   buildSystemPromptSections,
   type SystemPromptSection,
 } from '../../../core/prompt/mainAgent';
 import { getProviderAdditionalArguments } from '../../../core/providers/ProviderAdditionalArguments';
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import { ProviderSettingsCoordinator } from '../../../core/providers/ProviderSettingsCoordinator';
 import type { AppPluginManager } from '../../../core/providers/types';
 import {
@@ -32,7 +37,6 @@ import {
 } from '../../../core/tools/toolNames';
 import type { ImageAttachment } from '../../../core/types';
 import type {
-  ClaudianSettings,
   PermissionMode,
 } from '../../../core/types/settings';
 import { appendBrowserContext } from '../../../utils/browser';
@@ -54,11 +58,6 @@ import {
   DEFAULT_HISTORY_REPLAY_BUDGET,
 } from '../../../utils/session';
 import { toClaudeRuntimeModelId } from '../modelSelection';
-import {
-  CLAUDE_OBSIDIAN_MCP_SERVER_NAME,
-  CLAUDE_OBSIDIAN_MCP_TOOL_NAME,
-  createClaudeObsidianWorkspaceMcpServer,
-} from '../runtime/ClaudeObsidianWorkspaceMcpServer';
 import { createCustomSpawnFunction } from '../runtime/customSpawn';
 import {
   DISABLED_BUILTIN_SUBAGENTS,
@@ -114,7 +113,7 @@ export interface ClaudeEncodedSteer {
 }
 
 export interface ClaudeExecutionRequestEncoderDeps {
-  readonly host: ProviderHost;
+  readonly host: WorkspaceToolHost;
   readonly mcpManager: McpServerManager;
   readonly pluginManager: AppPluginManager;
 }
@@ -168,11 +167,14 @@ export class ClaudeExecutionRequestEncoder {
     const policy = resolveToolPolicy(request);
     const externalMcpServers = this.deps.mcpManager.getActiveServers(enabledMcpServers);
     const obsidianVaultToolEnabled = shouldExposeObsidianVaultTool(request);
+    const workspace = obsidianVaultToolEnabled
+      ? await import('../runtime/ClaudeObsidianWorkspaceMcpServer')
+      : null;
     const mcpServers = {
       ...externalMcpServers,
-      ...(obsidianVaultToolEnabled
+      ...(workspace
         ? {
-            [CLAUDE_OBSIDIAN_MCP_SERVER_NAME]: createClaudeObsidianWorkspaceMcpServer(
+            [OBSIDIAN_WORKSPACE_MCP_SERVER_NAME]: workspace.createClaudeObsidianWorkspaceMcpServer(
               this.deps.host.obsidianWorkspace,
             ),
           }
@@ -335,7 +337,7 @@ export class ClaudeExecutionRequestEncoder {
     return safeMode;
   }
 
-  private resolveSettings(request: ProviderExecutionRequest): ClaudianSettings {
+  private resolveSettings(request: ProviderExecutionRequest): WorkspaceToolHost['settings'] {
     const settings = ProviderSettingsCoordinator.getProviderSettingsSnapshot(
       this.deps.host.settings,
       'claude',
@@ -450,7 +452,7 @@ function shouldExposeObsidianVaultTool(request: ProviderExecutionRequest): boole
     case 'unrestricted':
       return true;
     case 'allow-list':
-      return request.toolPolicy.names.includes(CLAUDE_OBSIDIAN_MCP_TOOL_NAME)
+      return request.toolPolicy.names.includes(OBSIDIAN_WORKSPACE_MCP_TOOL_NAME)
         || request.toolPolicy.names.includes('obsidian.vault');
     case 'passive':
     case 'read-only':

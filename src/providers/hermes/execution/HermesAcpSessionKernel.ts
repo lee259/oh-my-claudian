@@ -1,7 +1,7 @@
 import type { ProviderSessionConfig } from '@/core/execution';
 import { buildHostCliEnvironment } from '@/core/providers/cli/HostCliLifecycleAdapter';
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import { getProviderAdditionalArguments } from '@/core/providers/ProviderAdditionalArguments';
-import type { ProviderHost } from '@/core/providers/ProviderHost';
 import { t } from '@/i18n/i18n';
 import {
   AcpClientConnection,
@@ -26,7 +26,7 @@ export interface HermesAcpSessionKernelOptions {
   onApprovedEditPreview?: (request: AcpRequestPermissionRequest) => void;
   onClosed: (error: Error) => void;
   onNotification: (notification: AcpSessionNotification) => void;
-  plugin: ProviderHost;
+  plugin: ProviderWorkerHost;
   sessionInstanceId: string;
 }
 export interface HermesNativeSessionInfo { sessionId: string; models?: AcpSessionModelState | null }

@@ -1,3 +1,6 @@
+import { existsSync, readdirSync,readFileSync } from 'node:fs';
+import * as path from 'node:path';
+
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import { BUILT_IN_PROVIDER_MODULES } from '@/providers';
 import { getCodexProviderSettings } from '@/providers/codex/settings';
@@ -12,6 +15,22 @@ function getProviderConfig(
 }
 
 describe('built-in ProviderModule catalog', () => {
+  it('keeps every provider registration, capability owner and scoped guide in sync', () => {
+    const root = path.resolve('src/providers');
+    const ids = BUILT_IN_PROVIDER_MODULES.map(module => module.id);
+    const directories = readdirSync(root).filter(name => existsSync(path.join(root, name, 'registration.ts')));
+    expect([...ids].sort()).toEqual(directories.sort());
+    expect(ProviderRegistry.getRegisteredProviderIds().sort()).toEqual([...ids].sort());
+    const instructions = readFileSync('AGENTS.md', 'utf8');
+    for (const module of BUILT_IN_PROVIDER_MODULES) {
+      expect(module.capabilities.providerId).toBe(module.id);
+      expect(ProviderRegistry.getChatUIConfig(module.id)).toBe(module.chatUIConfig);
+      expect(ProviderRegistry.getConversationHistoryService(module.id)).toBe(module.historyService);
+      expect(instructions).toContain(`src/providers/${module.id}/AGENTS.md`);
+      expect(existsSync(path.join(root, module.id, 'AGENTS.md'))).toBe(true);
+    }
+  });
+
   it('routes namespaced Hermes models to Hermes', () => {
     expect(ProviderRegistry.resolveProviderForModel('hermes:custom:model')).toBe('hermes');
   });
@@ -152,4 +171,31 @@ describe('built-in ProviderModule catalog', () => {
       )).toBe(false);
     }
   });
+});
+
+it.each(BUILT_IN_PROVIDER_MODULES)('exposes $id model rules without UI or host hooks', module => {
+  const policy = ProviderRegistry.getModelPolicy(module.id);
+  expect(policy).toBe(module.modelPolicy);
+  expect(policy).not.toBe(module.chatUIConfig);
+  expect(policy).not.toHaveProperty('getProviderIcon');
+  expect(policy).not.toHaveProperty('prepareModelMetadata');
+  expect(policy).not.toHaveProperty('getPermissionModeToggle');
+  const settings = { providerConfigs: getBuiltInProviderDefaultConfigs() };
+  expect(policy.getModelOptions(settings)).toEqual(module.chatUIConfig.getModelOptions(settings));
+  expect(policy.getDefaultModel?.(settings)).toEqual(module.chatUIConfig.getDefaultModel?.(settings));
+});
+
+it.each(BUILT_IN_PROVIDER_MODULES)('only delivers device, executable and scoped environment inputs to $id CLI resolution', module => {
+  const input = module.projectCliInputs({
+    systemPrompt: 'unrelated',
+    sharedEnvironmentVariables: 'SHARED=common',
+    providerConfigs: {
+      another: { environmentVariables: 'PRIVATE=hidden' },
+      [module.id]: { cliPath: '/chosen', environmentVariables: 'ACTIVE=here', unrelated: 'unrelated' },
+    },
+  });
+  expect(input.legacyCliPath).toBe('/chosen');
+  expect(input.environmentText).toContain('ACTIVE=here');
+  expect(input.environmentText).toContain('SHARED=common');
+  expect(JSON.stringify(input)).not.toMatch(/unrelated|PRIVATE|providerConfigs/);
 });

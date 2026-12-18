@@ -909,7 +909,7 @@ export class ClaudeConversationHistoryService implements ProviderConversationHis
       isPendingFork,
       pathContext,
     );
-    if (this.hydratedConversationIds.has(conversation.id)) {
+    if (conversation.messages.length > 0 && this.hydratedConversationIds.has(conversation.id)) {
       const previousSignature = this.liveSessionSignaturesByConversation.get(conversation.id);
       if (
         liveSessionSignature === null

@@ -69,7 +69,7 @@ export class ResumeDropdownController {
     if (!container || !input) return;
     const providerId = this.deps.getProviderId?.();
     const conversationId = this.deps.getCurrentConversationId();
-    let services = providerId ? ProviderWorkspaceRegistry.getServices(providerId) : null;
+    let services = providerId ? ProviderWorkspaceRegistry.getServices(providerId, this.deps.plugin.providerHost) : null;
     const needsInitialization = !!providerId && !services && ProviderWorkspaceRegistry.providesNativeSessionList(providerId);
     const nativeById = new Map<string, ProviderNativeSession>();
     let selecting = false;
@@ -113,8 +113,8 @@ export class ResumeDropdownController {
     input.addEventListener('input', abortOnInput);
     if (needsInitialization && providerId) {
       try {
-        await ProviderWorkspaceRegistry.ensureInitialized(this.deps.plugin.providerHost, providerId, 'native-session-list');
-        if (!pending.signal.aborted) services = ProviderWorkspaceRegistry.getServices(providerId);
+        const workspace = await ProviderWorkspaceRegistry.ensureInitialized(this.deps.plugin.providerHost, providerId, 'native-session-list');
+        if (!pending.signal.aborted) services = workspace;
       } catch (error) { reportFailure(error); }
     }
     if (!pending.signal.aborted && providerId === this.deps.getProviderId?.()

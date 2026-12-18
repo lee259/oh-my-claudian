@@ -1,6 +1,9 @@
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
+import { createModelPolicy } from '@/core/providers/createModelPolicy';
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
+
 import { NOOP_TASK_RESULT_INTERPRETER } from '../../core/providers/NoopTaskResultInterpreter';
 import { assessProviderReadiness } from '../../core/providers/ProviderReadiness';
 import type { ProviderModule } from '../../core/providers/types';
@@ -19,6 +22,7 @@ import { codexCliLifecycle } from './runtime/CodexCliLifecycle';
 import {
   getCodexProviderSettings,
   normalizeCodexStoredConfig,
+  projectCodexCliInputs,
   updateCodexProviderSettings,
 } from './settings';
 import { codexChatUIConfig } from './ui/CodexChatUIConfig';
@@ -39,6 +43,8 @@ export const codexProviderRegistration: ProviderModule = {
   setEnabled: (settings, enabled) => updateCodexProviderSettings(settings, { enabled }),
   capabilities: CODEX_PROVIDER_CAPABILITIES,
   environmentKeyPatterns: [/^OPENAI_/i, /^CODEX_/i],
+  projectCliInputs: projectCodexCliInputs,
+  modelPolicy: createModelPolicy(codexChatUIConfig),
   chatUIConfig: codexChatUIConfig,
   collectDiagnostics: async (context) => {
     const settings = getCodexProviderSettings(context.settings);
@@ -75,7 +81,7 @@ export const codexProviderRegistration: ProviderModule = {
       return normalization.changed;
     },
   },
-  createExecutionBackend: (plugin) => new CodexExecutionBackend(plugin),
+  createExecutionBackend: (plugin) => new CodexExecutionBackend(createProviderWorkerHost(plugin, 'codex', 'tools')),
   resolveTitleGenerationModel: (plugin) => {
     const settings = plugin.settings as unknown as Record<string, unknown>;
     const titleModel = typeof settings.titleGenerationModel === 'string'

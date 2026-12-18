@@ -3,6 +3,7 @@ import { once } from 'node:events';
 
 import { Notice, TFile, TFolder } from 'obsidian';
 
+import { NativeSessionArchiveSync } from '@/app/conversations/NativeSessionArchiveSync';
 import { createConversationMetadataShell } from '@/app/conversations/SessionMetadataCoordinator';
 import { ConversationPersistenceStore } from '@/core/bootstrap/ConversationPersistenceStore';
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
@@ -13,15 +14,18 @@ import { TOOL_SUBAGENT } from '@/core/tools/toolNames';
 import { type Conversation, VIEW_TYPE_CLAUDIAN } from '@/core/types';
 import { InactiveSessionArchiver } from '@/features/chat/session-manager/InactiveSessionArchiver';
 import { ConversationRuntime } from '@/features/chat/sessions/ConversationRuntime';
+import { InlineEditModal } from '@/features/inline-edit/ui/InlineEditModal';
 import * as sdkSession from '@/providers/claude/history/ClaudeHistoryStore';
 import { createCustomSpawnFunction } from '@/providers/claude/runtime/customSpawn';
 import { SessionStorage } from '@/providers/claude/storage/SessionStorage';
 import { DEFAULT_SETTINGS } from '@/providers/claude/types/settings';
+import { createCodexCatalogHost } from '@/providers/codex/app/CodexCatalogHost';
 import { CodexModelCatalogCoordinator } from '@/providers/codex/runtime/CodexModelCatalogCoordinator';
 import {
   getCodexProviderSettings,
   updateCodexProviderSettings,
 } from '@/providers/codex/settings';
+import { createGrokCatalogHost,createGrokDiscoveryHost } from '@/providers/grok/app/GrokCatalogHost';
 import { computeGrokEnvironmentHash } from '@/providers/grok/env/GrokSettingsReconciler';
 import { GrokCliResolver } from '@/providers/grok/runtime/GrokCliResolver';
 import { GrokModelCatalogCoordinator } from '@/providers/grok/runtime/GrokModelCatalogCoordinator';
@@ -1301,6 +1305,39 @@ describe('ClaudianPlugin', () => {
 
   });
 
+  it('bounds idle histories during 100 long conversation switches and restores each message', async () => {
+    await plugin.onload();
+    const registry = plugin.conversationRuntimes;
+    const ids: string[] = [];
+    const transcript = (index: number) => Array.from({ length: 200 }, (_, turn) => ({
+      id: `message-${index}-${turn}`, role: turn % 2 ? 'assistant' as const : 'user' as const,
+      timestamp: turn + 1, content: `message ${turn} in conversation ${index}: ${'sample '.repeat(32)}`,
+    }));
+    for (let index = 0; index < 100; index++) {
+      const conversation = await plugin.createConversation();
+      const messages = transcript(index);
+      await plugin.updateConversation(conversation.id, { messages });
+      ids.push(conversation.id);
+      const runtime = new ConversationRuntime({
+        id: `runtime-${index}`, conversationId: conversation.id, providerId: 'claude',
+        lifecycleState: 'cold', draftModel: null,
+      });
+      runtime.state.messages = messages;
+      runtime.hydrationState = 'ready';
+      registry.register(runtime);
+      registry.detach(registry.attach(runtime.id, 'test-pane').handle);
+    }
+    await registry.trimDetached();
+    expect(registry.getAll().map(runtime => runtime.conversationId)).toEqual(ids.slice(-3));
+    expect(ids.reduce((sum, id) => sum + plugin.getCachedConversation(id)!.messages.length, 0)).toBe(600);
+    expect(plugin.getConversationList().every(entry => entry.messageCount === 200)).toBe(true);
+    for (const index of [0, 25, 50, 75, 99]) {
+      expect((await plugin.getConversationById(ids[index]))?.messages).toEqual(transcript(index));
+    }
+    await registry.dispose();
+    expect(registry.getAll()).toHaveLength(0);
+  }, 30000);
+
   it('rechecks work that starts while archive waits for an idle session to cool', async () => {
     await plugin.onload();
     const conversation = await plugin.createConversation();
@@ -1360,6 +1397,37 @@ describe('ClaudianPlugin', () => {
   });
 
   describe('onunload', () => {
+    it('runs the entire shutdown once, despite independent failures', async () => {
+      await plugin.onload();
+      const stages: string[] = [];
+      const archives = jest.spyOn(NativeSessionArchiveSync.prototype, 'dispose').mockImplementationOnce(async () => {
+        stages.push('archives');
+        throw new Error('archive');
+      });
+      const workspace = jest.spyOn(ProviderWorkspaceRegistry, 'disposeInitialized').mockImplementationOnce(async () => {
+        stages.push('workspace');
+        throw new Error('workspace');
+      });
+      jest.spyOn(plugin.executionLifecycleRegistry, 'dispose').mockImplementationOnce(async () => {
+        stages.push('execution');
+        throw new Error('execution');
+      });
+      jest.spyOn(plugin.obsidianWorkspaceToolBridge, 'dispose').mockImplementation(async () => {
+        stages.push('bridge');
+        throw new Error('bridge');
+      });
+      try {
+        plugin.onunload();
+        plugin.onunload();
+        await new Promise(resolve => setTimeout(resolve, 10));
+        expect(stages).toEqual(['archives', 'execution', 'workspace', 'bridge']);
+        expect(Notice).toHaveBeenCalled();
+      } finally {
+        archives.mockRestore();
+        workspace.mockRestore();
+      }
+    });
+
     it('should complete without error', async () => {
       await plugin.onload();
 
@@ -1811,15 +1879,15 @@ describe('ClaudianPlugin', () => {
       await plugin.onload();
       const cliResolver = {
         reset: jest.fn(),
-        resolveFromSettings: jest.fn().mockReturnValue('/owned/codex'),
+        resolveFromInputs: jest.fn().mockReturnValue('/owned/codex'),
       };
       ProviderWorkspaceRegistry.setServices('codex', { cliResolver });
 
       await expect(plugin.getResolvedProviderCliPath('codex', {
         providerTransitionOwner: true,
       })).resolves.toBe('/owned/codex');
-      expect(cliResolver.resolveFromSettings).toHaveBeenCalledWith(
-        plugin.settings,
+      expect(cliResolver.resolveFromInputs).toHaveBeenCalledWith(
+        ProviderRegistry.projectCliInputs('codex', plugin.settings),
         { providerTransitionOwner: true },
       );
     });
@@ -1830,7 +1898,7 @@ describe('ClaudianPlugin', () => {
       const initialize = jest.fn(async () => ({
         cliResolver: {
           reset: jest.fn(),
-          resolveFromSettings: jest.fn().mockReturnValue('/cold/grok'),
+          resolveFromInputs: jest.fn().mockReturnValue('/cold/grok'),
         },
       }));
       ProviderWorkspaceRegistry.register('grok', { initialize });
@@ -1857,11 +1925,11 @@ describe('ClaudianPlugin', () => {
             }
         )),
       };
-      const service = new GrokModelCatalogService(plugin as any, {
+      const service = new GrokModelCatalogService(createGrokDiscoveryHost(plugin as any), {
         probe: { discover: jest.fn().mockRejectedValue(new Error('Method not found')) },
         runner,
       });
-      const coordinator = new GrokModelCatalogCoordinator(plugin as any, service);
+      const coordinator = new GrokModelCatalogCoordinator(createGrokCatalogHost(plugin as any), service);
       const cliResolver = new GrokCliResolver();
       ProviderWorkspaceRegistry.setServices('grok', {
         cliResolver,
@@ -1899,10 +1967,10 @@ describe('ClaudianPlugin', () => {
           models: [discoveredModel],
         }),
       };
-      const coordinator = new CodexModelCatalogCoordinator(plugin as any, discovery);
+      const coordinator = new CodexModelCatalogCoordinator(createCodexCatalogHost(plugin as any), discovery);
       const cliResolver = {
         reset: jest.fn(),
-        resolveFromSettings: jest.fn().mockReturnValue('/owned/codex'),
+        resolveFromInputs: jest.fn().mockReturnValue('/owned/codex'),
       };
       ProviderWorkspaceRegistry.setServices('codex', {
         cliResolver,
@@ -1920,7 +1988,7 @@ describe('ClaudianPlugin', () => {
         expect.any(AbortSignal),
         { providerTransitionOwner: true },
       );
-      expect(cliResolver.resolveFromSettings).toHaveBeenCalled();
+      expect(cliResolver.resolveFromInputs).toHaveBeenCalled();
 
       await refresh;
     });
@@ -2796,6 +2864,41 @@ describe('ClaudianPlugin', () => {
     expect(plugin.getActiveModelSelection()).toEqual({ providerId: 'codex', model: 'codex:test' });
     view.mockReturnValue(null);
     expect(plugin.getActiveModelSelection()).toBeNull();
+  });
+
+  it('appends an inline selection without sending, changing context or trimming the draft', async () => {
+    await plugin.onload();
+    const editor = { getSelection: () => 'one\r\ntwo', replaceRange: jest.fn() };
+    const view = { editor, file: { path: 'excluded.md' } };
+    mockApp.workspace.getActiveViewOfType = jest.fn(() => view);
+    const session = new ConversationRuntime({
+      id: 'handoff', providerId: 'claude', lifecycleState: 'cold', conversationId: null, draftModel: null,
+    });
+    const skill = { token: '/plan', id: 'plan', providerId: 'claude', from: 0, to: 5 };
+    session.composer.snapshot = { text: '/plan  ', pickedSkills: [skill] };
+    const flush = jest.spyOn(session, 'flushComposerDraft');
+    const focus = jest.spyOn(session.composer, 'focus');
+    const setCurrentNote = jest.fn();
+    const sendMessage = jest.fn();
+    const tab = { session, ui: { fileContextManager: { setCurrentNote } }, controllers: { inputController: { sendMessage } } };
+    jest.spyOn(plugin, 'getView').mockReturnValue({ getActiveTab: () => tab } as any);
+    jest.spyOn(plugin, 'activateView').mockResolvedValue();
+    const modal = jest.spyOn(InlineEditModal.prototype, 'openAndWait').mockResolvedValue({
+      decision: 'chat', chatHandoff: { selectedText: editor.getSelection(), instruction: 'Explain' },
+    });
+    try {
+      await getRegisteredCommand('inline-edit').editorCallback(editor, view);
+      expect(session.composer.snapshot).toEqual({
+        text: '/plan  \n\n> one\n> two\n\nExplain', pickedSkills: [skill],
+      });
+      expect(flush).toHaveBeenCalled();
+      expect(focus).toHaveBeenCalled();
+      expect(setCurrentNote).not.toHaveBeenCalled();
+      expect(sendMessage).not.toHaveBeenCalled();
+      expect(editor.replaceRange).not.toHaveBeenCalled();
+    } finally {
+      modal.mockRestore();
+    }
   });
 
   it('captures the selected passage before chat activation and never sends it', async () => {

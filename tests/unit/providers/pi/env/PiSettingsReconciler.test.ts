@@ -147,7 +147,7 @@ describe('piSettingsReconciler', () => {
 
     expect(piSettingsReconciler.normalizeModelVariantSettings(settings)).toBe(true);
     expect(settings.model).toBe('');
-    expect(settings.titleGenerationModel).toBe('');
+    expect(settings.titleGenerationModel).toBe('pi:invalid-title');
     expect(settings.savedProviderModel).toEqual({});
   });
 });

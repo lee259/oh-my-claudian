@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 
 import type { ProviderExecutionEvent, ProviderExecutionRequest } from '@/core/execution';
+import { createOpencodeWorkerHost } from '@/providers/opencode/app/OpencodeWorkerHost';
 import { OpencodeExecutionBackend } from '@/providers/opencode/execution/OpencodeExecutionBackend';
 
 const cliFixture = (partial: boolean) => `#!/usr/bin/env node
@@ -83,7 +84,7 @@ it.each([false, true])('selects the enabled OpenCode v2 provider/model pair befo
     mutateSettings: async (mutate: (settings: unknown) => void) => mutate(plugin.settings),
     notifyProviderChatOptionsChanged() {},
   };
-  const session = new OpencodeExecutionBackend(plugin).createSession({
+  const session = new OpencodeExecutionBackend(createOpencodeWorkerHost(plugin, 'execution')).createSession({
     vaultWorkingDirectory: root,
     lifecycle: 'ephemeral',
     nativePersistence: 'disabled-if-supported',

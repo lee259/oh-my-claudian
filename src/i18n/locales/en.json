@@ -538,6 +538,13 @@
       "scrollToBottom": "Scroll to bottom",
       "emptyDirectory": "No user prompts in this conversation"
     },
+    "fileUndo": {
+      "label": "Undo edits to {path}",
+      "confirm": "Undo {count} edit(s) to {path} and restore the original content?",
+      "action": "Undo edits",
+      "success": "Restored {path}",
+      "conflict": "Cannot verify the file or conversation. Wait for editing to finish and check for changes."
+    },
     "saveNote": {
       "title": "Save as note",
       "newNote": "New note",

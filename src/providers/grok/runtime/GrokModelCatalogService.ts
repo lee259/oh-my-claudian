@@ -1,20 +1,19 @@
 import { createHash } from 'node:crypto';
 
+import type { ProviderLaunchHost } from '@/core/providers/ProviderRuntimeHost';
+import { parseEnvironmentVariables } from '@/utils/env';
+
 import {
   ManagedCommandRunner,
   type ManagedCommandTermination,
 } from '../../../core/process/ManagedCommandRunner';
-import { getRuntimeEnvironmentVariables } from '../../../core/providers/providerEnvironment';
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import type { ProviderTransitionOwnerContext } from '../../../core/providers/types';
-import { getVaultPath } from '../../../utils/path';
 import {
   type GrokDiscoveredModel,
   normalizeGrokDiscoveredModels,
 } from '../models';
-import { getGrokProviderSettings } from '../settings';
 import { GrokModelCatalogProbe, type GrokModelCatalogProbeLike } from './GrokModelCatalogProbe';
-import { buildGrokRuntimeEnv } from './GrokRuntimeEnvironment';
+import { buildGrokLaunchEnvironment } from './GrokRuntimeEnvironment';
 
 const FINGERPRINT_VERSION = '1';
 const MODEL_COMMAND_TIMEOUT_MS = 20_000;
@@ -141,12 +140,17 @@ export function parseGrokModelsOutput(output: string): {
   };
 }
 
+export interface GrokDiscoveryHost extends Pick<ProviderLaunchHost,
+  'workingDirectory' | 'clientVersion' | 'environmentText' | 'resolveCliPath'> {
+  readonly enabled: boolean;
+}
+
 export class GrokModelCatalogService implements GrokModelCatalogServiceLike {
   private readonly runner: GrokCatalogCommandRunner;
   private readonly probe: GrokModelCatalogProbeLike;
 
   constructor(
-    private readonly plugin: ProviderHost,
+    private readonly host: GrokDiscoveryHost,
     private readonly options: GrokModelCatalogServiceOptions = {},
   ) {
     this.runner = options.runner ?? new SpawnGrokCatalogCommandRunner();
@@ -165,7 +169,7 @@ export class GrokModelCatalogService implements GrokModelCatalogServiceLike {
     signal?: AbortSignal,
     ownerContext?: ProviderTransitionOwnerContext,
   ): Promise<GrokModelCatalogDiscoveryResult> {
-    if (!getGrokProviderSettings(this.plugin.settings).enabled) {
+    if (!this.host.enabled) {
       return { kind: 'skipped', reason: 'provider-disabled' };
     }
 
@@ -179,7 +183,7 @@ export class GrokModelCatalogService implements GrokModelCatalogServiceLike {
           env: context.env,
           signal,
           timeoutMs: this.options.modelCommandTimeoutMs ?? MODEL_COMMAND_TIMEOUT_MS,
-          version: this.plugin.manifest?.version ?? '0.0.0',
+          version: this.host.clientVersion ?? '0.0.0',
         });
         return {
           defaultModelId: catalog.currentModelId,
@@ -247,15 +251,12 @@ export class GrokModelCatalogService implements GrokModelCatalogServiceLike {
   private async resolveCommandContext(
     ownerContext?: ProviderTransitionOwnerContext,
   ): Promise<GrokResolvedCatalogCommandContext> {
-    const command = await this.plugin.getResolvedProviderCliPath(
-      'grok',
-      ownerContext,
-    ) ?? 'grok';
-    const configuredEnvironment = getRuntimeEnvironmentVariables(this.plugin.settings, 'grok');
+    const command = await this.host.resolveCliPath(ownerContext) ?? 'grok';
+    const configuredEnvironment = parseEnvironmentVariables(this.host.environmentText);
     return {
       command,
-      cwd: getVaultPath(this.plugin.app) ?? process.cwd(),
-      env: buildGrokRuntimeEnv(this.plugin.settings, command),
+      cwd: this.host.workingDirectory,
+      env: buildGrokLaunchEnvironment(this.host.environmentText, command),
       environmentKeys: Object.keys(configuredEnvironment),
     };
   }

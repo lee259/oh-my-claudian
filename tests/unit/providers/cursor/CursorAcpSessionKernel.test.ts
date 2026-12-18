@@ -1,3 +1,4 @@
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 jest.mock('cross-spawn', () => jest.fn());
 
 import { createMockChildProcess } from '@test/helpers/MockChildProcess';
@@ -16,11 +17,11 @@ function createKernel(cliPath: string | null = '/configured/agent', parameterize
     getActiveTurnId: () => null,
     onClosed: jest.fn(),
     onNotification: jest.fn(),
-    plugin: {
+    plugin: createProviderWorkerHost({
       settings: {},
       getResolvedProviderCliPath: async () => cliPath,
       getActiveEnvironmentVariables: () => 'CURSOR_TEST_ENV=provider-value',
-    } as unknown as ProviderHost,
+    } as unknown as ProviderHost, 'cursor', 'execution'),
     sessionInstanceId: 'test-session',
   });
 }

@@ -1,6 +1,8 @@
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { createModelPolicy } from '@/core/providers/createModelPolicy';
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import { NOOP_TASK_RESULT_INTERPRETER } from '@/core/providers/NoopTaskResultInterpreter';
 import { getProviderConfig } from '@/core/providers/providerConfig';
 import { hasStoredConfigNormalization } from '@/core/providers/settings/storedSettings';
@@ -15,7 +17,11 @@ import { DeepSeekConversationHistoryService } from './history/DeepSeekConversati
 import { deepseekSubagentAdapter } from './normalization/DeepSeekSubagents';
 import { deepseekCliLifecycle } from './runtime/DeepSeekCliLifecycle';
 import { getDeepSeekHome } from './runtime/DeepSeekHome';
-import { getDeepSeekProviderSettings, updateDeepSeekProviderSettings } from './settings';
+import {
+  getDeepSeekProviderSettings,
+  projectDeepSeekCliInputs,
+  updateDeepSeekProviderSettings,
+} from './settings';
 import { deepseekChatUIConfig } from './ui/DeepSeekChatUIConfig';
 
 export const deepseekProviderRegistration: ProviderModule = {
@@ -32,10 +38,12 @@ export const deepseekProviderRegistration: ProviderModule = {
   id: 'deepseek', displayName: 'DeepSeek Harness', blankTabOrder: 13,
   isEnabled: settings => getDeepSeekProviderSettings(settings).enabled,
   setEnabled: (settings, enabled) => { updateDeepSeekProviderSettings(settings, { enabled }); },
+  projectCliInputs: projectDeepSeekCliInputs,
+  modelPolicy: createModelPolicy(deepseekChatUIConfig),
   chatUIConfig: deepseekChatUIConfig,
   capabilities: DEEPSEEK_PROVIDER_CAPABILITIES,
   environmentKeyPatterns: [/^DSH_/i, /^DEEPSEEK_/i],
-  createExecutionBackend: host => new DeepSeekExecutionBackend(host, () => getDeepSeekWorkspaceServices().deepseek, getDeepSeekWorkspaceServices().commandCatalog as DeepSeekCommandCatalog),
+  createExecutionBackend: host => new DeepSeekExecutionBackend(createProviderWorkerHost(host, 'deepseek', 'bridge'), () => getDeepSeekWorkspaceServices().deepseek, getDeepSeekWorkspaceServices().commandCatalog as DeepSeekCommandCatalog),
   historyService: new DeepSeekConversationHistoryService(async () => {
     return getDeepSeekWorkspaceServices().deepseek;
   }),

@@ -1,6 +1,9 @@
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { createModelPolicy } from '@/core/providers/createModelPolicy';
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
+
 import { NOOP_TASK_RESULT_INTERPRETER } from '../../core/providers/NoopTaskResultInterpreter';
 import { getProviderConfig } from '../../core/providers/providerConfig';
 import { hasStoredConfigNormalization } from '../../core/providers/settings/storedSettings';
@@ -11,7 +14,12 @@ import { ompSettingsReconciler } from './env/OmpSettingsReconciler';
 import { OmpExecutionBackend } from './execution/OmpExecutionBackend';
 import { OmpConversationHistoryService } from './history/OmpConversationHistoryService';
 import { ompCliLifecycle } from './runtime/OmpCliLifecycle';
-import { getOmpProviderSettings, isOmpProviderEnabled, updateOmpProviderSettings } from './settings';
+import {
+  getOmpProviderSettings,
+  isOmpProviderEnabled,
+  projectOmpCliInputs,
+  updateOmpProviderSettings,
+} from './settings';
 import { ompChatUIConfig } from './ui/OmpChatUIConfig';
 
 export const ompProviderRegistration: ProviderModule = {
@@ -29,8 +37,10 @@ export const ompProviderRegistration: ProviderModule = {
   id: 'omp',
   blankTabOrder: 12,
   capabilities: OMP_PROVIDER_CAPABILITIES,
+  projectCliInputs: projectOmpCliInputs,
+  modelPolicy: createModelPolicy(ompChatUIConfig),
   chatUIConfig: ompChatUIConfig,
-  createExecutionBackend: plugin => new OmpExecutionBackend(plugin),
+  createExecutionBackend: plugin => new OmpExecutionBackend(createProviderWorkerHost(plugin, 'omp', 'execution')),
   displayName: 'OMP',
   environmentKeyPatterns: [/^OMP_/i],
   historyService: new OmpConversationHistoryService(),

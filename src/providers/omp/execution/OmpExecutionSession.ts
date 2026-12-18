@@ -15,7 +15,7 @@ import type {
   ProviderSessionStatus,
 } from '@/core/execution';
 import { reportResolvedTurnPrompt } from '@/core/execution';
-import type { ProviderHost } from '@/core/providers/ProviderHost';
+import { createMetadataProbeHost, type ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import type { UsageInfo } from '@/core/types';
 import {
   type AcpContentBlock,
@@ -142,7 +142,7 @@ export class OmpExecutionSession implements ProviderExecutionSession {
   private directoryPreparation: Promise<string> | null = null;
 
   constructor(
-    private readonly plugin: ProviderHost,
+    private readonly plugin: ProviderWorkerHost,
     private readonly config: ProviderSessionConfig,
     options: OmpExecutionSessionOptions = {},
   ) {
@@ -214,7 +214,7 @@ export class OmpExecutionSession implements ProviderExecutionSession {
       // A new role session resolves natively at startup. Reconfiguration of an
       // existing transcript is explicit; ordinary turns must preserve handoffs.
       if (role && ((resuming && selectionChanged) || (!selectionChanged && reasoningChanged && reasoning === 'role-default'))) {
-        const pending = new OmpModelDiscoveryService(this.plugin, {
+        const pending = new OmpModelDiscoveryService(createMetadataProbeHost(this.plugin), {
           createKernel: this.createKernel,
         }).resolveRole(role, run.controller.signal, this.config.vaultWorkingDirectory);
         this.roleResolutions.add(pending);

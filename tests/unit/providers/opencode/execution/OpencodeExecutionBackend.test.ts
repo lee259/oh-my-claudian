@@ -14,6 +14,7 @@ import type {
   ProviderSessionEvent,
 } from '@/core/execution';
 import type { SlashCommand } from '@/core/types';
+import { createOpencodeWorkerHost } from '@/providers/opencode/app/OpencodeWorkerHost';
 
 const mockProcessStart = jest.fn();
 const mockProcessShutdown = jest.fn();
@@ -316,7 +317,7 @@ function createHarness(
   const commandCatalog = {
     setCommandSnapshot: jest.fn(),
   } as unknown as OpencodeCommandCatalog;
-  const backend = new OpencodeExecutionBackend(plugin, {
+  const backend = new OpencodeExecutionBackend(createOpencodeWorkerHost(plugin, 'execution'), {
     commandCatalog,
     createKernel: (options) => {
       const kernel = new FakeKernel(options);
@@ -487,7 +488,7 @@ describe('OpencodeExecutionBackend', () => {
     const cliPath = createDeferred<string | null>();
     const host = createPlugin();
     host.getResolvedProviderCliPath = jest.fn(() => cliPath.promise);
-    const session = new OpencodeExecutionBackend(host).createSession(createConfig());
+    const session = new OpencodeExecutionBackend(createOpencodeWorkerHost(host, 'execution')).createSession(createConfig());
     const run = session.execute(createRequest());
     const events = collect(run.events);
     await waitForCondition(() => host.getResolvedProviderCliPath.mock.calls.length === 1);
@@ -513,7 +514,7 @@ describe('OpencodeExecutionBackend', () => {
     }>();
     mockPrepareLaunchArtifacts.mockReturnValueOnce(artifacts.promise);
     const host = createPlugin();
-    const session = new OpencodeExecutionBackend(host).createSession(createConfig());
+    const session = new OpencodeExecutionBackend(createOpencodeWorkerHost(host, 'execution')).createSession(createConfig());
     const run = session.execute(createRequest());
     const events = collect(run.events);
     await waitForCondition(() => mockPrepareLaunchArtifacts.mock.calls.length === 1);
@@ -539,7 +540,7 @@ describe('OpencodeExecutionBackend', () => {
     const initialize = createDeferred<Record<string, never>>();
     mockConnectionInitialize.mockReturnValueOnce(initialize.promise);
     const host = createPlugin();
-    const session = new OpencodeExecutionBackend(host).createSession(createConfig());
+    const session = new OpencodeExecutionBackend(createOpencodeWorkerHost(host, 'execution')).createSession(createConfig());
     const run = session.execute(createRequest());
     const events = collect(run.events);
     await waitForCondition(() => mockConnectionInitialize.mock.calls.length === 1);
@@ -584,7 +585,7 @@ describe('OpencodeExecutionBackend', () => {
       }
 
       const host = createPlugin();
-      const session = new OpencodeExecutionBackend(host).createSession(createConfig());
+      const session = new OpencodeExecutionBackend(createOpencodeWorkerHost(host, 'execution')).createSession(createConfig());
       const events = await collect(session.execute(createRequest()).events);
 
       expect(events).toEqual(expect.arrayContaining([

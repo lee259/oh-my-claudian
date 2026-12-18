@@ -1,5 +1,7 @@
 import '@/providers';
 
+import { createPiDiscoveryHost } from '@/providers/pi/app/PiDiscoveryHost';
+
 const mockTransportRequest = jest.fn();
 const mockTransportSend = jest.fn();
 const mockTransportStart = jest.fn();
@@ -70,7 +72,7 @@ describe('PiModelDiscoveryService', () => {
     const plugin = createPlugin();
     plugin.settings.providerConfigs.pi.enabled = false;
 
-    const result = await new PiModelDiscoveryService(plugin).discoverModels();
+    const result = await new PiModelDiscoveryService(createPiDiscoveryHost(plugin)).discoverModels();
 
     expect(result).toEqual({ kind: 'skipped', reason: 'provider-disabled' });
     expect(plugin.getResolvedProviderCliPath).not.toHaveBeenCalled();
@@ -83,7 +85,7 @@ describe('PiModelDiscoveryService', () => {
     const controller = new AbortController();
     controller.abort(new Error('cancelled'));
 
-    const result = await new PiModelDiscoveryService(createPlugin()).discoverModels(controller.signal);
+    const result = await new PiModelDiscoveryService(createPiDiscoveryHost(createPlugin())).discoverModels(controller.signal);
 
     expect(result.kind).toBe('completed');
     if (result.kind !== 'completed') throw new Error('Expected completed Pi model discovery');
@@ -99,7 +101,7 @@ describe('PiModelDiscoveryService', () => {
     let finishRequest!: (value: unknown) => void;
     mockTransportRequest.mockImplementation(() => new Promise(resolve => { finishRequest = resolve; }));
 
-    const discovery = new PiModelDiscoveryService(createPlugin()).discoverModels(controller.signal);
+    const discovery = new PiModelDiscoveryService(createPiDiscoveryHost(createPlugin())).discoverModels(controller.signal);
     await Promise.resolve();
     controller.abort(new Error('cancelled'));
     finishRequest({ models: [] });
@@ -120,7 +122,7 @@ describe('PiModelDiscoveryService', () => {
       ],
     });
 
-    const result = await new PiModelDiscoveryService(createPlugin()).discoverModels();
+    const result = await new PiModelDiscoveryService(createPiDiscoveryHost(createPlugin())).discoverModels();
 
     expect(result).toMatchObject({
       kind: 'completed',
@@ -149,7 +151,7 @@ describe('PiModelDiscoveryService', () => {
       }],
     });
 
-    const result = await new PiModelDiscoveryService(createPlugin()).discoverModels();
+    const result = await new PiModelDiscoveryService(createPiDiscoveryHost(createPlugin())).discoverModels();
 
     expect(result.kind).toBe('completed');
     if (result.kind !== 'completed') {
@@ -184,7 +186,7 @@ describe('PiModelDiscoveryService', () => {
       return { models: [] };
     });
 
-    await new PiModelDiscoveryService(createPlugin()).discoverModels();
+    await new PiModelDiscoveryService(createPiDiscoveryHost(createPlugin())).discoverModels();
 
     expect(mockTransportSend).toHaveBeenCalledWith({
       cancelled: true,
@@ -197,7 +199,7 @@ describe('PiModelDiscoveryService', () => {
     mockTransportRequest.mockRejectedValue(new Error('not logged in'));
     mockGetStderrSnapshot.mockReturnValue('Pi stderr');
 
-    const result = await new PiModelDiscoveryService(createPlugin()).discoverModels();
+    const result = await new PiModelDiscoveryService(createPiDiscoveryHost(createPlugin())).discoverModels();
 
     expect(result).toEqual({
       diagnostics: 'not logged in\n\nPi stderr',

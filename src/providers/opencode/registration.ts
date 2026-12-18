@@ -1,6 +1,9 @@
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { createModelPolicy } from '@/core/providers/createModelPolicy';
+import { createOpencodeWorkerHost } from '@/providers/opencode/app/OpencodeWorkerHost';
+
 import { getProviderConfig } from '../../core/providers/providerConfig';
 import { hasStoredConfigNormalization } from '../../core/providers/settings/storedSettings';
 import type { ProviderModule } from '../../core/providers/types';
@@ -15,7 +18,11 @@ import { OpencodeConversationHistoryService } from './history/OpencodeConversati
 import { decodeOpencodeModelId } from './models';
 import { opencodeCliLifecycle } from './runtime/OpencodeCliLifecycle';
 import { opencodeTaskResultInterpreter } from './runtime/OpencodeTaskResultInterpreter';
-import { getOpencodeProviderSettings, updateOpencodeProviderSettings } from './settings';
+import {
+  getOpencodeProviderSettings,
+  projectOpencodeCliInputs,
+  updateOpencodeProviderSettings,
+} from './settings';
 import { opencodeSubagentAdapter } from './subagentAdapter';
 import { opencodeChatUIConfig } from './ui/OpencodeChatUIConfig';
 
@@ -34,10 +41,12 @@ export const opencodeProviderRegistration: ProviderModule = {
   blankTabOrder: 10,
   capabilities: OPENCODE_PROVIDER_CAPABILITIES,
   getConversationCapabilities: getOpencodeConversationCapabilities,
+  projectCliInputs: projectOpencodeCliInputs,
+  modelPolicy: createModelPolicy(opencodeChatUIConfig),
   chatUIConfig: opencodeChatUIConfig,
   createExecutionBackend: (plugin) => {
     const workspace = getOpencodeWorkspaceServices();
-    return new OpencodeExecutionBackend(plugin, {
+    return new OpencodeExecutionBackend(createOpencodeWorkerHost(plugin, 'execution'), {
       commandCatalog: workspace.commandCatalog,
       refreshModelCatalog: (signal) => workspace.metadataService.loadCatalog(signal),
     });

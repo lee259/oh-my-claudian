@@ -327,4 +327,55 @@ describe('Welcome', () => {
       '2d',
     ]);
   });
+
+  it('surfaces conversations linked to the active note above recent sessions without duplication', () => {
+    const parentEl = document.createElement('div');
+    const now = Date.now();
+    const welcomeEl = createWelcomeElement(parentEl, undefined, undefined, {
+      getActiveNotePath: () => 'notes/2026-review.md',
+      getConversations: () => [
+        {
+          id: 'recent-other',
+          providerId: 'codex',
+          title: 'Other note session',
+          currentNote: 'notes/other.md',
+          createdAt: 1,
+          lastActivityAt: now - 60_000,
+          messageCount: 2,
+          preview: '',
+        },
+        {
+          id: 'linked-older',
+          providerId: 'claude',
+          title: 'Draft self review',
+          currentNote: 'notes/2026-review.md',
+          createdAt: 2,
+          lastActivityAt: now - 120_000,
+          messageCount: 4,
+          preview: '',
+        },
+        {
+          id: 'recent-third',
+          providerId: 'codex',
+          title: 'Weekly sync',
+          createdAt: 3,
+          lastActivityAt: now - 180_000,
+          messageCount: 1,
+          preview: '',
+        },
+      ],
+    });
+
+    const related = welcomeEl.querySelector('.claudian-home-related');
+    expect(related?.getAttribute('data-note-path')).toBe('notes/2026-review.md');
+    expect(related?.querySelector('.claudian-home-section-name')?.textContent).toBe('2026-review.md');
+
+    const titles = [...welcomeEl.querySelectorAll('.claudian-home-conversation-title')]
+      .map(el => el.textContent);
+    expect(titles).toEqual([
+      'Draft self review',
+      'Other note session',
+      'Weekly sync',
+    ]);
+  });
 });

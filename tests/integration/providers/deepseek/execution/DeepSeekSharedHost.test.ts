@@ -10,6 +10,7 @@ import { jobsOf, NativePeer, type NativePeerLifecycle, rootFollow } from '@test/
 import { testDate } from '@test/helpers/testClock';
 
 import type { ProviderExecutionEvent, ProviderExecutionRequest, ProviderExecutionSession, ProviderInteractionPort, ProviderSessionConfig } from '@/core/execution';
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import type { ProviderHost } from '@/core/providers/ProviderHost';
 import { DeepSeekExecutionBackend } from '@/providers/deepseek/execution/DeepSeekExecutionBackend';
 import { DeepSeekRemoteError } from '@/providers/deepseek/remote/DeepSeekRemoteClient';
@@ -95,7 +96,7 @@ function open(interactionPort = port(), resume?: string, lifecycle: ProviderSess
     lifecycle, nativePersistence: lifecycle === 'ephemeral' ? 'disabled-if-supported' : 'enabled', vaultWorkingDirectory: '/vault', interactionPort,
     ...(resume ? { resumeSeed: { providerSessionId: resume, providerState: { schemaVersion: 1, home: getDeepSeekHome(process.env, process.cwd()), profile: 'web', preset: 'claudian' } } } : {}),
   };
-  const session = new DeepSeekExecutionBackend(host, () => deepseek).createSession(config);
+  const session = new DeepSeekExecutionBackend(createProviderWorkerHost(host, 'deepseek', 'bridge'), () => deepseek).createSession(config);
   sessions.push(session);
   return session;
 }

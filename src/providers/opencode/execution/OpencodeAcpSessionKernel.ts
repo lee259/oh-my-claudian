@@ -10,9 +10,8 @@ import type {
   ProviderSessionConfig,
   ProviderSystemInstructions,
 } from '@/core/execution';
-import type { SystemPromptSettings } from '@/core/prompt/mainAgent';
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import { getProviderAdditionalArguments } from '@/core/providers/ProviderAdditionalArguments';
-import type { ProviderHost } from '@/core/providers/ProviderHost';
 import {
   AcpClientConnection,
   AcpInteractionController,
@@ -40,6 +39,7 @@ import {
   prepareOpencodeLaunchArtifacts,
 } from '../runtime/OpencodeLaunchArtifacts';
 import { buildOpencodeRuntimeEnv } from '../runtime/OpencodeRuntimeEnvironment';
+import { getSystemPromptSettings } from './getSystemPromptSettings';
 import {
   type OpencodeExecutionProfile,
   type OpencodeKernelConnectOptions,
@@ -64,7 +64,7 @@ export interface OpencodeAcpSessionKernelOptions {
   readonly onClosed: (error: Error) => void;
   readonly onNotification: (notification: AcpSessionNotification) => void;
   readonly onPermissionDenied?: (toolCallId: string) => void;
-  readonly plugin: ProviderHost;
+  readonly plugin: ProviderWorkerHost;
   readonly sessionInstanceId: string;
 }
 
@@ -445,7 +445,7 @@ export class DefaultOpencodeAcpSessionKernel
 
 function toOpencodeSystemPrompt(
   instructions: ProviderSystemInstructions,
-  plugin: ProviderHost,
+  plugin: ProviderWorkerHost,
   vaultWorkingDirectory: string,
 ): OpencodeSystemPrompt {
   switch (instructions.kind) {
@@ -752,16 +752,4 @@ function selectDeniedPermission(
       },
     }
     : { outcome: { outcome: 'cancelled' } };
-}
-
-function getSystemPromptSettings(
-  plugin: ProviderHost,
-  vaultPath: string,
-): SystemPromptSettings {
-  return {
-    customPrompt: plugin.settings.systemPrompt,
-    mediaFolder: plugin.settings.mediaFolder,
-    userName: plugin.settings.userName,
-    vaultPath,
-  };
 }
