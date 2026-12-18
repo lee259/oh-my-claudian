@@ -11,17 +11,17 @@ describe('getProviderForModel', () => {
     expect(getProviderForModel('opus')).toBe('claude');
   });
 
-  it('routes Claude extended models to claude', () => {
-    expect(getProviderForModel('claude-sonnet-4-5-20250514')).toBe('claude');
-    expect(getProviderForModel('claude-opus-4-6-20250616')).toBe('claude');
+  it('does not infer ownership for unavailable legacy aliases', () => {
+    expect(getProviderForModel('claude-sonnet-4-5-20250514')).toBeNull();
+    expect(getProviderForModel('claude-opus-4-6-20250616')).toBeNull();
   });
 
   it('routes Codex default models to codex', () => {
     expect(getProviderForModel(TEST_CODEX_MODEL)).toBe('codex');
   });
 
-  it('routes unknown models to claude (default)', () => {
-    expect(getProviderForModel('some-unknown-model')).toBe('claude');
+  it('does not infer a default for unknown models', () => {
+    expect(getProviderForModel('some-unknown-model')).toBeNull();
   });
 
   it('routes models starting with gpt- to codex', () => {
@@ -69,8 +69,8 @@ describe('getProviderForModel', () => {
     expect(getProviderForModel('my-custom-model', settings)).toBe('codex');
   });
 
-  it('routes custom OPENAI_MODEL to claude without settings (no context)', () => {
-    expect(getProviderForModel('my-custom-model')).toBe('claude');
+  it('does not infer a custom owner without settings', () => {
+    expect(getProviderForModel('my-custom-model')).toBeNull();
   });
 
   it('can resolve blank-tab routing within enabled providers only', () => {
@@ -86,7 +86,25 @@ describe('getProviderForModel', () => {
       },
     };
 
-    expect(getProviderForModel(TEST_CODEX_MODEL, settings)).toBe('codex');
+    expect(getProviderForModel(TEST_CODEX_MODEL, settings)).toBeNull();
     expect(getEnabledProviderForModel(TEST_CODEX_MODEL, settings)).toBe('claude');
+  });
+});
+
+describe('explicit model admission', () => {
+  const settings = {
+    providerConfigs: {
+      claude: { enabled: true, customModels: 'shared-name' },
+      codex: { enabled: true, customModels: 'shared-name' },
+    },
+  };
+  it('requires one available owner, with no implicit reassignment', () => {
+    expect(getEnabledProviderForModel('shared-name', settings)).toBeNull();
+    expect(getEnabledProviderForModel('openai-codex/shared-name', settings)).toBe('codex');
+    expect(getEnabledProviderForModel('claude-code/shared-name', settings)).toBe('claude');
+    expect(getEnabledProviderForModel('openai-codex/not-listed', settings)).toBeNull();
+    expect(getEnabledProviderForModel('openai-codex/shared-name', {
+      providerConfigs: { ...settings.providerConfigs, codex: { enabled: false } },
+    })).toBeNull();
   });
 });

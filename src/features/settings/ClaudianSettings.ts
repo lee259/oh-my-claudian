@@ -1162,6 +1162,11 @@ export class ClaudianSettingTab extends PluginSettingTab {
 
   private getTitleModelSelectProps() {
     const settingsBag = this.plugin.settings as unknown as Record<string, unknown>;
+    const titleModel = this.plugin.settings.titleGenerationModel;
+    const choices = ProviderRegistry.getTitleGenerationModelOptions(settingsBag);
+    if (titleModel && !choices.some(option => option.value === titleModel)) {
+      choices.push({ value: titleModel, label: t('chat.modelPicker.modelUnavailable') + ' · ' + titleModel });
+    }
     return {
       saveLabels: this.getSettingsSaveLabels(),
       items: [{
@@ -1171,7 +1176,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
         value: this.plugin.settings.titleGenerationModel || '',
         options: [
           { value: '', label: t('settings.titleModel.auto') },
-          ...ProviderRegistry.getTitleGenerationModelOptions(settingsBag),
+          ...choices,
         ],
       }],
       onChange: async (id: string, value: string) => {

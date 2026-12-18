@@ -2,6 +2,8 @@ import type { App } from 'obsidian';
 import { setIcon } from 'obsidian';
 import { h } from 'preact';
 
+import { decodeProviderModelSelectionId } from '@/core/providers/modelSelection';
+
 import {
   resolveNewConversationModel,
 } from '../../../core/providers/conversationModel';
@@ -40,11 +42,14 @@ export function createConversationRuntime(options: Pick<TabCreateOptions, 'plugi
     ?? newConversationModel?.providerId
     ?? (draftModel
       ? getEnabledProviderForModel(draftModel, plugin.settings)
+        ?? decodeProviderModelSelectionId(draftModel)?.providerId
+        ?? DEFAULT_CHAT_PROVIDER_ID
       : DEFAULT_CHAT_PROVIDER_ID);
   const runtime = new ConversationRuntime({
     id, lifecycleState: options.lifecycleState ?? 'cold', draftModel,
     providerId: initialProviderId, conversationId: conversation?.id ?? null,
   });
+  runtime.explicitDraftModel = !isBound && !!restoredDraftModel;
   if (conversation) runtime.context.capture({
     currentNote: conversation.currentNote, externalContextPaths: conversation.externalContextPaths ?? [],
     enabledMcpServers: conversation.enabledMcpServers ?? [],

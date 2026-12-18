@@ -1884,7 +1884,7 @@ export class InputController {
 
     // Fire async AI title generation only if service available
     const titleService = this.deps.getTitleGenerationService();
-    if (!titleService) {
+    if (!titleService || titleService.canGenerate?.() === false) {
       // No titleService, just keep the fallback title with no status
       return;
     }

@@ -257,7 +257,7 @@ describe('codex settings', () => {
       model: 'gpt-5.4-mini',
       effortLevel: 'medium',
       serviceTier: 'default',
-      titleGenerationModel: 'gpt-5.4-mini',
+      titleGenerationModel: 'gpt-5.5',
       savedProviderModel: { codex: 'gpt-5.4-mini' },
       savedProviderEffort: { codex: 'medium' },
       savedProviderServiceTier: { codex: 'default' },

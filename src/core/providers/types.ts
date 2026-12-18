@@ -798,6 +798,7 @@ export type TitleGenerationCallback = (
 ) => Promise<void>;
 
 export interface TitleGenerationService {
+  canGenerate?(): boolean;
   generateTitle(
     conversationId: string,
     userMessage: string,

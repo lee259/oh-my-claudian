@@ -441,6 +441,15 @@ describe('Tab provider execution ownership', () => {
     expect(invalidate).not.toHaveBeenCalled();
   });
 
+  it('keeps an explicit unavailable draft and composer until the user reselects', () => {
+    const plugin = createPlugin();
+    const tab = createTab({ plugin, containerEl: createMockEl() as any, draftModel: 'missing-choice' });
+    tab.session.composer.value = 'pending input';
+    expect(onProviderAvailabilityChanged(tab, plugin)).toBe(false);
+    expect(tab.draftModel).toBe('missing-choice');
+    expect(tab.session.composer.value).toBe('pending input');
+  });
+
   it('keeps provider commands while replacing an unavailable model within the same provider', () => {
     const plugin = createPlugin();
     const tab = createTab({ plugin, containerEl: createMockEl() as any });

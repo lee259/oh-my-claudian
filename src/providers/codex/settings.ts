@@ -310,9 +310,6 @@ function retargetRemovedCodexSelections(
 
   const visibleModelIds = new Set(next.visibleModels);
   if (visibleModelIds.size === 0) {
-    if (findCodexModel(next.discoveredModels, settings.titleGenerationModel as string | undefined)) {
-      settings.titleGenerationModel = '';
-    }
     return;
   }
 
@@ -359,11 +356,6 @@ function retargetRemovedCodexSelections(
       next.enableUltraEffort,
     ) ?? DEFAULT_REASONING_VALUE;
     settings.serviceTier = fallbackServiceTier;
-  }
-
-  const nextTitleGenerationModel = maybeRetarget(settings.titleGenerationModel);
-  if (nextTitleGenerationModel) {
-    settings.titleGenerationModel = nextTitleGenerationModel;
   }
 }
 

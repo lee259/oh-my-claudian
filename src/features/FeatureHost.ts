@@ -10,7 +10,7 @@ export interface FeatureHost {
   readonly providerHost: ProviderHost;
   readonly settings: ClaudianSettings;
   readonly storage: SharedAppStorage;
-  getActiveModelSelection(): { providerId: ProviderId; model?: string | null } | null;
+  getActiveModelSelection(): { providerId: ProviderId; model?: string | null; explicitDraft?: boolean } | null;
   getActiveEnvironmentVariables(providerId?: ProviderId): string;
   mutateSettings(
     mutation: (settings: ClaudianSettings) => void | Promise<void>,

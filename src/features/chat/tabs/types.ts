@@ -283,7 +283,7 @@ export interface TabData {
 export type TabProviderContext = Pick<
   TabData,
   'conversationId' | 'providerId' | 'lifecycleState' | 'draftModel'
->;
+> & Partial<Pick<TabData, 'session'>>;
 
 /**
  * Callbacks for tab state changes.

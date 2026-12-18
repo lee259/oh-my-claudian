@@ -126,6 +126,21 @@ describe('InlineEditModal - openAndWait', () => {
     );
   });
 
+  it('refuses to redirect an unavailable explicit draft to the settings provider', async () => {
+    const editor = {} as any;
+    const plugin = {
+      settings: { settingsProvider: 'claude', providerConfigs: { codex: { enabled: false } } },
+      getActiveModelSelection: () => ({ providerId: 'codex', model: 'openai-codex/missing', explicitDraft: true }),
+    } as any;
+    plugin.providerHost = plugin;
+    jest.spyOn(editorUtils, 'getEditorView').mockReturnValue({} as any);
+    jest.mocked(ProviderWorkspaceRegistry.ensureInitialized).mockRejectedValue(new Error('unexpected startup'));
+    const modal = new InlineEditModal({} as any, plugin, editor, { editor } as any, { mode: 'selection', selectedText: 'keep' }, 'note.md');
+    await expect(modal.openAndWait()).resolves.toEqual({ decision: 'reject' });
+    expect(ProviderWorkspaceRegistry.ensureInitialized).not.toHaveBeenCalled();
+    expect(Notice).toHaveBeenCalled();
+  });
+
   it('uses an enabled settings provider when no chat tab is open', async () => {
     const editor = {} as any;
     const app = {} as any;

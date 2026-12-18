@@ -4,6 +4,7 @@ import { Decoration, EditorView, WidgetType } from '@codemirror/view';
 import type { App, Component, Editor, EventRef, MarkdownView } from 'obsidian';
 import { Notice } from 'obsidian';
 
+import { getEnabledProviderForModel } from '@/core/providers/modelRouting';
 import { t } from '@/i18n/i18n';
 
 import { createCatalogCommandDiscoveryStore } from '../../../core/providers/commands/catalogCommandDiscovery';
@@ -195,12 +196,17 @@ interface InlineEditSourceSnapshot {
 }
 
 interface InlineEditProviderContext {
+  explicitDraft?: boolean;
   modelOverride?: string;
   providerId: ProviderId;
 }
 
-function resolveInlineEditProviderContext(plugin: InlineEditHost): InlineEditProviderContext {
+function resolveInlineEditProviderContext(plugin: InlineEditHost): InlineEditProviderContext | null {
   const active = plugin.getActiveModelSelection?.();
+  if (active?.explicitDraft && active.model) {
+    if (getEnabledProviderForModel(active.model, plugin.settings) !== active.providerId) return null;
+    return { providerId: active.providerId, modelOverride: active.model, explicitDraft: true };
+  }
   if (active && ProviderRegistry.isEnabled(active.providerId, plugin.settings)) {
     return { providerId: active.providerId, modelOverride: active.model ?? undefined };
   }
@@ -245,12 +251,21 @@ export class InlineEditModal {
     const sourceAnchor = editorView.state?.selection?.main.anchor;
     const sourceHead = editorView.state?.selection?.main.head;
     const providerContext = resolveInlineEditProviderContext(this.plugin);
+    if (!providerContext) {
+      new Notice(t('chat.modelPicker.chooseModelTitle'));
+      return { decision: 'reject' };
+    }
     try {
       await ProviderWorkspaceRegistry.ensureInitialized(
         this.plugin.providerHost,
         providerContext.providerId,
         'inline-edit',
       );
+      if (providerContext.explicitDraft && providerContext.modelOverride &&
+          getEnabledProviderForModel(providerContext.modelOverride, this.plugin.settings) !== providerContext.providerId) {
+        new Notice(t('chat.modelPicker.chooseModelTitle'));
+        return { decision: 'reject' };
+      }
     } catch {
       new Notice(t('inlineEdit.providerFailed', { provider: providerContext.providerId }));
       return { decision: 'reject' };
@@ -326,6 +341,7 @@ export class InlineEditSession {
     providerContext?: InlineEditProviderContext,
   ) {
     const resolvedProviderContext = providerContext ?? resolveInlineEditProviderContext(plugin);
+    if (!resolvedProviderContext) throw new Error(t('chat.modelPicker.chooseModelTitle'));
     const providerId = resolvedProviderContext.providerId;
     this.inlineEditService = ProviderRegistry.createInlineEditService(
       plugin.providerHost,

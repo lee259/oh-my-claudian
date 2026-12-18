@@ -348,6 +348,9 @@ export class ConversationRuntime {
     this.draftPersistence = null;
     await persistence?.discard();
   }
+  /** An explicit draft must survive a disappearing catalog entry until the user reselects. */
+  explicitDraftModel = false;
+
   get draftModel(): string | null { return this.binding.draftModel; }
   set draftModel(value: string | null) { this.binding.draftModel = value; }
   get executionCoordinator(): ChatExecutionCoordinator | null { return this.coordinator; }

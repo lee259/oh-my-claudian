@@ -14,6 +14,7 @@ jest.mock('@/features/chat/controllers/InputController', () => ({
 jest.mock('@/core/providers/ProviderRegistry', () => ({
   ProviderRegistry: {
     collectDiagnostics: jest.fn(),
+    resolveProviderForModel: jest.fn(),
     getCliLifecycleAdapter: jest.fn(),
   },
 }));
@@ -54,7 +55,7 @@ function createFixture(providerId: 'antigravity' | 'claude') {
   createTabInputController(tab, plugin, options);
   const deps = jest.mocked(InputController).mock.calls.at(-1)?.[0];
   if (!deps?.preflightExecution) throw new Error('Missing preflight execution dependency');
-  return { check, preflightExecution: deps.preflightExecution };
+  return { tab, check, preflightExecution: deps.preflightExecution };
 }
 
 describe('TabInputControllerFactory preflight', () => {
@@ -78,4 +79,15 @@ describe('TabInputControllerFactory preflight', () => {
     await expect(preflightExecution()).resolves.toBeNull();
     expect(check).toHaveBeenCalledWith('claude', { includeLatestVersion: false });
   });
+});
+
+it('blocks a stale draft before probing a CLI and leaves the composer intact', async () => {
+  const { tab, check, preflightExecution } = createFixture('claude');
+  tab.session.explicitDraftModel = true;
+  tab.draftModel = 'openai-codex/unavailable';
+  tab.session.composer.value = 'keep this draft';
+  jest.mocked(ProviderRegistry.resolveProviderForModel).mockReturnValue(null);
+  expect(await preflightExecution()).toBeInstanceOf(Error);
+  expect(check).not.toHaveBeenCalled();
+  expect(tab.session.composer.value).toBe('keep this draft');
 });

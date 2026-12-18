@@ -273,7 +273,7 @@ describe('ProviderSettingsCoordinator', () => {
       expect(settings.settingsProvider).toBe('claude');
     });
 
-    it('atomically disables a provider and clears dependent shared selections', () => {
+    it('atomically disables a provider and keeps the explicit title selection', () => {
       const settings: Record<string, unknown> = {
         settingsProvider: 'codex',
         titleGenerationModel: TEST_CODEX_MODEL,
@@ -289,7 +289,7 @@ describe('ProviderSettingsCoordinator', () => {
 
       expect(ProviderRegistry.isEnabled('codex', settings)).toBe(false);
       expect(settings.settingsProvider).toBe('claude');
-      expect(settings.titleGenerationModel).toBe('');
+      expect(settings.titleGenerationModel).toBe(TEST_CODEX_MODEL);
     });
 
     it('disables Claude and selects another enabled provider', () => {
@@ -323,7 +323,7 @@ describe('ProviderSettingsCoordinator', () => {
       expect(ProviderRegistry.isEnabled('claude', settings)).toBe(false);
       expect(settings.settingsProvider).toBe('codex');
       expect(settings.model).toBe(TEST_CODEX_MODEL);
-      expect(settings.titleGenerationModel).toBe('');
+      expect(settings.titleGenerationModel).toBe('sonnet');
     });
   });
 
@@ -489,7 +489,7 @@ describe('ProviderSettingsCoordinator', () => {
       expect(settings.titleGenerationModel).toBe('claude-code/claude-opus-4-6');
     });
 
-    it('clears titleGenerationModel when no provider exposes the saved model', () => {
+    it('preserves titleGenerationModel when no provider exposes the saved model', () => {
       const settings: Record<string, unknown> = {
         titleGenerationModel: 'claude-opus-4-6',
         providerConfigs: {
@@ -502,11 +502,11 @@ describe('ProviderSettingsCoordinator', () => {
 
       expect(
         ProviderSettingsCoordinator.reconcileTitleGenerationModelSelection(settings),
-      ).toBe(true);
-      expect(settings.titleGenerationModel).toBe('');
+      ).toBe(false);
+      expect(settings.titleGenerationModel).toBe('claude-opus-4-6');
     });
 
-    it('clears stale provider-qualified custom title models instead of retargeting to a fallback', () => {
+    it('preserves stale provider-qualified custom title models instead of retargeting to a fallback', () => {
       const settings: Record<string, unknown> = {
         titleGenerationModel: 'openai-codex/my-custom-model',
         providerConfigs: {
@@ -519,11 +519,11 @@ describe('ProviderSettingsCoordinator', () => {
 
       expect(
         ProviderSettingsCoordinator.reconcileTitleGenerationModelSelection(settings),
-      ).toBe(true);
-      expect(settings.titleGenerationModel).toBe('');
+      ).toBe(false);
+      expect(settings.titleGenerationModel).toBe('openai-codex/my-custom-model');
     });
 
-    it('clears title models owned by a disabled provider', () => {
+    it('preserves title models owned by a disabled provider', () => {
       const settings: Record<string, unknown> = {
         titleGenerationModel: TEST_CODEX_MODEL,
         providerConfigs: {
@@ -536,8 +536,8 @@ describe('ProviderSettingsCoordinator', () => {
 
       expect(
         ProviderSettingsCoordinator.reconcileTitleGenerationModelSelection(settings),
-      ).toBe(true);
-      expect(settings.titleGenerationModel).toBe('');
+      ).toBe(false);
+      expect(settings.titleGenerationModel).toBe(TEST_CODEX_MODEL);
     });
 
     it('migrates available Codex custom title models to provider-qualified ids', () => {
@@ -666,7 +666,7 @@ describe('ProviderSettingsCoordinator', () => {
 
       ProviderSettingsCoordinator.reconcileProviders(settings, [], ['claude']);
 
-      expect(settings.titleGenerationModel).toBe('');
+      expect(settings.titleGenerationModel).toBe('claude-code/fable-old');
       expect((settings.providerConfigs as Record<string, Record<string, unknown>>).claude)
         .toMatchObject({ titleModelEnvironmentType: 'fable' });
 
