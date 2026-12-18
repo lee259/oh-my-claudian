@@ -103,23 +103,24 @@ it('invalidates stale confirmations on rebinding or competing tool calls', async
   expect(f.vault.restore).not.toHaveBeenCalled();
 });
 
-it('rejects unknown outcomes, contradictory native results and duplicate restores', async () => {
-  for (const outcome of ['unknown', 'mismatched', 'duplicate'] as const) {
-    const f = fixture();
-    const tool = edit('one', 'foo', 'baz');
-    f.undo.begin(f.vault, tool);
-    f.change('baz and bar');
-    tool.status = outcome === 'unknown' ? 'unknown' : 'completed';
-    await f.undo.finish(f.vault, tool, outcome === 'mismatched' ? null : undefined);
-    const receipt = f.undo.lookup('notes/a.md', tool);
-    if (outcome === 'duplicate') {
-      const first = f.undo.restore(f.vault, receipt!, () => true);
-      await expect(f.undo.restore(f.vault, receipt!, () => true)).rejects.toThrow();
-      await first;
-      expect(f.undo.reverted(tool)).toBe(true);
-      expect(f.vault.restore).toHaveBeenCalledTimes(1);
-    } else {
-      expect(receipt).toBeNull();
-    }
-  }
+it.each(['unknown', 'mismatched'])('rejects %s outcomes or evidence', async outcome => {
+  const f = fixture();
+  const tool = edit('one', 'foo', 'baz');
+  f.undo.begin(f.vault, tool);
+  f.change('baz and bar');
+  tool.status = outcome === 'unknown' ? 'unknown' : 'completed';
+  await f.undo.finish(f.vault, tool, outcome === 'mismatched' ? null : undefined);
+  expect(f.undo.lookup('notes/a.md', tool)).toBeNull();
+});
+
+it('rejects duplicate restores and records the restored boundary', async () => {
+  const f = fixture();
+  const tool = edit('one', 'foo', 'baz');
+  await f.run(tool, 'baz and bar');
+  const receipt = f.undo.lookup('notes/a.md', tool)!;
+  const first = f.undo.restore(f.vault, receipt, () => true);
+  await expect(f.undo.restore(f.vault, receipt, () => true)).rejects.toThrow();
+  await first;
+  expect(f.undo.reverted(tool)).toBe(true);
+  expect(f.vault.restore).toHaveBeenCalledTimes(1);
 });
