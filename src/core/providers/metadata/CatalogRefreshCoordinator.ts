@@ -74,7 +74,10 @@ export class CatalogRefreshCoordinator<T> {
       const abort = () => resolve(this.cancelled());
       signal.addEventListener('abort', abort, { once: true });
       const cleanup = () => signal.removeEventListener('abort', abort);
-      void promise.then(value => { cleanup(); resolve(value); }, error => { cleanup(); reject(error); });
+      void promise.then(value => { cleanup(); resolve(value); }, error => {
+        cleanup();
+        reject(error instanceof Error ? error : new Error(String(error)));
+      });
     });
   }
 }

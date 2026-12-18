@@ -242,9 +242,13 @@ export async function testMcpServer(server: ManagedMcpServer): Promise<McpTestRe
         fetch: nodeFetch,
         requestInit: config.headers ? { headers: config.headers } : undefined,
       };
-      transport = type === 'sse'
-        ? new SSEClientTransport(url, options)
-        : new StreamableHTTPClientTransport(url, options);
+      if (type === 'sse') {
+        // Legacy sse server configs still need the deprecated transport during the MCP migration.
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- Some configured servers still use legacy SSE endpoints.
+        transport = new SSEClientTransport(url, options);
+      } else {
+        transport = new StreamableHTTPClientTransport(url, options);
+      }
     }
   } catch (error) {
     return {
