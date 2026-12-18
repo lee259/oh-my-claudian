@@ -4,6 +4,11 @@ import { DEFAULT_CLAUDE_PROVIDER_SETTINGS } from '@/providers/claude/settings';
 import { claudeChatUIConfig } from '@/providers/claude/ui/ClaudeChatUIConfig';
 
 describe('claudeChatUIConfig', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+    setLocale('en');
+  });
+
   describe('permission modes', () => {
     it('exposes Claude modes with names and descriptions that match their behavior', () => {
       const options = claudeChatUIConfig.getPermissionModeOptions?.({});

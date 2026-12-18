@@ -94,6 +94,7 @@ describe('renderProviderReadinessPanel', () => {
   });
 
   it('shows checking feedback in the summary while a refresh is in flight', async () => {
+    jest.useFakeTimers();
     const container = document.createElement('div');
     let finishRefresh!: () => void;
     const onRefresh = jest.fn(() => new Promise<void>(resolve => { finishRefresh = resolve; }));
@@ -104,18 +105,19 @@ describe('renderProviderReadinessPanel', () => {
       getSnapshot: async () => ({ status: 'ready', checks: [] }),
       onRefresh,
     });
-    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    await jest.advanceTimersByTimeAsync(0);
 
     const summary = container.querySelector<HTMLElement>('.claudian-provider-readiness-summary');
     expect(summary?.textContent).toBe('Ready');
 
-    void controller.refresh(true);
-    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    const refresh = controller.refresh(true);
+    await jest.advanceTimersByTimeAsync(0);
 
     expect(summary?.textContent).toBe('Checking provider readiness…');
 
     finishRefresh();
-    await new Promise<void>(resolve => setTimeout(resolve, 140));
+    await jest.advanceTimersByTimeAsync(120);
+    await refresh;
 
     expect(summary?.textContent).toBe('Ready');
     expect(onRefresh).toHaveBeenCalledTimes(1);
@@ -209,3 +211,5 @@ describe('renderProviderReadinessPanel', () => {
     expect(container.childElementCount).toBe(0);
   });
 });
+
+afterEach(() => { jest.useRealTimers(); });

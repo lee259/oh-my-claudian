@@ -2,6 +2,8 @@
 
 import '@/providers';
 
+import { waitFor } from '@testing-library/dom';
+
 import { DEFAULT_CLAUDIAN_SETTINGS } from '@/app/settings/defaultSettings';
 import { ClaudianSettingTab } from '@/features/settings/ClaudianSettings';
 import { parseNavMappings } from '@/features/settings/keyboardNavigation';
@@ -73,14 +75,14 @@ it('keeps the library mounted while opening either source and restores focus on 
     for (const source of sources) {
       const header = source.querySelector('summary')!;
       header.click();
-      await new Promise(resolve => setTimeout(resolve, 20));
-      expect(library.closest('[hidden]')).not.toBeNull();
+      await waitFor(() => expect(library.closest('[hidden]')).not.toBeNull());
       expect(library.isConnected).toBe(true);
       source.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape', cancelable: true }));
-      await new Promise(resolve => setTimeout(resolve, 20));
-      expect(source.open).toBe(false);
-      expect(library.closest('[hidden]')).toBeNull();
-      expect(document.activeElement).toBe(header);
+      await waitFor(() => {
+        expect(source.open).toBe(false);
+        expect(library.closest('[hidden]')).toBeNull();
+        expect(document.activeElement).toBe(header);
+      });
     }
   } finally { tab.hide(); tab.containerEl.remove(); }
 });

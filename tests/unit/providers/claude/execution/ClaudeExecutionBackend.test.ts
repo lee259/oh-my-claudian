@@ -27,18 +27,6 @@ import * as historyStore from '@/providers/claude/history/ClaudeHistoryStore';
 import * as claudeTurnStats from '@/providers/claude/history/ClaudeTurnStats';
 import { getSDKSessionPath } from '@/providers/claude/history/sdkSessionPaths';
 
-interface MockContextUsage {
-  rawMaxTokens: number;
-  totalTokens?: number;
-  percentage?: number;
-  model?: string;
-  apiUsage?: {
-    input_tokens: number;
-    cache_creation_input_tokens: number;
-    cache_read_input_tokens: number;
-  } | null;
-}
-
 const sdkMock = sdkModule as unknown as {
   getLastOptions: () => sdkModule.Options | undefined;
   getLastResponse: () => {
@@ -62,12 +50,6 @@ const sdkMock = sdkModule as unknown as {
       description: string;
       argumentHint?: string;
     }>,
-  ) => void;
-  setMockContextUsage: (
-    contextUsage: MockContextUsage | null,
-  ) => void;
-  setMockContextUsageImplementation: (
-    implementation: (() => Promise<MockContextUsage>) | null,
   ) => void;
 };
 
@@ -1178,317 +1160,105 @@ describe('ClaudeExecutionBackend', () => {
     }));
   });
 
-  it.skip('uses the post-turn context snapshot instead of assistant request usage', async () => {
-    const getContextUsage = jest.fn()
-      .mockResolvedValue({
-        rawMaxTokens: 1_000_000,
-        totalTokens: 49_700,
-        percentage: 5,
-        model: 'custom-model',
-        apiUsage: {
-          input_tokens: 1_000,
-          cache_creation_input_tokens: 0,
-          cache_read_input_tokens: 48_700,
-        },
-      });
-    sdkMock.setMockContextUsageImplementation(getContextUsage);
+  function contextMessage(model: string, total: number) {
+    return {
+      type: 'assistant', parent_tool_use_id: null,
+      message: { content: [{ type: 'text', text: 'Context usage' }], usage: { input_tokens: 100 } },
+      context_usage: { model, total_tokens: total, raw_max_tokens: 128_000, percentage: 50 },
+    };
+  }
+
+  function resultWindow(model: string, contextWindow: number) {
+    return { type: 'result', subtype: 'success', modelUsage: { [model]: { contextWindow } } };
+  }
+
+  function contextRequest(model: string, instructions?: string) {
+    return createRequest({
+      input: [{ type: 'text', text: '/context' }],
+      configuration: {
+        ...createRequest().configuration, model,
+        systemInstructions: instructions ? { kind: 'explicit', instructions } : { kind: 'provider-default' },
+      },
+    });
+  }
+
+  function usageSession() {
+    const { services } = createServices();
+    return new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
+      .createSession(createConfig());
+  }
+
+  it('uses native /context totals and the result window without polling the SDK', async () => {
     sdkMock.setMockMessages([
       { type: 'system', subtype: 'init', session_id: 'session-1' },
-      {
-        type: 'assistant',
-        parent_tool_use_id: null,
-        message: {
-          content: [{ type: 'text', text: 'Hello' }],
-          usage: { input_tokens: 250_000 },
-        },
-      },
-      {
-        type: 'result',
-        subtype: 'success',
-        modelUsage: {
-          'custom-model': { contextWindow: 200_000 },
-        },
-      },
+      contextMessage('custom-model', 49_700),
+      resultWindow('custom-model', 1_000_000),
     ], { appendResult: false });
-    const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
-      .createSession(createConfig());
-
-    const events = await collectEvents(session.execute(createRequest({
-      configuration: {
-        systemInstructions: { kind: 'provider-default' },
-        model: 'custom-model',
-        reasoning: 'medium',
-        permissionMode: 'ask',
-      },
-    })).events);
-
-    expect(sdkMock.getLastResponse()?.getContextUsage).toHaveBeenCalledTimes(1);
-    const usageEvents = events.filter((event) => event.type === 'usage_updated');
-    expect(usageEvents.at(-1)).toEqual(expect.objectContaining({
-      type: 'usage_updated',
-      usage: expect.objectContaining({
-        model: 'custom-model',
-        contextTokens: 49_700,
-        contextWindow: 1_000_000,
-        contextWindowIsAuthoritative: true,
-        contextUsageSnapshot: true,
-        percentage: 5,
-      }),
-    }));
-  });
-
-  it.skip('publishes a delayed context snapshot after completing the result', async () => {
-    const contextUsage = createDeferred<MockContextUsage>();
-    sdkMock.setMockContextUsageImplementation(() => contextUsage.promise);
-    sdkMock.setMockMessages([
-      {
-        type: 'assistant',
-        parent_tool_use_id: null,
-        message: {
-          content: [{ type: 'text', text: 'Hello' }],
-          usage: { input_tokens: 250_000 },
-        },
-      },
-      { type: 'result', subtype: 'success' },
-    ], { appendResult: false });
-    const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
-      .createSession(createConfig());
-    const sessionEvents: ProviderSessionEvent[] = [];
-    session.onEvent((event) => sessionEvents.push(event));
-    const collected: ProviderExecutionEvent[] = [];
-    const run = session.execute(createRequest({
-      configuration: {
-        systemInstructions: { kind: 'provider-default' },
-        model: 'custom-model',
-        reasoning: 'medium',
-        permissionMode: 'ask',
-      },
-    }));
-    const collection = (async () => {
-      for await (const event of run.events) {
-        collected.push(event);
-      }
-    })();
-
-    await waitFor(() => sdkMock.getLastResponse()?.getContextUsage.mock.calls.length === 1);
-    await collection;
-    contextUsage.resolve({
-      rawMaxTokens: 1_000_000,
-      totalTokens: 49_700,
-      percentage: 5,
-      model: 'custom-model',
-      apiUsage: {
-        input_tokens: 1_000,
-        cache_creation_input_tokens: 0,
-        cache_read_input_tokens: 48_700,
-      },
-    });
-    await waitFor(() => sessionEvents.some((event) => (
-      event.type === 'usage_updated'
-      && event.usage.contextWindow === 1_000_000
-      && event.usage.contextWindowIsAuthoritative === true
-      && event.usage.contextUsageSnapshot === true
-    )));
-    expect(sessionEvents.filter((event) => event.type === 'usage_updated').at(-1))
-      .toEqual(expect.objectContaining({
-        usage: expect.objectContaining({
-          contextWindow: 1_000_000,
-          contextTokens: 49_700,
-          percentage: 5,
-        }),
-      }));
-  });
-
-  it.skip('uses the current model context snapshot after a persistent model change', async () => {
-    const getContextUsage = jest.fn()
-      .mockResolvedValueOnce({
-        rawMaxTokens: 1_000_000,
-        totalTokens: 250_000,
-        percentage: 25,
-        model: 'custom-model-a',
-        apiUsage: null,
-      })
-      .mockResolvedValueOnce({
-        rawMaxTokens: 500_000,
-        totalTokens: 50_000,
-        percentage: 10,
-        model: 'custom-model-b',
-        apiUsage: null,
+    const session = usageSession();
+    try {
+      const events = await collectEvents(session.execute(contextRequest('custom-model')).events);
+      expect(sdkMock.getLastResponse()?.getContextUsage).not.toHaveBeenCalled();
+      expect(events.filter(event => event.type === 'usage_updated').at(-1)).toMatchObject({
+        usage: { contextUsageSnapshot: true, contextTokens: 49_700, inputTokens: 100,
+          contextWindow: 1_000_000, contextWindowIsAuthoritative: true, percentage: 5 },
       });
-    const queryFactory = jest.fn((request: {
-      prompt: AsyncIterable<sdkModule.SDKUserMessage>;
-    }) => {
-      const query = attachContextUsage(
-        createPromptDrivenPersistentQuery(request.prompt, (prompt) => (
-          prompt.includes('First model')
-            ? [
-              { type: 'system', subtype: 'init', session_id: 'session-1' },
-              {
-                type: 'assistant',
-                message: {
-                  content: [{ type: 'text', text: 'First response' }],
-                  usage: { input_tokens: 250_000 },
-                },
-              },
-              { type: 'result', subtype: 'success' },
-            ]
-            : [
-              {
-                type: 'assistant',
-                message: {
-                  content: [{ type: 'text', text: 'Second response' }],
-                  usage: { input_tokens: 250_000 },
-                },
-              },
-              { type: 'result', subtype: 'success' },
-            ]
-        )),
-        getContextUsage,
-      );
-      return query;
-    });
-    jest.spyOn(
-      await import('@/providers/claude/loadClaudeAgentSdk'),
-      'loadClaudeAgentQuery',
-    ).mockResolvedValueOnce(queryFactory as never);
-    const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
-      .createSession(createConfig());
-
-    await collectEvents(session.execute(createRequest({
-      input: [{ type: 'text', text: 'First model' }],
-      configuration: {
-        systemInstructions: { kind: 'provider-default' },
-        model: 'custom-model-a',
-        reasoning: 'medium',
-        permissionMode: 'ask',
-      },
-    })).events);
-    const secondEvents = await collectEvents(session.execute(createRequest({
-      input: [{ type: 'text', text: 'Second model' }],
-      configuration: {
-        systemInstructions: { kind: 'provider-default' },
-        model: 'custom-model-b',
-        reasoning: 'medium',
-        permissionMode: 'ask',
-      },
-    })).events);
-    expect(secondEvents).toContainEqual(expect.objectContaining({
-      type: 'usage_updated',
-      usage: expect.objectContaining({
-        model: 'custom-model-b',
-        contextTokens: 50_000,
-        contextWindow: 500_000,
-        contextUsageSnapshot: true,
-      }),
-    }));
-    expect(getContextUsage).toHaveBeenCalledTimes(2);
-    await session.dispose();
+    } finally { await session.dispose(); }
   });
 
-  it.skip('uses the replacement query context snapshot', async () => {
-    const staleContextUsage = createDeferred<{ rawMaxTokens: number }>();
-    const replacementResultBarrier = createDeferred<null>();
-    const getStaleContextUsage = jest.fn().mockResolvedValue({
-      rawMaxTokens: 1_000_000,
-      totalTokens: 250_000,
-      percentage: 25,
-      model: 'custom-model',
-      apiUsage: null,
-    });
-    const getReplacementContextUsage = jest.fn().mockResolvedValue({
-      rawMaxTokens: 500_000,
-      totalTokens: 50_000,
-      percentage: 10,
-      model: 'custom-model',
-      apiUsage: null,
-    });
-    const staleFactory = jest.fn((request: {
-      prompt: AsyncIterable<sdkModule.SDKUserMessage>;
-    }) => {
-      const staleQuery = attachContextUsage(
-        createPromptDrivenPersistentQuery(request.prompt, () => [
-          { type: 'system', subtype: 'init', session_id: 'session-1' },
-          { type: 'result', subtype: 'success' },
-        ]),
-        getStaleContextUsage,
-      );
-      return staleQuery;
-    });
-    const replacementFactory = jest.fn((request: {
-      prompt: AsyncIterable<sdkModule.SDKUserMessage>;
-    }) => {
-      const replacementQuery = attachContextUsage(
-        createPromptDrivenPersistentQuery(request.prompt, () => [
-          { type: 'system', subtype: 'init', session_id: 'session-2' },
-          {
-            type: 'assistant',
-            message: {
-              content: [{ type: 'text', text: 'Replacement response' }],
-              usage: { input_tokens: 250_000 },
-            },
-          },
-          replacementResultBarrier.promise,
-          { type: 'result', subtype: 'success' },
-        ]),
-        getReplacementContextUsage,
-      );
-      return replacementQuery;
-    });
-    jest.spyOn(
-      await import('@/providers/claude/loadClaudeAgentSdk'),
-      'loadClaudeAgentQuery',
-    )
-      .mockResolvedValueOnce(staleFactory as never)
-      .mockResolvedValueOnce(replacementFactory as never);
-    const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
-      .createSession(createConfig());
-
-    await collectEvents(session.execute(createRequest({
-      configuration: {
-        systemInstructions: { kind: 'provider-default' },
-        model: 'custom-model',
-        reasoning: 'medium',
-        permissionMode: 'ask',
-      },
-    })).events);
-    const replacementEvents: ProviderExecutionEvent[] = [];
-    const replacementRun = session.execute(createRequest({
-      configuration: {
-        systemInstructions: {
-          kind: 'explicit',
-          instructions: 'Use replacement instructions.',
-        },
-        model: 'custom-model',
-        reasoning: 'medium',
-        permissionMode: 'ask',
-      },
-    }));
-    const replacementCollection = (async () => {
-      for await (const event of replacementRun.events) {
-        replacementEvents.push(event);
+  it('publishes the snapshot before delayed result metadata and corrects it before completion', async () => {
+    const result = createDeferred<unknown>();
+    const factory = ({ prompt }: { prompt: AsyncIterable<sdkModule.SDKUserMessage> }) =>
+      createPromptDrivenPersistentQuery(prompt, () => [
+        { type: 'system', subtype: 'init', session_id: 'session-1' },
+        contextMessage('custom-model', 25_000), result.promise,
+      ]);
+    jest.spyOn(await import('@/providers/claude/loadClaudeAgentSdk'), 'loadClaudeAgentQuery')
+      .mockResolvedValueOnce(factory as never);
+    const session = usageSession();
+    const snapshots = [];
+    try {
+      for await (const event of session.execute(contextRequest('custom-model')).events) {
+        if (event.type !== 'usage_updated') continue;
+        snapshots.push(event.usage);
+        result.resolve(resultWindow('custom-model', 500_000));
       }
-    })();
+      expect(snapshots).toMatchObject([
+        { contextUsageSnapshot: true, contextTokens: 25_000, contextWindow: 0 },
+        { contextUsageSnapshot: true, contextTokens: 25_000, contextWindow: 500_000, percentage: 5 },
+      ]);
+    } finally { await session.dispose(); }
+  });
 
-    replacementResultBarrier.resolve(null);
-    await waitFor(() => replacementEvents.some((event) => (
-      event.type === 'usage_updated'
-      && event.usage.contextWindow === 500_000
-    )));
-    staleContextUsage.resolve({ rawMaxTokens: 1_000_000 });
-    await new Promise(resolve => setImmediate(resolve));
-
-    expect(replacementEvents).not.toContainEqual(expect.objectContaining({
-      type: 'usage_updated',
-      usage: expect.objectContaining({ contextWindow: 1_000_000 }),
-    }));
-    await replacementCollection;
-    expect(getStaleContextUsage).toHaveBeenCalledTimes(1);
-    expect(getReplacementContextUsage).toHaveBeenCalledTimes(1);
-    await session.dispose();
+  it.each(['model switch', 'query replacement'])('uses the active /context measurement after a %s', async scenario => {
+    const replace = scenario === 'query replacement';
+    const secondModel = replace ? 'custom-model-a' : 'custom-model-b';
+    let turn = 0;
+    const factory = jest.fn(({ prompt }: { prompt: AsyncIterable<sdkModule.SDKUserMessage> }) =>
+      createPromptDrivenPersistentQuery(prompt, () => {
+        const first = ++turn === 1;
+        const model = first ? 'custom-model-a' : secondModel;
+        return [
+          ...(first || replace ? [{ type: 'system', subtype: 'init', session_id: 'session-' + turn }] : []),
+          contextMessage(model, first ? 250_000 : 50_000),
+          resultWindow(model, first ? 1_000_000 : 500_000),
+        ];
+      }));
+    jest.spyOn(await import('@/providers/claude/loadClaudeAgentSdk'), 'loadClaudeAgentQuery')
+      .mockResolvedValue(factory as never);
+    const session = usageSession();
+    try {
+      const first = await collectEvents(session.execute(contextRequest('custom-model-a')).events);
+      expect(first.filter(event => event.type === 'usage_updated').at(-1)).toMatchObject({
+        usage: { contextTokens: 250_000, contextWindow: 1_000_000 },
+      });
+      const next = contextRequest(secondModel, replace ? 'Replacement instructions' : undefined);
+      const second = await collectEvents(session.execute(next).events);
+      expect(factory).toHaveBeenCalledTimes(replace ? 2 : 1);
+      expect(second.filter(event => event.type === 'usage_updated').at(-1)).toMatchObject({
+        usage: { model: secondModel, contextUsageSnapshot: true, contextTokens: 50_000,
+          contextWindow: 500_000, contextWindowIsAuthoritative: true, percentage: 10 },
+      });
+    } finally { await session.dispose(); }
   });
 
   it('corrects custom-model usage from result model metadata', async () => {
@@ -3568,17 +3338,6 @@ type ScriptedQuery = AsyncGenerator<unknown> & {
   rewindFiles: jest.Mock;
   finished: Promise<void>;
 };
-
-type ContextAwareScriptedQuery = ScriptedQuery & {
-  getContextUsage: jest.Mock;
-};
-
-function attachContextUsage(
-  query: ScriptedQuery,
-  getContextUsage: jest.Mock,
-): ContextAwareScriptedQuery {
-  return Object.assign(query, { getContextUsage });
-}
 
 function attachQueryMethods(
   query: AsyncGenerator<unknown>,
