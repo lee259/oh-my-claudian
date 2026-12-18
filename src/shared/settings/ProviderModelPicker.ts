@@ -112,8 +112,12 @@ export function renderProviderModelPicker(
         render();
       },
       onSelectedIdsChange: async (selectedIds: string[]) => {
-        await options.onSelectedIdsChange(selectedIds);
-        render();
+        try {
+          await options.onSelectedIdsChange(selectedIds);
+        } finally {
+          // Native checkboxes toggle before the asynchronous settings write settles.
+          render();
+        }
       },
     }));
   };

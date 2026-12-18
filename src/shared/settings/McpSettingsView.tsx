@@ -162,7 +162,7 @@ function IconButton({ icon, label, className, onClick }: IconButtonProps) {
       type="button"
       className={`claudian-mcp-action-btn${className ? ` ${className}` : ''}`}
       aria-label={label}
-      title={label}
+      data-tooltip-position="top"
       onClick={onClick}
     >
       <span aria-hidden="true" ref={element => {

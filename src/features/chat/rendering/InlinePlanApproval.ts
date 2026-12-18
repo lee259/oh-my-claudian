@@ -100,6 +100,21 @@ export class InlinePlanApproval {
         this.rootEl.focus();
         return;
       }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        const nextIndex = e.key === 'ArrowDown'
+          ? Math.min(this.focusedIndex + 1, this.items.length - 1)
+          : Math.max(this.focusedIndex - 1, 0);
+        if (nextIndex !== this.focusedIndex) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.isInputFocused = false;
+          this.feedbackInput.blur();
+          this.focusedIndex = nextIndex;
+          this.updateFocus();
+          if (!this.isInputFocused) this.rootEl.focus();
+        }
+        return;
+      }
       if (e.key === 'Enter' && this.feedbackInput.value.trim()) {
         e.preventDefault();
         e.stopPropagation();

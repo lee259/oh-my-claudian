@@ -289,14 +289,23 @@
 
 /* Provider mode selector toggle */
 .claudian-toggle-switch {
+  appearance: none;
   width: 32px;
   height: 18px;
+  padding: 0;
+  border: 0;
   border-radius: 9px;
   background: var(--background-modifier-border);
+  box-shadow: none;
   cursor: pointer;
   position: relative;
   transition: background var(--claudian-motion-standard, 180ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
   flex-shrink: 0;
+}
+
+button.claudian-toggle-switch:is(:hover, :focus, :active) {
+  border: 0;
+  box-shadow: none;
 }
 
 .claudian-toggle-switch::after {

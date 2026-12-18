@@ -16,7 +16,7 @@ import { formatCommand, parseCommand } from '../../utils/mcp';
 
 export class McpServerModal extends Modal {
   private existingServer: ManagedMcpServer | null;
-  private onSave: (server: ManagedMcpServer) => void;
+  private onSave: (server: ManagedMcpServer) => void | Promise<boolean | void>;
 
   private serverName = '';
   private serverType: McpServerType = 'stdio';
@@ -28,11 +28,13 @@ export class McpServerModal extends Modal {
   private headers = '';
   private typeFieldsEl: HTMLElement | null = null;
   private nameInputEl: HTMLInputElement | null = null;
+  private saveBtn: HTMLButtonElement | null = null;
+  private saving = false;
 
   constructor(
     app: App,
     existingServer: ManagedMcpServer | null,
-    onSave: (server: ManagedMcpServer) => void,
+    onSave: (server: ManagedMcpServer) => void | Promise<boolean | void>,
     initialType?: McpServerType,
     prefillConfig?: { name: string; config: McpServerConfig }
   ) {
@@ -129,14 +131,17 @@ export class McpServerModal extends Modal {
     const cancelBtn = buttonContainer.createEl('button', {
       text: t('common.cancel'),
       cls: 'claudian-cancel-btn',
+      attr: { type: 'button' },
     });
     cancelBtn.addEventListener('click', () => this.close());
 
     const saveBtn = buttonContainer.createEl('button', {
       text: this.existingServer ? t('common.update') : t('common.add'),
       cls: 'claudian-save-btn mod-cta',
+      attr: { type: 'button' },
     });
-    saveBtn.addEventListener('click', () => this.save());
+    this.saveBtn = saveBtn;
+    saveBtn.addEventListener('click', () => { void this.save(); });
   }
 
   private renderTypeFields() {
@@ -219,14 +224,15 @@ export class McpServerModal extends Modal {
     // !e.isComposing for IME support
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
-      this.save();
+      void this.save();
     } else if (e.key === 'Escape' && !e.isComposing) {
       e.preventDefault();
       this.close();
     }
   }
 
-  private save() {
+  private async save() {
+    if (this.saving) return;
     const name = this.serverName.trim();
     if (!name) {
       new Notice(t('settings.mcp.requireName'));
@@ -292,10 +298,20 @@ export class McpServerModal extends Modal {
       enabled: this.enabled,
       contextSaving: this.contextSaving,
       disabledTools: this.existingServer?.disabledTools,
+      ...(this.existingServer?.description !== undefined ? { description: this.existingServer.description } : {}),
     };
 
-    this.onSave(server);
-    this.close();
+    this.saving = true;
+    if (this.saveBtn) this.saveBtn.disabled = true;
+    try {
+      const result = await this.onSave(server);
+      if (result !== false) {
+        this.close();
+      }
+    } finally {
+      this.saving = false;
+      if (this.saveBtn) this.saveBtn.disabled = false;
+    }
   }
 
   private parseEnvString(envStr: string): Record<string, string> {

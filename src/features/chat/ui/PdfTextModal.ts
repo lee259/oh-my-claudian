@@ -76,13 +76,19 @@ export class PdfTextModal extends Modal {
         const current = () => !this.closed && version === this.version;
         preview.disabled = confirm.disabled = true;
         preview.value = '';
-        const pages = parsePdfPages(range.value, pdf.numPages);
+        const trimmed = range.value.trim();
+        if (!trimmed) {
+          status.setText('');
+          return;
+        }
+        const pages = parsePdfPages(trimmed, pdf.numPages);
         if (!pages) {
           status.setText(t('chat.composer.pdfLimit'));
           return;
         }
-        status.setText(t('common.loading'));
         this.timer = win.setTimeout(() => {
+          if (!current()) return;
+          status.setText(t('common.loading'));
           void extractPdfText(pdf, pages, current).then(text => {
             if (!current() || text === null) return;
             status.setText(t(text ? 'chat.composer.pdfHint' : 'chat.composer.pdfEmpty'));
@@ -94,6 +100,12 @@ export class PdfTextModal extends Modal {
         }, 180);
       };
       range.addEventListener('input', refresh);
+      range.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && !event.isComposing && !confirm.disabled) {
+          event.preventDefault();
+          confirm.click();
+        }
+      });
       refresh();
       range.focus();
       range.select();

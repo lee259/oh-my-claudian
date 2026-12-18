@@ -16,6 +16,9 @@ describe('Session history styles', () => {
     expect(css).toMatch(
       /\.claudian-home-history-search\s*{[^}]*padding:\s*4px 8px;[^}]*background:\s*transparent;/,
     );
+    expect(css).toMatch(
+      /\.claudian-home-history-search:focus-within \.claudian-home-history-search-icon\s*{[^}]*color:\s*var\(--interactive-accent\);/,
+    );
     expect(css).not.toMatch(/\.claudian-home-history-search:focus-within\s*{/);
     expect(css).not.toMatch(/\.claudian-home-history-search(?::focus-within)?\s*{[^}]*border-bottom/);
     expect(css).toMatch(

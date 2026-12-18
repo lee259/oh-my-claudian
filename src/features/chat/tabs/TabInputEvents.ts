@@ -144,7 +144,7 @@ export function wireTabInputEvents(tab: TabData, plugin: ChatFeatureHost): void 
     }
   };
   const sendButtonHandler = (): void => {
-    if (dom.sendButtonEl.disabled) return;
+    if (dom.sendButtonEl.disabled || dom.sendButtonEl.getAttribute('aria-disabled') === 'true') return;
     void controllers.inputController?.sendMessage(state.isStreaming ? { deliveryMode: state.followUpMode } : undefined);
   };
   const stopButtonHandler = (): void => {

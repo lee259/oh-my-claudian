@@ -7,7 +7,7 @@
  * - Confirmation (final instruction review)
  */
 import type { App } from 'obsidian';
-import { Modal, TextAreaComponent } from 'obsidian';
+import { Modal, Notice, TextAreaComponent } from 'obsidian';
 
 import { t } from '@/i18n/i18n';
 
@@ -187,7 +187,7 @@ export class InstructionModal extends Modal {
     const cancelBtn = this.buttonsEl.createEl('button', {
       text: t('common.cancel'),
       cls: 'claudian-instruction-btn claudian-instruction-reject-btn',
-      attr: { 'aria-label': t('common.cancel') }
+      attr: { type: 'button', 'aria-label': t('common.cancel') }
     });
     cancelBtn.addEventListener('click', () => this.handleReject());
 
@@ -195,7 +195,7 @@ export class InstructionModal extends Modal {
       const submitBtn = this.buttonsEl.createEl('button', {
         text: t('common.submit'),
         cls: 'claudian-instruction-btn claudian-instruction-accept-btn',
-        attr: { 'aria-label': t('chat.instructions.submitResponse') }
+        attr: { type: 'button', 'aria-label': t('chat.instructions.submitResponse') }
       });
       submitBtn.addEventListener('click', () => {
         void this.submitClarification();
@@ -204,14 +204,14 @@ export class InstructionModal extends Modal {
       this.editBtnEl = this.buttonsEl.createEl('button', {
         text: t('common.edit'),
         cls: 'claudian-instruction-btn claudian-instruction-edit-btn',
-        attr: { 'aria-label': t('chat.instructions.edit') }
+        attr: { type: 'button', 'aria-label': t('chat.instructions.edit') }
       });
       this.editBtnEl.addEventListener('click', () => this.toggleEdit());
 
       const acceptBtn = this.buttonsEl.createEl('button', {
         text: t('common.accept'),
         cls: 'claudian-instruction-btn claudian-instruction-accept-btn',
-        attr: { 'aria-label': t('chat.instructions.accept') }
+        attr: { type: 'button', 'aria-label': t('chat.instructions.accept') }
       });
       acceptBtn.addEventListener('click', () => this.handleAccept());
       acceptBtn.focus();
@@ -226,10 +226,11 @@ export class InstructionModal extends Modal {
 
     try {
       await this.callbacks.onClarificationSubmit(response);
-    } catch {
+    } catch (error) {
       // On error, go back to clarification state
       this.isSubmitting = false;
       this.showState('clarification');
+      new Notice(error instanceof Error ? error.message : t('common.error'));
     }
   }
 

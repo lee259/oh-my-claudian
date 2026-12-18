@@ -15,6 +15,8 @@ export class SaveReplyNoteModal extends Modal {
   private receipt?: ReplyNoteWriteReceipt;
   private previewComponent?: Component;
   private statusEl!: HTMLElement;
+  private pathInput?: HTMLInputElement;
+  private saveButton?: HTMLButtonElement;
   private readonly controls: Array<HTMLButtonElement | HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement> = [];
 
   constructor(app: App, private readonly writer: ReplyNoteWriter, private readonly markdown: string, private readonly onClosed?: () => void) {
@@ -33,6 +35,7 @@ export class SaveReplyNoteModal extends Modal {
     mode.createEl('option', { text: t('chat.saveNote.append'), attr: { value: 'append' } });
     const pathField = this.field(t('chat.saveNote.path'), `${id}-path`);
     const path = pathField.createEl('input', { attr: { id: `${id}-path`, type: 'text' } });
+    this.pathInput = path;
     const heading = /^#\s+(.+)$/m.exec(this.markdown)?.[1] ?? `${t('chat.saveNote.defaultName')} ${Date.now()}`;
     path.value = `${heading.replace(/[\\/:*?"<>|\p{Cc}]/gu, '-').replace(/^\.+/, '').trim().slice(0, 100) || t('chat.saveNote.defaultName')}.md`;
     const newPath = path.value;
@@ -48,13 +51,20 @@ export class SaveReplyNoteModal extends Modal {
         if (++matches === 50) break;
       }
     };
-    path.addEventListener('input', updateSuggestions);
+    const syncSaveDisabled = () => {
+      if (this.saveButton) this.saveButton.disabled = this.busy || !path.value.trim();
+    };
+    path.addEventListener('input', () => {
+      updateSuggestions();
+      syncSaveDisabled();
+    });
     mode.addEventListener('change', () => {
       this.mode = mode.value === 'append' ? 'append' : 'create';
       path.value = this.mode === 'create' ? newPath : '';
       if (this.mode === 'append') path.setAttribute('list', `${id}-notes`);
       else path.removeAttribute('list');
       updateSuggestions();
+      syncSaveDisabled();
       path.focus();
     });
 
@@ -91,10 +101,14 @@ export class SaveReplyNoteModal extends Modal {
     });
     previewButton.setAttribute('aria-pressed', 'false');
     this.button(actions, t('common.cancel'), () => this.close(), false);
-    this.button(actions, t('common.save'), () => {
+    const saveButton = this.button(actions, t('common.save'), () => {
       const target = path.value.trim();
+      if (!target) return;
       void this.save(target.toLowerCase().endsWith('.md') ? target : `${target}.md`, editor.value);
     });
+    saveButton.addClass('mod-cta');
+    this.saveButton = saveButton;
+    syncSaveDisabled();
     this.controls.push(mode, path, editor);
     this.statusEl = this.contentEl.createDiv({ cls: 'claudian-save-note-status', attr: { role: 'status', 'aria-live': 'polite' } });
     path.focus();
@@ -125,12 +139,19 @@ export class SaveReplyNoteModal extends Modal {
   private setBusy(busy: boolean): void {
     this.busy = busy;
     for (const control of this.controls) control.disabled = busy;
+    if (!busy && this.saveButton && this.pathInput) {
+      this.saveButton.disabled = !this.pathInput.value.trim();
+    }
+  }
+
+  private getErrorMessage(error: unknown): string {
+    return error instanceof ReplyNoteWriteError
+      ? t(`chat.saveNote.${error.code}`)
+      : t('chat.saveNote.failed');
   }
 
   private showError(error: unknown): void {
-    this.statusEl.setText(error instanceof ReplyNoteWriteError
-      ? t(`chat.saveNote.${error.code}`)
-      : t('chat.saveNote.failed'));
+    this.statusEl.setText(this.getErrorMessage(error));
   }
 
   private async save(path: string, content: string): Promise<void> {
@@ -141,7 +162,8 @@ export class SaveReplyNoteModal extends Modal {
       if (this.closed) { new Notice(t('chat.saveNote.saved', { path: this.receipt.path })); return; }
       this.showSaved();
     } catch (error) {
-      if (!this.closed) this.showError(error);
+      if (this.closed) new Notice(this.getErrorMessage(error));
+      else this.showError(error);
     } finally {
       this.setBusy(false);
     }
@@ -150,12 +172,14 @@ export class SaveReplyNoteModal extends Modal {
   private showSaved(): void {
     this.previewComponent?.unload();
     this.controls.length = 0;
+    this.saveButton = undefined;
+    this.pathInput = undefined;
     this.contentEl.empty();
     this.statusEl = this.contentEl.createDiv({ cls: 'claudian-save-note-status', attr: { role: 'status', 'aria-live': 'polite' } });
     this.statusEl.setText(t('chat.saveNote.saved', { path: this.receipt!.path }));
     this.contentEl.createEl('p', { cls: 'claudian-save-note-hint', text: t('chat.saveNote.undoHint') });
     const actions = this.contentEl.createDiv({ cls: 'claudian-save-note-actions' });
-    this.button(actions, t('chat.saveNote.open'), () => {
+    const openButton = this.button(actions, t('chat.saveNote.open'), () => {
       void this.app.workspace.openLinkText(this.receipt!.path, '', true).catch(error => this.showError(error));
     });
     const undo = this.button(actions, t('chat.saveNote.undo'), () => {
@@ -171,5 +195,6 @@ export class SaveReplyNoteModal extends Modal {
         .finally(() => this.setBusy(false));
     });
     this.button(actions, t('chat.saveNote.close'), () => this.close(), false);
+    openButton.focus();
   }
 }

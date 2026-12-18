@@ -47,9 +47,20 @@ export function PermissionModeMenuView({
     const handlePointerDown = (event: PointerEvent): void => {
       if (!rootRef.current?.contains(event.target as Node)) onOpenChangeRef.current(false);
     };
+    const handleKeydown = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      onOpenChangeRef.current(false);
+      triggerRef.current?.focus();
+    };
+    const ownerWindow = ownerDocument.defaultView;
     ownerDocument.addEventListener('pointerdown', handlePointerDown, true);
+    // Obsidian can stop Escape at the window before it reaches the document.
+    ownerWindow?.addEventListener('keydown', handleKeydown, true);
     return () => {
       ownerDocument.removeEventListener('pointerdown', handlePointerDown, true);
+      ownerWindow?.removeEventListener('keydown', handleKeydown, true);
     };
   }, [open]);
 

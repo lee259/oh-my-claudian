@@ -207,7 +207,7 @@ export class ModelSelector {
 export class ModeSelector {
   private container: HTMLElement;
   private labelEl: HTMLElement | null = null;
-  private toggleEl: HTMLElement | null = null;
+  private toggleEl: HTMLButtonElement | null = null;
   private callbacks: ToolbarCallbacks;
 
   constructor(parentEl: HTMLElement, callbacks: ToolbarCallbacks) {
@@ -224,7 +224,10 @@ export class ModeSelector {
     this.container.empty();
 
     this.labelEl = this.container.createSpan({ cls: 'claudian-mode-label' });
-    this.toggleEl = this.container.createDiv({ cls: 'claudian-toggle-switch' });
+    this.toggleEl = this.container.createEl('button', {
+      cls: 'claudian-toggle-switch',
+      attr: { type: 'button', role: 'switch', 'aria-checked': 'false' },
+    });
 
     this.toggleEl.addEventListener('click', () => {
       void runToolbarAction(() => this.toggle(), t('chat.composer.modeChangeFailed'));
@@ -264,6 +267,8 @@ export class ModeSelector {
 
     this.labelEl.setText(currentOption.label || selectorConfig.label);
     this.labelEl.toggleClass('active', isActive);
+    this.toggleEl.setAttribute('aria-checked', String(isActive));
+    this.toggleEl.setAttribute('aria-label', selectorConfig.label || currentOption.label);
     if (isActive) {
       this.toggleEl.addClass('active');
     } else {
@@ -878,7 +883,8 @@ export class ContextActionsMenu {
     this.container = container;
     const ownerDocument = container.ownerDocument;
     ownerDocument.addEventListener('click', this.handleDocumentClick, true);
-    ownerDocument.addEventListener('keydown', this.handleDocumentKeydown, true);
+    // Obsidian can stop Escape at the window before it reaches the document.
+    ownerDocument.defaultView?.addEventListener('keydown', this.handleDocumentKeydown, true);
   }
 
   setOnChange(callback: () => void): void {
@@ -898,8 +904,9 @@ export class ContextActionsMenu {
   }
 
   destroy(): void {
-    this.container?.ownerDocument.removeEventListener('click', this.handleDocumentClick, true);
-    this.container?.ownerDocument.removeEventListener('keydown', this.handleDocumentKeydown, true);
+    const ownerDocument = this.container?.ownerDocument;
+    ownerDocument?.removeEventListener('click', this.handleDocumentClick, true);
+    ownerDocument?.defaultView?.removeEventListener('keydown', this.handleDocumentKeydown, true);
     this.container = null;
     this.onChange = null;
     this.setOpen(false);
@@ -909,7 +916,9 @@ export class ContextActionsMenu {
     this.isOpen = open;
     this.onChange?.();
     if (open) {
-      this.container?.querySelector<HTMLElement>('.claudian-context-actions-menu')?.focus();
+      const menu = this.container?.querySelector<HTMLElement>('.claudian-context-actions-menu');
+      const firstButton = menu?.querySelector<HTMLButtonElement>('button:not(:disabled)');
+      (firstButton ?? menu)?.focus();
     } else if (restoreFocus) {
       this.container?.querySelector<HTMLButtonElement>('.claudian-context-actions-trigger')?.focus();
     }

@@ -61,6 +61,11 @@ export class FollowUpQueueView {
   private render(): void {
     const active = this.root.ownerDocument?.activeElement as HTMLElement | null;
     const focusId = this.root.contains?.(active) ? active?.getAttribute('data-focus') : null;
+    const previousFocusables = focusId
+      ? Array.from(this.root.querySelectorAll<HTMLElement>('[data-focus]'))
+        .map(element => element.getAttribute('data-focus'))
+      : [];
+    const previousFocusIndex = focusId ? previousFocusables.indexOf(focusId) : -1;
     const items = this.queue.items.filter(item => item.status === 'queued' || item.status === 'uncertain');
     this.root.toggleClass('claudian-hidden', items.length === 0);
     this.root.toggleClass('claudian-visible-block', items.length > 0);
@@ -85,6 +90,14 @@ export class FollowUpQueueView {
         this.findFocus(`${id}:reorder`)?.focus();
       },
     }));
-    if (focusId) this.findFocus(focusId)?.focus();
+    if (focusId) {
+      const exact = this.findFocus(focusId);
+      if (exact) {
+        exact.focus();
+      } else if (previousFocusIndex >= 0) {
+        const nextFocusables = Array.from(this.root.querySelectorAll<HTMLElement>('[data-focus]'));
+        nextFocusables[Math.min(previousFocusIndex, nextFocusables.length - 1)]?.focus();
+      }
+    }
   }
 }

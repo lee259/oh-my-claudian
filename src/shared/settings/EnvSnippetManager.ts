@@ -185,7 +185,7 @@ export class EnvSnippetModal extends Modal {
         });
         aliasInput.value = Object.hasOwn(existingAliases, modelId) ? existingAliases[modelId] : '';
         aliasInput.setAttribute('aria-label', t('settings.customModelAliases.ariaLabel', { model: modelId }));
-        aliasInput.title = t('settings.customModelAliases.ariaDescription');
+        aliasInput.setAttribute('aria-description', t('settings.customModelAliases.ariaDescription'));
         modelAliasInputs.set(modelId, aliasInput);
 
         const input = row.createEl('input', {

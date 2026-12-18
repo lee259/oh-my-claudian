@@ -1,10 +1,14 @@
 /** @jest-environment jsdom */
 
+import { waitFor, within } from '@testing-library/dom';
 import { Notice } from 'obsidian';
 
 import type { ProviderCliLifecyclePort, ProviderCliSnapshot } from '@/core/providers/cli/ProviderCliLifecycle';
 import { mountProviderCliUpdates, showProviderCliUpdates } from '@/features/settings/ProviderCliUpdates';
 import { setLocale } from '@/i18n/i18n';
+import { confirm } from '@/shared/modals/ConfirmModal';
+
+jest.mock('@/shared/modals/ConfirmModal', () => ({ confirm: jest.fn() }));
 
 it('shows shared provider installation and update state in one surface', async () => {
   const snapshot: ProviderCliSnapshot = {
@@ -74,5 +78,39 @@ it.each([
     globalThis.createFragment = original;
     jest.mocked(Notice).mockReset();
     document.body.replaceChildren();
+  }
+});
+
+it.each([false, true])('executes the full CLI batch only after consent (accepted: %s)', async accepted => {
+  const container = document.body.createDiv();
+  const snapshots = ['first', 'second'].map(providerId => ({
+    providerId, displayName: providerId, enabled: true, status: 'ready',
+    canUpdate: true, version: '1.0', latestVersion: '2.0',
+  }));
+  const executeAction = jest.fn().mockRejectedValueOnce(new Error('First update failed')).mockResolvedValue({});
+  const port = {
+    checkEnabled: async () => snapshots,
+    getSnapshots: () => snapshots,
+    subscribe: () => () => {},
+    prepareAction: async (id: string) => ({ command: { command: id, args: ['update'] } }),
+    executeAction,
+  } as unknown as ProviderCliLifecyclePort;
+  jest.mocked(confirm).mockResolvedValueOnce(accepted);
+  const destroy = mountProviderCliUpdates(container, {} as never, port);
+  try {
+    const button = within(container).getByRole('button', { name: 'Update all' }) as HTMLButtonElement;
+    button.click();
+    await waitFor(() => {
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(button.disabled).toBe(false);
+    });
+    expect(jest.mocked(confirm).mock.calls[0][1]).toContain('first update\nsecond update');
+    expect(executeAction.mock.calls.map(([plan]) => plan.command.command))
+      .toEqual(accepted ? ['first', 'second'] : []);
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(accepted ? 'First update failed' : undefined);
+  } finally {
+    destroy();
+    container.remove();
+    jest.mocked(confirm).mockReset();
   }
 });

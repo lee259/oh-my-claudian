@@ -151,6 +151,8 @@ export function collapseElement(
   contentEl: HTMLElement,
   state: CollapsibleState
 ): void {
+  contentAnimations.get(contentEl)?.cancel();
+  contentAnimations.delete(contentEl);
   state.isExpanded = false;
   wrapperEl.removeClass('expanded');
   contentEl.addClass('claudian-hidden');

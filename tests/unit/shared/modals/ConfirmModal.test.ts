@@ -46,6 +46,7 @@ jest.mock('obsidian', () => {
       const btn: any = {
         _onClick: null as null | (() => void),
         setButtonText: jest.fn().mockReturnThis(),
+        setCta: jest.fn().mockReturnThis(),
         setWarning: jest.fn().mockReturnThis(),
         ...(supportsDestructive ? { setDestructive: jest.fn().mockReturnThis() } : {}),
         onClick: jest.fn((handler: () => void) => {
@@ -109,12 +110,26 @@ describe('ConfirmModal', () => {
     expect(lastModalInstance.contentEl.children).toHaveLength(0);
   });
 
-  it('confirm resolves true when confirm button is clicked', async () => {
+  it('confirm uses primary CTA styling by default and resolves true when clicked', async () => {
     const p = confirm(mockApp, 'Proceed?', 'Confirm');
 
     expect(createdButtons).toHaveLength(2);
     const confirmBtn = createdButtons[1];
+    expect(confirmBtn.setCta).toHaveBeenCalledTimes(1);
+    expect(confirmBtn.setDestructive).not.toHaveBeenCalled();
     expect(confirmBtn.setButtonText).toHaveBeenLastCalledWith('Confirm');
+
+    confirmBtn._onClick();
+
+    await expect(p).resolves.toBe(true);
+  });
+
+  it('confirm applies destructive styling when requested', async () => {
+    const p = confirm(mockApp, 'Rewind?', 'Rewind', 'destructive');
+
+    const confirmBtn = createdButtons[1];
+    expect(confirmBtn.setDestructive).toHaveBeenCalledTimes(1);
+    expect(confirmBtn.setCta).not.toHaveBeenCalled();
 
     confirmBtn._onClick();
 

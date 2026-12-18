@@ -362,7 +362,7 @@ function initializeInstructionAndTodo(tab: TabData, plugin: ChatFeatureHost): vo
       try {
         if (!valid()) throw new Error('Inactive file edit');
         if (!await confirm(plugin.app, t('chat.fileUndo.confirm', { path: receipt.path, count: receipt.count }),
-          t('chat.fileUndo.action'))) return false;
+          t('chat.fileUndo.action'), 'destructive')) return false;
         await session.fileEditUndo.restore(vault, receipt, valid);
         new Notice(t('chat.fileUndo.success', { path: receipt.path }));
         return true;

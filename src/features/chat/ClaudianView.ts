@@ -617,6 +617,7 @@ export class ClaudianView extends ItemView {
         const tab = await this.tabManager?.createTab(null, undefined, { draftModel: model ?? undefined });
         if (!tab) throw new Error('New conversation input is unavailable');
         tab.session.composer.value = text;
+        dispatchComposerInputEvent(tab.session.composer);
         tab.session.composer.focus();
         await tab.session.flushComposerDraft();
       }).open();
@@ -833,7 +834,7 @@ export class ClaudianView extends ItemView {
     trigger?.focus({ preventScroll: true });
     this.historyDropdown.addClass('visible');
     this.renderHistoryDropdown();
-    if (trigger) this.historyDropdown.querySelector<HTMLInputElement>('.claudian-home-history-search-input')?.focus();
+    this.historyDropdown.querySelector<HTMLInputElement>('.claudian-home-history-search-input')?.focus();
   }
 
   private closeHistoryDropdown(): void {
@@ -1377,9 +1378,14 @@ export class ClaudianView extends ItemView {
     // View-level Shift+Tab cycles the active provider's permission modes.
     this.registerDomEvent(this.viewContainerEl ?? this.containerEl, 'keydown', (e: KeyboardEvent) => {
       if (findShortcut(e) === false) return;
+      const targetEl = e.target as Element | null;
+      const inNavigableRegion = Boolean(targetEl?.closest?.(
+        '[role="menu"], [role="dialog"], [role="listbox"], .claudian-conversation-header, .claudian-input-toolbar, .claudian-follow-up-queue, .claudian-changed-files, .claudian-subagent-transcript, .claudian-model-dropdown, .claudian-permission-menu, .claudian-context-actions-menu, .claudian-context-usage-popover',
+      ));
       if (e.key === 'Tab' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing
         && !(e.target && this.backgroundTasksControl?.contains(e.target as Node))
-        && !(e.target && this.historyDropdown?.contains(e.target as Node))) {
+        && !(e.target && this.historyDropdown?.contains(e.target as Node))
+        && !inNavigableRegion) {
         const activeTab = this.tabManager?.getActiveTab();
         if (!activeTab) return;
         const permissionToggle = activeTab.ui.permissionToggle;
@@ -1422,6 +1428,10 @@ export class ClaudianView extends ItemView {
       if (e.isComposing || activeTab?.dom?.inputEl?.isComposing?.()) return false;
       if (this.conversationFind?.close()) return false;
       if (activeTab?.controllers.conversationController?.cancelInlineRename()) return false;
+      if (activeTab?.controllers.conversationController?.hasBranchPreview) {
+        activeTab.controllers.conversationController.cancelBranchPreview();
+        return false;
+      }
       // Obsidian handles scoped hotkeys before the textarea's keydown listener.
       if (
         !e.defaultPrevented

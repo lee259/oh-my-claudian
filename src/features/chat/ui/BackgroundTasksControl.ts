@@ -203,9 +203,13 @@ export class BackgroundTasksControl {
       return;
     }
     if (!this.clearRow) {
-      const header = this.clearRow = this.list.createEl('li', { cls: 'claudian-background-tasks-row' });
+      const header = this.clearRow = this.list.createEl('li', {
+        cls: 'claudian-background-tasks-row claudian-background-tasks-clear-row',
+      });
       const clear = header.createEl('button', {
-        cls: 'claudian-background-tasks-trigger', text: t('chat.backgroundTasks.clearFinished'), attr: { type: 'button' },
+        cls: 'claudian-background-tasks-trigger claudian-background-tasks-clear',
+        text: t('chat.backgroundTasks.clearFinished'),
+        attr: { type: 'button' },
       });
       clear.addEventListener('click', () => {
         if (!this.history || this.clearRow !== header) return;

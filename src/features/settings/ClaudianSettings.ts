@@ -223,27 +223,17 @@ export class ClaudianSettingTab extends PluginSettingTab {
     return [];
   }
 
-  hide(): void {
-    this.officialSkillsRoot?.unmount();
-    this.officialSkillsRoot = null;
-    this.displayGeneration += 1;
-    this.disposeCliUpdates?.();
-    this.disposeCliUpdates = null;
-    destroyCliLifecycleSections(this.containerEl);
-  }
-
-  display(): void {
-    this.renderSettings();
-  }
-
-  private renderSettings(): void {
+  private disposeRenderedTree(): void {
+    if (this.customContextLimitRefreshTimer !== null) {
+      window.clearTimeout(this.customContextLimitRefreshTimer);
+      this.customContextLimitRefreshTimer = null;
+    }
     this.officialSkillsRoot?.unmount();
     this.officialSkillsRoot = null;
     this.skillMigrationRoot?.unmount();
     this.skillMigrationRoot = null;
     this.disposeCliUpdates?.();
     this.disposeCliUpdates = null;
-    const displayGeneration = ++this.displayGeneration;
     this.agentSkillCoordinator.resetSubscriptions();
     this.unmountCustomModelOverrideRoots();
     destroyEnvironmentSettingsSections(this.containerEl);
@@ -278,10 +268,24 @@ export class ClaudianSettingTab extends PluginSettingTab {
     this.settingsTabsRoot = null;
     this.providerBrowserRoot?.unmount();
     this.providerBrowserRoot = null;
+    this.refreshTitleModelOptions = null;
+  }
+
+  hide(): void {
+    this.displayGeneration += 1;
+    this.disposeRenderedTree();
+  }
+
+  display(): void {
+    this.renderSettings();
+  }
+
+  private renderSettings(): void {
+    this.disposeRenderedTree();
+    const displayGeneration = ++this.displayGeneration;
     const { containerEl } = this;
     containerEl.empty();
     containerEl.addClass('claudian-settings', 'oh-my-claudian-settings');
-    this.refreshTitleModelOptions = null;
 
     setLocale(resolveLocale(this.plugin.settings.locale, getObsidianLanguage()));
 
@@ -674,6 +678,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
       actionLabel: t('settings.gettingStarted.openChat.button'),
       actionDescription: t('settings.gettingStarted.openChat.desc'),
       onOpenChat: () => {
+        (this.plugin.app as { setting?: { close?: () => void } }).setting?.close?.();
         (this.plugin.app as AppWithCommands).commands
           ?.executeCommandById('oh-my-claudian:open-view');
       },
@@ -728,7 +733,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
 
     const display = section('display');
     this.generalDisplayRoot?.unmount();
-    this.generalDisplayRoot = createPreactRoot(display);
+    this.generalDisplayRoot = createPreactRoot(display.createDiv());
     this.generalDisplayRoot.render(h(SettingsToggleListView, {
       saveLabels: this.getSettingsSaveLabels(),
       items: [
@@ -808,7 +813,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
     }));
 
     const conversations = section('conversations');
-    this.mountGeneralControl(conversations, h(SettingsToggleListView, {
+    this.mountGeneralControl(conversations.createDiv(), h(SettingsToggleListView, {
       saveLabels: this.getSettingsSaveLabels(),
       items: [{
         id: 'enable-auto-title-generation',
@@ -990,26 +995,29 @@ export class ClaudianSettingTab extends PluginSettingTab {
 
     const input = section('input');
     const requireEnterToSend = this.plugin.settings.requireCommandOrControlEnterToSend ?? false;
-    this.mountGeneralControl(input, h(SettingsToggleListView, {
+    let enterToSendRoot: PreactRoot | null = null;
+    const renderEnterToSend = (enabled: boolean) => h(SettingsToggleListView, {
       saveLabels: this.getSettingsSaveLabels(),
       items: [{
         id: 'require-command-or-control-enter',
         name: t('settings.requireCommandOrControlEnterToSend.name'),
-        description: t(requireEnterToSend
+        description: t(enabled
           ? 'settings.requireCommandOrControlEnterToSend.descWhenRequired'
           : 'settings.requireCommandOrControlEnterToSend.descByDefault'),
-        value: requireEnterToSend,
+        value: enabled,
       }],
       onChange: async (id, value) => {
         if (id !== 'require-command-or-control-enter') return;
         await this.plugin.mutateSettings((settings) => {
           settings.requireCommandOrControlEnterToSend = value;
         });
+        enterToSendRoot?.render(renderEnterToSend(value));
       },
-    }));
+    });
+    enterToSendRoot = this.mountGeneralControl(input.createDiv(), renderEnterToSend(requireEnterToSend));
 
     this.generalNavigationMappingsRoot?.unmount();
-    this.generalNavigationMappingsRoot = createPreactRoot(input);
+    this.generalNavigationMappingsRoot = createPreactRoot(input.createDiv());
     this.generalNavigationMappingsRoot.render(h(NavigationMappingsView, {
       name: t('settings.navMappings.name'),
       description: t('settings.navMappings.desc'),
@@ -1130,7 +1138,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
     // --- Advanced ---
 
     const advanced = section('advanced');
-    this.mountGeneralControl(advanced, h(SettingsSliderView, {
+    this.mountGeneralControl(advanced.createDiv(), h(SettingsSliderView, {
       saveLabels: this.getSettingsSaveLabels(),
       name: t('settings.maxWarmAgentProcesses.name'),
       description: t('settings.maxWarmAgentProcesses.desc'),

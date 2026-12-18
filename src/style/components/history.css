@@ -183,6 +183,10 @@
   background: transparent;
 }
 
+.claudian-home-history-search:focus-within .claudian-home-history-search-icon {
+  color: var(--interactive-accent);
+}
+
 .claudian-home-history-search-icon {
   display: inline-flex;
   color: var(--text-muted);

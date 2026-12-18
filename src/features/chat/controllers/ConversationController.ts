@@ -847,7 +847,8 @@ export class ConversationController {
       const confirmed = await confirm(
         plugin.app,
         confirmationMessage,
-        t('chat.rewind.confirmButton')
+        t('chat.rewind.confirmButton'),
+        'destructive',
       );
       if (!confirmed) return;
 

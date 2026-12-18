@@ -68,6 +68,20 @@ button.claudian-background-tasks-stop {
   border-block-start: 1px solid var(--background-modifier-border);
 }
 
+.claudian-background-tasks-clear-row {
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 0;
+  padding: 2px var(--claudian-panel-gap);
+}
+
+button.claudian-background-tasks-clear {
+  min-height: 24px;
+  padding: 2px 6px;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
+}
+
 .claudian-background-tasks-details {
   min-width: 0;
   overflow-wrap: anywhere;

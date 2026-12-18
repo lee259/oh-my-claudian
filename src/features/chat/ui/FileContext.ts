@@ -64,6 +64,7 @@ export class FileContextManager {
   private deleteEventRef: EventRef | null = null;
   private renameEventRef: EventRef | null = null;
   private pdfGeneration = 0;
+  private cancelPdfPicker?: () => void;
   private dragDepth = 0;
   private dropTargetEl: HTMLElement | null = null;
   private dropOverlayEl: HTMLElement | null = null;
@@ -232,16 +233,37 @@ export class FileContextManager {
   }
 
   openPdfPicker(): void {
-    const picker = this.inputEl.ownerDocument.body.createEl('input', {
+    this.cancelPdfPicker?.();
+    const ownerDoc = this.inputEl.ownerDocument;
+    const ownerWin = ownerDoc.defaultView ?? window;
+    const picker = ownerDoc.body.createEl('input', {
       attr: { type: 'file', accept: '.pdf,application/pdf', hidden: '' },
     });
     const generation = this.pdfGeneration;
-    picker.addEventListener('change', () => {
+    let timer: number | undefined;
+    const cleanup = () => {
+      if (this.cancelPdfPicker !== cleanup) return;
+      this.cancelPdfPicker = undefined;
+      ownerWin.clearTimeout(timer);
+      ownerWin.removeEventListener('focus', handleWindowFocus);
+      picker.removeEventListener('change', handleChange);
+      picker.removeEventListener('cancel', cleanup);
+      picker.remove();
+    };
+    const handleWindowFocus = () => {
+      // Some hosts return focus before delivering the selected file.
+      timer = ownerWin.setTimeout(cleanup, 300);
+    };
+    const handleChange = () => {
       const file = picker.files?.[0];
+      cleanup();
       if (file && generation === this.pdfGeneration) this.previewPdf(file);
-    }, { once: true });
+    };
+    this.cancelPdfPicker = cleanup;
+    picker.addEventListener('change', handleChange);
+    picker.addEventListener('cancel', cleanup);
+    ownerWin.addEventListener('focus', handleWindowFocus, { once: true });
     picker.click();
-    picker.remove();
   }
 
   private previewPdf(file: File): void {
@@ -310,6 +332,7 @@ export class FileContextManager {
 
   /** Resets state for a new conversation. */
   resetForNewConversation() {
+    this.cancelPdfPicker?.();
     this.pdfGeneration++;
     // Reactivating an unsent handoff reinitializes the welcome surface.
     if (this.suppressFocusedNote && this.inputEl.value.trim()) return;
@@ -323,6 +346,7 @@ export class FileContextManager {
 
   /** Resets state for loading an existing conversation. */
   resetForLoadedConversation(hasMessages: boolean) {
+    this.cancelPdfPicker?.();
     this.pdfGeneration++;
     this.suppressFocusedNote = false;
     this.manualFiles.clear();
@@ -452,6 +476,7 @@ export class FileContextManager {
 
   /** Cleans up event listeners (call on view close). */
   destroy() {
+    this.cancelPdfPicker?.();
     this.pdfGeneration++;
     this.dropTargetEl?.removeEventListener('paste', this.onPdfTransfer, true);
     this.dropTargetEl?.removeEventListener('drop', this.onPdfTransfer, true);

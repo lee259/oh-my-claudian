@@ -15,6 +15,8 @@ describe('resolveComposerKeyIntent', () => {
     expect(resolveComposerKeyIntent(enter(), settings)).toBe('send');
     expect(resolveComposerKeyIntent(enter({ metaKey: true }), settings)).toBe('steer');
     expect(resolveComposerKeyIntent(enter({ shiftKey: true }), settings)).toBeNull();
+    expect(resolveComposerKeyIntent(enter({ altKey: true }), settings)).toBeNull();
+    expect(resolveComposerKeyIntent(enter({ ctrlKey: true }), settings)).toBeNull();
     expect(resolveComposerKeyIntent(enter({ metaKey: true, shiftKey: true }), settings)).toBeNull();
   });
 

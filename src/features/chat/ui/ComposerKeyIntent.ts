@@ -28,7 +28,8 @@ export function resolveComposerKeyIntent(event: KeyboardEvent, settings: SendKey
     return event.shiftKey ? 'steer' : 'send';
   }
 
-  if (event.shiftKey) return null;
+  const otherModifier = Platform.isMacOS ? event.ctrlKey : event.metaKey;
+  if (event.shiftKey || event.altKey || otherModifier) return null;
   return platformChord ? 'steer' : 'send';
 }
 
