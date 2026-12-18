@@ -6,6 +6,7 @@ import '@/providers';
 import type { ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 
+import type * as fs from 'fs';
 import { Notice, TFile, TFolder } from 'obsidian';
 
 import { NativeSessionArchiveSync } from '@/app/conversations/NativeSessionArchiveSync';
@@ -42,8 +43,16 @@ import {
 } from '@/providers/grok/settings';
 import { getHostnameKey } from '@/utils/env';
 
-// Mock fs for ClaudianService
-jest.mock('fs');
+// cross-spawn checks the Node executable with statSync on Windows. Hiding it
+// behind the vault mock starts cmd.exe instead and leaves the real child alive.
+jest.mock('fs', () => {
+  const mock = jest.createMockFromModule<typeof fs>('fs');
+  const actual = jest.requireActual<typeof fs>('fs');
+  return {
+    ...mock,
+    statSync: jest.fn((file: string) => file === process.execPath ? actual.statSync(process.execPath) : undefined),
+  };
+});
 
 // Now import the plugin after mocking
 import ClaudianPlugin from '@/main';
@@ -1374,14 +1383,15 @@ describe('ClaudianPlugin', () => {
     await plugin.onload();
     const child = createCustomSpawnFunction(process.env.PATH ?? '')({
       command: process.execPath,
-      args: ['-e', 'process.stdout.write("ready"); setInterval(() => {}, 1000)'],
+      args: ['-e', 'process.stdin.resume(); process.stdout.write(String(process.pid))'],
       cwd: process.cwd(),
       env: process.env as Record<string, string>,
       signal: new AbortController().signal,
     }) as unknown as ChildProcess;
     const exited = once(child, 'exit');
     try {
-      await once(child.stdout!, 'data');
+      const [pid] = await once(child.stdout!, 'data');
+      expect(Number(pid)).toBe(child.pid);
       const callback = event === 'quit'
         ? mockApp.workspace.on.mock.calls.find(([name]: [string]) => name === event)?.[1]
         : jest.mocked(plugin.registerDomEvent).mock.calls.find(([, name]) => name === event)?.[2];
@@ -1389,6 +1399,7 @@ describe('ClaudianPlugin', () => {
       expect(child.killed).toBe(true);
       await expect(exited).resolves.toEqual([null, 'SIGTERM']);
     } finally {
+      child.stdin?.destroy();
       if (!child.killed) child.kill();
       await exited;
       plugin.onunload();
