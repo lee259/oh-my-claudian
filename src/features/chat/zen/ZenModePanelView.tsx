@@ -132,7 +132,7 @@ export function ZenModePanelView({
         type="button"
         hidden={minimized}
         aria-label={t('chat.zen.move')}
-        title={t('chat.zen.move')}
+        data-tooltip-position="top"
       >
         <ObsidianIcon icon="grip-horizontal" />
       </button>

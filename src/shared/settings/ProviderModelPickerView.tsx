@@ -55,7 +55,7 @@ function ModelAliasInput({
       placeholder={defaultLabel}
       value={drafts.get(modelId) ?? savedValue}
       aria-label={t('settings.customModelAliases.ariaLabel', { model: defaultLabel })}
-      title={t('settings.customModelAliases.ariaDescription')}
+      aria-description={t('settings.customModelAliases.ariaDescription')}
       onInput={event => setDraft(event.currentTarget.value)}
       onFocus={() => { cancelled.current = false; }}
       onBlur={event => {
@@ -74,6 +74,7 @@ function ModelAliasInput({
           event.currentTarget.blur();
         } else if (event.key === 'Escape') {
           event.preventDefault();
+          event.stopPropagation();
           cancelled.current = true;
           setDraft(null);
           event.currentTarget.value = savedValue;
@@ -164,8 +165,14 @@ export function ProviderModelPickerView({
     return save;
   };
 
-  const persistSelectedIds = async (nextIds: string[]): Promise<void> => {
-    await onSelectedIdsChange(nextIds);
+  const persistSelectedIds = async (nextIds: string[]): Promise<boolean> => {
+    try {
+      await onSelectedIdsChange(nextIds);
+      return true;
+    } catch (error: unknown) {
+      new Notice(error instanceof Error ? error.message : t('common.error'));
+      return false;
+    }
   };
 
   const selectedModels = state.selectedIds.map((modelId) => {
@@ -207,7 +214,7 @@ export function ProviderModelPickerView({
           type="button"
           className="claudian-provider-model-picker-selected-drag"
           aria-label={t('settings.modelPicker.reorderLabel', { model: defaultLabel })}
-          title={t('settings.modelPicker.reorderLabel', { model: defaultLabel })}
+          data-tooltip-position="top"
           draggable={state.selectedIds.length > 1}
           onDragStart={(event) => {
             setDraggedModelId(modelId);
@@ -357,6 +364,11 @@ export function ProviderModelPickerView({
           </button>
         </div>
         <div className="claudian-provider-model-picker-list">
+          {catalogLoadFailed && !loadingCatalog && filteredModels.length > 0 && (
+            <div className="claudian-provider-model-picker-empty" role="alert">
+              {options.failedCatalogText}
+            </div>
+          )}
           {filteredModels.length === 0 ? (
             <div className="claudian-provider-model-picker-empty">
               {loadingCatalog
@@ -388,8 +400,8 @@ export function ProviderModelPickerView({
                       ? [...currentIds, model.id]
                       : currentIds.filter(id => id !== model.id);
                     void persistSelectedIds(nextIds)
-                      .then(async () => {
-                        if (selecting) await options.onModelSelected?.(model);
+                      .then(async (saved) => {
+                        if (saved && selecting) await options.onModelSelected?.(model);
                       })
                       .catch((error: unknown) => {
                         new Notice(error instanceof Error ? error.message : t('common.error'));

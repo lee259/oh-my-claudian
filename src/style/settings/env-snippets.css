@@ -245,8 +245,8 @@
 
 /* Env Snippet Modal */
 .claudian-env-snippet-modal .modal-content {
-  max-width: 550px;
-  width: 550px;
+  max-width: 90vw;
+  width: min(550px, 90vw);
   padding: 16px;
 }
 

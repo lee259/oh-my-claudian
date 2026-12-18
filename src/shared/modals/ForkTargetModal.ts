@@ -25,11 +25,12 @@ class ForkTargetModal extends Modal {
 
     const list = this.contentEl.createDiv({ cls: 'claudian-fork-target-list' });
 
-    this.createOption(list, 'current-tab', t('chat.fork.targetCurrentTab'));
+    const first = this.createOption(list, 'current-tab', t('chat.fork.targetCurrentTab'));
     this.createOption(list, 'new-tab', t('chat.fork.targetNewTab'));
+    first.focus();
   }
 
-  private createOption(container: HTMLElement, target: ForkTarget, label: string): void {
+  private createOption(container: HTMLElement, target: ForkTarget, label: string): HTMLButtonElement {
     const item = container.createEl('button', {
       cls: 'claudian-fork-target-option',
       text: label,
@@ -40,6 +41,7 @@ class ForkTargetModal extends Modal {
       this.resolve(target);
       this.close();
     });
+    return item;
   }
 
   onClose() {

@@ -79,11 +79,11 @@ export class ScopePreview {
       cls: 'claudian-scope-preview-label',
       text: `${model.label}:`,
     });
-    const detailEl = this.containerEl.createSpan({
+    this.containerEl.createSpan({
       cls: 'claudian-scope-preview-detail',
       text: model.detail,
     });
-    detailEl.setAttribute('title', model.title);
     this.containerEl.setAttribute('aria-label', model.title);
+    this.containerEl.setAttribute('data-tooltip-position', 'top');
   }
 }

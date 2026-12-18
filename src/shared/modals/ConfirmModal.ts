@@ -8,15 +8,22 @@ function styleDestructiveButton(button: { setDestructive?: () => unknown; setWar
   else button.setWarning();
 }
 
+export type ConfirmVariant = 'primary' | 'destructive';
+
 export function confirmDelete(app: App, message: string): Promise<boolean> {
   return new Promise(resolve => {
-    new ConfirmModal(app, message, resolve).open();
+    new ConfirmModal(app, message, resolve, undefined, 'destructive').open();
   });
 }
 
-export function confirm(app: App, message: string, confirmText: string): Promise<boolean> {
+export function confirm(
+  app: App,
+  message: string,
+  confirmText: string,
+  variant: ConfirmVariant = 'primary',
+): Promise<boolean> {
   return new Promise(resolve => {
-    new ConfirmModal(app, message, resolve, confirmText).open();
+    new ConfirmModal(app, message, resolve, confirmText, variant).open();
   });
 }
 
@@ -25,12 +32,20 @@ class ConfirmModal extends Modal {
   private resolve: (confirmed: boolean) => void;
   private resolved = false;
   private confirmText: string;
+  private variant: ConfirmVariant;
 
-  constructor(app: App, message: string, resolve: (confirmed: boolean) => void, confirmText?: string) {
+  constructor(
+    app: App,
+    message: string,
+    resolve: (confirmed: boolean) => void,
+    confirmText?: string,
+    variant: ConfirmVariant = 'destructive',
+  ) {
     super(app);
     this.message = message;
     this.resolve = resolve;
     this.confirmText = confirmText ?? t('common.delete');
+    this.variant = variant;
   }
 
   onOpen() {
@@ -46,7 +61,8 @@ class ConfirmModal extends Modal {
           .onClick(() => this.close())
       )
       .addButton(btn => {
-        styleDestructiveButton(btn);
+        if (this.variant === 'destructive') styleDestructiveButton(btn);
+        else btn.setCta?.();
         btn
           .setButtonText(this.confirmText)
           .onClick(() => {

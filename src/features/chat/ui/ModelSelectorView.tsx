@@ -77,7 +77,6 @@ export function ModelSelectorView({
   onFavoriteToggle,
   displayModelLabel,
   providerIcon,
-  modelTitle,
   reasoningOptions,
   reasoningReturnPoints,
   reasoningValue,
@@ -252,7 +251,7 @@ export function ModelSelectorView({
             aria-label={t(favorite ? 'chat.modelPicker.removeNamedFavorite' : 'chat.modelPicker.addNamedFavorite', { model: model.label })}
             aria-pressed={favorite}
             className={`claudian-model-favorite${favorite ? ' is-favorite' : ''}`}
-            title={favorite ? t('chat.modelPicker.removeFavorite') : t('chat.modelPicker.addFavorite')}
+            data-tooltip-position="top"
             type="button"
             onClick={() => {
               if (activeFilter === 'favorites') searchRef.current?.focus();
@@ -271,8 +270,8 @@ export function ModelSelectorView({
       aria-pressed={activeFilter === value}
       className={`claudian-model-provider-filter${activeFilter === value ? ' is-active' : ''}`}
       data-provider-filter={value}
+      data-tooltip-position="right"
       key={value}
-      title={label}
       type="button"
       onClick={() => setFilter(value)}
     >
@@ -315,8 +314,8 @@ export function ModelSelectorView({
         aria-haspopup="dialog"
         aria-label={`${t('chat.modelPicker.model')}: ${displayModelLabel}`}
         className="claudian-model-btn"
+        data-tooltip-position="top"
         ref={triggerRef}
-        title={modelTitle}
         type="button"
         onClick={() => togglePanel(true)}
         onKeyDown={(event) => {
@@ -447,11 +446,8 @@ export function ModelSelectorView({
                           aria-checked={isFastModeActive}
                           aria-label={t('chat.modelPicker.fastMode')}
                           className={`claudian-model-service-tier${isFastModeActive ? ' active' : ''}`}
+                          data-tooltip-position="top"
                           role="switch"
-                          title={[
-                            `${t('chat.modelPicker.fastMode')}: ${selectedTier?.label ?? standardTier.label}`,
-                            serviceTierOptions[1]?.description,
-                          ].filter(Boolean).join('\n')}
                           type="button"
                           onClick={() => onServiceTierChange(
                             isFastModeActive ? standardTier.value : serviceTier.fastValue!,
@@ -476,9 +472,9 @@ export function ModelSelectorView({
                               aria-label={option.label}
                               aria-selected={option.value === serviceTier.selectedValue}
                               className={`claudian-model-service-tier-option${option.value === serviceTier.selectedValue ? ' selected' : ''}`}
+                              data-tooltip-position="top"
                               key={option.value}
                               role="option"
-                              title={[option.label, option.description].filter(Boolean).join('\n')}
                               type="button"
                               onClick={() => onServiceTierChange(option.value)}
                             >
@@ -562,7 +558,7 @@ export function ModelSelectorView({
                           className="claudian-model-effort-toggle"
                           aria-label={toggle.label}
                           aria-pressed={Boolean(activeToggle)}
-                          title={toggle.description || toggle.label}
+                          data-tooltip-position="top"
                           disabled={!resume}
                           onClick={() => {
                             if (!resume) return;

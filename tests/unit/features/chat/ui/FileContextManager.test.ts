@@ -253,6 +253,28 @@ describe('FileContextManager', () => {
     jest.useRealTimers();
   });
 
+  it('retires pending PDF pickers on replacement, cancel, conversation change and teardown', () => {
+    const input = containerEl.createEl('textarea');
+    const manager = new FileContextManager(createMockApp({ files: [] }), containerEl, input, createMockCallbacks());
+    const selector = 'input[type="file"][accept*="pdf"]';
+    try {
+      manager.openPdfPicker();
+      const first = document.querySelector(selector)!;
+      expect(first.isConnected).toBe(true);
+      manager.openPdfPicker();
+      expect(first.isConnected).toBe(false);
+      document.querySelector(selector)!.dispatchEvent(new Event('cancel'));
+      expect(document.querySelector(selector)).toBeNull();
+      manager.openPdfPicker();
+      manager.resetForNewConversation();
+      expect(document.querySelector(selector)).toBeNull();
+      manager.openPdfPicker();
+    } finally {
+      manager.destroy();
+    }
+    expect(document.querySelector(selector)).toBeNull();
+  });
+
   it('starts the existing @ mention flow at the current selection', () => {
     const manager = new FileContextManager(
       createMockApp({ files: ['notes/alpha.md'] }),

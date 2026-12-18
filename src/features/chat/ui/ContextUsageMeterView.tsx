@@ -73,11 +73,13 @@ export function ContextUsageMeterView({
       }
     };
 
+    const ownerWindow = ownerDocument.defaultView;
     ownerDocument.addEventListener('pointerdown', handlePointerDown);
-    ownerDocument.addEventListener('keydown', handleKeyDown, true);
+    // Obsidian can stop Escape at the window before it reaches the document.
+    ownerWindow?.addEventListener('keydown', handleKeyDown, true);
     return () => {
       ownerDocument.removeEventListener('pointerdown', handlePointerDown);
-      ownerDocument.removeEventListener('keydown', handleKeyDown, true);
+      ownerWindow?.removeEventListener('keydown', handleKeyDown, true);
     };
   }, [isOpen]);
 

@@ -199,8 +199,8 @@ export class InlineAskUserQuestion {
       tab.setAttribute('type', 'button');
       tab.createSpan({ text: answered ? CHECK_GLYPH : '', cls: 'claudian-ask-tab-step', attr: { 'aria-hidden': 'true' } });
       tab.createSpan({ text: this.questions[idx].header, cls: 'claudian-ask-tab-label' });
-      tab.setAttribute('title', this.questions[idx].question);
       tab.setAttribute('aria-label', `${this.questions[idx].header}: ${this.questions[idx].question}${answered ? ', answered' : ', unanswered'}`);
+      tab.setAttribute('data-tooltip-position', 'top');
 
       if (idx === this.activeTabIndex) {
         tab.addClass('is-active');

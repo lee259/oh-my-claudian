@@ -449,3 +449,30 @@ it('keeps the failed alias for retry without blocking later saves', async () => 
     expect(container.querySelector<HTMLInputElement>('.claudian-provider-model-picker-selected-alias')!.value).toBe('External update');
   } finally { picker.dispose(); container.remove(); }
 });
+
+it('restores the committed checkbox after a failed save and permits a retry', async () => {
+  const container = document.createElement('div');
+  document.body.append(container);
+  const state = createPickerState();
+  const onModelSelected = jest.fn().mockResolvedValue(undefined);
+  const onSelectedIdsChange = jest.fn(async (ids: string[]) => { state.selectedIds = ids; })
+    .mockRejectedValueOnce(new Error('Model selection failed'));
+  const picker = renderProviderModelPicker({
+    container, emptyCatalogText: 'empty', failedCatalogText: 'failed', getState: () => state,
+    loadCatalog: async () => 'loaded', loadingCatalogText: 'loading', modifier: 'test',
+    onAliasesChange: async () => {}, onSelectedIdsChange, onModelSelected, providerName: 'Test',
+  });
+  const checkbox = () => container.querySelector<HTMLInputElement>('.claudian-provider-model-picker-row[title="gpt-5"] input')!;
+  try {
+    await act(async () => { checkbox().click(); });
+    expect(onSelectedIdsChange).toHaveBeenCalledWith(['claude-sonnet', 'gpt-5']);
+    expect(onModelSelected).not.toHaveBeenCalled();
+    expect(checkbox().checked).toBe(false);
+    await act(async () => { checkbox().click(); });
+    expect(checkbox().checked).toBe(true);
+    await waitFor(() => expect(onModelSelected).toHaveBeenCalledTimes(1));
+  } finally {
+    picker.dispose();
+    container.remove();
+  }
+});

@@ -57,6 +57,26 @@ describe('PDF review', () => {
     expect(destroy).toHaveBeenCalledTimes(1);
   });
 
+  it('only accepts Enter after extraction and outside IME composition', async () => {
+    const range = modal.contentEl.querySelector('input')!;
+    const enter = (isComposing = false) => range.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing }));
+    await jest.advanceTimersByTimeAsync(220);
+    enter(true);
+    expect(insert).not.toHaveBeenCalled();
+    range.value = '';
+    range.dispatchEvent(new Event('input'));
+    enter();
+    expect(insert).not.toHaveBeenCalled();
+    range.value = '2';
+    range.dispatchEvent(new Event('input'));
+    enter();
+    expect(insert).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(220);
+    enter();
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledWith('Atlas.pdf · PDF · 2\nPage 2');
+  });
+
   it('releases the document and cancels extraction when closed', async () => {
     await jest.advanceTimersByTimeAsync(20);
     modal.close();

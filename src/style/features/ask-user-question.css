@@ -268,10 +268,6 @@ button.claudian-ask-item.is-disabled {
   cursor: text;
 }
 
-.claudian-ask-item input.claudian-ask-custom-text:focus {
-  border-bottom-color: var(--claudian-ask-accent);
-}
-
 .claudian-ask-item input.claudian-ask-custom-text,
 .claudian-ask-item input.claudian-ask-custom-text:hover,
 .claudian-ask-item input.claudian-ask-custom-text:focus {
@@ -291,6 +287,11 @@ button.claudian-ask-item.is-disabled {
   line-height: 1.45;
   flex: 1 1 0;
   min-width: 0;
+}
+
+.claudian-ask-item input.claudian-ask-custom-text:focus,
+.claudian-ask-item input.claudian-ask-custom-text:focus-visible {
+  border-bottom-color: var(--claudian-ask-accent);
 }
 
 .claudian-ask-custom-text::placeholder {

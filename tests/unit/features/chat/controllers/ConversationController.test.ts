@@ -2770,6 +2770,7 @@ describe('ConversationController - Rewind', () => {
       deps.plugin.app,
       'Rewind conversation to this point? File changes will be kept.',
       'Rewind',
+      'destructive',
     );
     expect(mockCoordinator.rewind).toHaveBeenCalledWith('user-uuid', 'prev-a', 'conversation');
     expect(deps.plugin.updateConversation).toHaveBeenCalledWith(
@@ -2794,6 +2795,7 @@ describe('ConversationController - Rewind', () => {
       deps.plugin.app,
       expect.stringContaining('cannot be undone'),
       'Rewind',
+      'destructive',
     );
     expect((confirm as jest.Mock).mock.calls[0][1]).not.toContain('does not affect');
   });
@@ -2822,6 +2824,7 @@ describe('ConversationController - Rewind', () => {
       deps.plugin.app,
       expect.stringContaining('notes/conflicted.md'),
       'Rewind',
+      'destructive',
     );
     expect((confirm as jest.Mock).mock.calls[0][1]).toContain('overwritten');
     expect(mockCoordinator.rewind).toHaveBeenCalled();

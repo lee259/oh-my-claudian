@@ -39,7 +39,7 @@ interface QueueActionProps {
 function QueueAction({ label, action, itemId, icon, disabled, title, keyShortcuts, menu, onClick, children }: QueueActionProps) {
   return (
     <button className="claudian-follow-up-action" type="button" aria-label={label}
-      aria-haspopup={menu ? 'menu' : undefined} aria-keyshortcuts={keyShortcuts} title={title ?? label} data-action={action}
+      aria-haspopup={menu ? 'menu' : undefined} aria-keyshortcuts={keyShortcuts} title={title} data-tooltip-position="top" data-action={action}
       data-focus={itemId ? `${itemId}:${action}` : undefined} disabled={disabled} onClick={onClick}>
       {icon ? <ObsidianIcon icon={icon} /> : label}{children}
     </button>
@@ -101,7 +101,9 @@ export function FollowUpQueuePanel(props: FollowUpQueuePanelProps) {
               const rect = event.currentTarget.getBoundingClientRect();
               setDropTarget({ id: item.id, after: event.clientY > rect.top + rect.height / 2 });
             }}
-            onDragLeave={() => setDropTarget(null)}
+            onDragLeave={event => {
+              if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropTarget(null);
+            }}
             onDrop={event => {
               if (item.status !== 'queued' || !dragging.current) return;
               event.preventDefault(); event.stopPropagation();
@@ -113,7 +115,7 @@ export function FollowUpQueuePanel(props: FollowUpQueuePanelProps) {
             <div className="claudian-follow-up-line">
               {item.status === 'queued' ? (
                 <button className="claudian-follow-up-action claudian-follow-up-handle" type="button"
-                  aria-label={t('chat.followUp.reorder')} title={t('chat.followUp.reorder')}
+                  aria-label={t('chat.followUp.reorder')} data-tooltip-position="top"
                   data-action="reorder" data-focus={`${item.id}:reorder`} draggable
                   onKeyDown={event => {
                     if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;

@@ -1,4 +1,4 @@
-import { Platform, setIcon } from 'obsidian';
+import { setIcon } from 'obsidian';
 
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 
@@ -344,7 +344,10 @@ export function updateSendButton(tab: TabData): void {
   const isSteer = isStreaming && tab.state.followUpMode === 'steer';
   const showSend = !isStreaming || (canSend && !isStopping);
   const showStop = isStreaming && (!canSend || isStopping);
-  sendButtonEl.disabled = !canSend || (isSteer && !canSteer) || isStopping;
+  const steerBlocked = isSteer && !canSteer && canSend && !isStopping;
+  sendButtonEl.disabled = !canSend || isStopping;
+  if (steerBlocked) sendButtonEl.setAttribute('aria-disabled', 'true');
+  else sendButtonEl.removeAttribute('aria-disabled');
   sendButtonEl.toggleClass('is-streaming', false);
   setIcon(sendButtonEl, 'send');
   sendButtonEl.toggleClass('claudian-hidden', !showSend);
@@ -352,7 +355,7 @@ export function updateSendButton(tab: TabData): void {
   sendButtonEl.setAttribute('aria-label', label);
   const titleParts = [label];
   if (isStreaming && supportsSteer) {
-    titleParts.push(`${t('chat.followUp.mode')} (${Platform.isMacOS ? 'Cmd' : 'Ctrl'}+Shift+Enter)`);
+    titleParts.push(t('chat.followUp.mode'));
   }
   if (isStreaming && canSend && !isStopping) {
     titleParts.push(`${t('chat.followUp.stop')} (Esc)`);
@@ -366,7 +369,8 @@ export function updateSendButton(tab: TabData): void {
   if (isStopping) stopButtonEl.setAttribute('data-stopping-label', stopLabel);
   else stopButtonEl.removeAttribute('data-stopping-label');
   stopButtonEl.setAttribute('aria-label', stopLabel);
-  stopButtonEl.setAttribute('title', isStopping ? stopLabel : `${stopLabel} (Esc)`);
+  stopButtonEl.setAttribute('data-tooltip-position', 'top');
+  stopButtonEl.removeAttribute('title');
 }
 
 export function isClosingLifecycleState(state: TabData['lifecycleState']): boolean {

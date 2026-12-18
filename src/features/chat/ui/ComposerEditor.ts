@@ -77,7 +77,7 @@ class FileMentionWidget extends WidgetType {
     link.setAttribute('tabindex', '0');
     link.setAttribute('aria-label', this.mention.path);
     link.setAttribute('data-href', this.mention.path);
-    link.setAttribute('title', this.mention.path);
+    link.setAttribute('data-tooltip-position', 'top');
     const icon = link.createSpan({ cls: 'claudian-composer-file-icon' });
     icon.setAttribute('aria-hidden', 'true');
     setIcon(icon, this.mention.isFolder ? 'folder' : 'file-text');

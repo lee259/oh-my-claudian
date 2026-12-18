@@ -220,7 +220,7 @@
   height: 15px;
 }
 
-@media (max-width: 360px) {
+@container (max-width: 360px) {
   .claudian-external-context-state {
     display: none;
   }

@@ -260,14 +260,23 @@ export class ChangedFilesPanel {
     if (undo && receipt) {
       const button = actionsEl.createEl('button', {
         cls: 'claudian-changed-files-action claudian-changed-files-revert',
-        attr: { type: 'button', 'aria-label': t('chat.fileUndo.label', { path: file.path }) },
+        attr: {
+          type: 'button',
+          'aria-label': t('chat.fileUndo.label', { path: file.path }),
+          'data-tooltip-position': 'top',
+        },
       });
       setIcon(button, 'rotate-ccw');
       button.addEventListener('click', () => {
         if (button.disabled || this.entries.get(file.path) !== entry) return;
         button.disabled = true;
         void undo.restore(receipt).then(restored => {
-          if (restored) button.remove();
+          if (!restored) return;
+          const hadFocus = button.ownerDocument.activeElement === button;
+          button.remove();
+          if (hadFocus) {
+            (actionsEl.querySelector<HTMLButtonElement>('button') ?? fileBtn).focus();
+          }
         }).finally(() => { button.disabled = false; });
       });
     }

@@ -106,6 +106,10 @@
   border-color: var(--claudian-brand-cursor, #7C5CFC);
 }
 
+.claudian-tab-badge-streaming[data-provider="hermes"] {
+  border-color: var(--claudian-brand-hermes);
+}
+
 .claudian-tab-badge-attention {
   border-color: var(--text-error);
 }

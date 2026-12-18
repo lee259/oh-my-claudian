@@ -242,10 +242,13 @@ export class McpSettingsManager {
     const modal = new McpServerModal(
       this.app,
       existing,
-      (server) => {
-        void this.saveServer(server, existing).catch((error: unknown) => {
+      async (server) => {
+        try {
+          return await this.saveServer(server, existing);
+        } catch (error: unknown) {
           this.showMutationError(error, t('settings.mcp.saveFailed'));
-        });
+          return false;
+        }
       },
       initialType
     );
@@ -274,10 +277,13 @@ export class McpSettingsManager {
         const modal = new McpServerModal(
           this.app,
           null,
-          (savedServer) => {
-            void this.saveServer(savedServer, null).catch((error: unknown) => {
+          async (savedServer) => {
+            try {
+              return await this.saveServer(savedServer, null);
+            } catch (error: unknown) {
               this.showMutationError(error, t('settings.mcp.saveFailed'));
-            });
+              return false;
+            }
           },
           type,
           server  // Pre-fill with parsed config
@@ -297,7 +303,7 @@ export class McpSettingsManager {
     }
   }
 
-  private async saveServer(server: ManagedMcpServer, existing: ManagedMcpServer | null) {
+  private async saveServer(server: ManagedMcpServer, existing: ManagedMcpServer | null): Promise<boolean> {
     const previousServers = [...this.servers];
     if (existing) {
       const index = this.servers.findIndex((s) => s.name === existing.name);
@@ -306,7 +312,7 @@ export class McpSettingsManager {
           const conflict = this.servers.find((s) => s.name === server.name);
           if (conflict) {
             new Notice(t('settings.mcp.duplicate', { name: server.name }));
-            return;
+            return false;
           }
         }
         this.servers[index] = server;
@@ -315,7 +321,7 @@ export class McpSettingsManager {
       const conflict = this.servers.find((s) => s.name === server.name);
       if (conflict) {
         new Notice(t('settings.mcp.duplicate', { name: server.name }));
-        return;
+        return false;
       }
       this.servers.push(server);
     }
@@ -326,9 +332,15 @@ export class McpSettingsManager {
       this.servers = previousServers;
       throw error;
     }
-    await this.broadcastMcpReload();
     this.render();
+    try {
+      await this.broadcastMcpReload();
+    } catch {
+      // Save succeeded but reload failed - keep saved state on disk and in UI
+      new Notice(t('settings.mcp.reloadFailed'));
+    }
     new Notice(t(existing ? 'settings.mcp.updated' : 'settings.mcp.added', { name: server.name }));
+    return true;
   }
 
   private async importServers(servers: Array<{ name: string; config: McpServerConfig }>) {

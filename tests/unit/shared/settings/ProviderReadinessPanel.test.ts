@@ -210,6 +210,43 @@ describe('renderProviderReadinessPanel', () => {
 
     expect(container.childElementCount).toBe(0);
   });
+
+  it('recovers from refresh errors by showing blocked status instead of staying in checking', async () => {
+    const container = document.createElement('div');
+    const controller = renderProviderReadinessPanel({
+      container,
+      providerName: 'Test',
+      getSnapshot: async () => ({ status: 'ready', checks: [] }),
+      onRefresh: async () => { throw new Error('network failed'); },
+    });
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+
+    await controller.refresh(true);
+
+    expect(container.querySelector<HTMLElement>('.claudian-cli-installation')?.dataset.state).toBe('blocked');
+  });
+
+  it('ignores stale snapshot results when a newer refresh finishes first', async () => {
+    const container = document.createElement('div');
+    let resolveFirst!: (snapshot: { status: 'blocked'; checks: [] }) => void;
+    let call = 0;
+    const controller = renderProviderReadinessPanel({
+      container,
+      providerName: 'Test',
+      getSnapshot: () => {
+        call += 1;
+        if (call === 1) return new Promise(resolve => { resolveFirst = resolve; });
+        return Promise.resolve({ status: 'ready', checks: [] });
+      },
+    });
+
+    await controller.refresh();
+    expect(container.querySelector<HTMLElement>('.claudian-cli-installation')?.dataset.state).toBe('ready');
+
+    resolveFirst({ status: 'blocked', checks: [] });
+    await new Promise<void>(resolve => setTimeout(resolve, 0));
+    expect(container.querySelector<HTMLElement>('.claudian-cli-installation')?.dataset.state).toBe('ready');
+  });
 });
 
 afterEach(() => { jest.useRealTimers(); });

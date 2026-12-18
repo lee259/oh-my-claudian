@@ -104,8 +104,18 @@ export function mountProviderCliUpdates(
       if (destroyed) return;
       const accepted = await confirm(app, t('settings.cliUpdates.confirmAll', { commands }), t('settings.cliLifecycle.update'));
       if (!accepted || destroyed) return;
-      // Once accepted, the batch continues even if its presentation is dismissed.
-      for (const plan of plans) await lifecycle.executeAction(plan);
+      // Once accepted, the batch continues even if its presentation is dismissed or one plan fails.
+      const failures: string[] = [];
+      for (const plan of plans) {
+        try {
+          await lifecycle.executeAction(plan);
+        } catch (cause) {
+          failures.push(cause instanceof Error ? cause.message : t('common.error'));
+        }
+      }
+      if (failures.length > 0) {
+        error = failures.join('; ');
+      }
     } catch (cause) {
       error = cause instanceof Error ? cause.message : t('common.error');
     } finally {

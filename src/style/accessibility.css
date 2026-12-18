@@ -59,7 +59,15 @@
     .claudian-instruction-modal,
     .claudian-instruction-modal *,
     .claudian-instruction-modal *::before,
-    .claudian-instruction-modal *::after
+    .claudian-instruction-modal *::after,
+    .claudian-inline-input-container,
+    .claudian-inline-input-container *,
+    .claudian-inline-input-container *::before,
+    .claudian-inline-input-container *::after,
+    .claudian-image-modal-overlay,
+    .claudian-image-modal-overlay *,
+    .claudian-image-modal-overlay *::before,
+    .claudian-image-modal-overlay *::after
   ) {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

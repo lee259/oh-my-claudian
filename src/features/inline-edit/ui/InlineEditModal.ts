@@ -710,7 +710,11 @@ export class InlineEditSession {
     } finally {
       if (this.isGenerationActive(generation)) {
         this.spinnerEl?.addClass('claudian-hidden');
-        this.promoteButton?.removeClass('claudian-hidden');
+        if (this.inputEl?.disabled) {
+          this.promoteButton?.addClass('claudian-hidden');
+        } else {
+          this.promoteButton?.removeClass('claudian-hidden');
+        }
         if (this.acceptButton) this.acceptButton.disabled = false;
       }
     }
@@ -781,17 +785,19 @@ export class InlineEditSession {
     if (!this.inputEl) return;
     this.inputEl.disabled = false;
     this.inputEl.placeholder = errorMessage;
+    new Notice(errorMessage);
     if (this.acceptButton) {
-      new Notice(errorMessage);
       if (!this.isConversing) {
         this.inputEl.disabled = true;
+        this.promoteButton?.addClass('claudian-hidden');
         this.acceptButton.focus();
         return;
       }
     } else {
       this.updatePositionsFromEditor();
-      this.updateHighlight();
-      this.attachSelectionListeners();
+      if (this.mode === 'selection') {
+        this.attachSelectionListeners();
+      }
     }
     this.inputEl.focus();
   }
@@ -847,10 +853,14 @@ export class InlineEditSession {
       if (!this.isKeyboardEventInContext(e)) {
         return;
       }
-      if (e.key === 'Escape' && !e.isComposing) {
+      if (e.key === 'Escape' && !e.isComposing && !e.defaultPrevented) {
+        e.preventDefault();
+        e.stopPropagation();
         this.reject();
       } else if (e.key === 'Enter' && !e.isComposing && !e.defaultPrevented
         && e.target !== this.inputEl && (e.target as HTMLElement)?.tagName !== 'BUTTON') {
+        e.preventDefault();
+        e.stopPropagation();
         this.accept();
       }
     };

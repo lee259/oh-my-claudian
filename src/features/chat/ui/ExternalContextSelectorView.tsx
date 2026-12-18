@@ -61,7 +61,7 @@ export function ExternalContextSelectorView({
           aria-expanded={managerOpen}
           aria-haspopup="true"
           className="claudian-external-context-manage-button"
-          title={manageLabel}
+          data-tooltip-position="top"
           type="button"
           onClick={onToggleManager}
         >
@@ -96,7 +96,7 @@ export function ExternalContextSelectorView({
                   aria-label={entry.persistent ? sessionOnlyLabel : persistLabel}
                   aria-pressed={entry.persistent}
                   className={`claudian-external-context-lock${entry.persistent ? ' locked' : ''}`}
-                  title={entry.persistent ? sessionOnlyLabel : persistLabel}
+                  data-tooltip-position="top"
                   type="button"
                   onClick={() => onTogglePersistence(entry.path)}
                 >
@@ -105,7 +105,7 @@ export function ExternalContextSelectorView({
                 <button
                   aria-label={removeLabel}
                   className="claudian-external-context-remove"
-                  title={removeLabel}
+                  data-tooltip-position="top"
                   type="button"
                   onClick={() => onRemove(entry.path)}
                 >

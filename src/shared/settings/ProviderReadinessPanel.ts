@@ -104,24 +104,35 @@ export function renderProviderReadinessPanel(
     installationCard.setStatus(snapshot.status, statusText);
   };
 
+  let refreshRequestId = 0;
+
   const refresh = async (refreshCatalog = false): Promise<void> => {
     if (destroyed) return;
+    const requestId = ++refreshRequestId;
+    const isStale = () => destroyed || requestId !== refreshRequestId;
     const checkingText = t('settings.providerReadiness.checking');
     renderView('checking', checkingText);
     installationCard.setStatus('checking', checkingText);
-    if (refreshCatalog) {
-      const startedAt = Date.now();
-      await options.onRefresh?.();
-      if (destroyed) return;
-      const remaining = MIN_REFRESH_FEEDBACK_MS - (Date.now() - startedAt);
-      if (remaining > 0) {
-        await new Promise<void>(resolve => window.setTimeout(resolve, remaining));
+    try {
+      if (refreshCatalog) {
+        const startedAt = Date.now();
+        await options.onRefresh?.();
+        if (isStale()) return;
+        const remaining = MIN_REFRESH_FEEDBACK_MS - (Date.now() - startedAt);
+        if (remaining > 0) {
+          await new Promise<void>(resolve => window.setTimeout(resolve, remaining));
+        }
       }
+      if (isStale()) return;
+      const snapshot = await options.getSnapshot();
+      if (isStale()) return;
+      renderSnapshot(snapshot);
+    } catch {
+      if (isStale()) return;
+      const statusText = t('settings.providerReadiness.status.blocked');
+      renderView('blocked', statusText, []);
+      installationCard.setStatus('blocked', statusText);
     }
-    if (destroyed) return;
-    const snapshot = await options.getSnapshot();
-    if (destroyed) return;
-    renderSnapshot(snapshot);
   };
 
   renderView('checking', t('settings.providerReadiness.checking'), []);

@@ -251,7 +251,7 @@ export function renderStoredWriteEdit(
   if (blockedLabel) {
     statusEl.addClass('status-blocked');
     statusEl.setAttribute('aria-label', blockedLabel);
-    statusEl.setAttribute('title', blockedLabel);
+    statusEl.setAttribute('data-tooltip-position', 'top');
     setIcon(statusEl, 'shield-off');
   } else if (isError) {
     statusEl.addClass('status-error');

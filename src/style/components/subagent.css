@@ -320,7 +320,6 @@
   background-color: var(--background-modifier-hover);
   border: 0;
   box-shadow: none;
-  outline: none;
 }
 
 /* Only providers with a replayable native transcript expose the detail view.
