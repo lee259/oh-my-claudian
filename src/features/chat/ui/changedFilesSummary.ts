@@ -1,5 +1,5 @@
-import { isWriteEditTool, TOOL_APPLY_PATCH, TOOL_NOTEBOOK_EDIT, TOOL_READ } from '../../../core/tools/toolNames';
-import type { ChatMessage, DiffLine, ToolCallInfo } from '../../../core/types';
+import type { ChatMessage, DiffLine } from '../../../core/types';
+import { classifyFileActivity, extractActivityFilePath } from '../utils/activityFilePath';
 
 export interface ChangedFileSummary {
   path: string;
@@ -28,26 +28,6 @@ export interface ChangedFilesCollection {
   hasDiffStats: boolean;
 }
 
-function extractEditedFilePath(toolCall: ToolCallInfo): string | undefined {
-  const presentationName = toolCall.presentation?.name;
-  const raw = presentationName === TOOL_READ || (presentationName !== undefined && isWriteEditTool(presentationName))
-    ? toolCall.presentation?.summary
-    : (toolCall.input?.file_path ?? toolCall.input?.notebook_path);
-  if (typeof raw !== 'string') return undefined;
-  const trimmed = raw.trim();
-  return trimmed ? trimmed.replace(/:\d+(?:-\d+)?$/, '') : undefined;
-}
-
-function isCompletedFileEdit(toolCall: ToolCallInfo): boolean {
-  if (toolCall.status !== 'completed') return false;
-  if (toolCall.presentation?.countsAsActivity === false) return false;
-  const effectiveName = toolCall.presentation?.name ?? toolCall.name;
-  return isWriteEditTool(toolCall.name)
-    || toolCall.name === TOOL_APPLY_PATCH
-    || toolCall.name === TOOL_NOTEBOOK_EDIT
-    || isWriteEditTool(effectiveName);
-}
-
 /**
  * Aggregates completed file edits across a conversation's messages,
  * deduplicating repeated edits to the same file and ordering most recently
@@ -59,8 +39,8 @@ export function collectChangedFiles(messages: readonly ChatMessage[]): ChangedFi
   for (const msg of messages) {
     if (msg.role !== 'assistant' || !msg.toolCalls?.length) continue;
     for (const toolCall of msg.toolCalls) {
-      if (!isCompletedFileEdit(toolCall)) continue;
-      const path = extractEditedFilePath(toolCall);
+      if (classifyFileActivity(toolCall) !== 'edited') continue;
+      const path = extractActivityFilePath(toolCall);
       if (!path) continue;
 
       const stats = toolCall.diffData?.stats;

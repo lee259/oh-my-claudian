@@ -7,6 +7,7 @@ import { t } from '../../../i18n/i18n';
 import { createProviderIconSvg } from '../../../shared/icons';
 import { IconButton } from '../../../shared/ui/IconButton';
 import { ProjectLinks } from '../../../shared/ui/ProjectLinks';
+import { getFileBasename } from '../utils/activityFilePath';
 import { formatActivity } from '../utils/formatActivity';
 
 const WELCOME_BRAND_NAME = 'Oh My Claudian';
@@ -54,6 +55,7 @@ export interface WelcomeProviderSummary {
 
 export interface WelcomeHomeOptions {
   getConversations: () => readonly ConversationMeta[];
+  getActiveNotePath?: () => string | null;
   isConversationRunning?: (conversationId: string) => boolean;
   onArchiveConversation?: (conversationId: string) => void;
   onStopConversation?: (conversationId: string) => void;
@@ -141,70 +143,111 @@ function CapabilitySummary({ providerSummary }: { providerSummary: WelcomeProvid
   );
 }
 
+function HomeConversationRow({
+  conversation,
+  options,
+}: {
+  conversation: ConversationMeta;
+  options: WelcomeHomeOptions;
+}) {
+  const hasRuntimeStatus = typeof options.isConversationRunning === 'function';
+  const isLoading = hasRuntimeStatus
+    ? options.isConversationRunning?.(conversation.id) === true
+    : conversation.titleGenerationStatus === 'pending';
+
+  return (
+    <div
+      key={conversation.id}
+      className="claudian-home-conversation"
+    >
+      <button
+        className="claudian-home-conversation-open"
+        type="button"
+        aria-label={[
+          conversation.title,
+          conversation.isUnread && t('chat.history.unread'),
+          isLoading && t(hasRuntimeStatus ? 'chat.history.running' : 'chat.history.generatingTitle'),
+        ].filter(Boolean).join(' · ')}
+        onClick={(event) => {
+          event.stopPropagation();
+          options.onOpenConversation?.(conversation.id);
+        }}
+      >
+        <HomeConversationProviderIcon providerId={conversation.providerId} />
+        {conversation.isUnread && <span className="claudian-history-item-attention" aria-hidden="true" />}
+        <span className="claudian-home-conversation-title">{conversation.title}</span>
+        {!(isLoading && hasRuntimeStatus) && (
+          <span className="claudian-home-conversation-time">
+            {formatActivity(conversation.lastActivityAt)}
+          </span>
+        )}
+        {isLoading && (
+          <HomeConversationLoadingIndicator
+            running={hasRuntimeStatus}
+            label={t(hasRuntimeStatus ? 'chat.history.running' : 'chat.history.generatingTitle')}
+          />
+        )}
+      </button>
+      {isLoading && hasRuntimeStatus && options.onStopConversation && (
+        <IconButton
+          className="claudian-home-conversation-archive claudian-home-conversation-stop"
+          icon="square"
+          label={t('chat.history.stop')}
+          onClick={() => options.onStopConversation?.(conversation.id)}
+        />
+      )}
+      {options.onArchiveConversation && !(isLoading && hasRuntimeStatus && options.onStopConversation) && (
+        <HomeConversationArchiveAction
+          conversationId={conversation.id}
+          onArchive={options.onArchiveConversation}
+        />
+      )}
+    </div>
+  );
+}
+
 function HomeSurface({ greeting, options }: { greeting?: string; options: WelcomeHomeOptions }) {
   const conversations = [...options.getConversations()]
     .filter(conversation => !conversation.isArchived)
     .sort((a, b) => b.lastActivityAt - a.lastActivityAt);
 
+  const activeNotePath = options.getActiveNotePath?.() ?? null;
+  const related = activeNotePath
+    ? conversations.filter(conversation => conversation.currentNote === activeNotePath).slice(0, 2)
+    : [];
+  const relatedIds = new Set(related.map(conversation => conversation.id));
+  const recent = conversations
+    .filter(conversation => !relatedIds.has(conversation.id))
+    .slice(0, related.length > 0 ? 2 : 3);
+
   return (
     <>
       <div className="claudian-home-recent">
-        {conversations.slice(0, 3).map((conversation) => {
-          const hasRuntimeStatus = typeof options.isConversationRunning === 'function';
-          const isLoading = hasRuntimeStatus
-            ? options.isConversationRunning?.(conversation.id) === true
-            : conversation.titleGenerationStatus === 'pending';
-
-          return (
+        {related.length > 0 && activeNotePath && (
+          <div className="claudian-home-related" data-note-path={activeNotePath}>
             <div
-              key={conversation.id}
-              className="claudian-home-conversation"
+              className="claudian-home-section-label"
+              aria-label={activeNotePath}
+              data-tooltip-position="top"
             >
-              <button
-                className="claudian-home-conversation-open"
-                type="button"
-                aria-label={[
-                  conversation.title,
-                  conversation.isUnread && t('chat.history.unread'),
-                  isLoading && t(hasRuntimeStatus ? 'chat.history.running' : 'chat.history.generatingTitle'),
-                ].filter(Boolean).join(' · ')}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  options.onOpenConversation?.(conversation.id);
+              <span
+                className="claudian-home-section-icon"
+                aria-hidden="true"
+                ref={element => {
+                  if (element) setIcon(element, 'file-text');
                 }}
-              >
-                <HomeConversationProviderIcon providerId={conversation.providerId} />
-                {conversation.isUnread && <span className="claudian-history-item-attention" aria-hidden="true" />}
-                <span className="claudian-home-conversation-title">{conversation.title}</span>
-                {!(isLoading && hasRuntimeStatus) && (
-                  <span className="claudian-home-conversation-time">
-                    {formatActivity(conversation.lastActivityAt)}
-                  </span>
-                )}
-                {isLoading && (
-                  <HomeConversationLoadingIndicator
-                    running={hasRuntimeStatus}
-                    label={t(hasRuntimeStatus ? 'chat.history.running' : 'chat.history.generatingTitle')}
-                  />
-                )}
-              </button>
-              {isLoading && hasRuntimeStatus && options.onStopConversation && (
-                <IconButton
-                  className="claudian-home-conversation-archive claudian-home-conversation-stop"
-                  icon="square"
-                  label={t('chat.history.stop')}
-                  onClick={() => options.onStopConversation?.(conversation.id)}
-                />
-              )}
-              {options.onArchiveConversation && !(isLoading && hasRuntimeStatus && options.onStopConversation) && (
-                <HomeConversationArchiveAction
-                  conversationId={conversation.id}
-                  onArchive={options.onArchiveConversation}
-                />
-              )}
+              />
+              <span className="claudian-home-section-name">{getFileBasename(activeNotePath)}</span>
             </div>
-          );
-        })}
+            {related.map(conversation => (
+              <HomeConversationRow key={conversation.id} conversation={conversation} options={options} />
+            ))}
+            {recent.length > 0 && <div className="claudian-home-section-divider" aria-hidden="true" />}
+          </div>
+        )}
+        {recent.map(conversation => (
+          <HomeConversationRow key={conversation.id} conversation={conversation} options={options} />
+        ))}
         <button
           className="claudian-home-all-conversations"
           type="button"

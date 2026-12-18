@@ -97,6 +97,7 @@ import type { AsyncSubagentCompletion } from '../services/SubagentManager';
 import type { MessagePresentation } from '../sessions/RuntimeMessagePresentation';
 import type { ChatState } from '../state/ChatState';
 import type { FileContextManager } from '../ui/FileContext';
+import { classifyFileActivity } from '../utils/activityFilePath';
 import { recalculateUsageForModel } from '../utils/usageInfo';
 import { StreamingRenderCoordinator } from './StreamingRenderCoordinator';
 
@@ -1468,6 +1469,7 @@ export class StreamController {
       const diffData = isWriteEditTool(existingToolCall.name) && !chunk.isError && !isBlocked && !chunk.outcomeUnknown
         ? extractDiffData(chunk.toolUseResult, existingToolCall) : undefined;
       if (diffData) existingToolCall.diffData = diffData;
+      if (classifyFileActivity(existingToolCall)) state.callbacks.onMessagesChanged?.();
       const writeEditState = state.writeEditStates.get(chunk.id);
       if (writeEditState && existingToolCall.status === 'unknown') {
         this.rebuildRenderedToolRenderer(existingToolCall);
