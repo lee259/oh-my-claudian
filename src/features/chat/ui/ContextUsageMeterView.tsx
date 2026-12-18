@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { UsageInfo } from '@/core/types';
 import { t } from '@/i18n/i18n';
 
+import { getFileBasename, getFileParentLabels } from '../utils/activityFilePath';
 import type { WorkingContextFile } from './workingContextSummary';
 
 const SIZE = 16;
@@ -18,11 +19,6 @@ const path = `M ${CENTER + RADIUS * Math.cos(start)} ${CENTER + RADIUS * Math.si
 
 function formatTokens(tokens: number): string {
   return tokens >= 1000 ? `${Math.round(tokens / 1000)}k` : String(tokens);
-}
-
-function getFileBasename(filePath: string): string {
-  const parts = filePath.split(/[/\\]/);
-  return parts[parts.length - 1] || filePath;
 }
 
 function formatFilesSummary(files: readonly WorkingContextFile[]): string {
@@ -92,6 +88,7 @@ export function ContextUsageMeterView({
   const tooltip = warning ? `${details} (${t('chat.composer.contextUsageApproachingLimit')})` : details;
   const offset = CIRCUMFERENCE - (clampedPercent / 100) * CIRCUMFERENCE;
 
+  const parents = isOpen ? getFileParentLabels(files.map(file => file.path)) : null;
   const toggleOpen = () => {
     if (!usage) return;
     setIsOpen(open => !open);
@@ -113,6 +110,7 @@ export function ContextUsageMeterView({
       data-tooltip={tooltip}
       onClick={toggleOpen}
       onKeyDown={(event) => {
+        if (event.target !== event.currentTarget) return;
         if (event.key === 'Enter' || event.key === ' ') {
           event.preventDefault();
           toggleOpen();
@@ -153,36 +151,45 @@ export function ContextUsageMeterView({
                 {formatFilesSummary(files)}
               </div>
               <div className="claudian-context-popover-file-list">
-                {files.map(file => (
-                  <button
-                    key={file.path}
-                    type="button"
-                    className="claudian-context-popover-file"
-                    aria-label={file.path}
-                    data-tooltip-position="top"
-                    onClick={() => {
-                      onOpenFile?.(file.path);
-                      setIsOpen(false);
-                    }}
-                  >
-                    <span
-                      className="claudian-context-popover-file-icon"
-                      aria-hidden="true"
-                      ref={element => {
-                        if (element) setIcon(element, file.kind === 'edited' ? 'file-diff' : 'file-text');
+                {files.map(file => {
+                  const name = getFileBasename(file.path);
+                  const parent = parents?.get(file.path);
+                  return (
+                    <button
+                      key={file.path}
+                      type="button"
+                      className="claudian-context-popover-file"
+                      aria-label={file.path}
+                      data-tooltip-position="top"
+                      onClick={() => {
+                        onOpenFile?.(file.path);
+                        setIsOpen(false);
                       }}
-                    />
-                    <span className="claudian-context-popover-file-name">
-                      {getFileBasename(file.path)}
-                    </span>
-                    {file.kind === 'edited' && file.hasDiffStats && (
-                      <span className="claudian-context-popover-file-stats">
-                        <span className="claudian-changed-files-added">{`+${file.added}`}</span>
-                        <span className="claudian-changed-files-removed">{`-${file.removed}`}</span>
+                    >
+                      <span
+                        className="claudian-context-popover-file-icon"
+                        aria-hidden="true"
+                        ref={element => {
+                          if (element) setIcon(element, file.kind === 'edited' ? 'file-diff' : 'file-text');
+                        }}
+                      />
+                      <span className="claudian-context-popover-file-name">
+                        {name}
                       </span>
-                    )}
-                  </button>
-                ))}
+                      {parent && (
+                        <span className="claudian-context-popover-file-parent">
+                          {parent}
+                        </span>
+                      )}
+                      {file.kind === 'edited' && file.hasDiffStats && (
+                        <span className="claudian-context-popover-file-stats">
+                          <span className="claudian-changed-files-added">{`+${file.added}`}</span>
+                          <span className="claudian-changed-files-removed">{`-${file.removed}`}</span>
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}

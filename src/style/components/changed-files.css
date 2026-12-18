@@ -170,6 +170,7 @@
   appearance: none;
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 6px;
   flex: 1;
   min-width: 0;
@@ -213,12 +214,25 @@
 }
 
 .claudian-changed-files-file-name {
-  flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-normal);
+}
+
+.claudian-changed-files-file-parent:empty {
+  display: none;
+}
+
+.claudian-changed-files-file-parent {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
 }
 
 .claudian-changed-files-edit-count {

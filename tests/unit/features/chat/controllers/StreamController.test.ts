@@ -1014,6 +1014,18 @@ describe('StreamController - Text Content', () => {
       expect(clearToolActivities).toHaveBeenCalledTimes(1);
     });
 
+    it('invalidates the current presentation after a file tool completes', async () => {
+      const msg = createTestMessage();
+      const changed = jest.fn();
+      deps.state.callbacks.onMessagesChanged = changed;
+      await controller.handleStreamChunk(
+        { type: 'tool_use', id: 'read', name: 'Read', input: { file_path: 'notes/test.md' } }, msg,
+      );
+      changed.mockClear();
+      await controller.handleStreamChunk({ type: 'tool_result', id: 'read', content: 'ok' }, msg);
+      expect(changed).toHaveBeenCalledTimes(1);
+    });
+
     it('should report active tool activity and remove it on completion', async () => {
       const msg = createTestMessage();
       const updateToolActivity = jest.fn();

@@ -41,6 +41,7 @@ import { stripLegacyInterruptIndicator } from '../../../utils/interrupt';
 import { openVaultFile } from '../../../utils/obsidianCompat';
 import { findRewindContext } from '../rewind';
 import { ImagePreviewModal, tryOpenNativeMarkdownImage } from '../ui/ImagePreviewModal';
+import { extractActivityFilePath } from '../utils/activityFilePath';
 import { formatConversationDirectoryTitle } from '../utils/conversationDirectoryTitle';
 import {
   type ActivityWorkKind,
@@ -2264,7 +2265,7 @@ export class MessageRenderer {
         ? presentationName : toolCall?.name || renderedLabel;
       if (label) {
         names.push(label);
-        const filePath = this.getActivityFilePath(toolCall);
+        const filePath = extractActivityFilePath(toolCall);
         if (readNames.has(label)) {
           readTargets.add(filePath ?? `__read_${index}`);
         } else if (isWriteEditTool(label) || label === TOOL_APPLY_PATCH) {
@@ -2336,17 +2337,6 @@ export class MessageRenderer {
     if (kind === 'run') return t(summary.actionCount === 1 ? 'chat.activity.ranOne' : 'chat.activity.ranMany', { count: summary.actionCount });
     if (kind === 'edit') return t(summary.actionCount === 1 ? 'chat.activity.editedOne' : 'chat.activity.editedMany', { count: summary.actionCount });
     return this.getCompletedWorkLabel(undefined, summary);
-  }
-
-  private getActivityFilePath(toolCall: ToolCallInfo | undefined): string | undefined {
-    if (!toolCall) return undefined;
-    const presentationName = toolCall.presentation?.name;
-    const raw = presentationName === TOOL_READ || (presentationName !== undefined && isWriteEditTool(presentationName))
-      ? toolCall.presentation?.summary
-      : (toolCall.input?.file_path ?? toolCall.input?.notebook_path);
-    if (typeof raw !== 'string') return undefined;
-    const trimmed = raw.trim();
-    return trimmed ? trimmed.replace(/:\d+(?:-\d+)?$/, '') : undefined;
   }
 
   /** Some tool-use runs contain a lone period in place of a progress update. */
