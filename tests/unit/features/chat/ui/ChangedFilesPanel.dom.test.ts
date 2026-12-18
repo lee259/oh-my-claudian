@@ -62,6 +62,30 @@ describe('ChangedFilesPanel', () => {
     host.remove();
   });
 
+  it('only offers undo for a complete live chain and drops it on history replay', async () => {
+    const messages = makeMessages();
+    const receipt = { path: 'notes/2026-review.md', count: 2 };
+    const restore = jest.fn(async () => false);
+    panel = new ChangedFilesPanel({ onOpenFile: jest.fn(), undo: {
+      resolve: path => path.replace('/vault/', ''),
+      lookup: (_, tool) => tool === messages[0].toolCalls![1] ? receipt : null,
+      reverted: () => false, restore,
+    } });
+    panel.mount(host);
+    panel.update(messages);
+    fireEvent.click(within(host).getByRole('button', { name: /Edited 1 file/i }));
+    const button = within(host).getByRole('button', { name: /Undo edits.*2026-review/ });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(restore).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+    messages[0].toolCalls!.unshift({ id: 'w', name: 'Write', status: 'completed', input: { file_path: '/vault/' + receipt.path } });
+    panel.update(messages);
+    expect(host.contains(button)).toBe(false);
+    panel.update(makeMessages());
+    expect(within(host).queryByRole('button', { name: /Undo edits/ })).toBeNull();
+  });
+
   it('defers collapsed rows and opens the latest edit even when totals stay the same', () => {
     const onJumpToMessage = jest.fn();
     panel = new ChangedFilesPanel({ onOpenFile: jest.fn(), onJumpToMessage });
@@ -243,5 +267,47 @@ describe('ChangedFilesPanel', () => {
 
     panel.clear();
     expect(root.classList.contains('claudian-hidden')).toBe(true);
+  });
+
+  it('preserves an expanded file diff across subsequent edits and disambiguates duplicate basenames', () => {
+    panel = new ChangedFilesPanel({ onOpenFile: jest.fn() });
+    panel.mount(host);
+
+    const initial = makeMessages();
+    panel.update(initial);
+    const view = within(host);
+    fireEvent.click(view.getByRole('button', { name: /Edited 1 file/i }));
+    fireEvent.click(view.getByRole('button', { name: 'notes/2026-review.md' }));
+
+    const nextMessages: ChatMessage[] = [
+      ...initial,
+      {
+        id: 'a2',
+        role: 'assistant',
+        content: 'Updated archive copy',
+        timestamp: 1,
+        toolCalls: [
+          {
+            id: 'e3',
+            name: 'Edit',
+            input: { file_path: 'archive/2026-review.md' },
+            status: 'completed',
+            diffData: {
+              filePath: 'archive/2026-review.md',
+              diffLines: [{ type: 'insert', text: 'archived', newLineNum: 1 }],
+              stats: { added: 1, removed: 0 },
+            },
+          },
+        ],
+      },
+    ];
+    panel.update(nextMessages);
+
+    const notesBtn = view.getByRole('button', { name: 'notes/2026-review.md' });
+    const archiveBtn = view.getByRole('button', { name: 'archive/2026-review.md' });
+    expect(notesBtn.getAttribute('aria-expanded')).toBe('true');
+    expect(notesBtn.textContent).toContain('notes');
+    expect(archiveBtn.textContent).toContain('archive');
+    expect(archiveBtn.getAttribute('aria-expanded')).toBe('false');
   });
 });

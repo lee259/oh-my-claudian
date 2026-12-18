@@ -530,6 +530,13 @@
       "scrollToBottom": "Desplazarse al final",
       "emptyDirectory": "No hay prompts de usuario en esta conversación"
     },
+    "fileUndo": {
+      "label": "Deshacer cambios en {path}",
+      "confirm": "¿Deshacer los cambios en {path} ({count}) y restaurar el contenido original?",
+      "action": "Deshacer cambios",
+      "success": "Se restauró {path}",
+      "conflict": "No se pudo verificar el archivo o la conversación. Espera a que termine la edición y revisa los cambios."
+    },
     "saveNote": {
       "title": "Guardar como nota",
       "newNote": "Nueva nota",

@@ -1,3 +1,4 @@
+import type { FileEditVault } from '@/core/obsidian/FileEditVault';
 import type { ObsidianWorkspaceAdapter } from '@/core/obsidian/ObsidianWorkspaceAdapter';
 import type { ReplyNoteWriter } from '@/core/obsidian/ReplyNoteWriter';
 import type { ProviderCommandDiscoveryResult } from '@/core/providers/commands/ProviderCommandDiscoveryResult';
@@ -57,6 +58,7 @@ export interface ChatFeatureHost extends FeatureHost {
   readonly chatModelSelection: ChatModelSelectionPort;
   readonly executionPersistence: ChatExecutionPersistence;
   readonly obsidianWorkspace: ObsidianWorkspaceAdapter;
+  readonly fileEditVault: FileEditVault;
   readonly replyNoteWriter: ReplyNoteWriter;
   readonly warmExecutionPool: WarmExecutionPool;
   readonly conversationRuntimes: ConversationRuntimeRegistry;

@@ -7,9 +7,10 @@ import { buildCursorContext } from '../utils/editor';
 import type { ClaudianView } from './chat/ClaudianView';
 import { createChatFocusCommand } from './chat/controllers/ChatFocusCommand';
 import { captureNoteSelection } from './chat/controllers/NoteSelection';
+import { dispatchComposerInputEvent } from './chat/ui/ComposerInputEvents';
 import type { ZenModeController } from './chat/zen/ZenModeController';
 import type { FeatureHost } from './FeatureHost';
-import { type InlineEditContext, InlineEditModal } from './inline-edit/ui/InlineEditModal';
+import { type InlineEditChatHandoff, type InlineEditContext, InlineEditModal } from './inline-edit/ui/InlineEditModal';
 
 interface CommandHost extends FeatureHost {
   getView(): ClaudianView | null;
@@ -17,6 +18,29 @@ interface CommandHost extends FeatureHost {
   activateView(): Promise<void>;
   openProviderDiagnosticLogDirectory(): Promise<void>;
   readonly zenMode: Pick<ZenModeController, 'createCommands'>;
+}
+
+async function handoffInlineDraft(host: CommandHost, handoff: InlineEditChatHandoff): Promise<void> {
+  await host.activateView();
+  const tab = host.getView()?.getActiveTab();
+  if (!tab) {
+    new Notice(t('chat.errors.openConversation'));
+    return;
+  }
+
+  // Keep the chat's existing file context and picked skill ranges intact.
+  const quote = handoff.selectedText?.split(/\r?\n/).map(line => '> ' + line).join('\n');
+  const addition = [quote, handoff.instruction].filter(Boolean).join('\n\n');
+  const { composer } = tab.session;
+  if (addition) {
+    const draft = composer.snapshot;
+    composer.snapshot = { ...draft, text: draft.text ? draft.text + '\n\n' + addition : addition };
+    dispatchComposerInputEvent(composer);
+  }
+  composer.focus();
+  if (addition) {
+    await tab.session.flushComposerDraft().catch(() => new Notice(t('chat.errors.draftPersistence')));
+  }
 }
 
 export function registerPluginCommands(host: Plugin & CommandHost, tabs: {
@@ -106,6 +130,8 @@ export function registerPluginCommands(host: Plugin & CommandHost, tabs: {
 
       if (result.decision === 'accept' && result.editedText !== undefined) {
         new Notice(editContext.mode === 'cursor' ? 'Inserted' : 'Edit applied');
+      } else if (result.decision === 'chat' && result.chatHandoff) {
+        await handoffInlineDraft(host, result.chatHandoff).catch(() => new Notice(t('chat.errors.openConversation')));
       }
     },
   });
