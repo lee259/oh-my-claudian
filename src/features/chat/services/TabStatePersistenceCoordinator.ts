@@ -7,7 +7,6 @@ type TimerHost = Pick<Window, 'clearTimeout' | 'setTimeout'>;
  */
 export class TabStatePersistenceCoordinator {
   private timer: number | null = null;
-  private latestState: AppTabManagerState | null = null;
   private latestSerialized: string | null = null;
   private acknowledgedSerialized: string | null = null;
   private writePromise: Promise<void> | null = null;
@@ -24,10 +23,9 @@ export class TabStatePersistenceCoordinator {
 
     const serialized = JSON.stringify(state);
     this.latestSerialized = serialized;
-    this.latestState = JSON.parse(serialized) as AppTabManagerState;
     this.cancelTimer();
 
-    if (serialized === this.acknowledgedSerialized) return;
+    if (this.writePromise || serialized === this.acknowledgedSerialized) return;
     this.timer = this.timerHost.setTimeout(() => {
       this.timer = null;
       void this.flush().catch(() => {
@@ -39,13 +37,13 @@ export class TabStatePersistenceCoordinator {
   async flush(): Promise<void> {
     this.cancelTimer();
 
-    while (
-      this.latestState
-      && this.latestSerialized
-      && this.latestSerialized !== this.acknowledgedSerialized
-    ) {
-      const activeWrite = this.writePromise ?? this.startWriteLoop();
-      await activeWrite;
+    // A pending write can still overwrite the previously acknowledged state.
+    while (this.writePromise || this.latestSerialized !== this.acknowledgedSerialized) {
+      if (!this.writePromise) {
+        // Publish the shared write before calling a potentially reentrant storage adapter.
+        this.writePromise = Promise.resolve().then(() => this.writeLatestUntilCurrent());
+      }
+      await this.writePromise;
     }
   }
 
@@ -54,30 +52,21 @@ export class TabStatePersistenceCoordinator {
     this.cancelTimer();
   }
 
-  private startWriteLoop(): Promise<void> {
-    const run = this.writeLatestUntilCurrent();
-    this.writePromise = run;
-    void run.then(
-      () => {
-        if (this.writePromise === run) this.writePromise = null;
-      },
-      () => {
-        if (this.writePromise === run) this.writePromise = null;
-      },
-    );
-    return run;
-  }
-
   private async writeLatestUntilCurrent(): Promise<void> {
-    while (
-      this.latestState
-      && this.latestSerialized
-      && this.latestSerialized !== this.acknowledgedSerialized
-    ) {
-      const state = this.latestState;
-      const serialized = this.latestSerialized;
-      await this.persist(state);
-      this.acknowledgedSerialized = serialized;
+    try {
+      while (this.latestSerialized && this.latestSerialized !== this.acknowledgedSerialized) {
+        const snapshot = this.latestSerialized;
+        try {
+          await this.persist(JSON.parse(snapshot) as AppTabManagerState);
+          this.acknowledgedSerialized = snapshot;
+        } catch (error) {
+          // A failed save may have partially committed. Only retry automatically for a newer snapshot.
+          this.acknowledgedSerialized = null;
+          if (this.latestSerialized === snapshot) throw error;
+        }
+      }
+    } finally {
+      this.writePromise = null;
     }
   }
 
