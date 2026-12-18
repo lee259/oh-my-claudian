@@ -50,6 +50,21 @@ it('supersedes old keys and ordinary refreshes and drains every outstanding prob
   expect(await Promise.all([first, second, third])).toEqual(Array(3).fill('superseded'));
 });
 
+it('invalidates publication on cancellation without waiting for a retry', async () => {
+  const catalog = new CatalogRefreshCoordinator(() => 'cancelled');
+  const old = pending();
+  const publish = jest.fn();
+  const operation = catalog.run('catalog', undefined, async generation => {
+    const result = await old.promise;
+    if (generation === catalog.generation) publish(result);
+    return result;
+  });
+  catalog.cancel();
+  old.complete('ignored abort');
+  await operation;
+  expect(publish).not.toHaveBeenCalled();
+});
+
 it('rejects stale publication even when discovery ignores cancellation, then permits retry', async () => {
   const catalog = new CatalogRefreshCoordinator(() => 'cancelled');
   const old = pending();
