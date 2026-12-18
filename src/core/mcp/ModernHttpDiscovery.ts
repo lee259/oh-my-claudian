@@ -61,7 +61,9 @@ async function exchange(probe: HttpProbe, method: DiscoveryMethod, id: string): 
   await transport.start();
   try {
     return await new Promise((resolve, reject) => {
-      transport.onclose = () => reject(probe.signal.reason ?? new Error('Connection closed during MCP request'));
+      transport.onclose = () => reject(
+        probe.signal.reason instanceof Error ? probe.signal.reason : new Error('Connection closed during MCP request'),
+      );
       transport.onerror = reject;
       transport.onmessage = message => {
         if (!('id' in message) || message.id !== id) return;

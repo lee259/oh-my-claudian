@@ -32,7 +32,7 @@ const BRACKET_CONTEXT_PATTERN = /\n\[(?:Current note|Editor selection from|Brows
 function getCodeLiteralRanges(text: string): Array<{ from: number; to: number }> {
   const ranges: Array<{ from: number; to: number }> = [];
   // Most prompts have no XML boundaries. Only load the parser for a candidate match.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- Lazily load the parser only when an XML boundary candidate exists.
   const { parser } = require('@lezer/markdown') as typeof Markdown;
   parser.parse(text).iterate({
     enter(node) {
