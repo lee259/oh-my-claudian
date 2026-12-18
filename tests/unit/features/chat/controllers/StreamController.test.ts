@@ -19,6 +19,7 @@ import {
   type StreamControllerDeps,
   STREAMING_RENDER_PLAIN_TEXT_THRESHOLD,
 } from '@/features/chat/controllers/StreamController';
+import { FileEditUndo } from '@/features/chat/sessions/FileEditUndo';
 import { ChatState } from '@/features/chat/state/ChatState';
 
 jest.mock('@/core/tools/todo', () => ({
@@ -1012,6 +1013,22 @@ describe('StreamController - Text Content', () => {
       controller.clearToolActivities();
 
       expect(clearToolActivities).toHaveBeenCalledTimes(1);
+    });
+
+    it('verifies live edits before notifying the changed files panel', async () => {
+      const msg = createTestMessage();
+      const undo = new FileEditUndo();
+      let text = 'old';
+      Object.assign(deps, { fileEditUndo: undo });
+      Object.assign(deps.plugin, { fileEditVault: {
+        resolve: (path: string) => path,
+        read: async () => ({ text, version: text }),
+      } });
+      await controller.handleStreamChunk({ type: 'tool_use', id: 'edit', name: 'Edit',
+        input: { file_path: 'a.md', old_string: 'old', new_string: 'new' } }, msg);
+      text = 'new';
+      await controller.handleStreamChunk({ type: 'tool_result', id: 'edit', content: 'ok' }, msg);
+      expect(undo.lookup('a.md', msg.toolCalls![0])).toEqual({ path: 'a.md', count: 1 });
     });
 
     it('invalidates the current presentation after a file tool completes', async () => {

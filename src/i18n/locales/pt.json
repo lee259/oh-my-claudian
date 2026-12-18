@@ -530,6 +530,13 @@
       "scrollToBottom": "Rolar até o fim",
       "emptyDirectory": "Não há prompts do usuário nesta conversa"
     },
+    "fileUndo": {
+      "label": "Desfazer edições em {path}",
+      "confirm": "Desfazer as edições em {path} ({count}) e restaurar o conteúdo original?",
+      "action": "Desfazer edições",
+      "success": "Arquivo restaurado — {path}",
+      "conflict": "Não foi possível verificar o arquivo ou a conversa. Aguarde o fim da edição e confira as alterações."
+    },
     "saveNote": {
       "title": "Guardar como nota",
       "newNote": "Nova nota",
