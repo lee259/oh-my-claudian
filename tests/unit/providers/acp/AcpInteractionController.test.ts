@@ -27,6 +27,23 @@ function createPort(): jest.Mocked<ProviderInteractionPort> {
 }
 
 describe('AcpInteractionController', () => {
+  it.each(['abort', 'stop', 'dispose'])('rejects a fulfilled decision racing with %s', async reason => {
+    const port = createPort();
+    port.requestApproval.mockImplementation(async approval => ({
+      decision: 'allow', interactionId: approval.interactionId,
+    }));
+    const controller = new AcpInteractionController({
+      getTurnId: () => 'turn-1', interactionPort: port, sessionInstanceId: 'instance',
+    });
+    const caller = new AbortController();
+    const pending = controller.requestPermission(PERMISSION_REQUEST, caller.signal);
+    if (reason === 'abort') caller.abort();
+    if (reason === 'stop') controller.dismissAll('cancelled');
+    if (reason === 'dispose') controller.dispose();
+    await expect(pending).resolves.toEqual({ outcome: { outcome: 'cancelled' } });
+    expect(port.dismissInteraction).toHaveBeenCalledTimes(1);
+  });
+
   it('routes ACP permissions with stable local identity and validates the echoed response', async () => {
     const port = createPort();
     port.requestApproval.mockImplementation(async (request) => ({
