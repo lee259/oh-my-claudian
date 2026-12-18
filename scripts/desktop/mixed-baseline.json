@@ -1,0 +1,151 @@
+{
+  "commit": "4b5aa667d1688096959088b865ba06933e5d8d6c",
+  "host": "macOS arm64, Obsidian 1.15.0",
+  "samples": [
+    {
+      "done": true,
+      "histories": 12,
+      "turns": 100,
+      "before": 12774584,
+      "rounds": [
+        {
+          "peak": 48299460,
+          "retained": 6,
+          "evicted": 9,
+          "unloaded": 43043764,
+          "collected": 26673032
+        },
+        {
+          "peak": 58993276,
+          "retained": 6,
+          "evicted": 9,
+          "unloaded": 44173700,
+          "collected": 26994072
+        },
+        {
+          "peak": 62222264,
+          "retained": 6,
+          "evicted": 9,
+          "unloaded": 35446116,
+          "collected": 27130532
+        }
+      ]
+    },
+    {
+      "done": true,
+      "histories": 12,
+      "turns": 100,
+      "before": 12772844,
+      "rounds": [
+        {
+          "peak": 45502284,
+          "retained": 6,
+          "evicted": 9,
+          "unloaded": 34568760,
+          "collected": 26667120
+        },
+        {
+          "peak": 50851548,
+          "retained": 6,
+          "evicted": 9,
+          "unloaded": 36070788,
+          "collected": 26992752
+        },
+        {
+          "peak": 62163340,
+          "retained": 6,
+          "evicted": 9,
+          "unloaded": 52302948,
+          "collected": 27139088
+        }
+      ]
+    },
+    {
+      "done": true,
+      "histories": 12,
+      "turns": 100,
+      "before": 12775392,
+      "rounds": [
+        {
+          "peak": 44306500,
+          "retained": 6,
+          "evicted": 9,
+          "unloaded": 31655752,
+          "collected": 26674240
+        },
+        {
+          "peak": 57815040,
+          "retained": 6,
+          "evicted": 9,
+          "unloaded": 52099744,
+          "collected": 26997072
+        },
+        {
+          "peak": 62144352,
+          "retained": 6,
+          "evicted": 9,
+          "unloaded": 52177228,
+          "collected": 27137300
+        }
+      ]
+    },
+    {
+      "done": true,
+      "histories": 12,
+      "turns": 100,
+      "before": 12770628,
+      "rounds": [
+        {
+          "peak": 48335108,
+          "retained": 6,
+          "evicted": 9,
+          "unloaded": 42565796,
+          "collected": 26662140
+        },
+        {
+          "peak": 58926940,
+          "retained": 6,
+          "evicted": 9,
+          "unloaded": 44116732,
+          "collected": 26977636
+        },
+        {
+          "peak": 62151816,
+          "retained": 6,
+          "evicted": 9,
+          "unloaded": 52238376,
+          "collected": 27135036
+        }
+      ]
+    },
+    {
+      "done": true,
+      "histories": 12,
+      "turns": 100,
+      "before": 12776396,
+      "rounds": [
+        {
+          "peak": 48561412,
+          "retained": 6,
+          "evicted": 9,
+          "unloaded": 42703968,
+          "collected": 27129060
+        },
+        {
+          "peak": 58061156,
+          "retained": 6,
+          "evicted": 9,
+          "unloaded": 35540764,
+          "collected": 30271704
+        },
+        {
+          "peak": 65446748,
+          "retained": 6,
+          "evicted": 9,
+          "unloaded": 43434204,
+          "collected": 27154164
+        }
+      ]
+    }
+  ]
+}

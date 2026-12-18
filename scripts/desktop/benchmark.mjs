@@ -4,9 +4,12 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import path from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 
-import { compare } from './baseline.mjs';
-import baseline from './baseline.json' with { type: 'json' };
+import { compare, compareMixed } from './baseline.mjs';
+import emptyBaseline from './baseline.json' with { type: 'json' };
+import mixedBaseline from './mixed-baseline.json' with { type: 'json' };
 
+const mixed = process.argv.includes('--mixed');
+const baseline = mixed ? mixedBaseline : emptyBaseline;
 const binary = process.env.OBSIDIAN_BIN || '/Applications/Obsidian.app/Contents/MacOS/Obsidian';
 if (process.platform !== 'darwin' || !existsSync(binary)) throw new Error('Requires macOS and Obsidian Desktop');
 const id = 'oh-my-claudian';
@@ -21,7 +24,7 @@ async function sample(root) {
   const probe = path.join(config, 'plugins', 'qa');
   for (const dir of [profile, home, plugin, probe]) mkdirSync(dir, { recursive: true });
   for (const file of ['main.js', 'styles.css', 'manifest.json']) copyFileSync(file, path.join(plugin, file));
-  copyFileSync(new URL('./probe.cjs', import.meta.url), path.join(probe, 'main.js'));
+  copyFileSync(new URL(mixed ? './mixed.cjs' : './probe.cjs', import.meta.url), path.join(probe, 'main.js'));
   write(path.join(probe, 'manifest.json'), {
     id: 'qa', name: 'Desktop probe', version: '1.0.0', minAppVersion: '1.7.2',
     author: 'QA', description: 'Temporary benchmark', isDesktopOnly: true,
@@ -31,10 +34,14 @@ async function sample(root) {
   write(path.join(profile, 'obsidian.json'), {
     vaults: { archqa: { path: vault, open: true, ts: Date.now() } }, language: 'en',
   });
-  const child = spawn(binary, ['--user-data-dir=' + profile, '--disable-background-timer-throttling',
+  const child = spawn(binary, ['--user-data-dir=' + profile,
+    ...(mixed ? ['--js-flags=--expose-gc'] : []), '--disable-background-timer-throttling',
     '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--use-mock-keychain'], {
     cwd: root, stdio: 'ignore',
-    env: { HOME: home, PATH: '/usr/bin:/bin:/usr/sbin:/sbin', TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8' },
+    env: {
+      HOME: home, PATH: '/usr/bin:/bin:/usr/sbin:/sbin', TMPDIR: process.env.TMPDIR, LANG: 'en_US.UTF-8',
+      CLAUDE_CONFIG_DIR: path.join(root, 'claude-fixtures'),
+    },
   });
   await once(child, 'spawn');
   const exit = once(child, 'exit');
@@ -69,6 +76,6 @@ for (let i = 0; i < baseline.samples.length; i++) {
     rmSync(root, { recursive: true, force: true });
   }
 }
-const summary = compare(samples, baseline.samples);
-write('.context/desktop-results.json', { samples, summary });
+const summary = (mixed ? compareMixed : compare)(samples, baseline.samples);
+write(mixed ? '.context/mixed-results.json' : '.context/desktop-results.json', { samples, summary });
 console.log(summary);
