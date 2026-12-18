@@ -17,6 +17,7 @@ import type {
   ProviderSessionSnapshot,
 } from '@/core/execution';
 import type { McpServerManager } from '@/core/mcp/McpServerManager';
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import type { ProviderHost } from '@/core/providers/ProviderHost';
 import type { Conversation } from '@/core/types';
 import type { ClaudeWorkspaceServices } from '@/providers/claude/app/ClaudeWorkspaceServices';
@@ -219,7 +220,7 @@ describe('ClaudeExecutionBackend', () => {
       .mockResolvedValueOnce(factory as never);
     const { services } = createServices();
     const interactionPort = createInteractionPort();
-    const session = new ClaudeExecutionBackend(createHost(), services).createSession(createConfig({ interactionPort }));
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services).createSession(createConfig({ interactionPort }));
     const ask = (id: string) => check('Read', { file_path: 'note.md' }, {
       signal: new AbortController().signal, agentID: task.task_id, toolUseID: id, requestId: id,
     });
@@ -263,7 +264,7 @@ describe('ClaudeExecutionBackend', () => {
 
   it('protects the native session only while non-ambient background tasks remain', async () => {
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services).createSession(createConfig()) as any;
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services).createSession(createConfig()) as any;
     const tasksChanged = (tasks: unknown[]) => ({ type: 'system', subtype: 'background_tasks_changed', session_id: 'session-1', uuid: 'tasks', tasks });
     const shell = { task_id: 'shell', task_type: 'local_bash', description: 'background task' };
     const notifications = jest.fn();
@@ -309,7 +310,7 @@ describe('ClaudeExecutionBackend', () => {
     jest.spyOn(await import('@/providers/claude/loadClaudeAgentSdk'), 'loadClaudeAgentQuery')
       .mockResolvedValueOnce((() => query) as never);
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services).createSession(createConfig());
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services).createSession(createConfig());
     const notifications = jest.fn();
     session.onEvent(notifications);
     const events = collectEvents(session.execute(createRequest()).events);
@@ -352,7 +353,7 @@ describe('ClaudeExecutionBackend', () => {
 
   it('publishes a Claude subagent transcript target only for the matching native run', async () => {
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services).createSession(createConfig()) as any;
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services).createSession(createConfig()) as any;
     const changed = (run_id: string) => ({
       type: 'system', subtype: 'background_tasks_changed', session_id: 'session-1', uuid: 'level',
       tasks: [{ task_id: 'agent-id', run_id, task_type: 'local_agent', description: 'Review code' }],
@@ -398,7 +399,7 @@ describe('ClaudeExecutionBackend', () => {
     jest.spyOn(await import('@/providers/claude/loadClaudeAgentSdk'), 'loadClaudeAgentQuery')
       .mockResolvedValueOnce((() => query) as never);
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services).createSession(createConfig()) as any;
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services).createSession(createConfig()) as any;
     const states: boolean[] = [];
     session.onEvent(() => states.push(session.blocksIdleRelease()));
     const run = session.execute(createRequest());
@@ -423,7 +424,7 @@ describe('ClaudeExecutionBackend', () => {
       { type: 'result', subtype: 'success', is_error: true, result: 'Native request failed' },
     ], { appendResult: false });
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services).createSession(createConfig());
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services).createSession(createConfig());
     const events = await collectEvents(session.execute(createRequest()).events);
     expect(events).toEqual(expect.arrayContaining([expect.objectContaining({ type: 'execution_error', message: 'Native request failed' })]));
     expect(events).not.toEqual(expect.arrayContaining([expect.objectContaining({ type: 'turn_completed' })]));
@@ -451,7 +452,7 @@ describe('ClaudeExecutionBackend', () => {
     jest.spyOn(await import('@/providers/claude/loadClaudeAgentSdk'), 'loadClaudeAgentQuery')
       .mockResolvedValueOnce((() => query) as never);
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services).createSession(createConfig());
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services).createSession(createConfig());
     const notifications: ProviderSessionEvent[] = [];
     session.onEvent(event => notifications.push(event));
     const run = session.execute(createRequest());
@@ -495,7 +496,7 @@ describe('ClaudeExecutionBackend', () => {
     jest.spyOn(await import('@/providers/claude/loadClaudeAgentSdk'), 'loadClaudeAgentQuery')
       .mockResolvedValueOnce((() => query) as never);
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services).createSession(createConfig());
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services).createSession(createConfig());
     const notifications: ProviderSessionEvent[] = [];
     session.onEvent(event => notifications.push(event));
     try {
@@ -523,7 +524,7 @@ describe('ClaudeExecutionBackend', () => {
     jest.spyOn(await import('@/providers/claude/loadClaudeAgentSdk'), 'loadClaudeAgentQuery')
       .mockResolvedValueOnce((() => query) as never);
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services).createSession(createConfig());
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services).createSession(createConfig());
     const sessionEvents: ProviderSessionEvent[] = [];
     session.onEvent(event => sessionEvents.push(event));
     const events = await collectEvents(session.execute(createRequest()).events);
@@ -565,7 +566,7 @@ describe('ClaudeExecutionBackend', () => {
       { type: 'result', subtype: 'success' },
     ], { appendResult: false });
     const { services, commandCatalog } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
 
     const run = session.execute(createRequest());
@@ -644,7 +645,7 @@ describe('ClaudeExecutionBackend', () => {
         usage: { output_tokens: 125 },
       },
     ], { appendResult: false });
-    const session = new ClaudeExecutionBackend(createHost(), createServices().services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), createServices().services)
       .createSession(createConfig());
 
     const events = await collectEvents(session.execute(createRequest()).events);
@@ -662,7 +663,7 @@ describe('ClaudeExecutionBackend', () => {
       { type: 'result', subtype: 'success' },
     ], { appendResult: false });
     const { services, mcpManager } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig({
         resumeSeed: {
           resumeCheckpoint: 'retained-history-checkpoint',
@@ -694,7 +695,7 @@ describe('ClaudeExecutionBackend', () => {
       { type: 'result', subtype: 'success' },
     ], { appendResult: false });
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig({
         resumeSeed: {
           providerState: {
@@ -747,7 +748,7 @@ describe('ClaudeExecutionBackend', () => {
       { type: 'result', subtype: 'success' },
     ], { appendResult: false });
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
 
     await collectEvents(session.execute(createRequest({
@@ -771,7 +772,7 @@ describe('ClaudeExecutionBackend', () => {
     ], { appendResult: false });
     const { services } = createServices();
     const onResolved = jest.fn();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
 
     await collectEvents(session.execute(createRequest({
@@ -802,7 +803,7 @@ describe('ClaudeExecutionBackend', () => {
 
   it('uses resumable ephemeral turns and honors passive non-persistent policy', async () => {
     const { services } = createServices();
-    const backend = new ClaudeExecutionBackend(createHost(), services);
+    const backend = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services);
     const resumable = backend.createSession(createConfig({
       lifecycle: 'ephemeral',
       nativePersistence: 'enabled',
@@ -861,7 +862,7 @@ describe('ClaudeExecutionBackend', () => {
 
   it('keeps a non-persistent auxiliary query alive across turns', async () => {
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig({
         lifecycle: 'ephemeral',
         nativePersistence: 'disabled-if-supported',
@@ -900,7 +901,7 @@ describe('ClaudeExecutionBackend', () => {
     sdkMock.setMockMessages([
       { type: 'result', subtype: 'success' },
     ], { appendResult: false });
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig({ lifecycle: 'ephemeral' }));
 
     await collectEvents(session.execute(createRequest({
@@ -944,7 +945,7 @@ describe('ClaudeExecutionBackend', () => {
     sdkMock.setMockMessages([
       { type: 'result', subtype: 'success' },
     ], { appendResult: false });
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig({ lifecycle: 'ephemeral' }));
 
     await collectEvents(session.execute(createRequest({
@@ -1002,7 +1003,7 @@ describe('ClaudeExecutionBackend', () => {
       { type: 'result', subtype: 'success' },
     ], { appendResult: false });
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
 
     const events = await collectEvents(session.execute(createRequest()).events);
@@ -1070,7 +1071,7 @@ describe('ClaudeExecutionBackend', () => {
       'loadClaudeAgentQuery',
     ).mockResolvedValueOnce(queryFactory as never);
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
 
     const events = await collectEvents(session.execute(createRequest({
@@ -1121,7 +1122,7 @@ describe('ClaudeExecutionBackend', () => {
       },
     ], { appendResult: false });
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
 
     const events = await collectEvents(session.execute(createRequest()).events);
@@ -1160,7 +1161,7 @@ describe('ClaudeExecutionBackend', () => {
       'claude-sonnet-4-5': 150_000,
     };
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(host, services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(host, 'claude', 'tools'), services)
       .createSession(createConfig());
 
     const events = await collectEvents(session.execute(createRequest()).events);
@@ -1210,7 +1211,7 @@ describe('ClaudeExecutionBackend', () => {
       },
     ], { appendResult: false });
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
 
     const events = await collectEvents(session.execute(createRequest({
@@ -1252,7 +1253,7 @@ describe('ClaudeExecutionBackend', () => {
       { type: 'result', subtype: 'success' },
     ], { appendResult: false });
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
     const sessionEvents: ProviderSessionEvent[] = [];
     session.onEvent((event) => sessionEvents.push(event));
@@ -1353,7 +1354,7 @@ describe('ClaudeExecutionBackend', () => {
       'loadClaudeAgentQuery',
     ).mockResolvedValueOnce(queryFactory as never);
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
 
     await collectEvents(session.execute(createRequest({
@@ -1443,7 +1444,7 @@ describe('ClaudeExecutionBackend', () => {
       .mockResolvedValueOnce(staleFactory as never)
       .mockResolvedValueOnce(replacementFactory as never);
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
 
     await collectEvents(session.execute(createRequest({
@@ -1509,7 +1510,7 @@ describe('ClaudeExecutionBackend', () => {
       },
     ], { appendResult: false });
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
 
     const events = await collectEvents(session.execute(createRequest({
@@ -1552,7 +1553,7 @@ describe('ClaudeExecutionBackend', () => {
       },
     ], { appendResult: false });
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
 
     const events = await collectEvents(session.execute(createRequest({
@@ -1586,7 +1587,7 @@ describe('ClaudeExecutionBackend', () => {
     ], { appendResult: false });
     const { services } = createServices();
     const interactionPort = createInteractionPort();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig({
         lifecycle: 'ephemeral',
         interactionPort,
@@ -1636,7 +1637,7 @@ describe('ClaudeExecutionBackend', () => {
       { type: 'result', subtype: 'success' },
     ], { appendResult: false });
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig({ lifecycle: 'ephemeral' }));
 
     await collectEvents(session.execute(createRequest({
@@ -1675,7 +1676,7 @@ describe('ClaudeExecutionBackend', () => {
       .mockReturnValueOnce({
         selected: { command: 'server' },
       });
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
 
     await collectEvents(session.execute(createRequest()).events);
@@ -1707,7 +1708,7 @@ describe('ClaudeExecutionBackend', () => {
       { type: 'result', subtype: 'success' },
     ], { appendResult: false });
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services).createSession(createConfig());
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services).createSession(createConfig());
     try {
       await collectEvents(session.execute(createRequest()).events);
       const query = sdkMock.getLastResponse()!;
@@ -1731,7 +1732,7 @@ describe('ClaudeExecutionBackend', () => {
     const host = createHost();
     host.settings.providerConfigs = { claude: { safeMode: 'default' } };
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(host, services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(host, 'claude', 'tools'), services)
       .createSession(createConfig());
 
     await collectEvents(session.execute(createRequest()).events);
@@ -1754,7 +1755,7 @@ describe('ClaudeExecutionBackend', () => {
       { type: 'result', subtype: 'success' },
     ], { appendResult: false });
     const { services, mcpManager } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
     const conversationHistory = [
       { id: 'history-user', role: 'user' as const, content: 'prior question', timestamp: 1 },
@@ -1781,7 +1782,7 @@ describe('ClaudeExecutionBackend', () => {
       { type: 'result', subtype: 'success' },
     ], { appendResult: false });
     const { services, mcpManager } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig({
         resumeSeed: {
           providerSessionId: 'expected-session',
@@ -1817,7 +1818,7 @@ describe('ClaudeExecutionBackend', () => {
       { type: 'result', subtype: 'success' },
     ], { appendResult: false });
     const { services, mcpManager } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig({
         resumeSeed: {
           providerSessionId: 'expected-session',
@@ -1869,7 +1870,7 @@ describe('ClaudeExecutionBackend', () => {
       .mockResolvedValueOnce(failedFactory as never)
       .mockResolvedValueOnce((() => retryQuery) as never);
     const { services, mcpManager } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig({
         resumeSeed: {
           providerSessionId: 'replacement-session',
@@ -1944,7 +1945,7 @@ describe('ClaudeExecutionBackend', () => {
     services.agentManager.setBuiltinAgentNames = jest.fn(() => {
       requestAbortController.abort();
     });
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig({
         resumeSeed: {
           providerSessionId: 'replacement-session',
@@ -2001,7 +2002,7 @@ describe('ClaudeExecutionBackend', () => {
       .mockResolvedValueOnce(firstFactory as never)
       .mockResolvedValueOnce(retryFactory as never);
     const { services, mcpManager } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig({
         resumeSeed: {
           providerState: {
@@ -2030,7 +2031,7 @@ describe('ClaudeExecutionBackend', () => {
     }));
     await session.dispose();
 
-    const replacement = new ClaudeExecutionBackend(createHost(), services)
+    const replacement = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig({
         resumeSeed: {
           ...(pendingForkSnapshot.providerSessionId
@@ -2065,7 +2066,7 @@ describe('ClaudeExecutionBackend', () => {
       { type: 'result', subtype: 'success' },
     ], { appendResult: false });
     const { services, mcpManager } = createServices();
-    const backend = new ClaudeExecutionBackend(createHost(), services);
+    const backend = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services);
     const session = backend.createSession(createConfig({
       resumeSeed: {
         providerSessionId: 'expected-session',
@@ -2117,7 +2118,7 @@ describe('ClaudeExecutionBackend', () => {
       'loadClaudeAgentQuery',
     ).mockResolvedValueOnce((() => query) as never);
     const { services } = createServices();
-    const backend = new ClaudeExecutionBackend(createHost(), services);
+    const backend = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services);
     const initialProviderState = {
       providerSessionId: 'missing-session',
       unknownFutureField: { keep: true },
@@ -2178,7 +2179,7 @@ describe('ClaudeExecutionBackend', () => {
       ['missing-session', { availability: 'missing' }],
     ]));
     const { services } = createServices();
-    const backend = new ClaudeExecutionBackend(createHost(), services);
+    const backend = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services);
     const conversation: Conversation = {
       id: 'claude-recovery',
       providerId: 'claude',
@@ -2241,7 +2242,7 @@ describe('ClaudeExecutionBackend', () => {
       .mockResolvedValueOnce((() => failedQuery) as never)
       .mockResolvedValueOnce((() => recoveredQuery) as never);
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig({
         resumeSeed: {
           providerSessionId: 'stale-session',
@@ -2327,7 +2328,7 @@ describe('ClaudeExecutionBackend', () => {
       'loadClaudeAgentQuery',
     ).mockResolvedValueOnce((() => query) as never);
     const { services } = createServices();
-    const backend = new ClaudeExecutionBackend(host, services);
+    const backend = new ClaudeExecutionBackend(createProviderWorkerHost(host, 'claude', 'tools'), services);
     const session = backend.createSession(createConfig({ resumeSeed: { providerSessionId: 'session-1' } }));
     try {
       await mkdir(path.dirname(transcript), { recursive: true });
@@ -2404,7 +2405,7 @@ describe('ClaudeExecutionBackend', () => {
       'loadClaudeAgentQuery',
     ).mockResolvedValueOnce((() => query) as never);
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
     const sessionEvents: ProviderSessionEvent[] = [];
     session.onEvent(() => {
@@ -2460,7 +2461,7 @@ describe('ClaudeExecutionBackend', () => {
       'loadClaudeAgentQuery',
     ).mockResolvedValueOnce((() => query) as never);
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
     const sessionEvents: ProviderSessionEvent[] = [];
     session.onEvent((event) => sessionEvents.push(event));
@@ -2477,7 +2478,7 @@ describe('ClaudeExecutionBackend', () => {
 
   it('opens a selected notification turn at native init, before its first token', async () => {
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig()) as any;
     const sessionEvents: ProviderSessionEvent[] = [];
     session.onEvent((event: ProviderSessionEvent) => sessionEvents.push(event));
@@ -2517,7 +2518,7 @@ describe('ClaudeExecutionBackend', () => {
 
   it.each([false, true])('publishes a selected notification before closing its query (end follows %s)', async endFollows => {
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig()) as any;
     const sessionEvents: ProviderSessionEvent[] = [];
     session.onEvent((event: ProviderSessionEvent) => sessionEvents.push(event));
@@ -2563,7 +2564,7 @@ describe('ClaudeExecutionBackend', () => {
       'loadClaudeAgentQuery',
     ).mockResolvedValueOnce((() => query) as never);
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
     const run = session.execute(createRequest());
     const eventsPromise = collectEvents(run.events);
@@ -2608,7 +2609,7 @@ describe('ClaudeExecutionBackend', () => {
       'loadClaudeAgentQuery',
     ).mockResolvedValueOnce((() => query) as never);
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
     const cancelledRun = session.execute(createRequest());
     const cancelledEventsPromise = collectEvents(cancelledRun.events);
@@ -2661,7 +2662,7 @@ describe('ClaudeExecutionBackend', () => {
       .mockResolvedValueOnce((() => cancelledQuery) as never)
       .mockResolvedValueOnce((() => retryQuery) as never);
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
     const cancelledRun = session.execute(createRequest());
     const cancelledEventsPromise = collectEvents(cancelledRun.events);
@@ -2742,7 +2743,7 @@ describe('ClaudeExecutionBackend', () => {
       'loadClaudeAgentQuery',
     ).mockResolvedValueOnce(queryFactory as never);
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
     const sessionEvents: ProviderSessionEvent[] = [];
     session.onEvent(event => sessionEvents.push(event));
@@ -2807,7 +2808,7 @@ describe('ClaudeExecutionBackend', () => {
       .mockResolvedValueOnce((() => cancelledQuery) as never)
       .mockResolvedValueOnce((() => retryQuery) as never);
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig({ lifecycle: 'ephemeral' }));
     const cancelledRun = session.execute(createRequest());
     const cancelledEventsPromise = collectEvents(cancelledRun.events);
@@ -2857,7 +2858,7 @@ describe('ClaudeExecutionBackend', () => {
     mcpManager.ensureLoaded
       .mockImplementationOnce(() => encodingBarrier.promise)
       .mockResolvedValue(undefined);
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
     const cancelledRun = session.execute(createRequest());
     const cancelledEventsPromise = collectEvents(cancelledRun.events);
@@ -2914,7 +2915,7 @@ describe('ClaudeExecutionBackend', () => {
       .mockResolvedValueOnce((() => staleQuery) as never)
       .mockResolvedValueOnce((() => retryQuery) as never);
     const { services, mcpManager } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
 
     await collectEvents(session.execute(createRequest()).events);
@@ -2975,7 +2976,7 @@ describe('ClaudeExecutionBackend', () => {
       .mockImplementationOnce(() => staleLoader.promise as never)
       .mockImplementationOnce(() => retryLoader.promise as never);
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
     const cancelledRun = session.execute(createRequest());
     const cancelledEventsPromise = collectEvents(cancelledRun.events);
@@ -3019,7 +3020,7 @@ describe('ClaudeExecutionBackend', () => {
       'loadClaudeAgentQuery',
     ).mockResolvedValueOnce((() => query) as never);
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
     const cancelledRun = session.execute(createRequest());
     const cancelledEventsPromise = collectEvents(cancelledRun.events);
@@ -3060,7 +3061,7 @@ describe('ClaudeExecutionBackend', () => {
       'loadClaudeAgentQuery',
     ).mockResolvedValueOnce((() => query) as never);
     const { services } = createServices();
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
     const cancelledRun = session.execute(createRequest());
     const cancelledEventsPromise = collectEvents(cancelledRun.events);
@@ -3120,7 +3121,7 @@ describe('Claude Code provider execution contract', () => {
         { type: 'result', subtype: 'success' },
       ], { appendResult: false });
       const { services } = createServices();
-      return new ClaudeExecutionBackend(createHost(), services)
+      return new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
         .createSession(createConfig());
     },
   }))('%s', async (_name, test) => {
@@ -3151,7 +3152,7 @@ describe('ClaudeExecutionSession steering', () => {
       query = createInputDrivenQuery(prompt, nextInput => script(nextInput, keepOpen.promise));
       return query;
     }) as never);
-    const session = new ClaudeExecutionBackend(createHost(), services)
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig(config));
     const run = session.execute(createRequest({
       input: [{ type: 'text', text: 'Refactor the parser' }],
@@ -3359,7 +3360,7 @@ describe('ClaudeExecutionSession steering', () => {
 
   it('declines steering without an active native turn', async () => {
     const { services } = createServices();
-    const idle = new ClaudeExecutionBackend(createHost(), services)
+    const idle = new ClaudeExecutionBackend(createProviderWorkerHost(createHost(), 'claude', 'tools'), services)
       .createSession(createConfig());
     await expect(idle.steer(steerRequest('Too early'))).resolves.toBe(false);
     await idle.dispose();

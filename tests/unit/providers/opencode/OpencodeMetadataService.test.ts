@@ -1,3 +1,4 @@
+import { createOpencodeWorkerHost } from '@/providers/opencode/app/OpencodeWorkerHost';
 import {
   type OpencodeMetadataProbe,
   OpencodeMetadataService,
@@ -71,7 +72,7 @@ describe('OpencodeMetadataService', () => {
       }),
     });
     const commandCatalog = { setCommandSnapshot: jest.fn() };
-    const service = new OpencodeMetadataService(host, { createProbe: () => probe, commandCatalog });
+    const service = new OpencodeMetadataService(createOpencodeWorkerHost(host, 'metadata'), { createProbe: () => probe, commandCatalog });
     expect(await service.loadCatalog()).toBe(true);
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(notify).toBeDefined();
@@ -83,7 +84,7 @@ describe('OpencodeMetadataService', () => {
   it('refreshes the model catalog inside an owned CLI transition without waiting on its own fence', async () => {
     const host = createPlugin();
     const probe = createProbe();
-    const service = new OpencodeMetadataService(host, { createProbe: () => probe });
+    const service = new OpencodeMetadataService(createOpencodeWorkerHost(host, 'metadata'), { createProbe: () => probe });
     const hook = host.executionLifecycleRegistry.registerTransitionHook.mock.calls[0][1];
     await hook.beforeTransition();
     expect(await service.loadCatalog(undefined, { providerTransitionOwner: true })).toBe(true);
@@ -101,7 +102,7 @@ describe('OpencodeMetadataService', () => {
       await onMetadata?.({ models: { availableModels: [{ modelId: 'new', name: 'New' }], currentModelId: 'new' } });
       return { commands: [] };
     } });
-    const service = new OpencodeMetadataService(host, { createProbe: () => probe });
+    const service = new OpencodeMetadataService(createOpencodeWorkerHost(host, 'metadata'), { createProbe: () => probe });
     expect(await service.loadCatalog(controller.signal, { providerTransitionOwner: true })).toBe(false);
     expect(host.mutateSettings).not.toHaveBeenCalled();
     await service.dispose();
@@ -127,7 +128,7 @@ describe('OpencodeMetadataService', () => {
       }),
     });
     const metadataPlugin = createPlugin();
-    const service = new OpencodeMetadataService(metadataPlugin, {
+    const service = new OpencodeMetadataService(createOpencodeWorkerHost(metadataPlugin, 'metadata'), {
       createProbe: () => probe,
     });
 
@@ -148,7 +149,7 @@ describe('OpencodeMetadataService', () => {
   it('uses an isolated probe, publishes commands, and persists discovered models', async () => {
     const probe = createProbe();
     const commandCatalog = { setCommandSnapshot: jest.fn() };
-    const service = new OpencodeMetadataService(plugin, {
+    const service = new OpencodeMetadataService(createOpencodeWorkerHost(plugin, 'metadata'), {
       commandCatalog,
       createProbe: jest.fn(() => probe),
     });
@@ -168,7 +169,7 @@ describe('OpencodeMetadataService', () => {
 
   it('warms detached thought-level metadata without constructing a chat runtime', async () => {
     const probe = createProbe();
-    const service = new OpencodeMetadataService(plugin, {
+    const service = new OpencodeMetadataService(createOpencodeWorkerHost(plugin, 'metadata'), {
       createProbe: () => probe,
     });
 
@@ -191,7 +192,7 @@ describe('OpencodeMetadataService', () => {
         rejectLoad = reject;
       })),
     });
-    const service = new OpencodeMetadataService(plugin, {
+    const service = new OpencodeMetadataService(createOpencodeWorkerHost(plugin, 'metadata'), {
       createProbe: () => probe,
     });
 
@@ -223,7 +224,7 @@ describe('OpencodeMetadataService', () => {
       })),
     });
     const commandCatalog = { setCommandSnapshot: jest.fn() };
-    const service = new OpencodeMetadataService(transitionPlugin, {
+    const service = new OpencodeMetadataService(createOpencodeWorkerHost(transitionPlugin, 'metadata'), {
       commandCatalog,
       createProbe: () => probe,
     });
@@ -268,7 +269,7 @@ describe('OpencodeMetadataService', () => {
       return createProbe();
     });
     const commandCatalog = { setCommandSnapshot: jest.fn() };
-    const service = new OpencodeMetadataService(transitionPlugin, {
+    const service = new OpencodeMetadataService(createOpencodeWorkerHost(transitionPlugin, 'metadata'), {
       commandCatalog,
       createProbe: createProbeFactory,
     });
@@ -315,7 +316,7 @@ describe('OpencodeMetadataService', () => {
         return jest.fn();
       });
     const createProbeFactory = jest.fn(() => createProbe());
-    const service = new OpencodeMetadataService(transitionPlugin, {
+    const service = new OpencodeMetadataService(createOpencodeWorkerHost(transitionPlugin, 'metadata'), {
       createProbe: createProbeFactory,
     });
 

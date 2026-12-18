@@ -1,4 +1,5 @@
 import { buildHostCliEnvironment } from '@/core/providers/cli/HostCliLifecycleAdapter';
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import type { ProviderWorkspaceRegistration, ProviderWorkspaceServices } from '@/core/providers/types';
 
 import { HermesSkillCatalog } from '../commands/HermesSkillCatalog';
@@ -15,7 +16,7 @@ export const hermesWorkspaceRegistration: ProviderWorkspaceRegistration<HermesWo
   providesNativeSessionList: true,
   initialize: async ({ plugin }) => {
     const resolver = new HermesCliResolver();
-    const discovery = new HermesModelDiscoveryService(plugin);
+    const discovery = new HermesModelDiscoveryService(createProviderWorkerHost(plugin, 'hermes', 'metadata'));
     const skills = new HermesSkillCatalog(plugin, signal => discovery.discoverCommands(signal), () => listHermesWorkspaceSkills(plugin.storage.getAdapter()));
     const active = new Map<AbortController, Promise<void>>();
     let transitioning = false;
@@ -42,7 +43,7 @@ export const hermesWorkspaceRegistration: ProviderWorkspaceRegistration<HermesWo
         active.set(controller, new Promise<void>(resolve => { finish = resolve; }));
         const adapter = plugin.app.vault.adapter as { basePath?: unknown };
         const cwd = typeof adapter.basePath === 'string' && adapter.basePath ? adapter.basePath : process.cwd();
-        const kernel = new DefaultHermesAcpSessionKernel({ plugin, sessionInstanceId: 'hermes-session-list',
+        const kernel = new DefaultHermesAcpSessionKernel({ plugin: createProviderWorkerHost(plugin, 'hermes', 'metadata'), sessionInstanceId: 'hermes-session-list',
           getActiveTurnId: () => null, onClosed: () => undefined, onNotification: () => undefined,
           config: { lifecycle: 'ephemeral', nativePersistence: 'disabled-if-supported', vaultWorkingDirectory: cwd,
             interactionPort: { askUserQuestion: async ({ interactionId }) => ({ answers: null, interactionId }),

@@ -1,3 +1,5 @@
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
+
 import type { ProviderCommandCatalog } from '../../../core/providers/commands/ProviderCommandCatalog';
 import type {
   ProviderTabWarmupPolicy,
@@ -27,7 +29,7 @@ const cursorTabWarmupPolicy: ProviderTabWarmupPolicy = {
 
 export const cursorWorkspaceRegistration: ProviderWorkspaceRegistration<CursorWorkspaceServices> = {
   initialize: async ({ plugin }) => {
-    const modelDiscoveryService = new CursorModelDiscoveryService(plugin);
+    const modelDiscoveryService = new CursorModelDiscoveryService(createProviderWorkerHost(plugin, 'cursor', 'metadata'));
     const commandMetadataProbe = new CursorCommandMetadataProbe(plugin);
     const unregisterTransitionHook =
       plugin.executionLifecycleRegistry.registerTransitionHook('cursor', {

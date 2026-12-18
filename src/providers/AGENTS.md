@@ -4,7 +4,7 @@
 
 ## Boundaries
 
-- Bind `ProviderHost` in integration code. Files under `runtime/` consume narrow launch, read, or query inputs. Keep settings transactions and global settings projection outside that directory. It must not import chat views, feature controllers, or feature orchestration.
+- Bind `ProviderHost` in integration code. Bind execution and metadata workers to a single provider before construction. Metadata discovery has no workspace tools. Route necessary catalog writes through a field-limited adapter. Files under `runtime/` consume narrow launch, read, or query inputs. Keep settings transactions and global settings projection outside that directory. It must not import chat views, feature controllers, or feature orchestration.
 - Provider-owned session fields, native protocol, process lifecycle, transcripts, history, settings, and `providerState` stay behind typed helpers in the owning provider directory.
 - Provider implementations must expose behavior through registration, capabilities, workspace services, UI configuration, history, and settings reconciliation rather than shared provider switches.
 - Provider settings input is untrusted runtime data. Decode every field and fail closed for invalid permission, tool, sandbox, or model modes.

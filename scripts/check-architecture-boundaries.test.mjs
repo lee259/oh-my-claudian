@@ -22,6 +22,11 @@ const wideHostMembers = new Set([
   'ClaudianSettings', 'ProviderHost', 'ProviderSettingsCoordinator',
   'mutateSettings', 'mutateSettingsConditionally', 'getRuntimeConfigWriter', 'saveSettings',
 ]);
+const forbiddenWorkerMembers = new Set([
+  'ProviderHost', 'ClaudianSettings', 'mutateSettings', 'mutateSettingsConditionally',
+  'saveSettings', 'saveData', 'loadData', 'applyEnvironmentVariables', 'applyEnvironmentVariablesBatch',
+  'applyProviderRuntimeSettings', 'getRuntimeConfigWriter',
+]);
 const parsedSources = new Map();
 
 function filesWith(flag) {
@@ -77,6 +82,8 @@ function inspectSource(file, sourceText) {
   }
 
   function visit(node) {
+    if ((ts.isIdentifier(node) || ts.isElementAccessExpression(node))
+      && forbiddenWorkerMembers.has(memberName(node))) flags.add('workerWrite');
     if (ts.isNewExpression(node) && memberName(node.expression) === 'ConversationRuntime') flags.add('construct');
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
       && memberName(node.left) === 'releaseRegistration') flags.add('release');
@@ -271,7 +278,7 @@ test('ownership checks inspect expressions and ignore comments and strings', () 
     handle['releaseRegistration'] = callback;
     host['saveSettings']?.();
   `);
-  assert.deepEqual([...sample.flags].sort(), ['construct', 'release', 'save', 'wideHost']);
+  assert.deepEqual([...sample.flags].sort(), ['construct', 'release', 'save', 'wideHost', 'workerWrite']);
   assert.equal(inspectSource('sample.ts', "const sample = 'new ConversationRuntime()';").flags.size, 0);
 });
 
@@ -445,4 +452,27 @@ function documentEdges(file, imports) {
   const modules = new Set(['ProviderHost', 'ProviderSettingsCoordinator', 'providerConfig', 'providerEnvironment']);
   return forbiddenEdges(file, imports, target =>
     path.dirname(target) === path.join(sourceRoot, 'core/providers') && modules.has(path.basename(target)));
+}
+
+test('execution and metadata workers cannot import an application host or write settings', () => {
+  const fixture = path.join(providersRoot, 'codex/execution/Probe.ts');
+  for (const code of [
+    "import type { ProviderHost as Source } from '@/core/providers/ProviderHost';",
+    "import * as hosts from '../../../core/providers/ProviderHost';",
+    "const write = host['mutateSettingsConditionally'];",
+    "host.saveData({});",
+    "host.applyProviderRuntimeSettings(ids, update);",
+    "type Source = import('@/core/types').ClaudianSettings;",
+  ]) {
+    assert.ok(workerViolation(fixture, code), code);
+  }
+  const workers = listTypeScriptFiles(providersRoot)
+    .filter(file => /^providers\/[^/]+\/(execution|metadata)\//.test(relative(file)));
+  assert.deepEqual(workers.filter(file => workerViolation(file)).map(relative), []);
+});
+
+function workerViolation(file, source) {
+  const { imports, flags } = inspectSource(file, source);
+  return flags.has('workerWrite') || forbiddenEdges(file, imports, target =>
+    target === path.join(sourceRoot, 'core/providers/ProviderHost')).length > 0;
 }

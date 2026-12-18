@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { createModelPolicy } from '@/core/providers/createModelPolicy';
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 
 import { getProviderConfig } from '../../core/providers/providerConfig';
 import { assessProviderReadiness } from '../../core/providers/ProviderReadiness';
@@ -110,7 +111,7 @@ export const claudeProviderRegistration: ProviderModule = {
   },
   createExecutionBackend: (plugin) => {
     const workspace = getClaudeWorkspaceServices();
-    return new ClaudeExecutionBackend(plugin, workspace);
+    return new ClaudeExecutionBackend(createProviderWorkerHost(plugin, 'claude', 'tools'), workspace);
   },
   createSubagentHistoryService: plugin => new ClaudeSubagentHistoryService(plugin),
   createSkillMigrationService: files => new ClaudeSkillMigration(files),

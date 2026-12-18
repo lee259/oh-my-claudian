@@ -4,7 +4,6 @@ import type { ProviderInteractionPort } from '@/core/execution';
 import { probeCliVersion } from '@/core/providers/cli/CliVersionUtils';
 import { OwnedProbeRegistry } from '@/core/providers/metadata/OwnedProbeRegistry';
 import { ProviderTransitionFence } from '@/core/providers/metadata/ProviderTransitionFence';
-import type { ProviderHost } from '@/core/providers/ProviderHost';
 import type { ProviderTransitionOwnerContext } from '@/core/providers/types';
 import type { SlashCommand } from '@/core/types';
 import { AcpSessionUpdateNormalizer } from '@/providers/acp';
@@ -23,6 +22,7 @@ import {
   projectOpencodeMetadata,
 } from './OpencodeMetadataProjection';
 import { OpencodeV2MetadataClientProcess, OpencodeV2MetadataProbe } from './OpencodeV2MetadataProbe';
+import type { OpencodeDiscoveryHost } from './OpencodeWorkerHost';
 
 export interface OpencodeMetadataCatalogResult
   extends OpencodeMetadataProjectionInput {
@@ -66,7 +66,7 @@ export class OpencodeMetadataService {
   private catalogWatchController: AbortController | null = null;
 
   constructor(
-    private readonly plugin: ProviderHost,
+    private readonly plugin: OpencodeDiscoveryHost,
     private readonly options: OpencodeMetadataServiceOptions = {},
   ) {
     this.createProbe = options.createProbe ?? (async (signal) => {
@@ -88,8 +88,7 @@ export class OpencodeMetadataService {
       dispose: probe => probe.dispose(),
       unavailableError: () => new Error('OpenCode metadata service is disposed.'),
     });
-    this.unregisterTransitionHook = plugin.executionLifecycleRegistry
-      .registerTransitionHook('opencode', {
+    this.unregisterTransitionHook = plugin.registerTransitionHook({
         beforeTransition: () => {
           this.beginTransition();
           return this.invalidate();
@@ -254,7 +253,7 @@ class DefaultOpencodeMetadataProbe implements OpencodeMetadataProbe {
   private native: OpencodeNativeSessionInfo | null = null;
   private commandWaiter: (() => void) | null = null;
 
-  constructor(private readonly plugin: ProviderHost) {}
+  constructor(private readonly plugin: OpencodeDiscoveryHost) {}
 
   async loadCatalog(
     signal?: AbortSignal,
@@ -380,11 +379,8 @@ const DENY_INTERACTION_PORT: ProviderInteractionPort = {
   }),
 };
 
-function resolveVaultPath(plugin: ProviderHost): string {
-  const adapter = plugin.app.vault.adapter as { basePath?: unknown };
-  return typeof adapter.basePath === 'string' && adapter.basePath
-    ? adapter.basePath
-    : process.cwd();
+function resolveVaultPath(plugin: OpencodeDiscoveryHost): string {
+  return plugin.vaultPath || process.cwd();
 }
 
 function waitForCommands(

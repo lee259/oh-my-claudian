@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import { createModelPolicy } from '@/core/providers/createModelPolicy';
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 
 import { NOOP_TASK_RESULT_INTERPRETER } from '../../core/providers/NoopTaskResultInterpreter';
 import { assessProviderReadiness } from '../../core/providers/ProviderReadiness';
@@ -80,7 +81,7 @@ export const codexProviderRegistration: ProviderModule = {
       return normalization.changed;
     },
   },
-  createExecutionBackend: (plugin) => new CodexExecutionBackend(plugin),
+  createExecutionBackend: (plugin) => new CodexExecutionBackend(createProviderWorkerHost(plugin, 'codex', 'tools')),
   resolveTitleGenerationModel: (plugin) => {
     const settings = plugin.settings as unknown as Record<string, unknown>;
     const titleModel = typeof settings.titleGenerationModel === 'string'

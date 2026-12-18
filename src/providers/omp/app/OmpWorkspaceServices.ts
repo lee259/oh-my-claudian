@@ -1,3 +1,5 @@
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
+
 import type { ProviderCommandCatalog } from '../../../core/providers/commands/ProviderCommandCatalog';
 import type {
   ProviderTabWarmupPolicy,
@@ -27,7 +29,7 @@ const ompTabWarmupPolicy: ProviderTabWarmupPolicy = {
 
 export const ompWorkspaceRegistration: ProviderWorkspaceRegistration<OmpWorkspaceServices> = {
   initialize: async ({ plugin }) => {
-    const modelDiscoveryService = new OmpModelDiscoveryService(plugin);
+    const modelDiscoveryService = new OmpModelDiscoveryService(createProviderWorkerHost(plugin, 'omp', 'metadata'));
     const commandMetadataProbe = new OmpCommandMetadataProbe(plugin);
     const unregisterTransitionHook =
       plugin.executionLifecycleRegistry.registerTransitionHook('omp', {

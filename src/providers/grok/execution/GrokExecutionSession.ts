@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
+
 import type {
   ChatRewindMode,
   ChatRewindOptions,
@@ -24,7 +26,6 @@ import {
   reportResolvedTurnPrompt,
 } from '../../../core/execution';
 import { getProviderAdditionalArguments } from '../../../core/providers/ProviderAdditionalArguments';
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import type { ChatMessage } from '../../../core/types';
 import { appendBrowserContext } from '../../../utils/browser';
 import { appendCanvasContext } from '../../../utils/canvas';
@@ -274,7 +275,7 @@ RewindableExecutionSession {
   private snapshot: ProviderSessionSnapshot;
 
   constructor(
-    private readonly plugin: ProviderHost,
+    private readonly plugin: ProviderWorkerHost,
     private readonly config: ProviderSessionConfig,
     private readonly options: GrokExecutionSessionOptions,
   ) {
@@ -648,8 +649,8 @@ RewindableExecutionSession {
   ): Promise<GrokExecutionNativeConnection> {
     const previousOwner = this.nativeOwner;
     if (previousOwner) await this.shutdownNativeOwner(previousOwner);
-    const host = this.plugin as ProviderHost & {
-      getResolvedProviderCliPath?: ProviderHost['getResolvedProviderCliPath'];
+    const host = this.plugin as ProviderWorkerHost & {
+      getResolvedProviderCliPath?: ProviderWorkerHost['getResolvedProviderCliPath'];
     };
     const command = await host.getResolvedProviderCliPath?.('grok') ?? 'grok';
     const build = this.options.cliBuild

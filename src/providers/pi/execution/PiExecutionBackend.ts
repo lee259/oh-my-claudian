@@ -1,9 +1,10 @@
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
+
 import type {
   ProviderExecutionBackend,
   ProviderExecutionSession,
   ProviderSessionConfig,
 } from '../../../core/execution';
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import type { PiWorkspaceServices } from '../app/PiWorkspaceServices';
 import {
   createPiForkSessionFile,
@@ -29,7 +30,7 @@ export class PiExecutionBackend implements ProviderExecutionBackend {
   readonly providerId = 'pi' as const;
 
   constructor(
-    private readonly host: ProviderHost,
+    private readonly host: ProviderWorkerHost,
     private readonly services: PiExecutionServices,
     private readonly options: PiExecutionBackendOptions = {},
   ) {}

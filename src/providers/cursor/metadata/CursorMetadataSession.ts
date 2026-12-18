@@ -2,20 +2,18 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
+
 import type { ProviderInteractionPort, ProviderSessionConfig } from '../../../core/execution';
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
 
 const SAFE_SESSION_ID = /^[A-Za-z0-9_-]+$/u;
 
-export function getCursorMetadataSessionConfig(plugin: ProviderHost): ProviderSessionConfig {
-  const adapter = plugin.app.vault.adapter as { basePath?: unknown };
+export function getCursorMetadataSessionConfig(plugin: ProviderWorkerHost): ProviderSessionConfig {
   return {
     interactionPort: DENY_INTERACTION_PORT,
     lifecycle: 'ephemeral',
     nativePersistence: 'disabled-if-supported',
-    vaultWorkingDirectory: typeof adapter.basePath === 'string' && adapter.basePath
-      ? adapter.basePath
-      : process.cwd(),
+    vaultWorkingDirectory: plugin.vaultPath || process.cwd(),
   };
 }
 

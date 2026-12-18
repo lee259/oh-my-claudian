@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { createModelPolicy } from '@/core/providers/createModelPolicy';
+import { createOpencodeWorkerHost } from '@/providers/opencode/app/OpencodeWorkerHost';
 
 import { getProviderConfig } from '../../core/providers/providerConfig';
 import { hasStoredConfigNormalization } from '../../core/providers/settings/storedSettings';
@@ -45,7 +46,7 @@ export const opencodeProviderRegistration: ProviderModule = {
   chatUIConfig: opencodeChatUIConfig,
   createExecutionBackend: (plugin) => {
     const workspace = getOpencodeWorkspaceServices();
-    return new OpencodeExecutionBackend(plugin, {
+    return new OpencodeExecutionBackend(createOpencodeWorkerHost(plugin, 'execution'), {
       commandCatalog: workspace.commandCatalog,
       refreshModelCatalog: (signal) => workspace.metadataService.loadCatalog(signal),
     });

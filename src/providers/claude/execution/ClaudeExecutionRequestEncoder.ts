@@ -4,6 +4,8 @@ import type {
   PermissionMode as SDKPermissionMode,
 } from '@anthropic-ai/claude-agent-sdk';
 
+import type { WorkspaceToolHost } from '@/core/providers/createProviderWorkerHost';
+
 import type {
   ProviderExecutionRequest,
   ProviderSessionConfig,
@@ -22,7 +24,6 @@ import {
   type SystemPromptSection,
 } from '../../../core/prompt/mainAgent';
 import { getProviderAdditionalArguments } from '../../../core/providers/ProviderAdditionalArguments';
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import { ProviderSettingsCoordinator } from '../../../core/providers/ProviderSettingsCoordinator';
 import type { AppPluginManager } from '../../../core/providers/types';
 import {
@@ -36,7 +37,6 @@ import {
 } from '../../../core/tools/toolNames';
 import type { ImageAttachment } from '../../../core/types';
 import type {
-  ClaudianSettings,
   PermissionMode,
 } from '../../../core/types/settings';
 import { appendBrowserContext } from '../../../utils/browser';
@@ -113,7 +113,7 @@ export interface ClaudeEncodedSteer {
 }
 
 export interface ClaudeExecutionRequestEncoderDeps {
-  readonly host: ProviderHost;
+  readonly host: WorkspaceToolHost;
   readonly mcpManager: McpServerManager;
   readonly pluginManager: AppPluginManager;
 }
@@ -337,7 +337,7 @@ export class ClaudeExecutionRequestEncoder {
     return safeMode;
   }
 
-  private resolveSettings(request: ProviderExecutionRequest): ClaudianSettings {
+  private resolveSettings(request: ProviderExecutionRequest): WorkspaceToolHost['settings'] {
     const settings = ProviderSettingsCoordinator.getProviderSettingsSnapshot(
       this.deps.host.settings,
       'claude',

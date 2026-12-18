@@ -6,6 +6,7 @@ import type {
   ProviderCommandLoaderContext,
 } from '@/core/providers/types';
 import type { SlashCommand } from '@/core/types';
+import { createOpencodeWorkerHost } from '@/providers/opencode/app/OpencodeWorkerHost';
 
 import { OpencodeMetadataService } from '../metadata/OpencodeMetadataService';
 import { getOpencodeProviderSettings } from '../settings';
@@ -15,7 +16,7 @@ type OpencodeMetadataServiceFactory = (
 ) => OpencodeMetadataService;
 
 const DEFAULT_METADATA_SERVICE_FACTORY: OpencodeMetadataServiceFactory =
-  plugin => new OpencodeMetadataService(plugin);
+  plugin => new OpencodeMetadataService(createOpencodeWorkerHost(plugin, 'metadata'));
 
 export class OpencodeCommandLoader implements ProviderCommandLoaderContract {
   constructor(

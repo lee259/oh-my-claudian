@@ -1,8 +1,8 @@
 import type { SystemPromptSettings } from '@/core/prompt/mainAgent';
-import type { ProviderHost } from '@/core/providers/ProviderHost';
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 
 export function getSystemPromptSettings(
-  plugin: Pick<ProviderHost, 'settings'>,
+  plugin: Pick<ProviderWorkerHost, 'settings'>,
   vaultPath: string,
 ): SystemPromptSettings {
   return {

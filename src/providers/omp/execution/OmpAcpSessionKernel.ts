@@ -4,11 +4,11 @@ import * as path from 'node:path';
 import { StringDecoder } from 'node:string_decoder';
 
 import type { ProviderSessionConfig } from '@/core/execution';
+import type { ProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 import { getProviderAdditionalArguments } from '@/core/providers/ProviderAdditionalArguments';
 import { ProviderDiagnosticStreamBuffer } from '@/core/providers/ProviderDiagnosticLog';
 import { sanitizeDiagnosticMessage } from '@/core/providers/ProviderDiagnostics';
 import { getRuntimeEnvironmentVariables } from '@/core/providers/providerEnvironment';
-import type { ProviderHost } from '@/core/providers/ProviderHost';
 import { resolveAllowedFileOperationPath } from '@/core/storage/pathAccessPolicy';
 import { t } from '@/i18n/i18n';
 import {
@@ -48,7 +48,7 @@ export interface OmpAcpSessionKernelOptions {
   readonly onClosed: (error: Error) => void;
   readonly onNotification: (notification: AcpSessionNotification) => void;
   readonly onPermissionDenied?: (toolCallId: string) => void;
-  readonly plugin: ProviderHost;
+  readonly plugin: ProviderWorkerHost;
   readonly sessionInstanceId: string;
 }
 
@@ -286,8 +286,8 @@ export class DefaultOmpAcpSessionKernel implements OmpAcpSessionKernel {
 }
 
 function writeOmpDiagnostic(
-  plugin: ProviderHost,
-  record: Parameters<NonNullable<ProviderHost['diagnosticLog']>['write']>[0],
+  plugin: ProviderWorkerHost,
+  record: Parameters<NonNullable<ProviderWorkerHost['diagnosticLog']>['write']>[0],
 ): void {
   void plugin.diagnosticLog?.write(record).catch(() => undefined);
 }

@@ -1,8 +1,9 @@
+import type { WorkspaceToolHost } from '@/core/providers/createProviderWorkerHost';
+
 import type {
   ProviderExecutionBackend,
   ProviderSessionConfig,
 } from '../../../core/execution';
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
 import type { ClaudeWorkspaceServices } from '../app/ClaudeWorkspaceServices';
 import { ClaudeExecutionSession } from './ClaudeExecutionSession';
 
@@ -15,7 +16,7 @@ export class ClaudeExecutionBackend implements ProviderExecutionBackend {
   readonly providerId = 'claude' as const;
 
   constructor(
-    private readonly host: ProviderHost,
+    private readonly host: WorkspaceToolHost,
     private readonly services: ClaudeExecutionBackendServices,
   ) {}
 

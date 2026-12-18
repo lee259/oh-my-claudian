@@ -2,6 +2,7 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { createModelPolicy } from '@/core/providers/createModelPolicy';
+import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerHost';
 
 import { NOOP_TASK_RESULT_INTERPRETER } from '../../core/providers/NoopTaskResultInterpreter';
 import { getProviderConfig } from '../../core/providers/providerConfig';
@@ -37,7 +38,7 @@ export const cursorProviderRegistration: ProviderModule = {
   projectCliInputs: projectCursorCliInputs,
   modelPolicy: createModelPolicy(cursorChatUIConfig),
   chatUIConfig: cursorChatUIConfig,
-  createExecutionBackend: plugin => new CursorExecutionBackend(plugin),
+  createExecutionBackend: plugin => new CursorExecutionBackend(createProviderWorkerHost(plugin, 'cursor', 'execution')),
   displayName: 'Cursor',
   environmentKeyPatterns: [/^CURSOR_/i],
   historyService: new CursorConversationHistoryService(),

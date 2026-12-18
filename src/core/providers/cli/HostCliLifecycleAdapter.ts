@@ -16,7 +16,7 @@ interface HostCliLifecycleOptions {
   command?(host: ProviderLaunchHost, cliPath: string, args: string[], environment: NodeJS.ProcessEnv): Promise<CliCommand> | CliCommand;
 }
 
-export function buildHostCliEnvironment(host: ProviderHost, id: ProviderId, cliPath?: string | null): NodeJS.ProcessEnv {
+export function buildHostCliEnvironment(host: Pick<ProviderHost, 'getActiveEnvironmentVariables'>, id: ProviderId, cliPath?: string | null): NodeJS.ProcessEnv {
   return buildEnvironment(host.getActiveEnvironmentVariables(id), cliPath);
 }
 
