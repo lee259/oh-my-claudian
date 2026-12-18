@@ -14,24 +14,21 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lockfile:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 10.34.5
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: .node-version
-          cache: 'pnpm'
+      - uses: ./.github/actions/setup-project
 
       - name: Check pnpm lockfile
         run: pnpm run check:lockfile
@@ -39,18 +36,9 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 10.34.5
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: .node-version
-          cache: 'pnpm'
+      - uses: ./.github/actions/setup-project
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
@@ -67,18 +55,9 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 10.34.5
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: .node-version
-          cache: 'pnpm'
+      - uses: ./.github/actions/setup-project
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -89,18 +68,9 @@ jobs:
   typecheck:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 10.34.5
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: .node-version
-          cache: 'pnpm'
+      - uses: ./.github/actions/setup-project
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -111,18 +81,9 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 10.34.5
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: .node-version
-          cache: 'pnpm'
+      - uses: ./.github/actions/setup-project
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -139,51 +100,15 @@ jobs:
   windows-provider-runtime:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 10.34.5
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: .node-version
-          cache: 'pnpm'
+      - uses: ./.github/actions/setup-project
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Test provider runtime
-        run: >-
-          pnpm run test:unit -- --runInBand
-          tests/unit/core/process/ManagedStdioProcess.test.ts
-          tests/unit/core/process/ManagedCommandRunner.test.ts
-          tests/unit/core/process/LoginShellPath.test.ts
-          tests/unit/core/providers/cli/HostCliLifecycleAdapter.test.ts
-          tests/unit/app/providers/ProviderCliLifecycleService.test.ts
-          tests/unit/providers/ProviderCliLifecycle.test.ts
-          tests/unit/providers/codex/runtime/CodexLaunchSpecBuilder.test.ts
-          tests/unit/providers/acp/AcpSubprocess.test.ts
-          tests/unit/providers/codex/runtime/CodexAppServerProcess.test.ts
-          tests/unit/providers/pi/runtime/PiSubprocess.test.ts
-          tests/unit/providers/pi/runtime/PiSubprocess.windows-launchers.test.ts
-          tests/integration/providers/pi/PiSubprocess.windows.test.ts
-          tests/unit/providers/cursor/CursorLaunchSpec.test.ts
-          tests/unit/providers/cursor/CursorCliResolver.test.ts
-          tests/unit/providers/cursor/CursorAcpSessionKernel.test.ts
-          tests/unit/providers/cursor/runtime/CursorCliLifecycle.test.ts
-          tests/unit/providers/codex/runtime/CodexBinaryLocator.test.ts
-          tests/unit/providers/codex/runtime/CodexCliResolver.test.ts
-          tests/unit/providers/omp/OmpLaunchSpec.test.ts
-          tests/unit/providers/opencode/execution/OpencodeAcpSessionKernel.test.ts
-          tests/unit/providers/opencode/OpencodePaths.test.ts
-          tests/unit/utils/path.test.ts
-          tests/unit/utils/utils.test.ts
-
-      - name: Test durable JSON writes
-        run: pnpm exec jest --runInBand tests/integration/core/bootstrap/JsonWriteRecovery.test.ts
+      - name: Test native process, path and persistence behavior
+        run: pnpm run test:native
 
       - name: Build
         run: pnpm run build
@@ -195,18 +120,9 @@ jobs:
     needs: [lint, typecheck, test]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 10.34.5
-
-      - name: Setup Node
-        uses: actions/setup-node@v4
-        with:
-          node-version-file: .node-version
-          cache: 'pnpm'
+      - uses: ./.github/actions/setup-project
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -215,14 +131,14 @@ jobs:
         run: pnpm run build && pnpm run check:performance
 
       - name: Record production checksums
-        if: inputs.candidate
+        if: inputs.candidate || github.event_name == 'pull_request'
         id: digest
         run: |
           checksum=$(shasum -a 256 main.js manifest.json styles.css | shasum -a 256 | cut -d' ' -f1)
           echo "checksum=$checksum" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/upload-artifact@v4
-        if: inputs.candidate
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.candidate || github.event_name == 'pull_request'
         id: bundle
         with:
           name: plugin-${{ github.sha }}-${{ github.run_attempt }}
@@ -232,3 +148,14 @@ jobs:
             main.js
             manifest.json
             styles.css
+
+  rehearse:
+    if: github.event_name == 'pull_request'
+    needs: [build, audit, lockfile, windows-provider-runtime]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/stage-release
+        with:
+          id: ${{ needs.build.outputs.id }}
+          checksum: ${{ needs.build.outputs.checksum }}

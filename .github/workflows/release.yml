@@ -5,11 +5,6 @@ on:
     tags:
       - '*'
 
-  pull_request:
-    paths:
-      - '.github/workflows/release.yml'
-      - '.github/actions/stage-release/**'
-
 permissions:
   contents: read
 
@@ -18,17 +13,6 @@ jobs:
     uses: ./.github/workflows/ci.yml
     with:
       candidate: true
-
-  rehearse:
-    if: github.event_name == 'pull_request'
-    needs: verify
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: ./.github/actions/stage-release
-        with:
-          id: ${{ needs.verify.outputs.id }}
-          checksum: ${{ needs.verify.outputs.checksum }}
 
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
@@ -42,7 +26,7 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0  # Full history for changelog generation
 
@@ -52,7 +36,7 @@ jobs:
           checksum: ${{ needs.verify.outputs.checksum }}
 
       - name: Generate artifact attestations
-        uses: actions/attest@v4
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: |
             main.js
