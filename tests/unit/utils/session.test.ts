@@ -3,6 +3,7 @@ import {
   buildContextFromHistory,
   buildPromptWithHistoryContext,
   compileHistoryContext,
+  DEFAULT_HISTORY_REPLAY_BUDGET,
   formatContextLine,
   formatToolCallForContext,
   getLastUserMessage,
@@ -586,6 +587,52 @@ describe('session utilities', () => {
   });
 
   describe('compileHistoryContext', () => {
+    function message(role: 'user' | 'assistant', content: string, id: string = role): ChatMessage {
+      return { id, role, content, timestamp: 1 };
+    }
+
+    it('counts every separator and the omission marker across a long history', () => {
+      const history = Array.from({ length: 1200 }, (_, i) =>
+        message(i % 2 ? 'assistant' : 'user', 'reply text 1234567890123456789012345678901234567890', String(i)));
+      const result = compileHistoryContext(history, DEFAULT_HISTORY_REPLAY_BUDGET);
+      expect(result.text.length).toBeLessThanOrEqual(32_000);
+      expect(result.text).toMatch(/^\[Earlier conversation omitted/);
+      expect(result.stats.originalCharacters).toBe(buildContextFromHistory(history).length);
+      expect(result.stats.finalCharacters).toBe(result.text.length);
+      expect(result.stats.totalTurns).toBe(600);
+      expect(result.stats.includedTurns + result.stats.omittedTurns).toBe(600);
+    });
+
+    it('retains an exact fit and bounds tiny budgets without clipping the current prompt', () => {
+      const history = [message('user', 'first'), message('user', 'latest'), message('assistant', '🙂'.repeat(30))];
+      const full = buildContextFromHistory(history);
+      expect(compileHistoryContext(history, { maxCharacters: full.length }).text).toBe(full);
+      for (let maxCharacters = 0; maxCharacters < full.length; maxCharacters++) {
+        const { text, stats } = compileHistoryContext(history, { maxCharacters });
+        expect(text.length).toBeLessThanOrEqual(maxCharacters);
+        expect(stats.finalCharacters).toBe(text.length);
+        expect(Buffer.from(text).toString()).toBe(text);
+        expect(buildPromptWithHistoryContext(text, 'latest', 'latest', history)).toContain('latest');
+      }
+    });
+
+    it('omits an oversized historical instruction as a whole and still delivers the live request', () => {
+      const history = [message('user', 'old'), message('user', 'x'.repeat(40_000))];
+      const result = compileHistoryContext(history, DEFAULT_HISTORY_REPLAY_BUDGET);
+      expect(result.text).toBe('');
+      expect(result.stats).toMatchObject({ includedTurns: 0, omittedTurns: 2, wasCompacted: true });
+      expect(buildPromptWithHistoryContext(result.text, 'next', 'next', history)).toBe('next');
+    });
+
+    it('caps assistant content separately without truncating older user instructions', () => {
+      const history = [message('user', 'first'.repeat(20)), message('assistant', 'x'.repeat(90)),
+        message('user', 'last'), message('assistant', 'y'.repeat(90))];
+      const { text, stats } = compileHistoryContext(history, { maxCharacters: 300, maxAssistantCharacters: 32 });
+      expect(text).toContain('first'.repeat(20));
+      expect(text).toContain('User: last');
+      expect(stats.truncatedMessages).toBe(2);
+    });
+
     it('keeps the latest turn and omits older turns when the replay budget is exceeded', () => {
       const messages: ChatMessage[] = [
         { id: 'user-1', role: 'user', content: 'Old request one', timestamp: 1000 },

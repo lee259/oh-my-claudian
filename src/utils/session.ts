@@ -254,131 +254,101 @@ const HISTORY_CONTEXT_OMISSION_MARKER = '[Earlier conversation omitted due to co
 const HISTORY_CONTEXT_TRUNCATION_MARKER = '[assistant content truncated]';
 
 /**
- * Compiles history for provider session recovery without changing the stored transcript.
- * The newest turns are preferred, while the latest user message remains intact.
+ * Replay a contiguous suffix, counting markers and separators in the same UTF-16
+ * units as the original text. Never send a partial user instruction. If even
+ * the latest request cannot fit, empty replay lets the caller send its live input.
  */
 export function compileHistoryContext(
   messages: ChatMessage[],
   budget: HistoryContextBudget,
 ): HistoryContextCompilation {
-  const turns = groupHistoryTurns(messages);
-  const originalText = buildContextFromHistory(messages);
-  const maxCharacters = Math.max(0, budget.maxCharacters);
-  const maxAssistantCharacters = budget.maxAssistantCharacters ?? Infinity;
-  const includedTexts: string[] = [];
-  let remainingCharacters = maxCharacters;
-  let omittedTurns = 0;
-  let truncatedMessages = 0;
+  const maxCharacters = Math.max(0, Math.floor(budget.maxCharacters));
+  const assistantLimit = Math.max(0, Math.floor(budget.maxAssistantCharacters ?? Infinity));
+  const included: { text: string; truncated: boolean }[] = [];
+  let remaining = maxCharacters;
+  let originalCharacters = 0;
+  let totalTurns = 0;
+  let omitted = false;
 
-  for (let index = turns.length - 1; index >= 0; index -= 1) {
-    const isLatestTurn = index === turns.length - 1;
-    const rendered = renderHistoryTurn(
-      turns[index],
-      isLatestTurn ? remainingCharacters : Math.min(remainingCharacters, maxCharacters),
-      maxAssistantCharacters,
-      isLatestTurn,
-    );
+  for (const turn of newestHistoryTurns(messages)) {
+    totalTurns++;
+    const hasUser = turn[0].role === 'user';
+    const user = hasUser ? buildContextFromHistory([turn[0]]) : '';
+    const assistant = buildContextFromHistory(hasUser ? turn.slice(1) : turn);
+    for (const part of [user, assistant]) {
+      if (part) originalCharacters += (originalCharacters ? 2 : 0) + part.length;
+    }
 
-    if (!rendered.text) {
-      omittedTurns += 1;
+    // Continue measuring the source for diagnostics without materializing the full transcript.
+    if (omitted) continue;
+    const available = remaining - (included.length ? 2 : 0);
+    if (user.length > available) {
+      omitted = true;
       continue;
     }
-
-    if (!isLatestTurn && rendered.text.length > remainingCharacters) {
-      omittedTurns += 1;
+    const limit = Math.min(assistantLimit, available - (user ? user.length + 2 : 0));
+    const reply = truncateAssistant(assistant, limit);
+    const text = [user, reply].filter(Boolean).join('\n\n');
+    // Do not turn a previously answered request into an apparent open question.
+    if (!text || (included.length && assistant && !reply)) {
+      omitted = true;
       continue;
     }
-
-    includedTexts.unshift(rendered.text);
-    remainingCharacters = Math.max(0, remainingCharacters - rendered.text.length);
-    truncatedMessages += rendered.truncatedMessages;
+    included.push({ text, truncated: reply !== assistant });
+    remaining = available - text.length;
   }
 
-  const omittedPrefix = omittedTurns > 0 ? HISTORY_CONTEXT_OMISSION_MARKER : '';
-  const text = [omittedPrefix, ...includedTexts].filter(Boolean).join('\n\n');
-  const stats: HistoryContextStats = {
-    budgetCharacters: maxCharacters,
-    originalCharacters: originalText.length,
-    finalCharacters: text.length,
-    totalTurns: turns.length,
-    includedTurns: includedTexts.length,
-    omittedTurns,
-    truncatedMessages,
-    wasCompacted: omittedTurns > 0 || truncatedMessages > 0,
-  };
-
-  return { text, stats };
-}
-
-function groupHistoryTurns(messages: ChatMessage[]): ChatMessage[][] {
-  const turns: ChatMessage[][] = [];
-  let currentTurn: ChatMessage[] = [];
-
-  for (const message of messages) {
-    if (
-      (message.role !== 'user' && message.role !== 'assistant')
-      || (message.role === 'user' && message.isInterrupt)
-    ) {
-      continue;
+  // Reserve space only when something was actually omitted. Prefer the latest
+  // turn over a marker if a small budget cannot hold both.
+  const markerCost = HISTORY_CONTEXT_OMISSION_MARKER.length + 2;
+  if (omitted && maxCharacters >= markerCost + (included[0]?.text.length ?? 0)) {
+    while (included.length > 1 && remaining < markerCost) {
+      remaining += included.pop()!.text.length + 2;
     }
-    if (message.role === 'user' && currentTurn.length > 0) {
-      turns.push(currentTurn);
-      currentTurn = [];
-    }
-    currentTurn.push(message);
   }
-
-  if (currentTurn.length > 0) turns.push(currentTurn);
-  return turns;
-}
-
-function renderHistoryTurn(
-  messages: ChatMessage[],
-  availableCharacters: number,
-  maxAssistantCharacters: number,
-  preserveLatestUser: boolean,
-): { text: string; truncatedMessages: number } {
-  const fullText = buildContextFromHistory(messages);
-  if (!fullText) return { text: '', truncatedMessages: 0 };
-  if (fullText.length <= availableCharacters && maxAssistantCharacters === Infinity) {
-    return { text: fullText, truncatedMessages: 0 };
-  }
-
-  const userMessages = messages.filter(message => message.role === 'user');
-  const assistantMessages = messages.filter(message => message.role === 'assistant');
-  if (userMessages.length === 0 || !preserveLatestUser && fullText.length <= availableCharacters) {
-    const limit = Math.min(availableCharacters, maxAssistantCharacters);
-    return truncateHistoryText(fullText, limit);
-  }
-
-  const userText = buildContextFromHistory(userMessages);
-  const assistantText = buildContextFromHistory(assistantMessages);
-  if (!assistantText) return { text: userText, truncatedMessages: 0 };
-
-  const assistantLimit = Math.min(
-    Math.max(0, availableCharacters - userText.length - 2),
-    maxAssistantCharacters,
-  );
-  const truncatedAssistant = truncateHistoryText(
-    assistantText,
-    assistantLimit,
-  );
+  const parts = included.reverse().map(turn => turn.text);
+  if (omitted && parts.length && remaining >= markerCost) parts.unshift(HISTORY_CONTEXT_OMISSION_MARKER);
+  const text = parts.join('\n\n');
+  const omittedTurns = totalTurns - included.length;
+  const truncatedMessages = included.filter(turn => turn.truncated).length;
   return {
-    text: `${userText}\n\n${truncatedAssistant.text}`,
-    truncatedMessages: truncatedAssistant.truncatedMessages,
+    text,
+    stats: {
+      budgetCharacters: maxCharacters,
+      originalCharacters,
+      finalCharacters: text.length,
+      totalTurns,
+      includedTurns: included.length,
+      omittedTurns,
+      truncatedMessages,
+      wasCompacted: omittedTurns > 0 || truncatedMessages > 0,
+    },
   };
 }
 
-function truncateHistoryText(
-  text: string,
-  maxCharacters: number,
-): { text: string; truncatedMessages: number } {
-  if (text.length <= maxCharacters) return { text, truncatedMessages: 0 };
-  const safeLimit = Math.max(0, maxCharacters - HISTORY_CONTEXT_TRUNCATION_MARKER.length - 1);
-  return {
-    text: `${text.slice(0, safeLimit)}…${HISTORY_CONTEXT_TRUNCATION_MARKER}`,
-    truncatedMessages: 1,
-  };
+function* newestHistoryTurns(messages: ChatMessage[]): Generator<ChatMessage[]> {
+  let turn: ChatMessage[] = [];
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i];
+    if (message.role === 'assistant') {
+      turn.push(message);
+    } else if (message.role === 'user' && !message.isInterrupt) {
+      turn.push(message);
+      yield turn.reverse();
+      turn = [];
+    }
+  }
+  if (turn.length) yield turn.reverse();
+}
+
+function truncateAssistant(text: string, limit: number): string {
+  if (text.length <= limit) return text;
+  const suffix = '…' + HISTORY_CONTEXT_TRUNCATION_MARKER;
+  if (limit < suffix.length) return '';
+  let end = limit - suffix.length;
+  const last = text.charCodeAt(end - 1);
+  if (last >= 0xd800 && last <= 0xdbff) end--;
+  return text.slice(0, end) + suffix;
 }
 
 export function getLastUserMessage(messages: ChatMessage[]): ChatMessage | undefined {
