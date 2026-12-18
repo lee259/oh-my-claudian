@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 
 import { NativePeer } from '@test/helpers/deepseek/NativePeer';
 
@@ -226,8 +227,11 @@ it('lets an admitted archive finish before a provider transition stops the Host'
     const home = getDeepSeekHome(process.env, process.cwd());
     const operation = workspace.sessionArchive!.setSessionsArchived([{ conversation: { id: 'test', providerId: 'deepseek', title: 'Test', createdAt: 1, lastActivityAt: 1, sessionId: 'chat', providerState: { schemaVersion: 1, home, profile: 'web', preset: 'claudian' }, messages: [] }, isArchived: true }]);
     await inFlight;
-    const transition = registry.runTransition(['deepseek'], async () => {});
-    await new Promise(resolve => setTimeout(resolve, 20));
+    let entered!: () => void;
+    const locked = new Promise<void>(resolve => { entered = resolve; });
+    const transition = registry.runTransition(['deepseek'], async () => {}, undefined, entered);
+    await locked;
+    await nextTurn();
     const disposedAtArchive = disposed;
     answer();
     await expect(operation).resolves.toBeUndefined();

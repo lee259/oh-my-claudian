@@ -91,6 +91,7 @@ describe('ClaudianSettingTab live locale change', () => {
   });
 
   it('restarts providers only after a changed prompt setting is saved', async () => {
+    jest.useFakeTimers();
     setLocale('en');
     const settings = { ...DEFAULT_CLAUDIAN_SETTINGS };
     const transition = jest.fn().mockResolvedValue(undefined);
@@ -107,22 +108,22 @@ describe('ClaudianSettingTab live locale change', () => {
     const input = tab.containerEl.querySelector<HTMLInputElement>(`input[aria-label="${t('settings.userName.name')}"]`);
     if (!input) throw new Error('Expected user name input');
     input.dispatchEvent(new Event('blur'));
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await jest.advanceTimersByTimeAsync(0);
     expect(transition).not.toHaveBeenCalled();
     input.value = 'Ada';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new Event('blur'));
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await jest.advanceTimersByTimeAsync(0);
     expect(transition).toHaveBeenCalledTimes(1);
     input.dispatchEvent(new Event('blur'));
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await jest.advanceTimersByTimeAsync(0);
     expect(transition).toHaveBeenCalledTimes(1);
     input.value = 'Grace';
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    await new Promise(resolve => setTimeout(resolve, 200));
+    await jest.advanceTimersByTimeAsync(200);
     expect(transition).toHaveBeenCalledTimes(2);
     input.dispatchEvent(new Event('blur'));
-    await new Promise(resolve => setTimeout(resolve, 0));
+    await jest.advanceTimersByTimeAsync(0);
     expect(transition).toHaveBeenCalledTimes(2);
   });
 
@@ -234,3 +235,5 @@ describe('ClaudianSettingTab live locale change', () => {
     }
   });
 });
+
+afterEach(() => { jest.useRealTimers(); });

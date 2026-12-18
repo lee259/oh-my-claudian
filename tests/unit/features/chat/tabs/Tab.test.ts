@@ -288,6 +288,19 @@ const menuInstances = (Menu as unknown as {
   instances: { items: { icon: string; disabled: boolean; clickHandler: (() => void) | null }[] }[];
 }).instances;
 
+// clearAllMocks only clears call history. A test can replace the entire UI
+// config (including its model methods), or enable a capability for one turn.
+const registryDefaults = {
+  config: ProviderRegistry.getChatUIConfig('claude'),
+  capabilities: ProviderRegistry.getCapabilities('claude'),
+};
+
+afterEach(() => {
+  jest.mocked(ProviderRegistry.getChatUIConfig).mockReturnValue(registryDefaults.config);
+  jest.mocked(ProviderRegistry.getCapabilities).mockReturnValue(registryDefaults.capabilities);
+  jest.mocked(ProviderRegistry.getEnabledProviderIds).mockReturnValue(['claude']);
+});
+
 describe('Tab provider execution ownership', () => {
   it('retains and seals unsolicited background output after the presentation closes', async () => {
     const plugin = createPlugin();
@@ -2385,7 +2398,6 @@ describe('blank-tab installation availability', () => {
   it('hides missing or broken providers and restores only their explicitly enabled options', () => {
     const getSnapshot = jest.fn();
     const enabled = [{ label: 'Explicit model', value: 'enabled-model' }];
-    (ProviderRegistry.getEnabledProviderIds as jest.Mock).mockReturnValue(['claude']);
     (ProviderRegistry.getChatUIConfig as jest.Mock).mockReturnValue({ getModelOptions: () => enabled });
     getSnapshot.mockReturnValue({ status: 'missing' });
     expect(getBlankTabModelOptions({}, { getSnapshot })).toEqual([]);
