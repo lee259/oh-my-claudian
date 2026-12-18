@@ -130,6 +130,7 @@ describe('ClaudianPlugin', () => {
   }
 
   afterEach(() => {
+    jest.useRealTimers();
     for (const instance of instances) {
       // Partial test views have already left the workspace at fixture teardown.
       jest.spyOn(instance, 'getAllViews').mockReturnValue([]);
@@ -415,13 +416,9 @@ describe('ClaudianPlugin', () => {
         },
       });
 
-      const onloadPromise = plugin.onload();
-      const completedBeforeHistoryScan = await Promise.race([
-        onloadPromise.then(() => true),
-        new Promise<boolean>(resolve => setTimeout(() => resolve(false), 20)),
-      ]);
+      // A blocking scan would prevent onload from resolving before we release it.
+      await plugin.onload();
       finishHistoryScan({ metadata: [], complete: true, invalidMetadataCount: 0 });
-      await onloadPromise;
       const cachedConversation = plugin.getCachedConversation(restoredMetadata.id);
       const didLoadRestoredMetadata = loadSourceSpy.mock.calls.some(
         ([id]) => id === restoredMetadata.id,
@@ -429,7 +426,6 @@ describe('ClaudianPlugin', () => {
       listSpy.mockRestore();
       loadSourceSpy.mockRestore();
 
-      expect(completedBeforeHistoryScan).toBe(true);
       expect(didLoadRestoredMetadata).toBe(true);
       expect(cachedConversation?.title).toBe(restoredMetadata.title);
     });
@@ -456,11 +452,9 @@ describe('ClaudianPlugin', () => {
 
       await plugin.onload();
       const beforeLayoutReady = plugin.getCachedConversation(backgroundMetadata.id);
+      jest.useFakeTimers();
       layoutReady();
-      for (let attempt = 0; attempt < 10; attempt += 1) {
-        if (plugin.getCachedConversation(backgroundMetadata.id)) break;
-        await new Promise(resolve => setTimeout(resolve, 1));
-      }
+      await jest.advanceTimersByTimeAsync(0);
       const afterBackgroundLoad = plugin.getCachedConversation(backgroundMetadata.id);
       const listCallCount = listSpy.mock.calls.length;
       listSpy.mockRestore();
@@ -1417,9 +1411,10 @@ describe('ClaudianPlugin', () => {
         throw new Error('bridge');
       });
       try {
+        jest.useFakeTimers();
         plugin.onunload();
         plugin.onunload();
-        await new Promise(resolve => setTimeout(resolve, 10));
+        await jest.advanceTimersByTimeAsync(0);
         expect(stages).toEqual(['archives', 'execution', 'workspace', 'bridge']);
         expect(Notice).toHaveBeenCalled();
       } finally {
@@ -1440,14 +1435,14 @@ describe('ClaudianPlugin', () => {
       let finish!: () => void;
       runtime.activeTurn = new Promise<void>(resolve => { finish = resolve; });
       plugin.conversationRuntimes.register(runtime);
+      jest.useFakeTimers();
       const dispose = jest.spyOn(plugin.executionLifecycleRegistry, 'dispose');
       plugin.onunload();
-      await Promise.resolve();
-      await Promise.resolve();
+      await jest.advanceTimersByTimeAsync(0);
       expect(dispose).not.toHaveBeenCalled();
       expect(() => plugin.conversationRuntimes.register(runtime)).toThrow('closed');
       finish();
-      await new Promise(resolve => setTimeout(resolve, 1));
+      await jest.advanceTimersByTimeAsync(0);
       expect(dispose).toHaveBeenCalledTimes(1);
     });
 
@@ -1458,8 +1453,9 @@ describe('ClaudianPlugin', () => {
         'dispose',
       );
 
+      jest.useFakeTimers();
       plugin.onunload();
-      await new Promise(resolve => setTimeout(resolve, 1));
+      await jest.advanceTimersByTimeAsync(0);
 
       expect(disposeSpy).toHaveBeenCalledTimes(1);
     });
@@ -2440,7 +2436,9 @@ describe('ClaudianPlugin', () => {
       ).finally(() => {
         secondUpdateSettled = true;
       });
-      await new Promise(resolve => setTimeout(resolve, 1));
+      jest.useFakeTimers();
+      await jest.advanceTimersByTimeAsync(0);
+      jest.useRealTimers();
       const markerWhileFirstWritePending =
         plugin.settings.pendingProviderSessionInvalidations.claude;
       const secondSettledWhileFirstWritePending = secondUpdateSettled;

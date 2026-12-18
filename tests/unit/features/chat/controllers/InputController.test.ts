@@ -666,8 +666,9 @@ describe('InputController coordinator execution', () => {
     fixture.state.followUps.enqueue('waiting', { content: 'Run tests', editorContext: null, canvasContext: null });
     fixture.input.value = 'Unfinished draft';
     fixture.coordinator.execute.mockRejectedValueOnce(new ChatExecutionPreHandoffError('No handoff'));
+    jest.useFakeTimers();
     fixture.controller.resumeQueuedMessages();
-    await new Promise(resolve => setTimeout(resolve, 10));
+    await jest.advanceTimersByTimeAsync(0);
     expect(fixture.input.value).toBe('Unfinished draft');
     expect(fixture.state.followUps.paused).toBe(true);
     expect(fixture.state.followUps.items).toHaveLength(1);
@@ -734,7 +735,6 @@ describe('InputController coordinator execution', () => {
       accepted: true, planCompleted: false, status: 'error', error: new Error('Provider failed'),
     });
     await fixture.controller.sendMessage({ content: 'Fix' });
-    await new Promise(resolve => setTimeout(resolve, 5));
     expect(fixture.coordinator.execute).toHaveBeenCalledTimes(1);
     expect(fixture.state.followUps.paused).toBe(true);
     expect(fixture.state.followUps.items[0].status).toBe('queued');
@@ -2810,7 +2810,8 @@ describe('InputController coordinator execution', () => {
   });
 
   it('preserves review when auto-implement cannot initialize', async () => {
-    const onReviewableSettlement = jest.fn();
+    const reviewed = deferred<void>();
+    const onReviewableSettlement = jest.fn(() => reviewed.resolve());
     const ensureExecutionInitialized = jest.fn()
       .mockResolvedValueOnce(true)
       .mockResolvedValueOnce(false);
@@ -2829,7 +2830,7 @@ describe('InputController coordinator execution', () => {
     });
 
     await fixture.controller.sendMessage({ content: 'make a plan' });
-    await new Promise(resolve => setTimeout(resolve, 10));
+    await reviewed.promise;
 
     expect(ensureExecutionInitialized).toHaveBeenCalledTimes(2);
     expect(onReviewableSettlement).toHaveBeenCalledTimes(1);
@@ -2982,3 +2983,5 @@ describe('InputController coordinator execution', () => {
     });
   });
 });
+
+afterEach(() => { jest.useRealTimers(); });

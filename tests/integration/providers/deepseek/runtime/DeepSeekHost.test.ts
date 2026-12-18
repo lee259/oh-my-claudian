@@ -259,13 +259,17 @@ it('shares one startup between attachments and reads, then stops only after the 
 });
 
 it('keeps a shared startup for remaining users when one waiter cancels, and fences transitions', async () => {
-  const { deepseek, lifecycle } = peer.host({ beforeStart: () => new Promise(resolve => setTimeout(resolve, 20)) });
+  let release!: () => void;
+  const startup = new Promise<void>(resolve => { release = resolve; });
+  const { deepseek, lifecycle } = peer.host({ beforeStart: () => startup });
   try {
     const aborted = new AbortController();
     const cancelled = deepseek.read(reader => reader.call('models/catalog'), aborted.signal);
     const kept = deepseek.read(reader => reader.call('models/catalog'));
+    await until(() => lifecycle.starts === 1);
     aborted.abort();
     await expect(cancelled).rejects.toThrow(/abort|cancel/);
+    release();
     expect(await kept).toBe('models/catalog answered');
     await deepseek.beginTransition();
     expect(lifecycle.disposed).toBe(1);

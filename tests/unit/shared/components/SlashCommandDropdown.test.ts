@@ -262,13 +262,14 @@ describe('SlashCommandDropdown', () => {
 
   it('can exclude chat-action built-ins while retaining provider entries', async () => {
     const getProviderEntries = jest.fn().mockResolvedValue(PROVIDER_ENTRIES);
+    const store = createEntryDiscovery(getProviderEntries);
     const dropdownWithoutBuiltIns = new SlashCommandDropdown(
       containerEl,
       inputEl,
       callbacks,
       {
         providerConfig: CLAUDE_CONFIG,
-        providerDiscovery: createEntryDiscovery(getProviderEntries),
+        providerDiscovery: store,
         includeBuiltIns: false,
       },
     );
@@ -276,7 +277,8 @@ describe('SlashCommandDropdown', () => {
     inputEl.value = '/';
     inputEl.selectionStart = 1;
     dropdownWithoutBuiltIns.handleInputChange();
-    await new Promise(resolve => setTimeout(resolve, 10));
+    expect(store.getSnapshot().status).toBe('loading');
+    await store.load();
 
     const commandNames = getRenderedCommandNames(containerEl);
     expect(commandNames).toEqual(expect.arrayContaining([
@@ -298,6 +300,7 @@ describe('SlashCommandDropdown', () => {
       inputEl.value = '/x';
       inputEl.selectionStart = inputEl.value.length;
       instance.handleInputChange();
+      expect(store.getSnapshot().status).toBe('loading');
       await store.load();
       instance.hide();
       expect(instance.isVisible()).toBe(false);
@@ -316,7 +319,8 @@ describe('SlashCommandDropdown', () => {
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       instance.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(store.getSnapshot().status).toBe('loading');
+      await store.load();
       instance.handleKeydown({ key: 'ArrowDown', preventDefault: jest.fn() } as any);
       store.publish({ status: 'ready', items: [makeEntry('alpha'), makeEntry('beta'), makeEntry('gamma')] });
       expect(getRenderedCommandNames(containerEl)).toEqual(['alpha', 'beta', 'gamma']);
@@ -331,17 +335,19 @@ describe('SlashCommandDropdown', () => {
         makeEntry('alpha-helper', 'Description mentions paper-writer'),
         makeEntry('paper-writer', 'Exact match'),
       ];
+      const store = createEntryDiscovery(async () => entries);
       const dropdownWithEntries = new SlashCommandDropdown(
         containerEl,
         inputEl,
         callbacks,
-        { providerConfig: CLAUDE_CONFIG, providerDiscovery: createEntryDiscovery(async () => entries) },
+        { providerConfig: CLAUDE_CONFIG, providerDiscovery: store },
       );
 
       inputEl.value = '/paper-writer';
       inputEl.selectionStart = 13;
       dropdownWithEntries.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(store.getSnapshot().status).toBe('loading');
+      await store.load();
 
       expect(getRenderedCommandNames(containerEl)).toEqual([
         'paper-writer',
@@ -353,20 +359,22 @@ describe('SlashCommandDropdown', () => {
     });
 
     it('orders the empty query by group and sorts names within each group', async () => {
+      const store = createEntryDiscovery(async () => [
+        makeEntry('zebra'),
+        makeEntry('alpha'),
+      ]);
       const dropdownWithEntries = new SlashCommandDropdown(
         containerEl,
         inputEl,
         callbacks,
-        { providerConfig: CLAUDE_CONFIG, providerDiscovery: createEntryDiscovery(async () => [
-          makeEntry('zebra'),
-          makeEntry('alpha'),
-        ]) },
+        { providerConfig: CLAUDE_CONFIG, providerDiscovery: store },
       );
 
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       dropdownWithEntries.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(store.getSnapshot().status).toBe('loading');
+      await store.load();
 
       expect(getRenderedCommandNames(containerEl)).toEqual(['add-dir', 'clear', 'alpha', 'zebra']);
       dropdownWithEntries.destroy();
@@ -405,15 +413,17 @@ describe('SlashCommandDropdown', () => {
       const getProviderEntries = jest.fn().mockResolvedValue(PROVIDER_ENTRIES);
       const hiddenCommands = new Set(['commit', 'pr']);
 
+      const store = createEntryDiscovery(getProviderEntries);
       const dropdownWithHidden = new SlashCommandDropdown(
         containerEl, inputEl, callbacks,
-        { hiddenCommands, providerConfig: CLAUDE_CONFIG, providerDiscovery: createEntryDiscovery(getProviderEntries) }
+        { hiddenCommands, providerConfig: CLAUDE_CONFIG, providerDiscovery: store }
       );
 
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       dropdownWithHidden.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(store.getSnapshot().status).toBe('loading');
+      await store.load();
 
       const commandNames = getRenderedCommandNames(containerEl);
       expect(commandNames).not.toContain('commit');
@@ -428,15 +438,17 @@ describe('SlashCommandDropdown', () => {
       const getProviderEntries = jest.fn().mockResolvedValue(PROVIDER_ENTRIES);
       const hiddenCommands = new Set(['clear', 'add-dir']);
 
+      const store = createEntryDiscovery(getProviderEntries);
       const dropdownWithHidden = new SlashCommandDropdown(
         containerEl, inputEl, callbacks,
-        { hiddenCommands, providerConfig: CLAUDE_CONFIG, providerDiscovery: createEntryDiscovery(getProviderEntries) }
+        { hiddenCommands, providerConfig: CLAUDE_CONFIG, providerDiscovery: store }
       );
 
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       dropdownWithHidden.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(store.getSnapshot().status).toBe('loading');
+      await store.load();
 
       const commandNames = getRenderedCommandNames(containerEl);
       expect(commandNames).toContain('clear');
@@ -454,15 +466,17 @@ describe('SlashCommandDropdown', () => {
       ];
       const getProviderEntries = jest.fn().mockResolvedValue(entriesWithDuplicate);
 
+      const store = createEntryDiscovery(getProviderEntries);
       const dropdownWithEntries = new SlashCommandDropdown(
         containerEl, inputEl, callbacks,
-        { providerConfig: CLAUDE_CONFIG, providerDiscovery: createEntryDiscovery(getProviderEntries) }
+        { providerConfig: CLAUDE_CONFIG, providerDiscovery: store }
       );
 
       inputEl.value = '/cle';
       inputEl.selectionStart = 4;
       dropdownWithEntries.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(store.getSnapshot().status).toBe('loading');
+      await store.load();
 
       const items = getRenderedItems(containerEl);
       const clearItems = items.filter(i => i.name === 'clear');
@@ -477,20 +491,21 @@ describe('SlashCommandDropdown', () => {
     it('should cache entries after first successful fetch', async () => {
       const getProviderEntries = jest.fn().mockResolvedValue(PROVIDER_ENTRIES);
 
+      const store = createEntryDiscovery(getProviderEntries);
       const d = new SlashCommandDropdown(
         containerEl, inputEl, callbacks,
-        { providerConfig: CLAUDE_CONFIG, providerDiscovery: createEntryDiscovery(getProviderEntries) }
+        { providerConfig: CLAUDE_CONFIG, providerDiscovery: store }
       );
 
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       d.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(store.getSnapshot().status).toBe('loading');
+      await store.load();
 
       inputEl.value = '/c';
       inputEl.selectionStart = 2;
       d.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
 
       expect(getProviderEntries).toHaveBeenCalledTimes(1);
       d.destroy();
@@ -502,15 +517,17 @@ describe('SlashCommandDropdown', () => {
     it('should update hidden commands set', async () => {
       const getProviderEntries = jest.fn().mockResolvedValue(PROVIDER_ENTRIES);
 
+      const store = createEntryDiscovery(getProviderEntries);
       const d = new SlashCommandDropdown(
         containerEl, inputEl, callbacks,
-        { providerConfig: CLAUDE_CONFIG, providerDiscovery: createEntryDiscovery(getProviderEntries) }
+        { providerConfig: CLAUDE_CONFIG, providerDiscovery: store }
       );
 
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       d.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(store.getSnapshot().status).toBe('loading');
+      await store.load();
 
       expect(getRenderedCommandNames(containerEl)).toContain('commit');
 
@@ -519,7 +536,6 @@ describe('SlashCommandDropdown', () => {
       inputEl.value = '/c';
       inputEl.selectionStart = 2;
       d.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
 
       expect(getRenderedCommandNames(containerEl)).not.toContain('commit');
 
@@ -544,11 +560,10 @@ describe('SlashCommandDropdown', () => {
       expect(callbacks.onHide).toHaveBeenCalled();
     });
 
-    it('should show dropdown when / is at position 0', async () => {
+    it('should show dropdown when / is at position 0', () => {
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
 
       expect(containerEl.children.length).toBeGreaterThan(0);
     });
@@ -588,15 +603,17 @@ describe('SlashCommandDropdown', () => {
     it('should filter commands by name', async () => {
       const getProviderEntries = jest.fn().mockResolvedValue(PROVIDER_ENTRIES);
 
+      const store = createEntryDiscovery(getProviderEntries);
       const d = new SlashCommandDropdown(
         containerEl, inputEl, callbacks,
-        { providerConfig: CLAUDE_CONFIG, providerDiscovery: createEntryDiscovery(getProviderEntries) }
+        { providerConfig: CLAUDE_CONFIG, providerDiscovery: store }
       );
 
       inputEl.value = '/com';
       inputEl.selectionStart = 4;
       d.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(store.getSnapshot().status).toBe('loading');
+      await store.load();
 
       const commandNames = getRenderedCommandNames(containerEl);
       expect(commandNames).toContain('commit');
@@ -608,26 +625,27 @@ describe('SlashCommandDropdown', () => {
     it('should filter commands by description', async () => {
       const getProviderEntries = jest.fn().mockResolvedValue(PROVIDER_ENTRIES);
 
+      const store = createEntryDiscovery(getProviderEntries);
       const d = new SlashCommandDropdown(
         containerEl, inputEl, callbacks,
-        { providerConfig: CLAUDE_CONFIG, providerDiscovery: createEntryDiscovery(getProviderEntries) }
+        { providerConfig: CLAUDE_CONFIG, providerDiscovery: store }
       );
 
       inputEl.value = '/pull';
       inputEl.selectionStart = 5;
       d.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(store.getSnapshot().status).toBe('loading');
+      await store.load();
 
       expect(getRenderedCommandNames(containerEl)).toContain('pr');
 
       d.destroy();
     });
 
-    it('should hide dropdown when search has no matches', async () => {
+    it('should hide dropdown when search has no matches', () => {
       inputEl.value = '/xyz123nonexistent';
       inputEl.selectionStart = 18;
       dropdown.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
 
       expect(callbacks.onHide).toHaveBeenCalled();
     });
@@ -635,15 +653,17 @@ describe('SlashCommandDropdown', () => {
     it('should sort results alphabetically', async () => {
       const getProviderEntries = jest.fn().mockResolvedValue(PROVIDER_ENTRIES);
 
+      const store = createEntryDiscovery(getProviderEntries);
       const d = new SlashCommandDropdown(
         containerEl, inputEl, callbacks,
-        { providerConfig: CLAUDE_CONFIG, providerDiscovery: createEntryDiscovery(getProviderEntries) }
+        { providerConfig: CLAUDE_CONFIG, providerDiscovery: store }
       );
 
       inputEl.value = '/';
       inputEl.selectionStart = 1;
       d.handleInputChange();
-      await new Promise(resolve => setTimeout(resolve, 10));
+      expect(store.getSnapshot().status).toBe('loading');
+      await store.load();
 
       const names = getRenderedCommandNames(containerEl);
       const sortedNames = [...names].sort();
