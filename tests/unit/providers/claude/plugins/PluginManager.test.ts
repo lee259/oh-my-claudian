@@ -55,6 +55,9 @@ const customGlobalSettingsPath = path.join(customConfigDir, 'settings.json');
 describe('PluginManager', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockFs.realpathSync.mockReset();
+    mockFs.existsSync.mockReset();
+    mockFs.readFileSync.mockReset();
     (mockFsPromises.readFile as jest.Mock).mockImplementation(
       async (...args: Parameters<typeof fs.readFileSync>) => {
         if (!mockFs.existsSync(args[0] as fs.PathLike)) throw new Error('ENOENT');
