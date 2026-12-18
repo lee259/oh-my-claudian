@@ -1,6 +1,12 @@
+// Load the real integration fixtures during suite discovery. Otherwise a random
+// first test pays for transforming both lazy module graphs inside its deadline.
+import '@/features/pluginUi';
+import '@/providers';
+
 import type { ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 
+import type * as fs from 'fs';
 import { Notice, TFile, TFolder } from 'obsidian';
 
 import { NativeSessionArchiveSync } from '@/app/conversations/NativeSessionArchiveSync';
@@ -37,8 +43,16 @@ import {
 } from '@/providers/grok/settings';
 import { getHostnameKey } from '@/utils/env';
 
-// Mock fs for ClaudianService
-jest.mock('fs');
+// cross-spawn checks the Node executable with statSync on Windows. Hiding it
+// behind the vault mock starts cmd.exe instead and leaves the real child alive.
+jest.mock('fs', () => {
+  const mock = jest.createMockFromModule<typeof fs>('fs');
+  const actual = jest.requireActual<typeof fs>('fs');
+  return {
+    ...mock,
+    statSync: jest.fn((file: string) => file === process.execPath ? actual.statSync(process.execPath) : undefined),
+  };
+});
 
 // Now import the plugin after mocking
 import ClaudianPlugin from '@/main';
@@ -130,6 +144,7 @@ describe('ClaudianPlugin', () => {
   }
 
   afterEach(() => {
+    jest.useRealTimers();
     for (const instance of instances) {
       // Partial test views have already left the workspace at fixture teardown.
       jest.spyOn(instance, 'getAllViews').mockReturnValue([]);
@@ -415,13 +430,9 @@ describe('ClaudianPlugin', () => {
         },
       });
 
-      const onloadPromise = plugin.onload();
-      const completedBeforeHistoryScan = await Promise.race([
-        onloadPromise.then(() => true),
-        new Promise<boolean>(resolve => setTimeout(() => resolve(false), 20)),
-      ]);
+      // A blocking scan would prevent onload from resolving before we release it.
+      await plugin.onload();
       finishHistoryScan({ metadata: [], complete: true, invalidMetadataCount: 0 });
-      await onloadPromise;
       const cachedConversation = plugin.getCachedConversation(restoredMetadata.id);
       const didLoadRestoredMetadata = loadSourceSpy.mock.calls.some(
         ([id]) => id === restoredMetadata.id,
@@ -429,7 +440,6 @@ describe('ClaudianPlugin', () => {
       listSpy.mockRestore();
       loadSourceSpy.mockRestore();
 
-      expect(completedBeforeHistoryScan).toBe(true);
       expect(didLoadRestoredMetadata).toBe(true);
       expect(cachedConversation?.title).toBe(restoredMetadata.title);
     });
@@ -456,11 +466,9 @@ describe('ClaudianPlugin', () => {
 
       await plugin.onload();
       const beforeLayoutReady = plugin.getCachedConversation(backgroundMetadata.id);
+      jest.useFakeTimers();
       layoutReady();
-      for (let attempt = 0; attempt < 10; attempt += 1) {
-        if (plugin.getCachedConversation(backgroundMetadata.id)) break;
-        await new Promise(resolve => setTimeout(resolve, 1));
-      }
+      await jest.advanceTimersByTimeAsync(0);
       const afterBackgroundLoad = plugin.getCachedConversation(backgroundMetadata.id);
       const listCallCount = listSpy.mock.calls.length;
       listSpy.mockRestore();
@@ -1375,14 +1383,15 @@ describe('ClaudianPlugin', () => {
     await plugin.onload();
     const child = createCustomSpawnFunction(process.env.PATH ?? '')({
       command: process.execPath,
-      args: ['-e', 'process.stdout.write("ready"); setInterval(() => {}, 1000)'],
+      args: ['-e', 'process.stdin.resume(); process.stdout.write(String(process.pid))'],
       cwd: process.cwd(),
       env: process.env as Record<string, string>,
       signal: new AbortController().signal,
     }) as unknown as ChildProcess;
     const exited = once(child, 'exit');
     try {
-      await once(child.stdout!, 'data');
+      const [pid] = await once(child.stdout!, 'data');
+      expect(Number(pid)).toBe(child.pid);
       const callback = event === 'quit'
         ? mockApp.workspace.on.mock.calls.find(([name]: [string]) => name === event)?.[1]
         : jest.mocked(plugin.registerDomEvent).mock.calls.find(([, name]) => name === event)?.[2];
@@ -1390,6 +1399,7 @@ describe('ClaudianPlugin', () => {
       expect(child.killed).toBe(true);
       await expect(exited).resolves.toEqual([null, 'SIGTERM']);
     } finally {
+      child.stdin?.destroy();
       if (!child.killed) child.kill();
       await exited;
       plugin.onunload();
@@ -1417,9 +1427,10 @@ describe('ClaudianPlugin', () => {
         throw new Error('bridge');
       });
       try {
+        jest.useFakeTimers();
         plugin.onunload();
         plugin.onunload();
-        await new Promise(resolve => setTimeout(resolve, 10));
+        await jest.advanceTimersByTimeAsync(0);
         expect(stages).toEqual(['archives', 'execution', 'workspace', 'bridge']);
         expect(Notice).toHaveBeenCalled();
       } finally {
@@ -1440,14 +1451,14 @@ describe('ClaudianPlugin', () => {
       let finish!: () => void;
       runtime.activeTurn = new Promise<void>(resolve => { finish = resolve; });
       plugin.conversationRuntimes.register(runtime);
+      jest.useFakeTimers();
       const dispose = jest.spyOn(plugin.executionLifecycleRegistry, 'dispose');
       plugin.onunload();
-      await Promise.resolve();
-      await Promise.resolve();
+      await jest.advanceTimersByTimeAsync(0);
       expect(dispose).not.toHaveBeenCalled();
       expect(() => plugin.conversationRuntimes.register(runtime)).toThrow('closed');
       finish();
-      await new Promise(resolve => setTimeout(resolve, 1));
+      await jest.advanceTimersByTimeAsync(0);
       expect(dispose).toHaveBeenCalledTimes(1);
     });
 
@@ -1458,8 +1469,9 @@ describe('ClaudianPlugin', () => {
         'dispose',
       );
 
+      jest.useFakeTimers();
       plugin.onunload();
-      await new Promise(resolve => setTimeout(resolve, 1));
+      await jest.advanceTimersByTimeAsync(0);
 
       expect(disposeSpy).toHaveBeenCalledTimes(1);
     });
@@ -2440,7 +2452,9 @@ describe('ClaudianPlugin', () => {
       ).finally(() => {
         secondUpdateSettled = true;
       });
-      await new Promise(resolve => setTimeout(resolve, 1));
+      jest.useFakeTimers();
+      await jest.advanceTimersByTimeAsync(0);
+      jest.useRealTimers();
       const markerWhileFirstWritePending =
         plugin.settings.pendingProviderSessionInvalidations.claude;
       const secondSettledWhileFirstWritePending = secondUpdateSettled;

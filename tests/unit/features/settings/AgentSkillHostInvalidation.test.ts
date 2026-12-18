@@ -82,16 +82,29 @@ describe('agent skill host invalidation', () => {
     const plugin = { agentSkillResourceGeneration: 0, getAllViews: () => [] };
     const failure = new Error('Unavailable catalog');
     const finish = jest.fn();
+    let release!: () => void;
+    const catalog = new Promise<void>(resolve => { release = resolve; });
     ProviderWorkspaceRegistry.setServices('codex', { commandCatalog: {
       setCommandSnapshot: jest.fn(), refresh: async () => { throw failure; },
     } as any });
     ProviderWorkspaceRegistry.setServices('hermes', { commandCatalog: {
       setCommandSnapshot: jest.fn(), refresh: async () => {
-        await new Promise(resolve => setTimeout(resolve, 5));
+        await catalog;
         finish();
       },
     } as any });
-    await expect(ClaudianPlugin.prototype.notifyAgentSkillsChanged.call(plugin as any)).rejects.toThrow();
+    jest.useFakeTimers();
+    const change = ClaudianPlugin.prototype.notifyAgentSkillsChanged.call(plugin as any);
+    const settled = jest.fn();
+    void change.catch(settled);
+    try {
+      await jest.advanceTimersByTimeAsync(0);
+      expect(settled).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+      release();
+    }
+    await expect(change).rejects.toThrow();
     expect(finish).toHaveBeenCalledTimes(1);
   });
 

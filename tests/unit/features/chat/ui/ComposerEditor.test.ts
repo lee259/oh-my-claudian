@@ -370,7 +370,9 @@ describe('short-name composer editor', () => {
     const { input, view, parent } = fixture('Review ');
     const file = new File(['image bytes'], 'paste.png', { type: 'image/png' });
     Object.defineProperty(file, 'arrayBuffer', { value: async () => new ArrayBuffer(2) });
-    const images = new ImageContextManager(parent, input, {}, undefined, { setItems: jest.fn(), clearItems: jest.fn() } as any);
+    let attached!: () => void;
+    const ready = new Promise<void>(resolve => { attached = resolve; });
+    const images = new ImageContextManager(parent, input, { onUserImagesChanged: attached }, undefined, { setItems: jest.fn(), clearItems: jest.fn() } as any);
     try {
       const paste = new Event('paste', { bubbles: true, cancelable: true });
       Object.defineProperty(paste, 'clipboardData', { value: {
@@ -378,7 +380,7 @@ describe('short-name composer editor', () => {
         getData: (type: string) => type === 'text/plain' ? 'clipboard image fallback' : '',
       } });
       view.contentDOM.dispatchEvent(paste);
-      await new Promise(resolve => setTimeout(resolve, 20));
+      await ready;
       expect(images.getAttachedImages()).toEqual([expect.objectContaining({ name: 'paste.png', source: 'paste' })]);
       expect(input.value).toBe('Review ');
     } finally {
@@ -392,13 +394,15 @@ describe('short-name composer editor', () => {
     wrapper.append(input);
     const file = new File(['image bytes'], 'drop.png', { type: 'image/png' });
     Object.defineProperty(file, 'arrayBuffer', { value: async () => new ArrayBuffer(2) });
-    const images = new ImageContextManager(parent, input, {}, undefined, { setItems: jest.fn(), clearItems: jest.fn() } as any);
+    let attached!: () => void;
+    const ready = new Promise<void>(resolve => { attached = resolve; });
+    const images = new ImageContextManager(parent, input, { onUserImagesChanged: attached }, undefined, { setItems: jest.fn(), clearItems: jest.fn() } as any);
     const position = jest.spyOn(view, 'posAtCoords').mockReturnValue(7);
     try {
       const drop = new Event('drop', { bubbles: true, cancelable: true });
       Object.defineProperty(drop, 'dataTransfer', { value: { files: [file], types: ['Files'] } });
       view.contentDOM.dispatchEvent(drop);
-      await new Promise(resolve => setTimeout(resolve, 20));
+      await ready;
       expect(images.getAttachedImages()).toEqual([expect.objectContaining({ name: 'drop.png', source: 'drop' })]);
       expect(input.value).toBe('Review ');
       expect(position).not.toHaveBeenCalled();

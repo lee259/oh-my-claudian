@@ -596,6 +596,8 @@ describe('SessionStorage', () => {
       const ids = Array.from({ length: 12 }, (_, index) => `session-${index}`);
       let activeReads = 0;
       let maxActiveReads = 0;
+      let overlap!: () => void;
+      const concurrent = new Promise<void>(resolve => { overlap = resolve; });
 
       mockAdapter.listFiles.mockImplementation(async (path: string) => (
         path === SESSIONS_PATH
@@ -605,7 +607,8 @@ describe('SessionStorage', () => {
       mockAdapter.read.mockImplementation(async (path: string) => {
         activeReads += 1;
         maxActiveReads = Math.max(maxActiveReads, activeReads);
-        await new Promise(resolve => setTimeout(resolve, 1));
+        if (activeReads === 2) overlap();
+        await concurrent;
         activeReads -= 1;
         const id = path.split('/').pop()!.replace('.meta.json', '');
         return JSON.stringify({ id, title: id, createdAt: 1, lastActivityAt: 1 });

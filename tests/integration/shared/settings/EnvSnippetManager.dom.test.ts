@@ -77,9 +77,12 @@ afterAll(() => {
   globalThis.structuredClone = originalClone;
 });
 
+beforeEach(() => { jest.useFakeTimers(); });
+
 afterEach(async () => {
-  // Join the modal's deferred focus before releasing its DOM.
-  await new Promise(resolve => setTimeout(resolve, 60));
+  // Drain the modal's deferred focus before releasing its DOM.
+  await jest.advanceTimersByTimeAsync(50);
+  jest.useRealTimers();
   for (const manager of managers.splice(0)) manager.destroy();
   document.body.replaceChildren();
   jest.clearAllMocks();
@@ -328,7 +331,7 @@ it.each([['Save', '64k'], ['Update', '64k'], ['Enter', '64k'], ['Update', ''], [
     : fireEvent.click(fields.getByRole('button', { name: t(action === 'Save'
       ? 'settings.envSnippets.modal.save' : 'settings.envSnippets.modal.update') }));
   submit();
-  await new Promise(resolve => setTimeout(resolve, 0));
+  await jest.advanceTimersByTimeAsync(0);
   expect(Notice).toHaveBeenCalledWith(t('settings.customContextLimits.invalid'));
   expect(persist).not.toHaveBeenCalled();
   expect(settings.envSnippets).toEqual(action === 'Save' ? [] : [saved]);

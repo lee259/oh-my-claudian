@@ -73,6 +73,7 @@ describe('SettingsTextFieldsView', () => {
   });
 
   it('keeps the draft visible and announces when a save fails', async () => {
+    jest.useFakeTimers();
     const onChange = jest.fn().mockRejectedValue(new Error('Disk is full'));
     const container = document.createElement('div');
 
@@ -87,10 +88,12 @@ describe('SettingsTextFieldsView', () => {
 
     input.value = 'Ada Lovelace';
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    await new Promise(resolve => window.setTimeout(resolve, 200));
+    await jest.advanceTimersByTimeAsync(200);
 
     expect(input.value).toBe('Ada Lovelace');
     expect(container.querySelector('[role="alert"]')?.textContent)
       .toBe('Could not save: Disk is full');
   });
 });
+
+afterEach(() => { jest.useRealTimers(); });

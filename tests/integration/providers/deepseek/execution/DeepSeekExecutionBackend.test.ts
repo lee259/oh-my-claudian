@@ -1,5 +1,7 @@
 import '@/providers';
 
+import { setImmediate as nextTurn } from 'node:timers/promises';
+
 import { nativeDefaults } from '@test/helpers/deepseek/NativeDefaults';
 import { jobsOf, NATIVE_RESET, NativePeer, type NativePeerLifecycle, rootFollow } from '@test/helpers/deepseek/NativePeer';
 import { testDate } from '@test/helpers/testClock';
@@ -9,6 +11,7 @@ import { createProviderWorkerHost } from '@/core/providers/createProviderWorkerH
 import type { ProviderHost } from '@/core/providers/ProviderHost';
 import type { SlashCommand } from '@/core/types';
 import { DeepSeekExecutionBackend } from '@/providers/deepseek/execution/DeepSeekExecutionBackend';
+import { DeepSeekRemoteClient } from '@/providers/deepseek/remote/DeepSeekRemoteClient';
 import { getDeepSeekHome } from '@/providers/deepseek/runtime/DeepSeekHome';
 import type { DeepSeekHost } from '@/providers/deepseek/runtime/DeepSeekHost';
 
@@ -224,6 +227,21 @@ function steer(text: string, signal = new AbortController().signal, _inputId?: s
   if (!isSteerableExecutionSession(session)) throw new Error('DeepSeek session is not steerable.');
   return session.steer({ ...request(text), signal });
 }
+// Observe the actual client response. The peer seeing a request only proves delivery.
+function observeReply(method: string) {
+  const call = jest.spyOn(DeepSeekRemoteClient.prototype, 'call');
+  return async () => {
+    try {
+      const index = call.mock.calls.findIndex(([name]) => name === method);
+      expect(index).toBeGreaterThanOrEqual(0);
+      await call.mock.results[index].value;
+      await nextTurn();
+    } finally {
+      call.mockRestore();
+    }
+  };
+}
+
 const steerCalls = () => peer.calls.filter(c => c.method === 'session/prompt' && c.args.request.mode === 'steer');
 /** Starts a requested run whose native turn is claimed and still running. */
 async function runningTurn(): Promise<{ run: ReturnType<ProviderExecutionSession['execute']>; events: ProviderExecutionEvent[]; done: Promise<void> }> {
@@ -247,13 +265,14 @@ function pendingSteers(items: Array<{ id: string; rpcId: string; text: string }>
 it('joins steered input to the running requested turn once native claims it at a step boundary', async () => {
   const { events, done } = await runningTurn();
   let settled: boolean | undefined;
+  const replied = observeReply('session/prompt');
   const steering = steer('also cover tests').then(value => { settled = value; return value; });
   await until(() => steerCalls().length === 1);
   const [{ args: { request: sent } }] = steerCalls();
   expect(sent).toMatchObject({ sessionId: 'root', mode: 'steer', content: [{ type: 'text', text: 'also cover tests' }] });
   expect(sent.requestId).toEqual(expect.any(String));
   // Native acknowledged the inbox entry, but only the step boundary that claims it makes it part of the turn.
-  await new Promise(resolve => setTimeout(resolve, 20));
+  await replied();
   expect(settled).toBeUndefined();
   event('step/start', { turn: nativeTurn, step: 1 });
   event('user/message', { id: 'user-steer', content: [{ type: 'text', text: 'also cover tests' }], source: { kind: 'user', rpcId: sent.requestId } });
@@ -429,6 +448,7 @@ it('never lets a Stop delayed by its steer withdrawal cancel a newer turn', asyn
   const steering = steer('wait');
   await until(() => steerCalls().length === 1);
   pendingSteers([{ id: 'steer-item', rpcId: steerCalls()[0].args.request.requestId, text: 'wait' }]);
+  const replied = observeReply('session/updateQueue');
   run.cancel();
   await until(() => peer.calls.some(c => c.method === 'session/updateQueue'));
   // Meanwhile the stopped turn finishes on its own and the user sends again.
@@ -442,7 +462,7 @@ it('never lets a Stop delayed by its steer withdrawal cancel a newer turn', asyn
   await until(() => nextEvents.some(e => e.type === 'turn_started'));
   acknowledge();
   expect(await steering).toBe(false);
-  await new Promise(resolve => setTimeout(resolve, 30));
+  await replied();
   expect(peer.calls.some(c => c.method === 'session/cancel')).toBe(false);
   answer('next answer'); await nextDone;
   expect(nextEvents.at(-1)?.type).toBe('turn_completed');
