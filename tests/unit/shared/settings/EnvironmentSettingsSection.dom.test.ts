@@ -34,24 +34,24 @@ jest.mock('obsidian', () => {
   return { ...actual, Setting: DomTextAreaSetting };
 });
 
+beforeAll(() => {
+  ProviderRegistry.register('claude', claudeProviderRegistration);
+  ProviderRegistry.register('deepseek', deepseekProviderRegistration);
+});
+
+beforeEach(() => {
+  jest.mocked(Notice).mockClear();
+  Object.assign(HTMLElement.prototype, {
+    empty(this: HTMLElement) {
+      this.replaceChildren();
+    },
+    setText(this: HTMLElement, text: string) {
+      this.textContent = text;
+    },
+  });
+});
+
 describe('renderEnvironmentSettingsSection', () => {
-  beforeAll(() => {
-    ProviderRegistry.register('claude', claudeProviderRegistration);
-    ProviderRegistry.register('deepseek', deepseekProviderRegistration);
-  });
-
-  beforeEach(() => {
-    jest.mocked(Notice).mockClear();
-    Object.assign(HTMLElement.prototype, {
-      empty(this: HTMLElement) {
-        this.replaceChildren();
-      },
-      setText(this: HTMLElement, text: string) {
-        this.textContent = text;
-      },
-    });
-  });
-
   it('distinguishes a saved environment from a failed write without exposing provider details', async () => {
     const plugin = {
       settings: { envSnippets: [] },

@@ -454,6 +454,7 @@ describe('OpencodeSettingsTab', () => {
     mockProviderModelPickerOptions = null;
     mockCreatedAgentSettings.length = 0;
     jest.clearAllMocks();
+    mockCliResolverReset.mockReset();
     mockMetadataLoadCatalog.mockResolvedValue(false);
     mockMetadataWarmModel.mockResolvedValue(false);
     mockedExistsSync.mockReturnValue(false);
