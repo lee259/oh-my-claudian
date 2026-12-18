@@ -1,3 +1,8 @@
+// Load the real integration fixtures during suite discovery. Otherwise a random
+// first test pays for transforming both lazy module graphs inside its deadline.
+import '@/features/pluginUi';
+import '@/providers';
+
 import type { ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
 
