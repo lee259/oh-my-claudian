@@ -152,6 +152,8 @@
       "copyFailed": "クリップボードへのコピーに失敗しました"
     },
     "subagentTranscript": {
+      "expand": "詳細を全画面表示",
+      "restore": "分割表示に戻す",
       "task": "タスク",
       "runningLabel": "バックグラウンドで実行中",
       "completedLabel": "完了",

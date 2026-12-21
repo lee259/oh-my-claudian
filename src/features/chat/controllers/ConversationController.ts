@@ -145,6 +145,7 @@ export interface ConversationControllerDeps {
 }
 
 interface TranscriptPage {
+  positionKey?: string;
   description?: string;
   status: SubagentTranscriptStatus;
   read: () => Promise<ChatMessage[] | null>;
@@ -272,6 +273,7 @@ export class ConversationController {
   private subagentTranscriptPanel: SubagentTranscriptPanel | null = null;
   private subagentTranscriptRefreshTimer: number | null = null;
   private transcriptPage: TranscriptPage | null = null;
+  private readonly transcriptPositions = new Map<string, number>();
   private readonly transcriptParents: TranscriptPage[] = [];
   private subagentTranscriptHasMessages = false;
   private subagentTranscriptOpenSeq = 0;
@@ -325,7 +327,7 @@ export class ConversationController {
       }
       const recorded = recordedAgentMessages(entry);
       return recorded.length ? recorded : null;
-    }, () => status, false);
+    }, () => status, false, { agentId, providerSessionId, taskId: entry.key });
   }
 
   private getExecutionCoordinator(): ChatExecutionCoordinator | null {
@@ -337,9 +339,7 @@ export class ConversationController {
   // ============================================
 
   /**
-   * Opens the read-only full-conversation view for one async subagent.
-   * The panel overlays the live message area; the main conversation keeps
-   * streaming underneath and reappears when the user navigates back.
+   * Opens a read-only drawer alongside the live conversation.
    */
   async openSubagentTranscript(
     detail: OpenSubagentTranscriptDetail,
@@ -383,8 +383,9 @@ export class ConversationController {
     read: () => Promise<ChatMessage[] | null>,
     isRunning: () => boolean,
     onReturn?: () => void,
+    taskId?: string,
   ): Promise<void> {
-    await this.openTranscript(description, 'running', read, () => isRunning() ? 'running' : undefined, true, { onReturn });
+    await this.openTranscript(description, 'running', read, () => isRunning() ? 'running' : undefined, true, { onReturn, taskId });
   }
 
   private async openTranscript(
@@ -393,19 +394,37 @@ export class ConversationController {
     read: () => Promise<ChatMessage[] | null>,
     readStatus: () => SubagentTranscriptStatus | undefined,
     hideUnknownStatus: boolean,
-    link?: { agentId?: string; providerSessionId?: string | null; parent?: TranscriptPage | null; onReturn?: () => void },
+    link?: { taskId?: string; agentId?: string; providerSessionId?: string | null; parent?: TranscriptPage | null; onReturn?: () => void },
   ): Promise<void> {
     if (this.deps.isDisposed?.()) return;
+    this.rememberTranscriptPosition();
     if (link?.parent) {
-      link.parent.scrollTop = this.subagentTranscriptPanel?.getScrollTop();
       this.transcriptParents.push(link.parent);
     } else {
       this.transcriptParents.length = 0;
     }
+    const identity = link?.agentId ?? link?.taskId;
+    const positionKey = identity && JSON.stringify([
+      this.deps.state.currentConversationId, link?.providerSessionId, link?.agentId ? 'agent' : 'task', identity,
+    ]);
     await this.showTranscriptPage({
-      description, status, read, readStatus, hideUnknownStatus,
+      description, status, read, readStatus, hideUnknownStatus, positionKey,
+      scrollTop: positionKey ? this.transcriptPositions.get(positionKey) : undefined,
       agentId: link?.agentId, providerSessionId: link?.providerSessionId, onReturn: link?.onReturn,
     });
+  }
+
+  private rememberTranscriptPosition(): void {
+    const page = this.transcriptPage;
+    if (!page?.messages?.length || !this.subagentTranscriptPanel) return;
+    page.scrollTop = this.subagentTranscriptPanel.getScrollTop();
+    if (!page.positionKey) return;
+    this.transcriptPositions.delete(page.positionKey);
+    this.transcriptPositions.set(page.positionKey, page.scrollTop);
+    if (this.transcriptPositions.size > 40) {
+      const oldest = this.transcriptPositions.keys().next().value;
+      if (oldest) this.transcriptPositions.delete(oldest);
+    }
   }
 
   private async showTranscriptPage(page: TranscriptPage): Promise<void> {
@@ -416,18 +435,22 @@ export class ConversationController {
     this.transcriptPage = page;
     this.subagentTranscriptHasMessages = Boolean(page.messages?.length);
     panel.setBackHandler(() => this.backFromSubagentTranscript());
+    panel.setDismissHandler(() => this.closeSubagentTranscript());
     panel.open({ description: page.description || t('chat.subagentTranscript.title'), status: page.status });
     panel.renderMessages(page.messages ?? []);
-    panel.restorePosition(page.scrollTop ?? 0);
+    panel.restorePosition(page.messages?.length ? page.scrollTop ?? 0 : 0);
     if (page.messages?.length && page.status !== 'running') return;
     await this.refreshSubagentTranscript(openSeq, page.hideUnknownStatus);
   }
 
   backFromSubagentTranscript(): boolean {
     if (!this.transcriptPage) return false;
+    if (this.subagentTranscriptPanel?.cancelResize()) return true;
     const parent = this.transcriptParents.pop();
-    if (parent) void this.showTranscriptPage(parent);
-    else {
+    if (parent) {
+      this.rememberTranscriptPosition();
+      void this.showTranscriptPage(parent);
+    } else {
       const onReturn = this.transcriptPage.onReturn;
       this.closeSubagentTranscript();
       onReturn?.();
@@ -437,6 +460,7 @@ export class ConversationController {
 
   /** Closes the subagent transcript overlay and stops any live refresh. */
   closeSubagentTranscript(): void {
+    this.rememberTranscriptPosition();
     this.subagentTranscriptOpenSeq++;
     this.clearSubagentTranscriptRefresh();
     this.subagentTranscriptPanel?.close();
@@ -497,6 +521,9 @@ export class ConversationController {
     if (messages && (messages.length > 0 || !this.subagentTranscriptHasMessages)) {
       page.messages = messages;
       panel.renderMessages(messages);
+      if (!this.subagentTranscriptHasMessages && messages.length && page.scrollTop !== undefined) {
+        panel.restorePosition(page.scrollTop, false);
+      }
       this.subagentTranscriptHasMessages = messages.length > 0;
     } else if (!this.subagentTranscriptHasMessages) {
       panel.showUnavailable();

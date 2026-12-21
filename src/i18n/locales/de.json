@@ -152,6 +152,8 @@
       "copyFailed": "Kopieren in die Zwischenablage fehlgeschlagen"
     },
     "subagentTranscript": {
+      "expand": "Details vergrößern",
+      "restore": "Geteilte Ansicht wiederherstellen",
       "task": "Aufgabe",
       "runningLabel": "Läuft im Hintergrund",
       "completedLabel": "Abgeschlossen",

@@ -152,6 +152,8 @@
       "copyFailed": "Failed to copy to clipboard"
     },
     "subagentTranscript": {
+      "expand": "Expand details",
+      "restore": "Restore split view",
       "task": "Task",
       "runningLabel": "Running in background",
       "completedLabel": "Completed",

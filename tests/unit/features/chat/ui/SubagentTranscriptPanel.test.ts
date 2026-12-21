@@ -92,6 +92,11 @@ function createMockChild(): MockElement {
     setText(text: string) {
       this.textContent = text;
     },
+    createEl(tag: string, opts?: { cls?: string }) {
+      const child = this.createDiv(opts);
+      child.tagName = tag.toUpperCase();
+      return child;
+    },
     createDiv(opts?: { cls?: string; text?: string }) {
       const child = createMockChild();
       if (opts?.cls) child.addClass(opts.cls);

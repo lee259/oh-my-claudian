@@ -152,6 +152,8 @@
       "copyFailed": "复制到剪贴板失败"
     },
     "subagentTranscript": {
+      "expand": "全屏查看详情",
+      "restore": "恢复半屏",
       "task": "任务说明",
       "runningLabel": "后台运行中",
       "completedLabel": "已完成",

@@ -152,6 +152,8 @@
       "copyFailed": "Échec de la copie dans le presse-papiers"
     },
     "subagentTranscript": {
+      "expand": "Agrandir les détails",
+      "restore": "Rétablir la vue partagée",
       "task": "Tâche",
       "runningLabel": "Exécution en arrière-plan",
       "completedLabel": "Terminé",
