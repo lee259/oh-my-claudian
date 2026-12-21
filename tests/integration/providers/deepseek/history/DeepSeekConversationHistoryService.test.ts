@@ -348,3 +348,16 @@ it.each([
   expect(card.querySelectorAll('.claudian-diff-delete')).toHaveLength(removed);
   expect(card.querySelectorAll('.claudian-diff-insert')).toHaveLength(1);
 });
+
+it('hydrates a blank log without paging and reads its first events after activation', async () => {
+  const ordinary = peer.onCall;
+  const blank = { ...input, messages: [] };
+  peer.onCall = (method, args) => method === 'session/projections'
+    ? { asOfSeq: -1, values: { agentPreset: 'claudian-code' } } : ordinary(method, args);
+  await history.hydrateConversationHistory(blank, '/vault');
+  expect(blank.messages).toEqual([]);
+  expect(peer.calls.some(call => call.method === 'session/page')).toBe(false);
+  peer.onCall = ordinary;
+  await history.hydrateConversationHistory(blank, '/vault');
+  expect(blank.messages).toHaveLength(2);
+});

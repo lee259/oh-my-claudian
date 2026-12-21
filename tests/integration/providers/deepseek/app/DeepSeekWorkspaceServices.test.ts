@@ -76,6 +76,8 @@ it('lists vault skills for the dropdown from saved native sessions without activ
   const start = jest.fn(async () => ({ profile: 'web' as const, client: await peer.connect(), onExit: () => () => {}, dispose: async () => {}, writeObsidianConnection: async () => {}, writePrompt: async () => {}, removePrompt: async () => {}, writeCodeMode: async () => {}, readEphemeralReady: async () => false, offerEphemeralFork: async () => async () => {} }));
   // Native list order is not recency order; the newest chat root in the vault owns the catalog.
   const rows = [
+    { sessionId: 'empty', updatedAt: 6, agentAvailable: false, running: false, blank: true, cwd: '/vault' },
+    { sessionId: 'legacy', updatedAt: 7, agentAvailable: false, running: false, blank: false, cwd: '/vault', formatStatus: 'migration-required' },
     { sessionId: 'older-chat', updatedAt: 1, agentAvailable: false, running: false, blank: false, cwd: '/vault' },
     { sessionId: 'child', updatedAt: 3, agentAvailable: false, running: false, blank: false, cwd: '/vault', parentSessionId: 'chat', origin: 'subagent' },
     { sessionId: 'chat', updatedAt: 2, agentAvailable: false, running: false, blank: false, cwd: '/vault' },
@@ -86,7 +88,11 @@ it('lists vault skills for the dropdown from saved native sessions without activ
   let listFailure: Error | undefined;
   peer.onCall = (method, args: any) => {
     if (method === 'session/list') { if (listFailure) throw listFailure; return { items: rows }; }
-    if (method === 'session/projections') return { asOfSeq: 1, values: { agentPreset: presets[args.request.sessionId] } };
+    if (method === 'session/projections') {
+      const id = args.request.sessionId;
+      if (id === 'legacy') throw new Error('Legacy projection unavailable');
+      return { asOfSeq: id === 'empty' ? -1 : 1, values: { agentPreset: presets[id] } };
+    }
     if (method === 'skills/list') return { skills: [{ name: `skill-of-${args.request.sessionId}`, description: 'Native skill', modelInvocable: true }] };
     throw new Error(`Skill discovery called ${method}.`);
   };
