@@ -65,15 +65,28 @@ export class TurnSubmissionBuilder {
     turnRequest: ChatTurnRequest;
   } {
     const fileContextManager = this.deps.getFileContextManager();
-    const currentNotePath = fileContextManager?.getCurrentNotePath() || null;
-    const shouldSendCurrentNote = fileContextManager?.shouldSendCurrentNote(currentNotePath) ?? false;
+    const editorSelection = options.editorContextOverride !== undefined
+      ? options.editorContextOverride : this.deps.selectionController.getContext();
+    const browserSelection = options.browserContextOverride !== undefined
+      ? options.browserContextOverride : (this.deps.browserSelectionController?.getContext() ?? null);
+    const canvasSelection = options.canvasContextOverride !== undefined
+      ? options.canvasContextOverride : this.deps.canvasSelectionController.getContext();
     const externalContextPaths = this.deps.getExternalContextSelector()?.getExternalContexts();
     const isCompact = /^\/compact(\s|$)/i.test(options.content);
     const transformedText = !isCompact && fileContextManager
       ? fileContextManager.transformContextMentions(options.content)
       : options.content;
     const enabledMcpServers = this.deps.getMcpServerSelector()?.getEnabledServers();
+    if (!isCompact) fileContextManager?.refreshFocusedNote();
+    const currentNotePath = fileContextManager?.getCurrentNotePath();
     const contextFiles = fileContextManager?.getAttachedFiles?.();
+    const selectionPath = editorSelection?.notePath ?? canvasSelection?.canvasPath;
+    const unrelated = selectionPath ? selectionPath !== currentNotePath : Boolean(browserSelection);
+    if (unrelated && currentNotePath && contextFiles?.has(currentNotePath)
+      && !fileContextManager?.getManualFiles().includes(currentNotePath)) {
+      contextFiles.delete(currentNotePath);
+    }
+    const shouldSendCurrentNote = !unrelated && !isCompact && fileContextManager?.shouldSendCurrentNote(currentNotePath);
 
     return {
       displayContent: options.content,
@@ -81,15 +94,9 @@ export class TurnSubmissionBuilder {
         text: transformedText,
         images: options.images,
         currentNotePath: shouldSendCurrentNote && currentNotePath ? currentNotePath : undefined,
-        editorSelection: options.editorContextOverride !== undefined
-          ? options.editorContextOverride
-          : this.deps.selectionController.getContext(),
-        browserSelection: options.browserContextOverride !== undefined
-          ? options.browserContextOverride
-          : (this.deps.browserSelectionController?.getContext() ?? null),
-        canvasSelection: options.canvasContextOverride !== undefined
-          ? options.canvasContextOverride
-          : this.deps.canvasSelectionController.getContext(),
+        editorSelection,
+        browserSelection,
+        canvasSelection,
         externalContextPaths: externalContextPaths?.length ? externalContextPaths : undefined,
         contextFiles: contextFiles?.size ? [...contextFiles] : undefined,
         enabledMcpServers: enabledMcpServers?.size ? enabledMcpServers : undefined,
