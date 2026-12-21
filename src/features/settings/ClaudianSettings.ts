@@ -298,9 +298,14 @@ export class ClaudianSettingTab extends PluginSettingTab {
       this.activeProviderTab = null;
     }
 
+    containerEl.createSpan({
+      cls: 'claudian-sr-only',
+      text: t('settings.title'),
+      attr: { id: 'claudian-settings-tabs-label' },
+    });
     const tabBar = containerEl.createDiv({ cls: 'claudian-settings-tabs' });
     tabBar.setAttribute('role', 'tablist');
-    tabBar.setAttribute('aria-label', t('settings.title'));
+    tabBar.setAttribute('aria-labelledby', 'claudian-settings-tabs-label');
     const tabContents = new Map<SettingsTabId, HTMLDivElement>();
     const providerContents = new Map<ProviderId, HTMLDivElement>();
     const renderedProviderTabs = new Set<ProviderId>();

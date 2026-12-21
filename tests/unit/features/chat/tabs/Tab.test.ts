@@ -2185,10 +2185,11 @@ describe('Tab provider execution ownership', () => {
     tab.state.isStreaming = true;
     tab.dom.inputEl.value = '21';
     updateSendButton(tab);
-    expect(setIcon).toHaveBeenLastCalledWith(tab.dom.sendButtonEl, 'send');
+    expect(setIcon).toHaveBeenLastCalledWith(tab.dom.sendButtonEl, 'arrow-up');
     expect(tab.dom.sendButtonEl.classList.contains('is-streaming')).toBe(false);
     expect(tab.dom.sendButtonEl.classList.contains('claudian-hidden')).toBe(false);
-    expect(tab.dom.sendButtonEl.getAttribute('title')).toContain('(Esc)');
+    expect(tab.dom.sendButtonEl.getAttribute('title')).toBeNull();
+    expect(tab.dom.sendButtonEl.getAttribute('data-tooltip-position')).toBe('top');
     expect(tab.dom.stopButtonEl.classList.contains('claudian-hidden')).toBe(false);
     expect(tab.dom.inputContainerEl.querySelector('.claudian-follow-up-mode')).toBeNull();
     tab.dom.inputEl.value = '';

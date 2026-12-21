@@ -403,6 +403,15 @@
   box-shadow: none;
 }
 
+.claudian-context-images .claudian-context-more[aria-expanded="true"] {
+  height: 48px;
+  min-width: 48px;
+  padding: 0 10px;
+  border-style: dashed;
+  border-radius: 8px;
+  background: transparent;
+}
+
 
 .claudian-context-chip--image > button.claudian-context-chip-remove,
 .claudian-context-chip--image > button.claudian-context-chip-remove:is(:hover, :focus, :active, :disabled) {

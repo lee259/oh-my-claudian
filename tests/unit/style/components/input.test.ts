@@ -179,4 +179,14 @@ describe('Chat input toolbar styles', () => {
       /\.claudian-input-editor\s*\{[^}]*flex:\s*1 1 auto;/,
     );
   });
+
+  it('keeps Add context anchored on the left and Send anchored on the right in narrow sidebars', () => {
+    expect(css).not.toMatch(/\.claudian-context-actions\[data-overflow="true"\]\s*\{[^}]*order:\s*1;/);
+    expect(css).toMatch(
+      /\.oh-my-claudian-root:not\(\.claudian-zen-surface\)\s+\.claudian-input-toolbar\s*\{[^}]*position:\s*static;/,
+    );
+    expect(css).not.toMatch(
+      /\[data-toolbar-slot="send"\]:has\(\.claudian-input-send-button:disabled\)/,
+    );
+  });
 });

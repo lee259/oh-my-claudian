@@ -188,7 +188,7 @@
 }
 
 .claudian-zen-header > .claudian-zen-tools[aria-expanded="true"] {
-  color: var(--text-accent);
+  color: var(--text-normal);
 }
 
 .claudian-zen-header[data-attention="true"] .claudian-zen-conversation-picker {
@@ -236,9 +236,9 @@
 .claudian-zen.is-expanded button.claudian-zen-resizer {
   position: absolute;
   top: 8px;
-  inset-inline-start: 20%;
-  width: 60%;
-  height: 14px;
+  inset-inline-start: 12%;
+  width: 76%;
+  height: 16px;
   z-index: 2;
 }
 
@@ -450,11 +450,28 @@
   margin-inline: 6px;
 }
 
+.claudian-zen-surface-slot:is([data-stacked="true"], [data-tools="true"]) .claudian-input-footer {
+  padding: 4px 6px 6px;
+  border-radius: 16px;
+}
+
+.claudian-zen-surface-slot[data-tools="true"] .claudian-active-input-slot .claudian-input-toolbar {
+  width: 100%;
+  justify-self: stretch;
+  padding: 2px 2px 4px;
+}
+
+.claudian-zen-surface-slot[data-tools="true"] .claudian-linked-note-row {
+  margin-top: 2px;
+  padding: 5px 6px 1px;
+  border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 55%, transparent);
+}
+
 .claudian-zen-surface-slot[data-tools="true"] .claudian-active-input-slot .claudian-input-editor {
   margin-inline-end: 28px;
 }
 
-.claudian-zen-surface-slot[data-stacked="true"] .claudian-input-wrapper > :is(.claudian-input-editor, .claudian-input-toolbar) {
+.claudian-zen-surface-slot:is([data-stacked="true"], [data-tools="true"]) .claudian-input-wrapper > :is(.claudian-input-editor, .claudian-input-toolbar) {
   grid-column: 1 / -1;
 }
 
@@ -505,11 +522,6 @@
   display: none;
 }
 
-.claudian-zen .oh-my-claudian-root .claudian-message-user > .claudian-message-content {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--text-normal) 30%, var(--background-primary));
-}
-
 .claudian-zen .claudian-messages:not(:hover, :focus-within) {
   scrollbar-color: transparent transparent;
 }
@@ -524,6 +536,11 @@
   inset-inline-end: 0;
   width: min(300px, calc(100cqi - 48px));
   min-width: min(160px, calc(100cqi - 48px));
+}
+
+.claudian-zen-surface-slot[data-tools="false"] .oh-my-claudian-root .claudian-model-dropdown[data-bound="true"] {
+  width: min(240px, calc(100cqi - 48px));
+  max-width: min(240px, calc(100cqi - 48px));
 }
 
 .claudian-zen .claudian-model-dropdown,
@@ -551,15 +568,20 @@
   bottom: auto;
 }
 
+.claudian-zen button.claudian-zen-resizer {
+  width: 100%;
+}
+
 .claudian-zen button.claudian-zen-resizer,
-.claudian-zen button.claudian-zen-resizer:is(:hover, :active, :focus-visible, :disabled) {
+.claudian-zen button.claudian-zen-resizer:is(:hover, :focus, :focus-visible, :active, :disabled) {
+  appearance: none;
   display: grid;
   place-items: center;
   flex: none;
-  width: 100%;
-  height: 14px;
+  height: 16px;
   padding: 0;
   border: 0;
+  outline: none;
   box-shadow: none;
   background: transparent;
   color: var(--text-muted);
@@ -572,11 +594,12 @@
 .claudian-zen button.claudian-zen-resizer:disabled { color: var(--text-faint); cursor: default; }
 .claudian-zen-resizer::before {
   content: "";
-  height: 3px;
-  width: 42px;
-  border-radius: 3px;
+  height: 4px;
+  width: 44px;
+  border-radius: 999px;
   background: currentColor;
-  opacity: 0;
+  opacity: 0.35;
+  transition: opacity var(--claudian-motion-fast, 140ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
 }
 
 .claudian-zen-header[data-working="true"][data-attention="false"] .claudian-zen-status {
@@ -584,14 +607,21 @@
 }
 
 .claudian-zen-resizer:is(:hover, :focus-visible, :active)::before {
-  opacity: 0.65;
+  opacity: 0.78;
 }
 
 .claudian-zen.is-expanded .claudian-zen-header[data-attention="false"] > :is(.claudian-zen-minimize, .claudian-zen-disclosure) {
-  opacity: 0;
+  opacity: 0.35;
 }
 
+.claudian-zen.is-expanded:hover .claudian-zen-header[data-attention="false"] > :is(.claudian-zen-minimize, .claudian-zen-disclosure),
 .claudian-zen.is-expanded .claudian-zen-header:is(:hover, :focus-within) > :is(.claudian-zen-minimize, .claudian-zen-disclosure) {
-  opacity: 1;
+  opacity: 0.9;
   background: var(--background-primary);
+}
+
+.claudian-zen .claudian-changed-files-list {
+  max-height: 112px;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }

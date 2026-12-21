@@ -10,7 +10,7 @@
     padding: 2px;
     border-radius: 8px;
     border: 0;
-    background: color-mix(in srgb, var(--background-primary) 78%, transparent);
+    background: transparent;
     box-shadow: none;
     z-index: 100;
     opacity: 0;
@@ -34,6 +34,11 @@
 .claudian-nav-sidebar.visible:focus-within,
 .claudian-nav-sidebar.visible.claudian-nav-sidebar--toc-open {
     opacity: 1;
+    background: color-mix(in srgb, var(--background-primary) 88%, transparent);
+}
+
+.claudian-messages-wrapper:has(> .claudian-nav-sidebar.visible) .claudian-message-user {
+    padding-inline-end: 26px;
 }
 
 @media (hover: none) {

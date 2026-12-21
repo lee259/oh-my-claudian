@@ -37,6 +37,8 @@ function formatFilesSummary(files: readonly WorkingContextFile[]): string {
 
 export interface UsageControls {
   percentage: number;
+  details?: string;
+  warning?: boolean;
   open: (returnTarget: HTMLButtonElement) => void;
 }
 
@@ -61,6 +63,8 @@ export function ContextUsageMeterView({
   const returnTarget = useRef<HTMLButtonElement | null>(null);
   useImperativeHandle(controlsRef ?? null, () => visible && usage ? {
     percentage: usage.percentage,
+    details: `${formatTokens(usage.contextTokens)} / ${formatTokens(usage.contextWindow)}`,
+    warning: usage.percentage > 80,
     open: trigger => {
       returnTarget.current = trigger;
       setIsOpen(true);
@@ -154,11 +158,11 @@ export function ContextUsageMeterView({
           tabIndex={-1}
           className="claudian-context-popover"
           role="dialog"
-          aria-label={t('chat.composer.contextUsage')}
+          aria-labelledby="claudian-context-popover-title"
           onClick={(event) => event.stopPropagation()}
         >
           <div className="claudian-context-popover-header">
-            <span className="claudian-context-popover-title">{t('chat.composer.contextUsage')}</span>
+            <span id="claudian-context-popover-title" className="claudian-context-popover-title">{t('chat.composer.contextUsage')}</span>
             <span className="claudian-context-popover-percent">{`${usage.percentage}%`}</span>
           </div>
           <div className="claudian-context-popover-bar" aria-hidden="true">
