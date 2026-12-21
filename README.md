@@ -16,17 +16,19 @@ Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCod
 
 [Install](https://community.obsidian.md/plugins/oh-my-claudian) · [Quick start](#quick-start) · [Compare providers](#supported-providers) · [简体中文](README.zh-CN.md) · [Releases](https://github.com/lee259/oh-my-claudian/releases) · [Subscribe via RSS](https://community.obsidian.md/plugins/oh-my-claudian/feed.xml) · [Report a bug](https://github.com/lee259/oh-my-claudian/issues)
 
-![Project Atlas in Obsidian with three source notes, linked actions and a follow-up draft](assets/PreviewCurrent.png)
+![Compare two notes in Obsidian, approve a linked edit to the brief and continue in Zen mode](assets/ProjectAtlasDemo.gif)
 
-*Captured in Obsidian Desktop 1.15.0 with the [Project Atlas demo notes](docs/demo-vault). Replies, tool calls and approval requests use sample data.*
-
-[Codex demo (GIF)](assets/CodexRuntimeDemo.gif) · [15-second video with sound (MP4)](assets/CodexRuntimeDemo.mp4)
+*Recorded in Obsidian on macOS with sample replies, tool calls and an approval request.*
 
 ## Highlights
 
 ### From notes to a linked plan
 
 Use `@` to pick notes or drag files and folders into the composer. Click a note mention to check the source before sending. After the reply arrives, expand the activity above it to see which files the agent read.
+
+![Project Atlas in Obsidian with three source notes, linked actions and a follow-up draft](assets/PreviewCurrent.png)
+
+*Captured in Obsidian Desktop 1.15.0 on macOS with the [Project Atlas demo notes](docs/demo-vault).*
 
 Follow a wikilink in the reply to revisit a source. If the Markdown note is already open, the plugin reuses its tab when possible. Select a passage and choose **Quote** to ask a follow-up, or **Save to note** to preview it before creating a note or appending to an existing one.
 
