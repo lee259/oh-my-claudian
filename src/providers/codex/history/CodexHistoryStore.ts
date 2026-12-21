@@ -177,6 +177,8 @@ interface PersistedCompactionPayload {
 }
 
 export interface CodexSessionRecord {
+  /** Only the first header of a physical segment owns its token records. */
+  startsRollout?: boolean;
   timestamp: number;
   type?: string;
   event?: CodexEvent;
@@ -2260,7 +2262,7 @@ type RolloutSegment = { file: string; end?: number };
 /** Replay physical generations oldest first, bounded by the native exclusive byte offsets. */
 async function readRolloutLines(
   file: string,
-  accept: (line: string) => boolean | void,
+  accept: (line: string, startsRollout: boolean) => boolean | void,
   timeoutMs: number,
   chunkBytes?: number,
 ): Promise<void> {
@@ -2293,14 +2295,14 @@ async function readRolloutLines(
       }
       // Ordinary transcripts are consumed in one pass. Ancestors need a bounded reread.
       if (base || current !== file) return false;
-      return accept(line);
+      return accept(line, false);
     }, { deadline, chunkBytes: current === file ? chunkBytes : 64 * 1024 });
     if (!base) {
       if (current === file) return;
       break;
     }
     const { end_byte_offset: end, thread_id: sourceId } = base;
-    if (!Number.isSafeInteger(end) || end < 0 || typeof sourceId !== 'string') {
+    if (!Number.isSafeInteger(end) || end < 0 || typeof sourceId !== 'string' || !SAFE_SESSION_ID_PATTERN.test(sourceId)) {
       throw new Error('Invalid Codex history boundary.');
     }
     if (end === 0) break;
@@ -2309,6 +2311,8 @@ async function readRolloutLines(
       parent = await findCodexSessionFileAsync(sourceId, root, deadline - Date.now());
       if (parent) break;
     }
+    // A fork can still show its own turns. Rewinds require the retained prefix, even for an empty tail.
+    if (!parent && !codexRewindGeneration(file) && Date.now() < deadline) break;
     if (!parent || visited.has(parent)) throw new Error('Cannot resolve Codex rollout ancestry.');
     segments.push({ file: parent, end });
     visited.add(parent);
@@ -2318,12 +2322,14 @@ async function readRolloutLines(
   for (const segment of segments.reverse()) {
     let bytes = 0;
     let stopped = false;
+    let first = true;
     await forEachJSONLLine(segment.file, line => {
       if (segment.end !== undefined) {
         bytes += Buffer.byteLength(line) + 1;
         if (bytes > segment.end) throw new Error('Invalid Codex history boundary.');
       }
-      stopped = accept(line) === false;
+      stopped = accept(line, first) === false;
+      first = false;
       return !stopped && bytes !== segment.end;
     }, { deadline });
     if (stopped) return;
@@ -2345,9 +2351,9 @@ export function parseCodexSessionFile(filePath: string): ChatMessage[] {
 export async function readCodexSessionRecords(filePath: string, timeoutMs = 10_000): Promise<CodexSessionRecord[] | null> {
   const records: CodexSessionRecord[] = [];
   try {
-    await readRolloutLines(filePath, (line) => {
+    await readRolloutLines(filePath, (line, startsRollout) => {
       const record = parseSessionRecord(line);
-      if (record) records.push(record);
+      if (record) records.push(startsRollout ? { ...record, startsRollout } : record);
     }, timeoutMs);
   } catch (error) {
     if ((error as NodeJS.ErrnoException | null)?.code === 'ENOENT') return null;
@@ -2613,7 +2619,9 @@ function parseModernSessionTurns(records: CodexSessionRecord[]): CodexParsedTurn
     const timestamp = parsed.timestamp;
     const payload = parsed.payload as Record<string, unknown> | undefined;
     if (parsed.type === 'session_meta') {
-      threadId ??= typeof payload?.id === 'string' ? payload.id : undefined;
+      if (parsed.startsRollout || threadId === undefined) {
+        threadId = typeof payload?.id === 'string' ? payload.id : undefined;
+      }
     }
     if (parsed.type === 'turn_context') {
       if (typeof payload?.cwd === 'string') ctx.workingDirectory = payload.cwd;
