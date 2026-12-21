@@ -109,7 +109,7 @@
 }
 
 .claudian-context-chip--preview:hover > .claudian-context-chip-preview,
-.claudian-context-chip--preview:focus-within > .claudian-context-chip-preview {
+.claudian-context-row:not(:has(.claudian-context-chip--preview:hover)) .claudian-context-chip--preview:focus-within > .claudian-context-chip-preview {
   opacity: 1;
   visibility: visible;
 }
@@ -123,6 +123,9 @@
 }
 
 .claudian-context-chip-preview-heading {
+  overflow-wrap: anywhere;
+  max-height: 4.2em;
+  overflow: hidden;
   min-width: 0;
   color: var(--text-muted);
   font-size: var(--font-ui-small);

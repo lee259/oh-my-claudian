@@ -8,7 +8,17 @@ import { VisibilityGatedPoller } from './VisibilityGatedPoller';
 
 const CANVAS_POLL_INTERVAL = 250;
 
-type CanvasSelectionNode = { id?: unknown };
+type CanvasSelectionNode = { id?: unknown; text?: unknown; file?: { path?: unknown }; label?: unknown };
+
+function cardLabel(node: CanvasSelectionNode): string {
+  for (const value of [node.text, node.file?.path, node.label, node.id]) {
+    if (typeof value === 'string' && value.trim()) {
+      const line = value.trim().split(/\r?\n/, 1)[0];
+      return line.length > 120 ? line.slice(0, 119) + '…' : line;
+    }
+  }
+  return '';
+}
 
 type CanvasViewLike = ItemView & {
   canvas?: {
@@ -111,9 +121,9 @@ export class CanvasSelectionController {
     const canvasPath = canvasView.file?.path;
     if (typeof canvasPath !== 'string' || !canvasPath) return;
 
-    const nodeIds = [...selection]
-      .map(node => node.id)
-      .filter((id): id is string => typeof id === 'string' && id.length > 0);
+    const nodes = [...selection].filter((node): node is CanvasSelectionNode & { id: string } =>
+      typeof node.id === 'string' && node.id.length > 0);
+    const nodeIds = nodes.map(node => node.id);
 
     if (nodeIds.length > 0) {
       const sameSelection = this.sourceView === canvasView && this.storedSelection
@@ -124,7 +134,7 @@ export class CanvasSelectionController {
       if (!sameSelection) {
         this.sourceView = canvasView;
         this.storedSelection = { canvasPath, nodeIds };
-        this.updateIndicator();
+        this.updateIndicator(nodes);
         this.onUserSelectionChanged?.();
       }
     } else if (!this.inputEl.contains(this.getActiveElement())
@@ -157,12 +167,12 @@ export class CanvasSelectionController {
     return null;
   }
 
-  private updateIndicator(): void {
+  private updateIndicator(nodes: CanvasSelectionNode[] = []): void {
     if (this.storedSelection) {
       const { nodeIds, canvasPath } = this.storedSelection;
       const count = nodeIds.length;
-      const nodes = t(count === 1 ? 'chat.composer.canvasNode' : 'chat.composer.canvasNodes', { count });
-      const label = `${canvasPath.split('/').pop()} · ${nodes}`;
+      const countLabel = t(count === 1 ? 'chat.composer.canvasNode' : 'chat.composer.canvasNodes', { count });
+      const label = `${canvasPath.split('/').pop()} · ${countLabel}`;
       const remove = () => {
         this.clear();
         this.onUserSelectionChanged?.();
@@ -175,7 +185,7 @@ export class CanvasSelectionController {
         ariaLabel: label,
         preview: {
           heading: canvasPath,
-          content: nodeIds.join('\n'),
+          content: nodes.map(cardLabel).join('\n'),
           deleteLabel: t('common.remove'),
           onDelete: remove,
         },

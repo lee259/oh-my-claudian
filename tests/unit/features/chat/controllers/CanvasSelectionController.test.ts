@@ -73,6 +73,18 @@ describe('CanvasSelectionController', () => {
     expect(contextTray.setItems.mock.calls[0][1][0]).not.toHaveProperty('title');
   });
 
+  it('previews card text and file names without changing submitted node IDs', () => {
+    canvasView.canvas.selection = new Set([
+      { id: 'text', text: 'First line\nSecond line' },
+      { id: 'ref', file: { path: 'Notes/Sketch.md' } },
+      { id: 'group', label: 'Next steps' },
+    ]);
+    controller.start();
+    jest.advanceTimersByTime(250);
+    expect(contextTray.setItems.mock.calls[0][1][0].preview.content).toBe('First line\nNotes/Sketch.md\nNext steps');
+    expect(controller.getContext()?.nodeIds).toEqual(['text', 'ref', 'group']);
+  });
+
   it('shows node ID for single selection', () => {
     const singleNode = createMockCanvasNode('single1');
     canvasView.canvas.selection = new Set([singleNode]);
