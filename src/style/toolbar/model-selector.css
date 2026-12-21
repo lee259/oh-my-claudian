@@ -613,3 +613,124 @@ button.claudian-model-settings-name:disabled {
   max-width: 100%;
   overflow-x: auto;
 }
+
+/* A bound conversation only needs space for the current provider's models. */
+.claudian-model-dropdown[data-bound="true"][data-view="list"] {
+  height: auto;
+  max-height: min(360px, 60vh, var(--claudian-zen-menu-height, 60vh));
+}
+
+.claudian-model-bound-heading {
+  flex: none;
+  padding: 10px 14px 3px;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-semibold);
+}
+
+.claudian-model-dropdown[data-bound="true"] .claudian-model-option {
+  min-height: 32px;
+  padding: 6px 8px;
+}
+
+.claudian-model-browser-main > button.claudian-model-bound-settings,
+.claudian-model-browser-main > button.claudian-model-bound-settings:is(:hover, :focus, :active, :disabled) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  min-width: 0;
+  min-height: 32px;
+  padding: 5px 8px;
+  margin: 0 6px 6px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+  cursor: pointer;
+}
+
+.claudian-model-browser-main > button.claudian-model-bound-settings:is(:hover, :focus-visible, :active) {
+  color: var(--text-normal);
+}
+
+.claudian-model-browser-main > button.claudian-model-bound-settings:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.claudian-model-browser-main > button.claudian-model-bound-settings:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.claudian-model-bound-settings > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.claudian-model-bound-settings svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  color: currentColor;
+}
+
+@container (max-width: 260px) {
+  /* Reserve the filter row without shrinking the scrollable model list. */
+  .claudian-model-dropdown[data-bound="false"][data-view="list"] {
+    height: min(404px, 60vh);
+  }
+
+  .claudian-model-dropdown[data-bound="false"] .claudian-model-browser {
+    flex-direction: column;
+  }
+
+  .claudian-model-provider-rail {
+    flex: none;
+    flex-direction: row;
+    padding: 4px;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--background-modifier-border);
+  }
+
+  .claudian-model-provider-divider {
+    height: 20px;
+    margin: 0 2px;
+  }
+
+  .claudian-model-provider-list {
+    flex-direction: row;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .claudian-model-provider-rail .claudian-model-provider-filter:is(:enabled, :disabled) {
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+    padding: 6px;
+  }
+
+  .claudian-model-row .claudian-model-option:is(:enabled, :disabled) {
+    gap: 5px;
+    padding: 5px 6px;
+    min-height: 32px;
+    font-size: 12px;
+  }
+
+  .claudian-model-options {
+    padding: 4px;
+    scrollbar-width: thin;
+  }
+
+  .claudian-model-row .claudian-model-favorite {
+    margin-inline-end: 0;
+  }
+}

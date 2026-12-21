@@ -1,5 +1,6 @@
 import { setIcon } from 'obsidian';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import type { Ref } from 'preact';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 import type { UsageInfo } from '@/core/types';
 import { t } from '@/i18n/i18n';
@@ -34,7 +35,13 @@ function formatFilesSummary(files: readonly WorkingContextFile[]): string {
   return parts.join(' · ');
 }
 
+export interface UsageControls {
+  percentage: number;
+  open: (returnTarget: HTMLButtonElement) => void;
+}
+
 export interface ContextUsageMeterViewProps {
+  controlsRef?: Ref<UsageControls | null>;
   usage: UsageInfo | null;
   visible: boolean;
   files?: readonly WorkingContextFile[];
@@ -43,12 +50,26 @@ export interface ContextUsageMeterViewProps {
 
 export function ContextUsageMeterView({
   usage,
+  controlsRef,
   visible,
   files = [],
   onOpenFile,
 }: ContextUsageMeterViewProps) {
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const returnTarget = useRef<HTMLButtonElement | null>(null);
+  useImperativeHandle(controlsRef ?? null, () => visible && usage ? {
+    percentage: usage.percentage,
+    open: trigger => {
+      returnTarget.current = trigger;
+      setIsOpen(true);
+    },
+  } : null);
+  useLayoutEffect(() => {
+    if (isOpen && returnTarget.current) popoverRef.current?.focus();
+    if (!isOpen) returnTarget.current = null;
+  }, [isOpen]);
 
   useEffect(() => {
     if (!visible && isOpen) setIsOpen(false);
@@ -69,7 +90,7 @@ export function ContextUsageMeterView({
         event.preventDefault();
         event.stopPropagation();
         setIsOpen(false);
-        rootRef.current?.focus();
+        (returnTarget.current ?? rootRef.current)?.focus();
       }
     };
 
@@ -129,6 +150,8 @@ export function ContextUsageMeterView({
       <span className="claudian-context-meter-percent">{usage ? `${usage.percentage}%` : ''}</span>
       {isOpen && usage && (
         <div
+          ref={popoverRef}
+          tabIndex={-1}
           className="claudian-context-popover"
           role="dialog"
           aria-label={t('chat.composer.contextUsage')}

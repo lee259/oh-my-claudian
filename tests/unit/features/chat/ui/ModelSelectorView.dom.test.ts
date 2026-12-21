@@ -61,6 +61,25 @@ describe('ModelSelectorView browsing', () => {
     container.remove();
   });
 
+  it('separates a model namespace without changing the full accessible name', async () => {
+    const displayModelLabel = 'team/router/model-v2';
+    await act(() => render(h(ModelSelectorView, { ...props, displayModelLabel }), container));
+    const button = container.querySelector('.claudian-model-btn')!;
+    expect(button.querySelector('.claudian-model-namespace')?.textContent).toBe('team/router/');
+    expect(button.querySelector('.claudian-model-label')?.textContent).toBe(displayModelLabel);
+    expect(button.getAttribute('aria-label')).toContain(displayModelLabel);
+  });
+
+  it('isolates optional context sizes and machine label variants for compact presentation', async () => {
+    const displayModelLabel = 'router/engine-flash[1m]';
+    await act(() => render(h(ModelSelectorView, { ...props, displayModelLabel }), container));
+    const button = container.querySelector('.claudian-model-btn')!;
+    expect(button.querySelector('.claudian-model-capacity')?.textContent).toBe('[1m]');
+    expect(button.querySelector('.claudian-model-variant')?.textContent).toBe('-flash');
+    expect(button.getAttribute('aria-label')).toContain(displayModelLabel);
+    expect(button.textContent).toBe(displayModelLabel);
+  });
+
   it('opens search directly and returns focus to the effort trigger on Escape', async () => {
     expect(document.activeElement).toBe(container.querySelector('input[type="search"]'));
     await click('.claudian-model-settings-trigger');
@@ -147,6 +166,44 @@ describe('ModelSelectorView browsing', () => {
     expect(list?.querySelector('[data-provider-filter="all"]')).toBeNull();
     await click('[data-provider-filter="provider-8"]');
     expect(options().map(option => option.textContent)).toEqual(['Model 8']);
+  });
+
+  it('switches from the full catalog to one bound list without inheriting draft filters', async () => {
+    await click('[data-provider-filter="codex"]');
+    await search('GPT');
+    await act(() => render(h(ModelSelectorView, { ...props, providerBound: true }), container));
+    expect(container.querySelector('.claudian-model-provider-rail')).toBeNull();
+    expect(container.querySelector('input[type="search"]')).toBeNull();
+    expect(container.querySelector('.claudian-model-favorite')).toBeNull();
+    expect(options().map(option => option.textContent)).toEqual(['Opus', 'Sonnet']);
+    expect(options()[1].getAttribute('aria-pressed')).toBe('true');
+    expect(document.activeElement).toBe(options()[1]);
+    await click('.claudian-model-option');
+    expect(props.onModelChange).toHaveBeenCalledWith(props.models[1]);
+  });
+
+  it('keeps settings reachable in a short bound list and restores browsing on return', async () => {
+    await act(() => render(h(ModelSelectorView, { ...props, providerBound: true }), container));
+    await click('.claudian-model-bound-settings');
+    expect(container.querySelector('.claudian-model-dropdown')?.getAttribute('data-view')).toBe('controls');
+    await click('.claudian-model-settings-name');
+    expect(document.activeElement).toBe(options()[1]);
+    await act(() => { options()[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    expect(document.activeElement).toBe(container.querySelector('.claudian-model-btn'));
+  });
+
+  it('retains search for more than six models and clears it when the catalog shrinks', async () => {
+    const models = Array.from({ length: 7 }, (_, index) => ({ value: String(index), label: 'Option ' + index }));
+    const bound = { ...props, providerBound: true, models, currentModel: '0' };
+    await act(() => render(h(ModelSelectorView, bound), container));
+    await search('Option 6');
+    expect(options()).toHaveLength(1);
+    await act(() => render(h(ModelSelectorView, { ...bound, models: models.slice(0, 6) }), container));
+    expect(container.querySelector('input[type="search"]')).toBeNull();
+    expect(options()).toHaveLength(6);
+    await act(() => render(h(ModelSelectorView, { ...props, models: [props.models[0]] }), container));
+    expect(container.querySelector('[data-provider-filter="all"]')).toBeTruthy();
+    expect(options()).toHaveLength(1);
   });
 
   it('browses all enabled models and only browses when a provider is clicked', async () => {

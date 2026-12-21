@@ -451,6 +451,7 @@ function initializeInputToolbar(
 
   const toolbarComponents = createInputToolbar(inputToolbar, {
     reasoningReturnPoints: tab.session.reasoningReturnPoints,
+    isProviderBound: () => tab.conversationId !== null,
     getModelProvider: () => ({
       id: tab.providerId,
       label: ProviderRegistry.getProviderDisplayName(tab.providerId),
@@ -701,6 +702,7 @@ export function initializeTabUI(
   tab.providerCatalogResolver = options.getProviderCatalogConfig ?? null;
 
   tab.ui.contextTray = new ComposerContextTray(dom.contextRowEl, {
+    noteHost: dom.linkedNoteEl,
     onDidChange: () => {
       tab.renderer?.scrollToBottomIfNeeded();
     },

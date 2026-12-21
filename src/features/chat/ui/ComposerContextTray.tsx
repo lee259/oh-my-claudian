@@ -1,5 +1,3 @@
-import { h } from 'preact';
-
 import { createPreactRoot, type PreactRoot } from '@/shared/ui/PreactRoot';
 
 import {
@@ -7,7 +5,7 @@ import {
   scheduleAnimationFrame,
   type ScheduledAnimationFrame,
 } from '../../../utils/animationFrame';
-import { ComposerContextTrayView,type ContextTrayLayout } from './ComposerContextTrayView';
+import { ComposerContextTrayView, ComposerLinkedNote, type ContextTrayLayout } from './ComposerContextTrayView';
 
 export type ComposerContextSlot =
   | 'current-note'
@@ -35,6 +33,7 @@ export interface ComposerContextItem {
   id: string;
   kind: ComposerContextItemKind;
   label: string;
+  detail?: string;
   icon?: string;
   title?: string;
   ariaLabel?: string;
@@ -45,25 +44,26 @@ export interface ComposerContextItem {
 }
 
 export interface ComposerContextTrayOptions {
+  noteHost?: HTMLElement;
   onDidChange?: () => void;
 }
 
 const SLOT_ORDER: readonly ComposerContextSlot[] = [
   'current-note',
+  'editor-selection',
+  'browser-selection',
+  'canvas-selection',
   'files',
   'external-contexts',
   'message-quotes',
   'diff-notes',
-  'editor-selection',
-  'browser-selection',
-  'canvas-selection',
   'images',
 ];
 
 function samePresentation(left: readonly ComposerContextItem[], right: readonly ComposerContextItem[]): boolean {
   return left.length === right.length && left.every((item, index) => {
     const next = right[index];
-    return item.id === next.id && item.kind === next.kind && item.label === next.label
+    return item.id === next.id && item.kind === next.kind && item.label === next.label && item.detail === next.detail
       && item.icon === next.icon && item.title === next.title && item.ariaLabel === next.ariaLabel
       && item.removeLabel === next.removeLabel && Boolean(item.onActivate) === Boolean(next.onActivate)
       && Boolean(item.onRemove) === Boolean(next.onRemove)
@@ -75,7 +75,6 @@ function samePresentation(left: readonly ComposerContextItem[], right: readonly 
   });
 }
 
-const MAX_COLLAPSED_ROWS = 1;
 const ROW_OVERLAP_TOLERANCE = 1;
 
 interface ContextTrayRow {
@@ -92,6 +91,7 @@ export class ComposerContextTray {
   private readonly containerEl: HTMLElement;
   private readonly options: ComposerContextTrayOptions;
   private readonly root: PreactRoot;
+  private readonly noteRoot?: PreactRoot;
   private layout: ContextTrayLayout = { hiddenIndices: new Set(), showMore: false, expanded: false };
   private destroyed = false;
   private readonly itemsBySlot = new Map<ComposerContextSlot, ComposerContextItem[]>();
@@ -104,6 +104,7 @@ export class ComposerContextTray {
     this.options = options;
     this.containerEl.addClass('claudian-context-row');
     this.root = createPreactRoot(containerEl);
+    if (options.noteHost) this.noteRoot = createPreactRoot(options.noteHost);
     this.observeSize();
     this.render();
   }
@@ -117,6 +118,11 @@ export class ComposerContextTray {
     } else {
       this.itemsBySlot.set(slot, [...items]);
     }
+    if (slot === 'current-note' && this.noteRoot) {
+      this.noteRoot.render(<ComposerLinkedNote item={items[0]} />);
+      if (!unchanged) this.options.onDidChange?.();
+      return;
+    }
     if (unchanged) {
       this.renderView();
       return;
@@ -126,9 +132,7 @@ export class ComposerContextTray {
   }
 
   clearItems(slot: ComposerContextSlot): void {
-    if (!this.itemsBySlot.delete(slot)) return;
-    this.expanded = false;
-    this.render();
+    if (this.itemsBySlot.has(slot)) this.setItems(slot, []);
   }
 
   hasExplicitContext(): boolean {
@@ -143,40 +147,37 @@ export class ComposerContextTray {
     const moreButton = this.containerEl.querySelector<HTMLElement>('.claudian-context-more');
     if (!moreButton || chips.length === 0) return;
 
-    const oldHidden = chips.map(chip => chip.classList.contains('claudian-context-chip--overflow-hidden'));
-    const moreWasHidden = moreButton.classList.contains('claudian-hidden');
-    for (const chip of chips) {
-      chip.removeClass('claudian-context-chip--overflow-hidden');
-    }
-    moreButton.addClass('claudian-hidden');
-
-    const rows = this.getRows(chips);
-    const hasOverflow = rows.length > MAX_COLLAPSED_ROWS;
-    let visibleCount = chips.length;
-    if (hasOverflow && !this.expanded) {
-      moreButton.removeClass('claudian-hidden');
-      const lastVisibleRow = rows[MAX_COLLAPSED_ROWS - 1];
-      visibleCount = lastVisibleRow.lastIndex + 1;
-      for (let index = visibleCount; index < chips.length; index++) {
-        chips[index].addClass('claudian-context-chip--overflow-hidden');
-      }
-      const minimumVisibleCount = Math.max(1, lastVisibleRow.firstIndex);
-      while (visibleCount > minimumVisibleCount && moreButton.offsetTop >= lastVisibleRow.bottom) {
-        visibleCount -= 1;
-        chips[visibleCount].addClass('claudian-context-chip--overflow-hidden');
-      }
-    }
-    // Restore the DOM before rendering so Preact's previous virtual state stays accurate.
-    chips.forEach((chip, index) => chip.classList.toggle('claudian-context-chip--overflow-hidden', oldHidden[index]));
-    moreButton.classList.toggle('claudian-hidden', moreWasHidden);
-    if (!hasOverflow) this.expanded = false;
-    this.layout = {
-      hiddenIndices: new Set(Array.from({ length: chips.length - visibleCount }, (_, index) => visibleCount + index)),
-      showMore: hasOverflow,
-      expanded: this.expanded,
+    // Let Preact reveal the chips for measurement. Each group keeps its first visual row.
+    const hiddenIndices = new Set<number>();
+    const present = (showMore: boolean) => {
+      this.layout = { hiddenIndices: new Set(hiddenIndices), showMore, expanded: this.expanded };
+      this.renderView();
     };
+    if (this.layout.showMore) present(false);
+    const imageCount = this.itemsBySlot.get('images')?.length ?? 0;
+    const firstImage = imageCount ? chips.length - imageCount : -1;
+    const groups = firstImage > 0 ? [chips.slice(0, firstImage), chips.slice(firstImage)] : [chips];
+    let offset = 0;
+    let lastRow: ContextTrayRow | undefined;
+    for (const group of groups) {
+      const row = this.getRows(group)[0];
+      lastRow = { ...row, firstIndex: offset + row.firstIndex, lastIndex: offset + row.lastIndex };
+      for (let i = row.lastIndex + 1; i < group.length; i++) hiddenIndices.add(offset + i);
+      offset += group.length;
+    }
+    const overflow = hiddenIndices.size > 0;
+    if (!overflow) this.expanded = false;
+    if (this.expanded) hiddenIndices.clear();
+    present(overflow);
+    // Measure the actual localized count, including any extra digit after hiding another chip.
+    if (overflow && !this.expanded && lastRow) {
+      let last = lastRow.lastIndex;
+      while (last > lastRow.firstIndex && moreButton.offsetTop >= lastRow.bottom) {
+        hiddenIndices.add(last--);
+        present(true);
+      }
+    }
     this.containerEl.toggleClass('claudian-context-row--expanded', this.expanded);
-    this.renderView();
   }
 
   destroy(): void {
@@ -190,6 +191,7 @@ export class ComposerContextTray {
     this.resizeObserver = null;
     this.itemsBySlot.clear();
     this.root.unmount();
+    this.noteRoot?.unmount();
     this.containerEl.removeClass('has-content');
     this.containerEl.removeClass('claudian-context-row--expanded');
   }
@@ -204,20 +206,22 @@ export class ComposerContextTray {
   }
 
   private renderView(): void {
-    const entries = SLOT_ORDER.flatMap(slot =>
+    const entries = SLOT_ORDER.filter(slot => !this.noteRoot || slot !== 'current-note').flatMap(slot =>
       (this.itemsBySlot.get(slot) ?? []).map(item => ({ item, slot }))
     );
     this.containerEl.toggleClass('has-content', entries.length > 0);
-    this.root.render(h(ComposerContextTrayView, {
-      entries,
-      layout: this.layout,
-      onToggleMore: () => {
-        this.expanded = !this.expanded;
-        this.refreshLayout();
-        this.options.onDidChange?.();
-      },
-      onAlignPreview: chip => this.alignPreview(chip),
-    }));
+    this.root.render(
+      <ComposerContextTrayView
+        entries={entries}
+        layout={this.layout}
+        onToggleMore={() => {
+          this.expanded = !this.expanded;
+          this.refreshLayout();
+          this.options.onDidChange?.();
+        }}
+        onAlignPreview={chip => this.alignPreview(chip)}
+      />
+    );
   }
 
   private alignPreview(chip: HTMLElement): void {

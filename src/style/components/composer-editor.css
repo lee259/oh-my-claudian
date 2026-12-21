@@ -3,7 +3,7 @@
   width: 100%;
   min-width: 0;
   flex: 1 1 auto;
-  min-height: 64px;
+  min-height: var(--claudian-editor-height, 64px);
   color: var(--text-normal);
   font-family: inherit;
   font-size: calc(14 * var(--claudian-font-px));
@@ -25,7 +25,7 @@
 
 .claudian-composer-editor:not(.is-mounted) {
   box-sizing: border-box;
-  padding: 13px 15px 4px;
+  padding: var(--claudian-editor-inset, 13px 15px 4px);
   white-space: pre-wrap;
   max-height: var(--claudian-textarea-max-height, none);
   overflow-y: auto;
@@ -45,8 +45,8 @@
 
 .claudian-composer-editor .cm-content {
   box-sizing: border-box;
-  min-height: 64px;
-  padding: 13px 15px 4px;
+  min-height: var(--claudian-editor-height, 64px);
+  padding: var(--claudian-editor-inset, 13px 15px 4px);
   caret-color: var(--text-normal);
 }
 
@@ -116,4 +116,39 @@
   color: var(--link-unresolved-color, var(--text-muted));
   text-decoration: underline dashed;
   text-underline-offset: 3px;
+}
+
+
+/* One row of context replaces one line of the empty sidebar editor. */
+.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-wrapper {
+  --claudian-editor-height: calc(14px + 2.8em);
+  --claudian-editor-inset: 12px 13px 2px;
+  --claudian-editor-lines: 2;
+  border-radius: 10px;
+}
+
+.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-context-row.has-content ~ .claudian-input-editor {
+  --claudian-editor-height: calc(4px + 1.4em);
+  --claudian-editor-inset: 4px 13px 0;
+  --claudian-editor-lines: 1;
+}
+
+.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-composer-editor .cm-placeholder,
+.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-composer-editor:empty::before {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: var(--claudian-editor-lines);
+}
+
+/* Keep CodeMirror's caret on the first line even if the localized hint wraps. */
+.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-composer-editor .cm-line:has(.cm-placeholder) {
+  position: relative;
+}
+
+.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-composer-editor .cm-placeholder {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  pointer-events: none;
 }

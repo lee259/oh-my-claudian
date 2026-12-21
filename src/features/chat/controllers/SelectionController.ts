@@ -1,8 +1,10 @@
 import type { EditorState } from '@codemirror/state';
 import type { App, EventRef, WorkspaceLeaf } from 'obsidian';
-import { MarkdownView } from 'obsidian';
+import { MarkdownView, Notice } from 'obsidian';
 
 import { t } from '@/i18n/i18n';
+import { getVaultFileByPath } from '@/utils/obsidianCompat';
+import { openIndexedVaultFile } from '@/utils/vaultNavigation';
 
 import { hideSelectionHighlight, showSelectionHighlight } from '../../../shared/components/SelectionHighlight';
 import { type EditorSelectionContext, getEditorView } from '../../../utils/editor';
@@ -516,10 +518,47 @@ export class SelectionController {
   // Indicator
   // ============================================
 
+  private async revealSource(selection: TrackedSelection): Promise<void> {
+    if (selection !== this.storedSelection) return;
+    const { editorView, domRanges, notePath, startLine } = selection;
+    const source = editorView?.dom ?? domRanges?.[0]?.startContainer;
+    const leaf = source?.isConnected && this.app.workspace.getLeavesOfType('markdown').find(({ view }) =>
+      view instanceof MarkdownView && view.file?.path === notePath && view.containerEl.contains(source));
+    if (!leaf) {
+      const file = getVaultFileByPath(this.app, notePath);
+      if (file) await openIndexedVaultFile(this.app, file, false, startLine === undefined ? undefined : startLine - 1);
+      return;
+    }
+
+    try {
+      await this.app.workspace.revealLeaf(leaf);
+    } catch {
+      new Notice(t('chat.composer.fileOpenFailed'));
+      return;
+    }
+    const view = leaf.view;
+    if (!(view instanceof MarkdownView) || view.file?.path !== notePath || !view.containerEl.contains(source)) return;
+    if (editorView) {
+      const from = view.editor.getCursor('from');
+      const to = view.editor.getCursor('to');
+      view.editor.scrollIntoView({ from, to }, true);
+      view.editor.focus();
+    } else if (domRanges?.length && domRanges.every(range => view.containerEl.contains(range.commonAncestorContainer))) {
+      const native = view.containerEl.ownerDocument.getSelection();
+      native?.removeAllRanges();
+      for (const range of domRanges) native?.addRange(range);
+      source.parentElement?.scrollIntoView({ block: 'center' });
+    }
+  }
+
   private updateIndicator(): void {
     if (this.storedSelection) {
-      const { notePath, selectedText, startLine } = this.storedSelection;
-      const label = selectionLabel(notePath.split('/').pop() ?? notePath, selectedText, startLine);
+      const selection = this.storedSelection;
+      const { notePath, selectedText, startLine, lineCount } = selection;
+      const label = notePath.slice(notePath.lastIndexOf('/') + 1).replace(/\.md$/i, '');
+      const detail = startLine === undefined ? undefined
+        : lineCount === 1 ? String(startLine) : `${startLine}–${startLine + lineCount - 1}`;
+      const heading = selectionLabel(notePath, selectedText, startLine);
       const remove = () => {
         this.clear();
         this.onUserSelectionChanged?.();
@@ -529,9 +568,11 @@ export class SelectionController {
         kind: 'selection',
         label,
         icon: 'text-select',
-        ariaLabel: label,
+        detail,
+        ariaLabel: heading,
+        onActivate: () => { void this.revealSource(selection); },
         preview: {
-          heading: selectionLabel(notePath, selectedText, startLine),
+          heading: notePath,
           content: selectedText,
           deleteLabel: t('common.remove'),
           onDelete: remove,

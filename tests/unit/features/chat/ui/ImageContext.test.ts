@@ -700,7 +700,7 @@ describe('ImageContextManager - Private Helpers', () => {
       expect(manager['contextTray']['containerEl'].hasClass('has-content')).toBe(true);
     });
 
-    it('renders a compact image pill with its thumbnail', () => {
+    it('renders a thumbnail with an accessible file name', () => {
       manager.setImages([createImageAttachment({ id: 'img-1', name: 'photo.png', size: 2048 })]);
 
       const trayEl = manager['contextTray']['containerEl'];
@@ -711,22 +711,25 @@ describe('ImageContextManager - Private Helpers', () => {
       expect(thumbEl).not.toBeNull();
 
       const labelEl = chipEl.querySelector('.claudian-context-chip-label');
-      expect(labelEl?.textContent).toBe('Image');
+      expect(labelEl).toBeNull();
+      expect(chipEl.querySelector('.claudian-context-chip-main')?.getAttribute('aria-label')).toContain('photo.png');
 
       const removeEl = chipEl.querySelector('.claudian-context-chip-remove');
       expect(removeEl).not.toBeNull();
     });
 
-    it('numbers image pills in attachment order when more than one image is attached', () => {
+    it('keeps thumbnails in attachment order when more than one image is attached', () => {
       manager.setImages([
         createImageAttachment({ id: 'img-1', name: 'first.png' }),
         createImageAttachment({ id: 'img-2', name: 'second.png' }),
       ]);
 
       const trayEl = manager['contextTray']['containerEl'];
-      const labels = trayEl.querySelectorAll('.claudian-context-chip-label');
+      const labels = trayEl.querySelectorAll('.claudian-context-chip-main');
 
-      expect(Array.from(labels, (label: any) => label.textContent)).toEqual(['Image 1', 'Image 2']);
+      expect(Array.from(labels, (label: any) => label.getAttribute('aria-label'))).toEqual([
+        expect.stringContaining('first.png'), expect.stringContaining('second.png'),
+      ]);
     });
 
     it('remove button should delete the image and update preview', () => {

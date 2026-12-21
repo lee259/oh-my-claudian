@@ -297,7 +297,7 @@
       "dropImage": "将图片拖到这里",
       "dropFiles": "拖入文件或文件夹以附加",
       "showLess": "收起",
-      "more": "另有 {count} 项",
+      "more": "+{count} 项",
       "showMore": "显示另外 {count} 个上下文项",
       "contextUsage": "上下文用量",
       "contextUsageApproachingLimit": "上下文接近上限 — 请压缩对话或开启新对话。",

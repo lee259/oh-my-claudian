@@ -216,6 +216,7 @@ function buildTabDOM(
   const queueIndicatorEl = inputContainerEl.createDiv({ cls: 'claudian-input-queue-row' });
   const navRowEl = inputContainerEl.createDiv({ cls: 'claudian-input-nav-row' });
   const inputWrapper = inputContainerEl.createDiv({ cls: 'claudian-input-wrapper' });
+  const linkedNoteEl = inputContainerEl.createDiv({ cls: 'claudian-composer-linked-note' });
   const contextRowEl = inputWrapper.createDiv({ cls: 'claudian-context-row' });
   const inputEditorEl = inputWrapper.createDiv({ cls: 'claudian-input-editor' });
   const editor = new ComposerEditor(inputEditorEl, app);
@@ -251,6 +252,7 @@ function buildTabDOM(
     stopButtonEl,
     navRowEl,
     contextRowEl,
+    linkedNoteEl,
     eventCleanups: [() => editor.destroy()],
   };
 }

@@ -7,7 +7,31 @@
   gap: 6px;
   min-width: 0;
   max-width: 100%;
-  padding: 8px 8px 0;
+  padding: 5px 8px 0;
+}
+
+.claudian-context-row:has(.claudian-context-images) {
+  padding-block: 8px 4px;
+}
+
+.claudian-context-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  flex: 1 0 100%;
+  gap: 6px;
+  min-width: 0;
+}
+
+.claudian-context-chip-detail {
+  flex: none;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.claudian-context-group:has(.claudian-context-more[aria-expanded="false"]:not(.claudian-hidden)) > .claudian-context-chip:first-child {
+  max-width: calc(100% - 72px);
 }
 
 .claudian-context-row.has-content {
@@ -61,7 +85,7 @@
   flex: 0 1 auto;
   gap: 4px;
   min-width: 0;
-  max-width: min(200px, 100%);
+  max-width: min(260px, 100%);
   height: 24px;
   padding: 3px 6px 3px 8px;
   overflow: hidden;
@@ -92,7 +116,7 @@
   box-sizing: border-box;
   width: min(760px, calc(100cqi - 20px));
   max-width: calc(100vw - 24px);
-  padding: 16px 18px;
+  padding: clamp(8px, 4cqi, 16px);
   border: 1px solid var(--background-modifier-border);
   border-radius: 16px;
   background: var(--background-primary);
@@ -120,6 +144,16 @@
   justify-content: space-between;
   gap: 12px;
   margin-bottom: 6px;
+}
+
+.claudian-context-chip-preview-source {
+  min-width: 0;
+}
+
+.claudian-context-chip-preview-detail {
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
 }
 
 .claudian-context-chip-preview-heading {
@@ -204,15 +238,20 @@
 }
 
 .claudian-context-chip--image {
-  padding-inline-start: 3px;
+  position: relative;
+  flex: 0 0 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 8px;
+  background: var(--background-secondary);
 }
 
+.claudian-context-chip--image > .claudian-context-chip-main,
 .claudian-context-chip-thumbnail {
-  flex: none;
-  width: 18px;
-  height: 18px;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
-  border-radius: 50%;
+  border-radius: 7px;
 }
 
 .claudian-context-chip-preview-image {
@@ -362,4 +401,92 @@
   background: var(--background-modifier-hover);
   color: var(--text-normal);
   box-shadow: none;
+}
+
+
+.claudian-context-chip--image > button.claudian-context-chip-remove,
+.claudian-context-chip--image > button.claudian-context-chip-remove:is(:hover, :focus, :active, :disabled) {
+  position: absolute;
+  top: 1px;
+  inset-inline-end: 1px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+}
+
+@media (hover: hover) {
+  .claudian-context-chip--image:not(:hover, :focus-within) > button.claudian-context-chip-remove {
+    opacity: 0;
+  }
+}
+
+.claudian-linked-note-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding: 3px 12px 1px;
+}
+
+.claudian-linked-note-row > button,
+.claudian-linked-note-row > button:is(:hover, :focus, :focus-visible, :active, :disabled) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: calc(12 * var(--claudian-font-px));
+  cursor: pointer;
+}
+
+.claudian-linked-note-row > button:is(:hover, :focus-visible) {
+  color: var(--text-normal);
+}
+
+.claudian-linked-note-row > button:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
+.claudian-linked-note-row > button:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.claudian-linked-note-open > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.claudian-linked-note-row .claudian-obsidian-icon {
+  display: flex;
+  flex: none;
+}
+
+.claudian-linked-note-row > button svg {
+  width: 13px;
+  height: 13px;
+  color: currentColor;
+}
+
+.claudian-linked-note-row .claudian-linked-note-remove {
+  flex: 0 0 20px;
+}
+
+
+.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-composer-linked-note {
+  min-height: 24px;
+}
+
+@media (hover: hover) {
+  .claudian-linked-note-row:not(:hover, :focus-within) .claudian-linked-note-remove {
+    opacity: 0;
+    pointer-events: none;
+  }
 }

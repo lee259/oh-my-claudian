@@ -205,6 +205,7 @@ export interface TabDOMElements {
 
   /** Composer-owned context tray container inside the input wrapper. */
   contextRowEl: HTMLElement;
+  linkedNoteEl?: HTMLElement;
 
   /** Cleanup functions for event listeners (prevents memory leaks). */
   eventCleanups: Array<() => void>;
