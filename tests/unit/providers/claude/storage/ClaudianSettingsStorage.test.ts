@@ -55,13 +55,17 @@ describe('ClaudianSettingsStorage', () => {
   describe('load', () => {
     it('normalizes malformed Zen preferences and retains valid workspace-relative placement', async () => {
       mockAdapter.exists.mockResolvedValue(true);
-      mockAdapter.read.mockResolvedValue(JSON.stringify({ enableZenMode: 'false', zenModePosition: { x: 'bad', y: 0 } }));
+      mockAdapter.read.mockResolvedValue(JSON.stringify({ enableZenMode: 'false', zenHistoryHeight: -1, accessibleColors: 'on', zenModePosition: { x: 'bad', y: 0 } }));
       const invalid = await storage.load();
       expect(invalid.enableZenMode).toBe(true);
+      expect(invalid.zenHistoryHeight).toBeNull();
+      expect(invalid.accessibleColors).toBe(false);
       expect(invalid.zenModePosition).toBeNull();
-      mockAdapter.read.mockResolvedValue(JSON.stringify({ enableZenMode: false, zenModePosition: { x: -0.2, y: -0.3 } }));
+      mockAdapter.read.mockResolvedValue(JSON.stringify({ enableZenMode: false, zenHistoryHeight: 245, accessibleColors: true, zenModePosition: { x: -0.2, y: -0.3 } }));
       const valid = await storage.load();
       expect(valid.enableZenMode).toBe(false);
+      expect(valid.zenHistoryHeight).toBe(245);
+      expect(valid.accessibleColors).toBe(true);
       expect(valid.zenModePosition).toEqual({ x: -0.2, y: -0.3 });
     });
     it('round-trips provider-qualified favorites without exposing malformed entries', async () => {

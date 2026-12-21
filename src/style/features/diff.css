@@ -74,11 +74,11 @@
 }
 
 .claudian-write-edit-stats .added {
-  color: var(--color-green);
+  color: var(--claudian-add, var(--color-green));
 }
 
 .claudian-write-edit-stats .removed {
-  color: var(--color-red);
+  color: var(--claudian-delete, var(--color-red));
   margin-left: 4px;
 }
 
@@ -99,12 +99,12 @@
 }
 
 .claudian-write-edit-status.status-completed {
-  color: var(--color-green);
+  color: var(--claudian-success, var(--color-green));
 }
 
 .claudian-write-edit-status.status-error,
 .claudian-write-edit-status.status-blocked {
-  color: var(--color-red);
+  color: var(--claudian-failure, var(--color-red));
 }
 
 .claudian-write-edit-content {
@@ -138,7 +138,7 @@
 }
 
 .claudian-write-edit-error {
-  color: var(--color-red);
+  color: var(--claudian-failure, var(--color-red));
 }
 
 /* Diff line styling */
@@ -171,21 +171,21 @@
 }
 
 .claudian-diff-delete {
-  background: color-mix(in srgb, var(--color-red) 25%, var(--background-primary));
+  background: color-mix(in srgb, var(--claudian-delete, var(--color-red)) 25%, var(--background-primary));
   color: var(--text-normal);
 }
 
 .claudian-diff-delete .claudian-diff-prefix {
-  color: var(--color-red);
+  color: var(--claudian-delete, var(--color-red));
 }
 
 .claudian-diff-insert {
-  background: color-mix(in srgb, var(--color-green) 25%, var(--background-primary));
+  background: color-mix(in srgb, var(--claudian-add, var(--color-green)) 25%, var(--background-primary));
   color: var(--text-normal);
 }
 
 .claudian-diff-insert .claudian-diff-prefix {
-  color: var(--color-green);
+  color: var(--claudian-add, var(--color-green));
 }
 
 /* Intra-line changes sit on top of the row tint, so they mix against transparency. */
@@ -195,11 +195,11 @@
 }
 
 .claudian-diff-inline-delete {
-  background: color-mix(in srgb, var(--color-red) 55%, transparent);
+  background: color-mix(in srgb, var(--claudian-delete, var(--color-red)) 55%, transparent);
 }
 
 .claudian-diff-inline-insert {
-  background: color-mix(in srgb, var(--color-green) 55%, transparent);
+  background: color-mix(in srgb, var(--claudian-add, var(--color-green)) 55%, transparent);
 }
 
 /* Hunk separator */
@@ -232,7 +232,7 @@
 }
 
 .claudian-write-edit-status.status-running svg {
-  animation: spin 1s linear infinite;
+  animation: spin 1s linear;
 }
 
 .claudian-diff-line--commentable {

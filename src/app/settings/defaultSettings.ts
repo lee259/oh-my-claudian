@@ -57,6 +57,8 @@ export const DEFAULT_CLAUDIAN_SETTINGS: ClaudianSettings = {
   providerDiagnosticLogsEnabled: false,
   providerDiagnosticLogDirectory: '',
   enableZenMode: true,
+  zenHistoryHeight: null,
+  accessibleColors: false,
   zenModePosition: null,
   enableAutoScroll: true,
   showTabTitlesByDefault: true,

@@ -114,6 +114,7 @@ interface ApprovalDecisionOption {
 }
 
 interface ApprovalCallbackOptions {
+  timeout?: InlineAskQuestionConfig['timeout'];
   decisionReason?: string;
   blockedPath?: string;
   agentID?: string;
@@ -373,12 +374,15 @@ export class InputController {
           decisionOptions: request.decisionOptions?.map(option => ({ ...option })),
           exactOptionSelection: request.exactOptionSelection,
           additionalPermissions: request.additionalPermissions,
-          presentation: request.presentation,
+          presentation: request.presentation, timeout: request.timeout,
         }, signal),
       }),
       askUserQuestion: async (request, signal) => ({
         interactionId: request.interactionId,
-        answers: await this.handleAskUserQuestion({ ...request.input }, signal),
+        answers: await this.handleAskUserQuestion({ ...request.input }, signal, {
+          timeout: request.timeout,
+          ...(request.acknowledgement ? { immediateSelect: true, showCustomInput: false } : {}),
+        }),
       }),
       requestPlanDecision: async (request, signal) => ({
         interactionId: request.interactionId,
@@ -2042,7 +2046,7 @@ export class InputController {
       signal,
       {
         title: actionPicker ? t('chat.approval.review.pickerTitle') : t('chat.approval.title'),
-        headerEl, showCustomInput: false, immediateSelect: true,
+        headerEl, showCustomInput: false, immediateSelect: true, timeout: approvalOptions?.timeout,
       },
     );
 
@@ -2064,6 +2068,7 @@ export class InputController {
   async handleAskUserQuestion(
     input: Record<string, unknown>,
     signal?: AbortSignal,
+    config?: InlineAskQuestionConfig,
   ): Promise<Record<string, string | string[]> | null> {
     const inputContainerEl = this.deps.getInputContainerEl();
     const parentEl = inputContainerEl?.parentElement;
@@ -2076,7 +2081,7 @@ export class InputController {
       inputContainerEl,
       input,
       (inline) => { this.pendingAskInline = inline; },
-      signal,
+      signal, config,
     );
   }
 

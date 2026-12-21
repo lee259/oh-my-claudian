@@ -429,6 +429,9 @@ export class ClaudianView extends ItemView {
         const runtime = this.plugin.conversationRuntimes?.get(item.id);
         return activityFor(runtime?.isRunning ?? false, runtime?.state.attention ?? null, item.isUnread);
       },
+      hasTimedRequest: () => this.plugin.conversationRuntimes?.getAll().some(runtime =>
+        runtime.state.requiresAction && runtime.state.interactions.pending.some(request =>
+          (request.kind === 'approval' || request.kind === 'question') && request.timeout)),
       getActivityCounts: (items: ConversationMeta[]) => this.organizer?.homeCounts(items),
       onFilterHistory: (activity: Activity) => {
         if (this.organizer) this.organizer.filter = activity;

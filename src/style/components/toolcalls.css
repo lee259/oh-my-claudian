@@ -168,16 +168,16 @@
 }
 
 .claudian-tool-status.status-completed {
-  color: var(--color-green);
+  color: var(--claudian-success, var(--color-green));
 }
 
 .claudian-tool-status.status-error {
-  color: var(--color-red);
+  color: var(--claudian-failure, var(--color-red));
 }
 
 .claudian-tool-status.status-cancelled,
 .claudian-tool-status.status-blocked {
-  color: var(--color-orange);
+  color: var(--claudian-wait, var(--color-orange));
 }
 
 /* Tool call content - border style (like thinking block) */
@@ -410,7 +410,7 @@
 }
 
 .claudian-tool-status.status-running svg {
-  animation: spin 1s linear infinite;
+  animation: spin 1s linear;
 }
 
 :is(.claudian-tool-header, .claudian-write-edit-header):is(:hover, :focus-within, [aria-expanded='true']) .claudian-tool-duration:not(:empty) {

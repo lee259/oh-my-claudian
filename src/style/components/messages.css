@@ -347,7 +347,7 @@ button.claudian-message-selection-action svg {
 .claudian-home-conversation-loading svg {
   width: 14px;
   height: 14px;
-  animation: spin 1s linear infinite;
+  animation: spin 1s linear;
   stroke-width: 2.5;
 }
 
@@ -808,7 +808,7 @@ button.claudian-message-input-context-file:focus-visible,
 }
 
 .claudian-interrupted {
-  color: var(--text-error);
+  color: var(--claudian-failure, var(--text-error));
 }
 
 .claudian-interrupted-hint {
@@ -1084,7 +1084,7 @@ button.claudian-streaming-work-header::before {
 
 @media (prefers-reduced-motion: no-preference) {
   button.claudian-streaming-work-header::before {
-    animation: thinking-pulse 1.8s ease-in-out infinite;
+    animation: thinking-pulse 1.8s ease-in-out 0.5;
   }
 }
 
@@ -1120,7 +1120,7 @@ button.claudian-streaming-work-header::before {
   display: flex;
   order: 1;
   flex: 0 0 auto;
-  color: var(--text-error);
+  color: var(--claudian-failure, var(--text-error));
 }
 
 .claudian-completed-work-error svg {
@@ -1322,13 +1322,13 @@ button.claudian-activity-phase-header:focus-visible {
   display: flex;
   flex: 0 0 auto;
   order: 1;
-  color: color-mix(in srgb, var(--text-error) 58%, var(--text-muted));
+  color: color-mix(in srgb, var(--claudian-failure, var(--text-error)) 58%, var(--text-muted));
   opacity: 0.72;
   transition: color var(--claudian-motion-standard, 180ms), opacity var(--claudian-motion-standard, 180ms);
 }
 
 button.claudian-activity-phase-header:enabled:is(:hover, :focus-visible) > .claudian-activity-phase-error {
-  color: var(--text-error);
+  color: var(--claudian-failure, var(--text-error));
   opacity: 1;
 }
 
@@ -1676,7 +1676,7 @@ button.claudian-activity-phase-header[aria-expanded='true'] > .claudian-activity
   border: 2px solid var(--background-modifier-border);
   border-top-color: var(--interactive-accent);
   border-radius: 50%;
-  animation: claudian-spin 0.8s linear infinite;
+  animation: claudian-spin 0.8s linear;
   vertical-align: -2px;
 }
 
@@ -1705,9 +1705,9 @@ button.claudian-activity-phase-header[aria-expanded='true'] > .claudian-activity
 }
 
 .claudian-home-conversation-time[data-activity="waiting"] {
-  color: var(--color-orange);
+  color: var(--claudian-wait, var(--color-orange));
 }
 
 .claudian-home-conversation-time[data-activity="failed"] {
-  color: var(--text-error);
+  color: var(--claudian-failure, var(--text-error));
 }

@@ -738,6 +738,12 @@ export class ClaudianSettingTab extends PluginSettingTab {
       saveLabels: this.getSettingsSaveLabels(),
       items: [
         {
+          id: 'accessible-colors',
+          name: t('settings.accessibleColors.name'),
+          description: t('settings.accessibleColors.desc'),
+          value: this.plugin.settings.accessibleColors === true,
+        },
+        {
           id: 'enable-zen-mode',
           name: t('settings.enableZenMode.name'),
           description: t('settings.enableZenMode.desc'),
@@ -758,6 +764,9 @@ export class ClaudianSettingTab extends PluginSettingTab {
       ],
       onChange: async (id, value) => {
         switch (id) {
+          case 'accessible-colors':
+            await this.plugin.mutateSettings(settings => { settings.accessibleColors = value; });
+            return;
           case 'enable-zen-mode':
             await this.plugin.mutateSettings(settings => { settings.enableZenMode = value; });
             return;

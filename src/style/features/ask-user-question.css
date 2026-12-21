@@ -102,7 +102,7 @@ button.claudian-ask-tab--submit.is-ready {
 
 .claudian-ask-tab-step {
   font-size: 10px;
-  color: var(--color-green);
+  color: var(--claudian-success, var(--color-green));
 }
 
 .claudian-ask-tab-step:empty {
@@ -417,7 +417,7 @@ button.claudian-ask-action.claudian-ask-action--primary .claudian-ask-item-label
 
 .claudian-ask-error {
   margin-top: 8px;
-  color: var(--text-error);
+  color: var(--claudian-failure, var(--text-error));
 }
 
 /* ── Approval header (inline permission request) ── */
@@ -474,7 +474,7 @@ button.claudian-ask-action.claudian-ask-action--primary .claudian-ask-item-label
   border-radius: 6px;
   font-size: 12px;
   color: var(--text-on-accent);
-  background: var(--text-error);
+  background: var(--claudian-failure, var(--text-error));
 }
 
 .claudian-ask-approval-desc {
@@ -494,3 +494,48 @@ button.claudian-ask-action.claudian-ask-action--primary .claudian-ask-item-label
   outline: 2px solid var(--interactive-accent);
   outline-offset: -2px;
 }
+
+.claudian-timeout {
+  padding: 0 12px 4px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: var(--font-ui-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.claudian-timeout.is-urgent [role="timer"],
+.claudian-timeout [role="status"] {
+  color: var(--claudian-wait, var(--text-warning));
+  font-weight: var(--font-semibold);
+}
+
+.claudian-timeout button.claudian-timeout-hold {
+  margin-inline-start: auto;
+  padding: 4px 8px;
+  height: auto;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  box-shadow: none;
+  font-size: inherit;
+}
+
+.claudian-timeout button.claudian-timeout-hold:is(:hover, :focus-visible, :active) {
+  color: var(--text-normal);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  text-decoration: underline;
+}
+
+.claudian-timeout button.claudian-timeout-hold:disabled {
+  color: var(--text-faint);
+  cursor: default;
+  text-decoration: none;
+}
+
+.claudian-timeout-hold[hidden] { display: none; }
+.claudian-ask-question-inline.is-timeout-expired .claudian-ask-content { opacity: 0.55; }

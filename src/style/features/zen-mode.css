@@ -48,7 +48,7 @@
 
 .claudian-zen.is-expanded .claudian-tab-content-container {
   flex: 0 1 auto;
-  height: min(36vh, 340px);
+  height: var(--claudian-zen-history-height, min(36vh, 340px));
   min-height: 80px;
   overflow: hidden;
 }
@@ -192,7 +192,7 @@
 }
 
 .claudian-zen[data-attention="true"] .claudian-zen-status {
-  color: var(--text-warning);
+  color: var(--claudian-wait, var(--text-warning));
 }
 
 .claudian-zen[data-background-tasks] .claudian-background-tasks > .claudian-background-tasks-trigger {
@@ -267,7 +267,7 @@
 }
 
 .claudian-zen.is-minimized[data-attention="true"] .claudian-zen-minimize {
-  color: var(--text-warning);
+  color: var(--claudian-wait, var(--text-warning));
 }
 
 .claudian-zen-minimize > .claudian-obsidian-icon {
@@ -277,7 +277,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .claudian-zen[data-working="true"][data-attention="false"] .claudian-zen-status > .claudian-obsidian-icon,
   .claudian-zen.is-minimized[data-working="true"][data-attention="false"] .claudian-zen-minimize > .claudian-obsidian-icon {
-    animation: claudian-spin 1s linear infinite;
+    animation: claudian-spin 1s linear;
   }
 }
 
@@ -331,4 +331,35 @@
 .claudian-zen.picker-opens-below .claudian-chat-panel > .claudian-history-menu {
   top: 4px;
   bottom: auto;
+}
+
+.claudian-zen button.claudian-zen-resizer,
+.claudian-zen button.claudian-zen-resizer:is(:hover, :active, :focus-visible, :disabled) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 100%;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+  color: var(--text-muted);
+  touch-action: none;
+  cursor: ns-resize;
+}
+
+.claudian-zen button.claudian-zen-resizer[hidden] { display: none; }
+.claudian-zen button.claudian-zen-resizer:is(:hover, :focus-visible, :active) { color: var(--text-normal); }
+.claudian-zen button.claudian-zen-resizer:disabled { color: var(--text-faint); cursor: default; }
+.claudian-zen-resizer::before {
+  content: "";
+  height: 3px;
+  width: 42px;
+  border-radius: 3px;
+  background: currentColor;
+}
+
+.claudian-zen[data-working="true"][data-attention="false"] .claudian-zen-status {
+  color: var(--claudian-success, var(--text-muted));
 }

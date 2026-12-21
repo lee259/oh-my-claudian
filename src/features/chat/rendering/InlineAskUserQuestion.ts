@@ -1,13 +1,16 @@
+import type { ProviderInteractionTimeout } from '@/core/execution/ProviderInteractionPort';
 import { t } from '@/i18n/i18n';
 
 import type { AskUserQuestionItem, AskUserQuestionOption } from '../../../core/types/tools';
 import { scheduleInlinePromptFocus } from './inlinePromptFocus';
+import { mountInteractionTimeout } from './InteractionTimeout';
 
 const CHECK_GLYPH = '\u2713';
 
 export interface InlineAskQuestionConfig {
   onSubmit?: (answers: Record<string, string | string[]>) => Promise<void>;
   title?: string;
+  timeout?: ProviderInteractionTimeout;
   headerEl?: HTMLElement;
   showCustomInput?: boolean;
   immediateSelect?: boolean;
@@ -21,8 +24,8 @@ export class InlineAskUserQuestion {
   private submitting = false;
   private submissionError = '';
   private signal?: AbortSignal;
-  private config: Required<Omit<InlineAskQuestionConfig, 'headerEl' | 'onSubmit'>>
-    & Pick<InlineAskQuestionConfig, 'headerEl' | 'onSubmit'>;
+  private config: Required<Omit<InlineAskQuestionConfig, 'headerEl' | 'onSubmit' | 'timeout'>>
+    & Pick<InlineAskQuestionConfig, 'headerEl' | 'onSubmit' | 'timeout'>;
 
   private questions: AskUserQuestionItem[] = [];
   private answers = new Map<number, Set<string>>();
@@ -33,6 +36,7 @@ export class InlineAskUserQuestion {
   private isInputFocused = false;
 
   private rootEl!: HTMLElement;
+  private timer?: ReturnType<typeof mountInteractionTimeout>;
   private cancelFocus?: () => void;
   private tabBar!: HTMLElement;
   private contentArea!: HTMLElement;
@@ -54,6 +58,7 @@ export class InlineAskUserQuestion {
     this.signal = signal;
     this.config = {
       onSubmit: config?.onSubmit,
+      timeout: config?.timeout,
       title: config?.title ?? t('chat.questions.title'),
       headerEl: config?.headerEl,
       showCustomInput: config?.showCustomInput ?? true,
@@ -97,6 +102,10 @@ export class InlineAskUserQuestion {
     this.contentArea = this.rootEl.createDiv({ cls: 'claudian-ask-content' });
     this.renderTabContent();
 
+    if (this.config.timeout) {
+      this.timer = mountInteractionTimeout(this.rootEl, this.config.timeout);
+      titleEl.after(this.timer.row);
+    }
     this.rootEl.setAttribute('tabindex', '0');
     this.rootEl.addEventListener('keydown', this.boundKeyDown);
 
@@ -122,6 +131,7 @@ export class InlineAskUserQuestion {
         (q): q is {
           question: string;
           header?: string;
+          detail?: string;
           options?: unknown[] | null;
           multiSelect?: boolean;
           isOther?: boolean;
@@ -138,6 +148,7 @@ export class InlineAskUserQuestion {
       )
       .map((q, idx) => ({
         question: q.question,
+        detail: typeof q.detail === 'string' ? q.detail : undefined,
         id: typeof (q as Record<string, unknown>).id === 'string' ? (q as Record<string, unknown>).id as string : undefined,
         header: typeof q.header === 'string' ? q.header.slice(0, 12) : `Q${idx + 1}`,
         options: this.deduplicateOptions((q.options ?? []).map((o) => this.coerceOption(o))),
@@ -263,6 +274,7 @@ export class InlineAskUserQuestion {
       text: q.question,
       cls: 'claudian-ask-question-text',
     });
+    if (q.detail) this.contentArea.createDiv({ text: q.detail, cls: 'claudian-ask-item-desc' });
 
     const listEl = this.contentArea.createDiv({ cls: 'claudian-ask-list' });
 
@@ -290,6 +302,7 @@ export class InlineAskUserQuestion {
       }
 
       row.addEventListener('click', () => {
+        if (this.timer?.expired()) return;
         this.focusedItemIndex = optIdx;
         this.updateFocusIndicator();
         this.selectOption(idx, option);
@@ -563,6 +576,7 @@ export class InlineAskUserQuestion {
 
   private handleKeyDown(e: KeyboardEvent): void {
     if (e.isComposing) return;
+    if (this.timer?.expired() && e.key !== 'Escape') return;
     if (this.submitting) {
       e.preventDefault();
       e.stopPropagation();
@@ -722,8 +736,10 @@ export class InlineAskUserQuestion {
   }
 
   private handleResolve(result: Record<string, string | string[]> | null): void {
+    if (result && this.timer?.expired()) return;
     if (!this.resolved) {
       this.resolved = true;
+      this.timer?.dispose();
       this.cancelFocus?.();
       this.cancelFocus = undefined;
       this.rootEl?.removeEventListener('keydown', this.boundKeyDown);

@@ -628,6 +628,17 @@
       "unexpected": "非預期的審批選項：「{value}」",
       "suspicious": "此命令包含不可見字元或雙向控制字元，請仔細檢查命令。"
     },
+    "timer": {
+      "hold": "暫停計時",
+      "pending": "正在暫停…",
+      "held": "已暫停",
+      "remaining": "剩餘 {seconds} 秒",
+      "checking": "正在確認請求狀態…",
+      "failed": "暫停失敗，計時仍在繼續。",
+      "computerUse": "自動電腦操作",
+      "timed": "限時請求",
+      "resize": "調整對話區域高度"
+    },
     "zen": {
       "toggleHistory": "展開或收起禪模式對話",
       "toggleVisibility": "顯示或隱藏禪模式面板",
@@ -1775,6 +1786,10 @@
         "name": "隱藏的 DeepSeek 命令和技能",
         "desc": "從命令選單中隱藏原生命令或技能。"
       }
+    },
+    "accessibleColors": {
+      "name": "色覺友善配色",
+      "desc": "以藍色和橙色區分新增與刪除，搭配不同圖示標示狀態。"
     },
     "enableZenMode": {
       "name": "啟用禪模式",

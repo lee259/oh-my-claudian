@@ -1439,7 +1439,20 @@ export class ConversationController {
 
     this.historyViewport.setVisibleCount(list, visibleCount);
 
-    const renderRow = (conversation: ConversationMeta) => this.renderHistoryConversationItem(list, conversation, options, searchTerms);
+    // Clone only inert provider artwork. Every row retains its own focus and action handlers.
+    const logos = new Map<ProviderId, HTMLElement | null>();
+    const artwork = new Map<string, Element>();
+    const renderIcon = (element: HTMLElement, name: string) => {
+      const template = artwork.get(name);
+      if (template) element.appendChild(template.cloneNode(true));
+      else {
+        setIcon(element, name);
+        const svg = element.firstElementChild;
+        if (svg?.tagName.toLowerCase() === 'svg') artwork.set(name, svg);
+      }
+    };
+    const renderRow = (conversation: ConversationMeta) =>
+      this.renderHistoryConversationItem(list, conversation, options, searchTerms, logos, renderIcon);
     if (organized) options.organizer?.render(list, organized, visibleCount, renderRow);
     if (filteredConversations.length === 0 && !organized?.sections?.length) {
       list.createDiv({
@@ -1521,6 +1534,8 @@ export class ConversationController {
     conversation: ConversationMeta,
     options: HistoryRenderOptions,
     searchTerms: string[],
+    logos: Map<ProviderId, HTMLElement | null>,
+    renderIcon: (element: HTMLElement, name: string) => void,
   ): void {
     if (options.signal?.aborted) return;
 
@@ -1586,32 +1601,25 @@ export class ConversationController {
     }
 
     const iconEl = item.createDiv({ cls: 'claudian-history-item-icon' });
-    setIcon(
+    renderIcon(
       iconEl,
       this.getHistoryItemIcon(showOpenStateIndicators ? openState : 'closed', showRunning),
     );
 
     const content = item.createDiv({ cls: 'claudian-history-item-content' });
     const titleRow = content.createDiv({ cls: 'claudian-history-item-title-row' });
-    const providerIcon = ProviderRegistry.getRegisteredProviderIds().includes(conversation.providerId)
-      ? ProviderRegistry.getChatUIConfig(conversation.providerId).getProviderIcon?.()
-      : null;
-    if (providerIcon) {
-      const providerName = ProviderRegistry.getProviderDisplayName(conversation.providerId);
-      const providerEl = titleRow.createSpan({
+    const provider = conversation.providerId;
+    const logo = logos.get(provider);
+    if (logo) titleRow.appendChild(logo.cloneNode(true));
+    else if (logo === undefined) {
+      const icon = ProviderRegistry.getRegisteredProviderIds().includes(provider)
+        ? ProviderRegistry.getChatUIConfig(provider).getProviderIcon?.() : null;
+      const element = icon ? titleRow.createSpan({
         cls: 'claudian-history-item-provider',
-        attr: {
-          role: 'img',
-          'aria-label': providerName,
-          'data-tooltip-position': 'top',
-        },
-      });
-      createProviderIconSvg(providerIcon, {
-        parent: providerEl,
-        dataProvider: conversation.providerId,
-        width: 16,
-        height: 16,
-      });
+        attr: { role: 'img', 'aria-label': ProviderRegistry.getProviderDisplayName(provider), 'data-tooltip-position': 'top' },
+      }) : null;
+      if (icon && element) createProviderIconSvg(icon, { parent: element, dataProvider: provider, width: 16, height: 16 });
+      logos.set(provider, element);
     }
     if (conversation.origin?.kind === 'fork') {
       const forkEl = titleRow.createSpan({
@@ -1622,7 +1630,7 @@ export class ConversationController {
           'data-tooltip-position': 'top',
         },
       });
-      setIcon(forkEl, 'git-fork');
+      renderIcon(forkEl, 'git-fork');
     }
     const titleEl = titleRow.createDiv({
       cls: 'claudian-history-item-title',
@@ -1632,7 +1640,7 @@ export class ConversationController {
     const attentionDot = readHistoryAttentionDot(conversationStatus)
       ?? (conversation.isUnread ? { state: 'unread', label: t('chat.history.unread') } : null);
     if (attentionDot) {
-      titleRow.createSpan({
+      const mark = titleRow.createSpan({
         cls: 'claudian-history-item-attention',
         attr: {
           'aria-label': attentionDot.label,
@@ -1641,6 +1649,7 @@ export class ConversationController {
           role: 'img',
         },
       });
+      renderIcon(mark, { 'needs-you': 'clock', error: 'circle-alert', done: 'check', unread: 'mail' }[attentionDot.state]);
     }
     content.createDiv({
       cls: awaitingInput ? 'claudian-history-item-date claudian-history-item-awaiting-input' : 'claudian-history-item-date',
@@ -1693,7 +1702,7 @@ export class ConversationController {
         cls: 'claudian-action-btn claudian-stop-session-btn',
         attr: { type: 'button', 'aria-label': t('chat.history.stop') },
       });
-      setIcon(stopButton, 'square');
+      renderIcon(stopButton, 'square');
       stopButton.addEventListener('click', event => {
         event.stopPropagation();
         runConversationAction(
@@ -1710,11 +1719,11 @@ export class ConversationController {
       const loadingEl = actions.createSpan({
         cls: 'claudian-action-btn claudian-action-loading',
       });
-      setIcon(loadingEl, 'loader-2');
+      renderIcon(loadingEl, 'loader-2');
       loadingEl.setAttribute('aria-label', t('chat.history.generatingTitle'));
     } else if (canRetryTitle) {
       const regenerateBtn = actions.createEl('button', { cls: 'claudian-action-btn' });
-      setIcon(regenerateBtn, 'refresh-cw');
+      renderIcon(regenerateBtn, 'refresh-cw');
       regenerateBtn.setAttribute('aria-label', t('chat.history.regenerateTitle'));
       regenerateBtn.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -1729,7 +1738,7 @@ export class ConversationController {
       const deleteBtn = actions.createEl('button', {
         cls: 'claudian-action-btn claudian-delete-btn',
       });
-      setIcon(deleteBtn, 'trash-2');
+      renderIcon(deleteBtn, 'trash-2');
       deleteBtn.setAttribute('aria-label', t('chat.history.delete'));
       deleteBtn.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -1749,7 +1758,7 @@ export class ConversationController {
           cls: 'claudian-action-btn claudian-session-options',
           attr: { type: 'button', 'aria-label': t('chat.history.options') },
         });
-        setIcon(more, 'ellipsis');
+        renderIcon(more, 'ellipsis');
         more.addEventListener('click', event => {
           event.stopPropagation();
           this.showHistoryContextMenu(item, conversation, isCurrent, conversationOptions, event);
@@ -1758,7 +1767,7 @@ export class ConversationController {
       const archiveBtn = actions.createEl('button', {
         cls: 'claudian-action-btn claudian-archive-btn',
       });
-      setIcon(archiveBtn, 'archive');
+      renderIcon(archiveBtn, 'archive');
       archiveBtn.setAttribute(
         'aria-label',
         isRunning ? t('chat.history.cannotArchiveRunning') : t('chat.history.archive'),
@@ -1781,7 +1790,7 @@ export class ConversationController {
       const restoreBtn = actions.createEl('button', {
         cls: 'claudian-action-btn claudian-restore-btn',
       });
-      setIcon(restoreBtn, 'undo-2');
+      renderIcon(restoreBtn, 'undo-2');
       restoreBtn.setAttribute('aria-label', t('chat.history.restore'));
       restoreBtn.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -1796,7 +1805,7 @@ export class ConversationController {
       createDeleteButton();
     } else {
       const renameBtn = actions.createEl('button', { cls: 'claudian-action-btn' });
-      setIcon(renameBtn, 'pencil');
+      renderIcon(renameBtn, 'pencil');
       renameBtn.setAttribute('aria-label', t('chat.history.rename'));
       renameBtn.addEventListener('click', (event) => {
         event.stopPropagation();
@@ -1809,7 +1818,7 @@ export class ConversationController {
       const runningIndicator = item.createSpan({
         cls: 'claudian-session-running-indicator',
       });
-      setIcon(runningIndicator, 'loader-2');
+      renderIcon(runningIndicator, 'loader-2');
       runningIndicator.setAttribute('aria-label', t('chat.history.running'));
     }
   }

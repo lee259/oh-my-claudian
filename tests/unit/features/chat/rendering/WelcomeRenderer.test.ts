@@ -392,6 +392,7 @@ it('shows nonzero activity counts only and opens the matching history filter', (
   const actions = welcome.querySelectorAll<HTMLButtonElement>('.claudian-session-summary button');
   expect(actions).toHaveLength(1);
   expect(actions[0].textContent).toContain('2');
+  expect(actions[0].querySelector('.claudian-obsidian-icon')).not.toBeNull();
   actions[0].click();
   expect(onFilterHistory).toHaveBeenCalledWith('waiting');
 });
@@ -407,4 +408,16 @@ it('labels blocked and failed home rows instead of showing them as still running
   expect(welcome.querySelector('.claudian-home-conversation-loading')).toBeNull();
   expect(welcome.querySelector('[data-activity="waiting"]')?.textContent).toBe('Needs input');
   expect(welcome.querySelector('[data-activity="failed"]')?.textContent).toBe('Failed');
+});
+
+it('identifies a timed request in the home summary and opens the waiting queue', () => {
+  const onFilterHistory = jest.fn();
+  const welcome = createWelcomeElement(document.createElement('div'), undefined, undefined, {
+    getConversations: () => [], getActivityCounts: () => ({ waiting: 1, running: 0, failed: 0, unread: 0 }),
+    hasTimedRequest: () => true, onFilterHistory,
+  });
+  const button = welcome.querySelector<HTMLButtonElement>('[data-activity="waiting"]')!;
+  expect(button.textContent).toContain('Timed request');
+  button.click();
+  expect(onFilterHistory).toHaveBeenCalledWith('waiting');
 });

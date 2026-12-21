@@ -93,7 +93,7 @@
 
 /* Only the running state animates; terminal icons stay static. */
 .claudian-subagent-transcript-status-icon.status-running svg {
-  animation: claudian-spin 0.9s linear infinite;
+  animation: claudian-spin 0.9s linear;
 }
 
 .claudian-subagent-transcript-status-icon.status-error svg,

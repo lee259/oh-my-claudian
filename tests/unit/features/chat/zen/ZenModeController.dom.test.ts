@@ -41,10 +41,11 @@ function fixture() {
     getPreview: () => ({ text: 'Working', hasMessages: true, working: true, requiresAction: false }),
   };
   let enabled = true;
-  const controller = new ZenModeController({ app, isEnabled: () => enabled, getPosition: () => null, savePosition: jest.fn() });
+  const saveHeight = jest.fn();
+  const controller = new ZenModeController({ app, getHeight: () => 200, saveHeight, isEnabled: () => enabled, getPosition: () => null, savePosition: jest.fn() });
   controller.start();
   const release = controller.register(source);
-  return { controller, release, source, parent, input, picker, center, sidebar, app, listeners, disable: () => { enabled = false; controller.refresh(); } };
+  return { controller, saveHeight, release, source, parent, input, picker, center, sidebar, app, listeners, disable: () => { enabled = false; controller.refresh(); } };
 }
 
 afterEach(() => { document.body.replaceChildren(); });
@@ -641,4 +642,44 @@ it.each(['iframe', 'webview'])('dismisses only the Zen picker on focus entering 
       expect(f.picker.classList.contains('visible')).toBe(true);
     } finally { active.mockRestore(); }
   } finally { f.controller.dispose(); }
+});
+
+it('resizes only expanded history, retains the input and saves only completed changes', () => {
+  const f = fixture();
+  f.sidebar.collapsed = true;
+  f.controller.refresh();
+  const toggle = f.center.querySelector<HTMLButtonElement>('.claudian-zen-disclosure')!;
+  toggle.click();
+  const handle = f.center.querySelector<HTMLElement>('.claudian-zen-resizer')!;
+  expect(handle.hidden).toBe(false);
+  handle.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+  expect(f.saveHeight).toHaveBeenCalledWith(216);
+  toggle.click();
+  expect(handle.hidden).toBe(true);
+  toggle.click();
+  expect(f.center.contains(f.input)).toBe(true);
+  expect(f.input.value).toBe('Keep my draft');
+  handle.dispatchEvent(new MouseEvent('dblclick'));
+  expect(f.saveHeight).toHaveBeenLastCalledWith(null);
+  f.controller.dispose();
+});
+
+it('consumes Escape in the Zen scope only while resizing, before chat can cancel the active turn', () => {
+  const f = fixture();
+  f.sidebar.collapsed = true;
+  f.controller.refresh();
+  f.center.querySelector<HTMLButtonElement>('.claudian-zen-disclosure')!.click();
+  const grip = f.center.querySelector<HTMLButtonElement>('.claudian-zen-resizer')!;
+  grip.setPointerCapture = jest.fn();
+  grip.focus();
+  const scope = (f.app.keymap.pushScope as jest.Mock).mock.calls.at(-1)![0] as {
+    handlers: { key: string; func: (event: KeyboardEvent) => unknown }[];
+  };
+  const escape = scope.handlers.find(handler => handler.key === 'Escape')!;
+  grip.dispatchEvent(new MouseEvent('pointerdown', { clientY: 180 }));
+  grip.dispatchEvent(new MouseEvent('pointermove', { clientY: 100 }));
+  expect(escape.func(new KeyboardEvent('keydown', { key: 'Escape' }))).toBe(false);
+  expect(escape.func(new KeyboardEvent('keydown', { key: 'Escape' }))).toBeUndefined();
+  expect(f.saveHeight).not.toHaveBeenCalled();
+  f.controller.dispose();
 });

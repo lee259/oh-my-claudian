@@ -5,6 +5,12 @@ import type {
   ExitPlanModePresentationOptions,
 } from '../types';
 
+export interface ProviderInteractionTimeout {
+  /** A null report confirms that the provider has suspended the deadline. */
+  watch(update: (remainingMs: number | null) => void): () => void;
+  hold(): Promise<boolean>;
+}
+
 export interface ProviderInteractionIdentity {
   readonly interactionId: string;
   readonly sessionInstanceId: string;
@@ -23,6 +29,7 @@ export interface ProviderApprovalDecisionOption {
 export interface ProviderApprovalInteractionRequest
   extends ProviderInteractionIdentity {
   readonly kind: 'approval';
+  readonly timeout?: ProviderInteractionTimeout;
   /** A live task can own approval independently of a turn. Its opaque id also scopes dismissal. */
   readonly backgroundTaskId?: string;
   readonly toolName: string;
@@ -46,6 +53,8 @@ export interface ProviderApprovalInteractionResponse {
 export interface ProviderQuestionInteractionRequest
   extends ProviderInteractionIdentity {
   readonly kind: 'question';
+  readonly acknowledgement?: boolean;
+  readonly timeout?: ProviderInteractionTimeout;
   readonly input: Readonly<Record<string, unknown>>;
 }
 

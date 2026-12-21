@@ -93,6 +93,8 @@
 }
 
 .claudian-history-menu .claudian-history-item {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 30px;
   position: relative;
   box-sizing: border-box;
   min-height: 30px;
@@ -346,7 +348,7 @@
 }
 
 .claudian-history-item.running .claudian-history-item-icon svg {
-  animation: spin 1s linear infinite;
+  animation: spin 1s linear;
 }
 
 .claudian-history-item-content {
@@ -374,19 +376,28 @@
 }
 
 .claudian-history-item-attention {
-  flex: 0 0 auto;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--text-accent);
+  display: inline-flex;
+  flex: none;
+  color: var(--claudian-unread, var(--text-accent));
+}
+
+.claudian-history-item-attention svg,
+.claudian-session-summary [data-activity] svg {
+  width: 13px;
+  height: 13px;
+  vertical-align: middle;
 }
 
 .claudian-history-item-attention[data-attention='needs-you'] {
-  background: var(--text-warning);
+  color: var(--claudian-wait, var(--text-warning));
 }
 
 .claudian-history-item-attention[data-attention='error'] {
-  background: var(--text-error);
+  color: var(--claudian-failure, var(--text-error));
+}
+
+.claudian-history-item-attention[data-attention='done'] {
+  color: var(--claudian-success, var(--text-accent));
 }
 
 .claudian-history-item-provider,
@@ -424,7 +435,7 @@
 
 .claudian-history-item .claudian-history-item-awaiting-input,
 .claudian-history-menu .claudian-history-item .claudian-history-item-awaiting-input {
-  color: var(--text-warning);
+  color: var(--claudian-wait, var(--text-warning));
 }
 
 .claudian-history-item-actions {
@@ -464,7 +475,7 @@
 }
 
 .claudian-delete-btn:hover {
-  color: var(--color-red);
+  color: var(--claudian-failure, var(--color-red));
 }
 
 .claudian-history-menu .claudian-history-item-actions .claudian-action-btn {
@@ -484,7 +495,7 @@
 }
 
 .claudian-session-running-indicator svg {
-  animation: spin 1s linear infinite;
+  animation: spin 1s linear;
 }
 
 .claudian-rename-input {
@@ -508,7 +519,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: spin 1s linear infinite;
+  animation: spin 1s linear;
   opacity: 0.6;
   cursor: default;
 }
@@ -631,19 +642,16 @@
   font-variant-numeric: tabular-nums;
 }
 
-.claudian-session-summary [data-activity="waiting"] { --activity-color: var(--color-orange); }
-.claudian-session-summary [data-activity="running"] { --activity-color: var(--color-green); }
-.claudian-session-summary [data-activity="failed"] { --activity-color: var(--text-error); }
-.claudian-session-summary [data-activity="unread"] { --activity-color: var(--text-accent); }
+.claudian-session-summary [data-activity="waiting"] { --activity-color: var(--claudian-wait, var(--color-orange)); }
+.claudian-session-summary [data-activity="running"] { --activity-color: var(--claudian-success, var(--color-green)); }
+.claudian-session-summary [data-activity="failed"] { --activity-color: var(--claudian-failure, var(--text-error)); }
+.claudian-session-summary [data-activity="unread"] { --activity-color: var(--claudian-unread, var(--text-accent)); }
 
-.claudian-session-summary [data-activity]::before {
-  content: "";
-  display: inline-block;
-  flex: none;
-  width: 6px;
-  height: 6px;
+.claudian-session-summary [data-activity] svg {
+  color: var(--activity-color);
   margin-inline-end: 2px;
-  border-radius: 50%;
-  background: var(--activity-color);
-  vertical-align: middle;
+}
+
+.claudian-session-running-indicator {
+  color: var(--claudian-success, var(--text-accent));
 }

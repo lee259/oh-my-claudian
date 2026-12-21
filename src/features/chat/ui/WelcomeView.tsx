@@ -1,5 +1,7 @@
 import { setIcon } from 'obsidian';
 
+import { ObsidianIcon } from '@/shared/ui/ObsidianIcon';
+
 import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
 import type { ProviderCapabilities } from '../../../core/providers/types';
 import type { ConversationMeta, ProviderId } from '../../../core/types';
@@ -7,7 +9,7 @@ import { t } from '../../../i18n/i18n';
 import { createProviderIconSvg } from '../../../shared/icons';
 import { IconButton } from '../../../shared/ui/IconButton';
 import { ProjectLinks } from '../../../shared/ui/ProjectLinks';
-import { ACTIVITIES, type Activity, activityLabels } from '../session-manager/SessionOrganization';
+import { ACTIVITIES, type Activity, activityIcons, activityLabels } from '../session-manager/SessionOrganization';
 import { getFileBasename } from '../utils/activityFilePath';
 import { formatActivity } from '../utils/formatActivity';
 
@@ -57,6 +59,7 @@ export interface WelcomeProviderSummary {
 export interface WelcomeHomeOptions {
   getConversations: () => readonly ConversationMeta[];
   getConversationActivity?: (item: ConversationMeta) => Activity | undefined;
+  hasTimedRequest?: () => boolean;
   getActivityCounts?: (items: ConversationMeta[]) => Record<Activity, number> | undefined;
   onFilterHistory?: (activity: Activity) => void;
   getActiveNotePath?: () => string | null;
@@ -180,7 +183,9 @@ function HomeConversationRow({
         }}
       >
         <HomeConversationProviderIcon providerId={conversation.providerId} />
-        {!attention && conversation.isUnread && <span className="claudian-history-item-attention" aria-hidden="true" />}
+        {!attention && conversation.isUnread && <span className="claudian-history-item-attention" aria-hidden="true">
+          <ObsidianIcon icon="mail" />
+        </span>}
         <span className="claudian-home-conversation-title">{conversation.title}</span>
         {(attention || !(isLoading && hasRuntimeStatus)) && (
           <span className="claudian-home-conversation-time" data-activity={activity}>
@@ -233,7 +238,9 @@ function HomeSurface({ greeting, options }: { greeting?: string; options: Welcom
         {counts && ACTIVITIES.some(key => counts[key]) && <div className="claudian-session-summary">
           {ACTIVITIES.map(key => counts[key] > 0 && <button key={key} type="button" data-activity={key}
             onClick={event => { event.stopPropagation(); options.onFilterHistory?.(key); }}>
+            <ObsidianIcon icon={activityIcons[key]} />
             {t(activityLabels[key])} {counts[key]}
+            {key === 'waiting' && options.hasTimedRequest?.() && ` · ${t('chat.timer.timed')}`}
           </button>)}
         </div>}
         {related.length > 0 && activeNotePath && (

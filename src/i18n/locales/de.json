@@ -628,6 +628,17 @@
       "unexpected": "Unerwartete Genehmigungsauswahl: „{value}“",
       "suspicious": "Dieser Befehl enthält unsichtbare oder bidirektionale Steuerzeichen. Sorgfältig prüfen."
     },
+    "timer": {
+      "hold": "Timer anhalten",
+      "pending": "Wird angehalten…",
+      "held": "Angehalten",
+      "remaining": "Noch {seconds} s",
+      "checking": "Anfrage wird geprüft…",
+      "failed": "Pause fehlgeschlagen. Der Timer läuft weiter.",
+      "computerUse": "Computersteuerung",
+      "timed": "Befristete Anfrage",
+      "resize": "Gesprächshöhe anpassen"
+    },
     "zen": {
       "toggleHistory": "Zen-Gesprächsverlauf umschalten",
       "toggleVisibility": "Zen-Panel ein-/ausblenden",
@@ -1775,6 +1786,10 @@
         "name": "Ausgeblendete DeepSeek-Befehle und Skills",
         "desc": "Native Befehle oder Skills im Befehlsmenü ausblenden."
       }
+    },
+    "accessibleColors": {
+      "name": "Farben für Farbsehschwächen",
+      "desc": "Blau für Ergänzungen und Orange für Löschungen mit eindeutigen Statussymbolen."
     },
     "enableZenMode": {
       "name": "Zen-Modus aktivieren",

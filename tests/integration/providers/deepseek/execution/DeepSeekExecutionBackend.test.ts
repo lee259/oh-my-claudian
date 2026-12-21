@@ -1851,3 +1851,38 @@ it('keeps normal turn admission available when optional command discovery fails'
   expect(peer.calls.filter(c => c.method === 'session/prompt')).toHaveLength(1);
   expect(peer.calls.some(c => c.method === 'commands/execute')).toBe(false);
 });
+
+it.each(['Allow for this session', 'Always allow', 'Deny', null])('returns exact Computer Use consent %s without conflating cancellation and denial', async choice => {
+  const original = peer.onCall;
+  const open = peer.onOpen;
+  peer.onOpen = (endpoint, args, send) => endpoint === 'userQuestions/watchTimeout'
+    ? send({ remainingMs: 8000 }) : open(endpoint, args, send);
+  peer.onCall = (method, args) => method === 'userQuestions/holdTimeout' ? true : original(method, args);
+  const update = jest.fn();
+  port.requestApproval = jest.fn(async approval => {
+    if (!approval.timeout) throw new Error("Expected native deadline");
+    const off = approval.timeout.watch(update);
+    await until(() => update.mock.calls.length > 0);
+    await approval.timeout.hold();
+    off();
+    return { interactionId: approval.interactionId, decision: choice ? { type: 'select-option' as const, value: choice } : 'cancel' as const };
+  });
+  port.askUserQuestion = jest.fn(async ({ interactionId }) => ({ interactionId, answers: null }));
+  create();
+  const run = session.execute(request());
+  const done = collect(run.events, []);
+  await until(() => peer.calls.some(c => c.method === 'session/prompt'));
+  begin(run.executionId);
+  peer.send('$events', { type: 'waterfall', eventId: 'consent', event: 'user-questions/request', agentId: 'root', request: {
+    timeout: { id: 'clock' }, questions: [{ id: 'cua-app-access', question: 'Allow?', detail: 'App name',
+      intent: { kind: 'approval' }, options: ['Allow for this session', 'Always allow', 'Deny'].map(label => ({ label })) }],
+  } });
+  await until(() => peer.calls.some(c => c.method === '$events/result'));
+  const outcome = peer.calls.find(c => c.method === '$events/result')!.args.outcome;
+  answer('finished'); await done;
+  expect(update).toHaveBeenCalledWith(8000);
+  expect(port.requestApproval).toHaveBeenCalledWith(expect.objectContaining({ exactOptionSelection: true, decisionReason: 'App name' }), expect.any(AbortSignal));
+  expect(peer.calls.find(c => c.method === 'userQuestions/holdTimeout')?.args).toEqual({ id: 'clock', agentId: 'root' });
+  expect(outcome).toMatchObject(choice ? { kind: 'result', value: { answers: [{ id: 'cua-app-access', selected: [choice] }] } }
+    : { kind: 'rejected', error: { code: 'ASK_CANCELLED' } });
+});

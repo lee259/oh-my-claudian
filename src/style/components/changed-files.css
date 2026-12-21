@@ -92,11 +92,11 @@
 }
 
 .claudian-changed-files-added {
-  color: var(--color-green);
+  color: var(--claudian-add, var(--color-green));
 }
 
 .claudian-changed-files-removed {
-  color: var(--color-red);
+  color: var(--claudian-delete, var(--color-red));
 }
 
 .claudian-changed-files-list {

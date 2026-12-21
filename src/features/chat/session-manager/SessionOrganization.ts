@@ -5,6 +5,7 @@ import type { TabAttention } from '../state/types';
 
 export const ACTIVITIES = ['waiting', 'running', 'failed', 'unread'] as const;
 export type Activity = typeof ACTIVITIES[number];
+export const activityIcons = { waiting: 'clock', running: 'play', failed: 'circle-alert', unread: 'mail' } as const;
 export const activityLabels = {
   waiting: 'chat.organizer.waiting', running: 'chat.history.running',
   failed: 'chat.organizer.failed', unread: 'chat.history.unread',

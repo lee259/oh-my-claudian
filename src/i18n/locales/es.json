@@ -628,6 +628,17 @@
       "unexpected": "Selección de aprobación inesperada: «{value}»",
       "suspicious": "Este comando contiene caracteres invisibles o de control bidireccional. Revísalo con cuidado."
     },
+    "timer": {
+      "hold": "Pausar temporizador",
+      "pending": "Pausando…",
+      "held": "En pausa",
+      "remaining": "Quedan {seconds} s",
+      "checking": "Comprobando solicitud…",
+      "failed": "No se pudo pausar. El tiempo sigue corriendo.",
+      "computerUse": "Uso del ordenador",
+      "timed": "Solicitud con límite de tiempo",
+      "resize": "Ajustar altura del chat"
+    },
     "zen": {
       "toggleHistory": "Alternar el historial de conversación Zen",
       "toggleVisibility": "Mostrar u ocultar el panel Zen",
@@ -1775,6 +1786,10 @@
         "name": "Comandos y habilidades ocultos de DeepSeek",
         "desc": "Oculta comandos o habilidades nativos del menú de comandos."
       }
+    },
+    "accessibleColors": {
+      "name": "Colores para daltonismo",
+      "desc": "Azul para adiciones y naranja para eliminaciones, con iconos de estado distintos."
     },
     "enableZenMode": {
       "name": "Activar modo zen",
