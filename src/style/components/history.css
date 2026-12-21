@@ -540,3 +540,110 @@
   width: 12px;
   height: 12px;
 }
+
+/* Organizer controls live inside the existing history picker. */
+.claudian-history-menu > :is(.claudian-home-history-list-host, .claudian-history-list-host) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.claudian-organizer-tools,
+.claudian-session-summary,
+.claudian-history-section {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px 8px;
+  font-size: var(--font-ui-smaller);
+}
+
+.claudian-organizer-tools {
+  justify-content: space-between;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.claudian-history-section {
+  padding-top: 8px;
+  color: var(--text-muted);
+}
+
+.claudian-history-section .claudian-session-summary {
+  flex: 1 0 100%;
+  gap: 10px;
+  padding: 0 0 3px 26px;
+}
+
+.claudian-container :is(.claudian-organizer-tools, .claudian-session-summary, .claudian-history-section) button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 6px;
+  height: auto;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: inherit;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.claudian-container :is(.claudian-organizer-tools, .claudian-session-summary, .claudian-history-section) button:is(:hover, :focus-visible, :active, [aria-pressed="true"]) {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+  border: 0;
+  box-shadow: none;
+}
+
+.claudian-container :is(.claudian-organizer-tools, .claudian-session-summary, .claudian-history-section) button:disabled {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+  color: var(--text-faint);
+}
+
+.claudian-organizer-action svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+.claudian-history-section > button[aria-expanded] {
+  flex: 1 1 0;
+  font-weight: var(--font-semibold);
+}
+
+.claudian-history-section > button[aria-expanded] span:nth-child(2) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.claudian-session-count {
+  margin-inline-start: auto;
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.claudian-session-summary [data-activity="waiting"] { --activity-color: var(--color-orange); }
+.claudian-session-summary [data-activity="running"] { --activity-color: var(--color-green); }
+.claudian-session-summary [data-activity="failed"] { --activity-color: var(--text-error); }
+.claudian-session-summary [data-activity="unread"] { --activity-color: var(--text-accent); }
+
+.claudian-session-summary [data-activity]::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 2px;
+  border-radius: 50%;
+  background: var(--activity-color);
+  vertical-align: middle;
+}

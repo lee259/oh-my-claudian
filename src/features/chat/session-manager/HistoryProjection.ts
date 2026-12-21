@@ -4,6 +4,7 @@ export interface HistoryProjectionOptions {
   conversations: readonly ConversationMeta[];
   sessionScope?: 'active' | 'archived';
   searchQuery?: string;
+  groupNames?: ReadonlyMap<string, string>;
   previousVisibleCount?: number;
   visibleCount?: number;
   pageSize?: number;
@@ -32,7 +33,7 @@ export function projectHistory(options: HistoryProjectionOptions): HistoryProjec
   const filteredConversations = scopedConversations
     .filter((conversation) => {
       if (searchTerms.length === 0) return true;
-      const searchableText = [conversation.title, conversation.currentNote ?? '']
+      const searchableText = [conversation.title, conversation.currentNote ?? '', options.groupNames?.get(conversation.id) ?? '']
         .join('\n')
         .toLocaleLowerCase();
       return searchTerms.every(term => searchableText.includes(term));

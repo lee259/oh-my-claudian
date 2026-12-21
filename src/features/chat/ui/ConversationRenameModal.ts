@@ -18,12 +18,14 @@ export class ConversationRenameModal extends Modal {
     app: App,
     private readonly currentTitle: string,
     private readonly onSave: (title: string) => Promise<void>,
+    private readonly groupLabel?: string,
   ) {
     super(app);
   }
 
   onOpen(): void {
-    this.setTitle(t('chat.history.rename'));
+    if (this.groupLabel) this.modalEl.addEventListener('click', event => event.stopPropagation());
+    this.setTitle(this.groupLabel ?? t('chat.history.rename'));
     this.modalEl.addClass('claudian-conversation-rename-modal');
 
     new Setting(this.contentEl).addText((text) => {
@@ -31,7 +33,8 @@ export class ConversationRenameModal extends Modal {
       text
         .setValue(this.currentTitle)
         .setPlaceholder(this.currentTitle);
-      text.inputEl.setAttribute('aria-label', t('chat.history.rename'));
+      if (this.groupLabel) text.inputEl.maxLength = 64;
+      text.inputEl.setAttribute('aria-label', this.groupLabel ?? t('chat.history.rename'));
       text.inputEl.addEventListener('keydown', (event: KeyboardEvent) => {
         if (event.key === 'Enter' && !event.isComposing) {
           event.preventDefault();

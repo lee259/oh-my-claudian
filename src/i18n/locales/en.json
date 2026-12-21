@@ -340,6 +340,22 @@
       "noPrevious": "No previous branch.",
       "noNext": "No next branch."
     },
+    "organizer": {
+      "recent": "Recently viewed",
+      "projects": "By project",
+      "ungrouped": "Ungrouped",
+      "noNote": "No linked note",
+      "create": "New group",
+      "move": "Move to {name}",
+      "remove": "Remove from group",
+      "dissolve": "Dissolve group",
+      "keep": "Remove “{name}” and keep its conversations and drafts?",
+      "summary": "Show activity on home",
+      "waiting": "Needs input",
+      "failed": "Failed",
+      "saveError": "Could not save conversation organization",
+      "all": "Recent activity"
+    },
     "history": {
       "newTab": "New tab",
       "new": "New",

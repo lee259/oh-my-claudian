@@ -379,3 +379,32 @@ describe('Welcome', () => {
     ]);
   });
 });
+
+it('shows nonzero activity counts only and opens the matching history filter', () => {
+  const onFilterHistory = jest.fn();
+  const counts = { running: 0, waiting: 0, failed: 0, unread: 0 };
+  const welcome = createWelcomeElement(document.createElement('div'), undefined, undefined, {
+    getConversations: () => [], getActivityCounts: () => counts, onFilterHistory,
+  });
+  expect(welcome.querySelector('.claudian-session-summary')).toBeNull();
+  counts.waiting = 2;
+  refreshWelcomeContent(welcome);
+  const actions = welcome.querySelectorAll<HTMLButtonElement>('.claudian-session-summary button');
+  expect(actions).toHaveLength(1);
+  expect(actions[0].textContent).toContain('2');
+  actions[0].click();
+  expect(onFilterHistory).toHaveBeenCalledWith('waiting');
+});
+
+it('labels blocked and failed home rows instead of showing them as still running or idle', () => {
+  const welcome = createWelcomeElement(document.createElement('div'), undefined, undefined, {
+    getConversations: () => ['waiting', 'failed'].map(id => ({
+      id, title: id, providerId: 'claude', createdAt: 1, lastActivityAt: 1, messageCount: 1, preview: '',
+    })),
+    getConversationActivity: item => item.id === 'waiting' ? 'waiting' : 'failed',
+    isConversationRunning: id => id === 'waiting',
+  });
+  expect(welcome.querySelector('.claudian-home-conversation-loading')).toBeNull();
+  expect(welcome.querySelector('[data-activity="waiting"]')?.textContent).toBe('Needs input');
+  expect(welcome.querySelector('[data-activity="failed"]')?.textContent).toBe('Failed');
+});

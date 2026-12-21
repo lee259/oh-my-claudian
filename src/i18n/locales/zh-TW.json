@@ -340,6 +340,22 @@
       "noPrevious": "沒有上一個分支。",
       "noNext": "沒有下一個分支。"
     },
+    "organizer": {
+      "recent": "最近檢視",
+      "projects": "依自訂群組",
+      "ungrouped": "未分組",
+      "noNote": "未連結筆記",
+      "create": "新增群組",
+      "move": "移至「{name}」",
+      "remove": "移出群組",
+      "dissolve": "解散群組",
+      "keep": "解散「{name}」？對話和草稿都會保留。",
+      "summary": "首頁顯示工作摘要",
+      "waiting": "待處理",
+      "failed": "失敗",
+      "saveError": "無法儲存對話整理資訊",
+      "all": "最近活動"
+    },
     "history": {
       "newTab": "新分頁",
       "new": "新增",

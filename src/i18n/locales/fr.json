@@ -340,6 +340,22 @@
       "noPrevious": "Il n’y a pas de branche précédente.",
       "noNext": "Il n’y a pas de branche suivante."
     },
+    "organizer": {
+      "recent": "Vues récemment",
+      "projects": "Par groupe",
+      "ungrouped": "Sans groupe",
+      "noNote": "Sans note liée",
+      "create": "Nouveau groupe",
+      "move": "Déplacer vers « {name} »",
+      "remove": "Retirer du groupe",
+      "dissolve": "Dissoudre le groupe",
+      "keep": "Dissoudre « {name} » ? Les conversations et brouillons seront conservés.",
+      "summary": "Afficher l’activité sur l’accueil",
+      "waiting": "À traiter",
+      "failed": "Échec",
+      "saveError": "Impossible d’enregistrer le classement",
+      "all": "Activité récente"
+    },
     "history": {
       "newTab": "Nouvel onglet",
       "new": "Nouveau",

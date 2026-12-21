@@ -107,3 +107,11 @@ describe('projectBranchTree', () => {
     expect(projectBranchTree([fork('a', 'b'), fork('b', 'a')], 'b')).toEqual([]);
   });
 });
+
+it('matches project names as well as titles and linked notes', () => {
+  const result = projectHistory({
+    conversations: [createConversation('report'), createConversation('other')],
+    searchQuery: 'planning report', groupNames: new Map([['report', 'Planning']]),
+  });
+  expect(result.filteredConversations.map(c => c.id)).toEqual(['report']);
+});

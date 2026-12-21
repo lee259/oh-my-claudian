@@ -340,6 +340,22 @@
       "noPrevious": "前の分岐はありません。",
       "noNext": "次の分岐はありません。"
     },
+    "organizer": {
+      "recent": "最近表示した会話",
+      "projects": "グループ別",
+      "ungrouped": "未分類",
+      "noNote": "関連ノートなし",
+      "create": "新しいグループ",
+      "move": "「{name}」に移動",
+      "remove": "グループから外す",
+      "dissolve": "グループを解除",
+      "keep": "「{name}」を解除しますか？会話と下書きは残ります。",
+      "summary": "ホームに状態を表示",
+      "waiting": "要対応",
+      "failed": "失敗",
+      "saveError": "会話の整理情報を保存できません",
+      "all": "最近のアクティビティ"
+    },
     "history": {
       "newTab": "新しいタブ",
       "new": "新規",

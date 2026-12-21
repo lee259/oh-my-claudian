@@ -340,6 +340,22 @@
       "noPrevious": "No hay una rama anterior.",
       "noNext": "No hay una rama siguiente."
     },
+    "organizer": {
+      "recent": "Vistos recientemente",
+      "projects": "Por grupo",
+      "ungrouped": "Sin grupo",
+      "noNote": "Sin nota vinculada",
+      "create": "Nuevo grupo",
+      "move": "Mover a «{name}»",
+      "remove": "Quitar del grupo",
+      "dissolve": "Disolver grupo",
+      "keep": "¿Disolver «{name}»? Se conservarán los chats y borradores.",
+      "summary": "Mostrar actividad en inicio",
+      "waiting": "Requiere acción",
+      "failed": "Error",
+      "saveError": "No se pudo guardar la organización de chats",
+      "all": "Actividad reciente"
+    },
     "history": {
       "newTab": "Nueva pestaña",
       "new": "Nuevo",

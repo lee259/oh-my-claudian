@@ -1703,3 +1703,11 @@ button.claudian-activity-phase-header[aria-expanded='true'] > .claudian-activity
   color: var(--text-normal);
   white-space: pre-wrap;
 }
+
+.claudian-home-conversation-time[data-activity="waiting"] {
+  color: var(--color-orange);
+}
+
+.claudian-home-conversation-time[data-activity="failed"] {
+  color: var(--text-error);
+}

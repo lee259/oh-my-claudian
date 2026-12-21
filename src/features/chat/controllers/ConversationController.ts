@@ -39,6 +39,7 @@ import {
 } from '../rendering/WelcomeRenderer';
 import { findRewindContext } from '../rewind';
 import type { SubagentManager } from '../services/SubagentManager';
+import type { HistoryOrganizer } from '../session-manager/HistoryOrganizer';
 import { projectBranchTree, projectHistory } from '../session-manager/HistoryProjection';
 import {
   buildHistoryRenderKey,
@@ -189,7 +190,8 @@ function readHistoryAttentionDot(
   return null;
 }
 
-  type HistoryRenderOptions = {
+type HistoryRenderOptions = {
+  organizer?: HistoryOrganizer;
   onSelectConversation: (id: string, options?: { source: 'keyboard' }) => Promise<void>;
   getConversationOpenState?: (id: string) => HistoryConversationOpenState;
   getConversationStatus?: (id: string) => HistoryConversationStatus;
@@ -1419,19 +1421,17 @@ export class ConversationController {
     );
     const projection = projectHistory({
       conversations: plugin.getConversationList(),
+      groupNames: options.searchQuery ? options.organizer?.groupNames() : undefined,
       sessionScope: options.sessionScope,
       searchQuery: options.searchQuery,
       previousVisibleCount: viewportSnapshot.previousVisibleCount,
       visibleCount: options.visibleCount,
       pageSize: options.pageSize,
     });
-    const {
-      filteredConversations,
-      visibleConversationTotal,
-      visibleCount,
-      pageSize,
-      searchTerms,
-    } = projection;
+    const { visibleCount, pageSize, searchTerms } = projection;
+    const organized = options.organizer?.project(projection.filteredConversations, searchTerms.length > 0);
+    const filteredConversations = organized?.items ?? projection.filteredConversations;
+    const visibleConversationTotal = filteredConversations.length;
     const list = this.historyViewport.createLayout(renderRoot, {
       historyHeaderLabel: options.historyHeaderLabel,
       showHistoryHeader: options.showHistoryHeader,
@@ -1439,7 +1439,9 @@ export class ConversationController {
 
     this.historyViewport.setVisibleCount(list, visibleCount);
 
-    if (filteredConversations.length === 0) {
+    const renderRow = (conversation: ConversationMeta) => this.renderHistoryConversationItem(list, conversation, options, searchTerms);
+    if (organized) options.organizer?.render(list, organized, visibleCount, renderRow);
+    if (filteredConversations.length === 0 && !organized?.sections?.length) {
       list.createDiv({
         cls: 'claudian-history-empty',
         text: searchTerms.length > 0
@@ -1448,16 +1450,14 @@ export class ConversationController {
       });
       this.historyViewport.commit(container, renderRoot);
       if (rename) { this.activeInlineRename = null; this.movingInlineRename = false; }
-      options.onBeforeRestoreListState?.(container);
+      if (!options.organizer?.filter) options.onBeforeRestoreListState?.(container);
       this.historyViewport.restore(list, viewportSnapshot);
       restoreResultFocus();
       return;
     }
 
     const visibleConversations = filteredConversations.slice(0, visibleCount);
-    for (const conversation of visibleConversations) {
-      this.renderHistoryConversationItem(list, conversation, options, searchTerms);
-    }
+    if (!organized) visibleConversations.forEach(renderRow);
     const renderedConversationCount = visibleConversations.length;
 
     if (renderedConversationCount < visibleConversationTotal && !options.signal?.aborted) {
@@ -1511,7 +1511,7 @@ export class ConversationController {
         }
       }
     }
-    options.onBeforeRestoreListState?.(container);
+    if (!options.organizer?.filter) options.onBeforeRestoreListState?.(container);
     this.historyViewport.restore(list, viewportSnapshot);
     restoreResultFocus();
   }
@@ -1744,6 +1744,17 @@ export class ConversationController {
     };
 
     if (sessionActionMode === 'active') {
+      if (options.organizer) {
+        const more = actions.createEl('button', {
+          cls: 'claudian-action-btn claudian-session-options',
+          attr: { type: 'button', 'aria-label': t('chat.history.options') },
+        });
+        setIcon(more, 'ellipsis');
+        more.addEventListener('click', event => {
+          event.stopPropagation();
+          this.showHistoryContextMenu(item, conversation, isCurrent, conversationOptions, event);
+        });
+      }
       const archiveBtn = actions.createEl('button', {
         cls: 'claudian-action-btn claudian-archive-btn',
       });
@@ -1962,6 +1973,7 @@ export class ConversationController {
       }
     }
 
+    options.organizer?.addActions(menu, conversationId);
     if (options.onSetConversationUnread) {
       const unread = conversation.isUnread === true;
       menu.addItem(entry => entry.setTitle(t(unread ? 'chat.history.markRead' : 'chat.history.markUnread'))
