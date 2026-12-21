@@ -1488,6 +1488,14 @@ button.claudian-activity-phase-header[aria-expanded='true'] > .claudian-activity
 
 .claudian-message-assistant > .claudian-message-actions {
   width: fit-content;
+  max-width: 100%;
+}
+
+/* A throughput value must not create a horizontal scrollbar above the composer. */
+.claudian-message-actions .claudian-response-throughput {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .claudian-message-actions .claudian-message-timestamp {

@@ -37,7 +37,7 @@ function Slot({
   name: InputToolbarSlot;
   onSlot: InputToolbarViewProps['onSlot'];
 }) {
-  return <div className="claudian-input-toolbar-slot" ref={(element) => onSlot(name, element)} />;
+  return <div className="claudian-input-toolbar-slot" data-toolbar-slot={name} ref={(element) => onSlot(name, element)} />;
 }
 
 export function InputToolbarView({

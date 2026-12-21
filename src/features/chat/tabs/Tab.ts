@@ -701,6 +701,7 @@ export function initializeTabUI(
   tab.providerCatalogResolver = options.getProviderCatalogConfig ?? null;
 
   tab.ui.contextTray = new ComposerContextTray(dom.contextRowEl, {
+    noteHost: dom.linkedNoteEl,
     onDidChange: () => {
       tab.renderer?.scrollToBottomIfNeeded();
     },

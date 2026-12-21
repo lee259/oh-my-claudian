@@ -419,6 +419,7 @@
   grid-column: 1 / -1;
 }
 
+.claudian-zen-surface-slot[data-tools="false"] .claudian-composer-linked-note,
 .claudian-zen-surface-slot[data-tools="false"][data-attached="false"] .claudian-active-input-slot .claudian-context-row,
 .claudian-zen-surface-slot[data-tools="false"] .claudian-input-toolbar > :is(.claudian-context-actions, .claudian-input-toolbar-execution-group),
 .claudian-zen-surface-slot[data-tools="false"][data-working="false"] .claudian-input-toolbar > .claudian-input-toolbar-slot:has(.claudian-input-stop-button.claudian-hidden),

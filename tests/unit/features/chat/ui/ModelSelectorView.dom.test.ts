@@ -61,6 +61,15 @@ describe('ModelSelectorView browsing', () => {
     container.remove();
   });
 
+  it('separates a model namespace without changing the full accessible name', async () => {
+    const displayModelLabel = 'team/router/model-v2';
+    await act(() => render(h(ModelSelectorView, { ...props, displayModelLabel }), container));
+    const button = container.querySelector('.claudian-model-btn')!;
+    expect(button.querySelector('.claudian-model-namespace')?.textContent).toBe('team/router/');
+    expect(button.querySelector('.claudian-model-label')?.textContent).toBe(displayModelLabel);
+    expect(button.getAttribute('aria-label')).toContain(displayModelLabel);
+  });
+
   it('opens search directly and returns focus to the effort trigger on Escape', async () => {
     expect(document.activeElement).toBe(container.querySelector('input[type="search"]'));
     await click('.claudian-model-settings-trigger');

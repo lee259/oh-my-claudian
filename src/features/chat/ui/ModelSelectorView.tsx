@@ -145,6 +145,8 @@ export function ModelSelectorView({
     : committedReasoningIndex;
   const selectedReasoning = activeToggle ?? stops[selectedIndex];
   const sliderProgress = selectedIndex / Math.max(1, stops.length - 1);
+  // Keep the full name for the picker and accessible label, even in a narrow sidebar.
+  const namespaceEnd = /\s|\/$/.test(displayModelLabel) ? 0 : displayModelLabel.lastIndexOf('/') + 1;
   const serviceTierOptions = serviceTier?.options ?? [];
   const standardTier = serviceTierOptions[0];
   const selectedTier = serviceTierOptions.find(option => option.value === serviceTier?.selectedValue);
@@ -329,7 +331,10 @@ export function ModelSelectorView({
         }}
       >
         {providerIcon && <ProviderIcon icon={providerIcon} />}
-        <span className="claudian-model-label">{displayModelLabel}</span>
+        <span className="claudian-model-label">
+          {namespaceEnd > 0 && <span className="claudian-model-namespace">{displayModelLabel.slice(0, namespaceEnd)}</span>}
+          {displayModelLabel.slice(namespaceEnd)}
+        </span>
         {!hasControls && <ObsidianIcon className="claudian-model-chevron" icon="chevron-down" />}
       </button>
       {hasControls && (
