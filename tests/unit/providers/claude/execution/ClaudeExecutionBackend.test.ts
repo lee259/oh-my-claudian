@@ -26,6 +26,7 @@ import { ClaudeConversationHistoryService } from '@/providers/claude/history/Cla
 import * as historyStore from '@/providers/claude/history/ClaudeHistoryStore';
 import * as claudeTurnStats from '@/providers/claude/history/ClaudeTurnStats';
 import { getSDKSessionPath } from '@/providers/claude/history/sdkSessionPaths';
+import { updateClaudeProviderSettings } from '@/providers/claude/settings';
 
 const sdkMock = sdkModule as unknown as {
   getLastOptions: () => sdkModule.Options | undefined;
@@ -1349,6 +1350,24 @@ describe('ClaudeExecutionBackend', () => {
       type: 'execution_error',
       message: 'Hit maximum turn limit',
     }));
+  });
+
+  it.each(['passive', 'read-only', 'provider-default'] as const)('controls MCP and Chrome at launch for %s', async kind => {
+    const host = createHost();
+    updateClaudeProviderSettings(host.settings, { enableChrome: true });
+    const { services, mcpManager } = createServices();
+    mcpManager.getActiveServers.mockReturnValue({ notes: { command: 'server' } });
+    sdkMock.setMockMessages([{ type: 'result', subtype: 'success' }], { appendResult: false });
+    const session = new ClaudeExecutionBackend(createProviderWorkerHost(host, 'claude', 'tools'), services)
+      .createSession(createConfig({ lifecycle: 'ephemeral' }));
+    await collectEvents(session.execute(createRequest({ toolPolicy: { kind } })).events);
+    const options = sdkMock.getLastOptions();
+    const chat = kind === 'provider-default';
+    expect(options?.strictMcpConfig).toBe(chat ? undefined : true);
+    const chatServers = expect.objectContaining({ notes: { command: 'server' } });
+    expect(options?.mcpServers).toEqual(chat ? chatServers : undefined);
+    expect(options?.extraArgs?.chrome).toBe(chat ? null : undefined);
+    await session.dispose();
   });
 
   it('enforces read-only policy through both tool exposure and the native hook', async () => {

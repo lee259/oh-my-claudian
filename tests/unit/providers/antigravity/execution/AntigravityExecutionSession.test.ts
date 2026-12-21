@@ -1,5 +1,10 @@
 /** @jest-environment jsdom */
 
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+
 import type {
   ProviderApprovalInteractionRequest,
   ProviderExecutionEvent,
@@ -15,6 +20,7 @@ if (typeof globalThis.structuredClone !== 'function') {
   globalThis.structuredClone = value => JSON.parse(JSON.stringify(value)) as typeof value;
 }
 
+let mockHome: string | undefined;
 let mockVersion = '1.5.25';
 const mockNativeConnections: Array<{
   cancels: number;
@@ -43,7 +49,7 @@ jest.mock('@/providers/antigravity/execution/AntigravityNativeConnection', () =>
     constructor(readonly options: {
       requestPermission(request: ACPRequestPermissionRequest): Promise<unknown>;
     }) {
-      this.launch = { command: 'agy', cwd: '/vault', env: {} };
+      this.launch = { command: 'agy', cwd: '/vault', env: mockHome ? { HOME: mockHome, USERPROFILE: mockHome } : {} };
       mockNativeConnections.push(this);
     }
 
@@ -290,6 +296,37 @@ describe('AntigravityExecutionSession agy 1.5.10 streaming', () => {
     expect((await session.rewind('session-1:0:user', undefined)).canRewind).toBe(false);
     expect(native.cancels).toBe(0);
     await session.dispose();
+  });
+
+  it.each([
+    { fresh: true, messageId: 'step-3' },
+    { fresh: false, messageId: 'step-3' },
+    { fresh: true, messageId: undefined },
+    { fresh: false, messageId: undefined },
+  ])('counts only usage after a native checkpoint (fresh: $fresh, id: $messageId)', async ({ fresh, messageId }) => {
+    mockHome = mkdtempSync(join(tmpdir(), 'agy-compact-'));
+    const dir = join(mockHome, '.gemini', 'antigravity-cli', 'conversations');
+    mkdirSync(dir, { recursive: true });
+    const db = new DatabaseSync(join(dir, 'session-1.db'));
+    const { session } = createSession();
+    try {
+      db.exec('CREATE TABLE steps(idx INTEGER PRIMARY KEY, step_type INTEGER, status INTEGER); INSERT INTO steps VALUES (0,14,3),(2,23,3)');
+      const events = collect(session.execute(request('/compact continue')).events);
+      await until(() => mockNativeConnections[0]?.prompts === 1);
+      const native = mockNativeConnections[0];
+      native.emit({ sessionUpdate: 'usage_update', size: 1000, used: 900 });
+      native.emit({ sessionUpdate: 'agent_message_chunk', messageId, content: { type: 'text', text: 'After' } });
+      if (fresh) native.emit({ sessionUpdate: 'usage_update', size: 1000, used: 120 });
+      native.finishPrompt({ stopReason: 'end_turn', usage: { totalTokens: 1020 } });
+      const output = await events;
+      expect(output.filter(event => event.type === 'context_compacted')).toHaveLength(1);
+      expect(output.filter(event => event.type === 'usage_updated').at(-1)).toMatchObject({ usage: { contextTokens: fresh ? 120 : 0 } });
+    } finally {
+      await session.dispose();
+      db.close();
+      rmSync(mockHome, { recursive: true, force: true });
+      mockHome = undefined;
+    }
   });
 
   it('uses the last native step as the checkpoint without splitting a multi-step reply', async () => {

@@ -39,6 +39,51 @@ describe('CodexConversationHistoryService', () => {
     fs.rmSync(tempHome, { recursive: true, force: true });
   });
 
+  async function hydratePaginatedFork(available: boolean) {
+    const root = path.join(tempHome, '.codex', 'sessions');
+    fs.mkdirSync(root, { recursive: true });
+    const parent = '11111111-1111-7111-8111-111111111111';
+    const child = '22222222-2222-7222-8222-222222222222';
+    const file = path.join(root, `rollout-new-${child}.jsonl`);
+    const row = (type: string, payload: Record<string, unknown>) => JSON.stringify({ type, payload }) + '\n';
+    const turn = (thread: string, id: string, tokens: number) =>
+      row('event_msg', { type: 'task_started', turn_id: id })
+      + row('event_msg', { type: 'user_message', message: id })
+      + row('token_usage_record', { thread_id: thread, turn_id: id, turn_token_usage: { output_tokens: tokens } })
+      + row('response_item', { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: id }] })
+      + row('event_msg', { type: 'task_complete', turn_id: id, duration_ms: 1000 });
+    const prefix = row('session_meta', { id: parent }) + turn(parent, 'before', 11);
+    if (available) fs.writeFileSync(path.join(root, `rollout-old-${parent}.jsonl`), prefix);
+    fs.writeFileSync(file, row('session_meta', {
+      id: child, forked_from_id: parent, history_mode: 'paginated',
+      history_base: { thread_id: parent, end_byte_offset: Buffer.byteLength(prefix) },
+    }) + row('session_meta', { id: parent }) + turn(child, 'after', 22));
+    const conversation: Conversation = {
+      id: 'child', providerId: 'codex', title: 'Child', createdAt: 1, lastActivityAt: 1,
+      sessionId: child, providerState: { threadId: child, sessionFilePath: file, transcriptRootPath: root },
+      messages: [],
+    };
+    const service = new CodexConversationHistoryService();
+    await service.hydrateConversationHistory(conversation, null, { environment: { HOME: tempHome } });
+    return {
+      tokens: conversation.messages.filter(m => m.role === 'assistant').map(m => m.turnStats?.outputTokens),
+      fork: () => service.buildForkProviderState(child, 'before', conversation.providerState),
+      child,
+    };
+  }
+
+  it('keeps statistics scoped to physical rollouts and forks inherited turns from the child', async () => {
+    const { tokens, fork, child } = await hydratePaginatedFork(true);
+    expect(tokens).toEqual([11, 22]);
+    await expect(fork()).resolves.toMatchObject({ forkSource: { sessionId: child, resumeAt: 'before' } });
+  });
+
+  it('retains child turns without offering unavailable parent checkpoints', async () => {
+    const { tokens, fork } = await hydratePaginatedFork(false);
+    expect(tokens).toEqual([22]);
+    await expect(fork()).rejects.toThrow('Fork checkpoint not found');
+  });
+
   it('restores a paginated fork through the native byte limit, excluding later parent output', async () => {
     const root = path.join(tempHome, '.codex', 'sessions');
     fs.mkdirSync(root, { recursive: true });
