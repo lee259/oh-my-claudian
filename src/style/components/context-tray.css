@@ -109,7 +109,7 @@
 }
 
 .claudian-context-chip--preview:hover > .claudian-context-chip-preview,
-.claudian-context-chip--preview:focus-within > .claudian-context-chip-preview {
+.claudian-context-row:not(:has(.claudian-context-chip--preview:hover)) .claudian-context-chip--preview:focus-within > .claudian-context-chip-preview {
   opacity: 1;
   visibility: visible;
 }
@@ -123,6 +123,9 @@
 }
 
 .claudian-context-chip-preview-heading {
+  overflow-wrap: anywhere;
+  max-height: 4.2em;
+  overflow: hidden;
   min-width: 0;
   color: var(--text-muted);
   font-size: var(--font-ui-small);
@@ -190,6 +193,35 @@
 
 .claudian-context-chip-preview-action--delete:hover {
   color: var(--text-error);
+}
+
+/* Bridge the gap so the pointer can reach the preview controls. */
+.claudian-context-chip-preview::after {
+  content: "";
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 9px;
+}
+
+.claudian-context-chip--image {
+  padding-inline-start: 3px;
+}
+
+.claudian-context-chip-thumbnail {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.claudian-context-chip-preview-image {
+  display: block;
+  max-width: 100%;
+  max-height: min(32vh, 280px);
+  margin: 0 auto;
+  object-fit: contain;
+  border-radius: 6px;
 }
 
 .claudian-context-chip-preview-content {

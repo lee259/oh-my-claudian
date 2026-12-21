@@ -186,6 +186,7 @@ function createFixture(overrides: Record<string, unknown> = {}) {
     getFileContextManager: () => ({
       getCurrentNotePath: jest.fn().mockReturnValue(null),
       markCurrentNoteSent: jest.fn(),
+      refreshFocusedNote: jest.fn(),
       shouldSendCurrentNote: jest.fn().mockReturnValue(false),
       startSession: jest.fn(),
       transformContextMentions: jest.fn((text: string) => text),
@@ -975,6 +976,7 @@ describe('InputController coordinator execution', () => {
       getFileContextManager: () => ({
         getCurrentNotePath: () => 'note.md',
         markCurrentNoteSent: jest.fn(),
+        refreshFocusedNote: jest.fn(),
         shouldSendCurrentNote: () => true,
         startSession: jest.fn(),
         transformContextMentions: (text: string) => `canonical:${text}`,
@@ -1060,6 +1062,7 @@ describe('InputController coordinator execution', () => {
       getFileContextManager: () => ({
         getCurrentNotePath: () => 'note.md',
         markCurrentNoteSent: jest.fn(),
+        refreshFocusedNote: jest.fn(),
         shouldSendCurrentNote: () => true,
         startSession: jest.fn(),
         transformContextMentions: (text: string) => text,
@@ -1888,6 +1891,7 @@ describe('InputController coordinator execution', () => {
     const fileContextManager = {
       getCurrentNotePath: jest.fn().mockReturnValue(null),
       markCurrentNoteSent: jest.fn(),
+      refreshFocusedNote: jest.fn(),
       shouldSendCurrentNote: jest.fn().mockReturnValue(false),
       startSession: jest.fn(),
       transformContextMentions: jest.fn((text: string) => text),

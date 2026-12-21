@@ -722,7 +722,7 @@ export class InputController {
     const messagesBeforeTurn = state.messages;
     const hadPendingConversationSave = state.hasPendingConversationSave;
 
-    fileContextManager?.markCurrentNoteSent();
+    if (turnRequest.currentNotePath) fileContextManager?.markCurrentNoteSent(turnRequest.currentNotePath);
 
     const userMsg: ChatMessage = {
       id: this.deps.generateId(),
@@ -1601,7 +1601,7 @@ export class InputController {
         this.pendingSteersByConversation.release(pending);
       }
       if (pending.conversationId === state.currentConversationId) {
-        this.deps.getFileContextManager()?.markCurrentNoteSent();
+        if (request.currentNotePath) this.deps.getFileContextManager()?.markCurrentNoteSent(request.currentNotePath);
       }
     } catch (error) {
       if (pending.providerDisposition === 'accepted-awaiting-correlation') return;

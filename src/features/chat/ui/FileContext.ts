@@ -75,6 +75,7 @@ export class FileContextManager {
 
   // Current note (shown as chip)
   private suppressFocusedNote = false;
+  private dismissedNote: string | null = null;
   private currentNotePath: string | null = null;
   private manualFiles = new Set<string>();
 
@@ -104,13 +105,15 @@ export class FileContextManager {
     this.chipsView = new FileChipsView(resolvedContextTray, {
       onRemoveAttachment: (filePath) => {
         this.manualFiles.delete(filePath);
-        if (filePath === this.currentNotePath) {
-          this.currentNotePath = null;
-          this.state.detachFile(filePath);
-          this.refreshCurrentNoteChip();
-        }
         this.state.detachFile(filePath);
-        this.renderAttachedFiles();
+        if (filePath === this.currentNotePath) {
+          this.dismissedNote = filePath;
+          this.currentNotePath = null;
+          this.callbacks.onCurrentNoteChanged?.(null);
+          this.refreshCurrentNoteChip();
+        } else {
+          this.renderAttachedFiles();
+        }
         this.callbacks.onUserChipsChanged?.();
       },
       onActivatePath: (filePath) => this.activateContextPath(filePath),
@@ -132,6 +135,7 @@ export class FileContextManager {
       }
     );
     this.setupDragAndDrop();
+    this.inputEl.addEventListener('focusin', this.refreshFocusedNote);
 
     this.deleteEventRef = this.app.vault.on('delete', (file) => {
       if (file instanceof TFile || file instanceof TFolder) {
@@ -309,8 +313,8 @@ export class FileContextManager {
   }
 
   /** Marks current note as sent (call after sending a message). */
-  markCurrentNoteSent() {
-    this.state.markCurrentNoteSent();
+  markCurrentNoteSent(path = this.currentNotePath) {
+    if (path && path === this.currentNotePath) this.state.markCurrentNoteSent();
   }
 
   isSessionStarted(): boolean {
@@ -338,10 +342,10 @@ export class FileContextManager {
     if (this.suppressFocusedNote && this.inputEl.value.trim()) return;
     this.suppressFocusedNote = false;
     this.manualFiles.clear();
+    this.dismissedNote = null;
     this.currentNotePath = null;
     this.state.resetForNewConversation();
     this.refreshCurrentNoteChip();
-    this.callbacks.onScopeChanged?.(null);
   }
 
   /** Resets state for loading an existing conversation. */
@@ -350,10 +354,10 @@ export class FileContextManager {
     this.pdfGeneration++;
     this.suppressFocusedNote = false;
     this.manualFiles.clear();
+    this.dismissedNote = null;
     this.currentNotePath = null;
     this.state.resetForLoadedConversation(hasMessages);
     this.refreshCurrentNoteChip();
-    this.callbacks.onScopeChanged?.(null);
   }
 
   /** Sets current note (for restoring persisted state). */
@@ -364,26 +368,23 @@ export class FileContextManager {
       this.state.attachFile(notePath);
     }
     this.refreshCurrentNoteChip();
-    this.callbacks.onScopeChanged?.(notePath);
   }
 
   /** Auto-attaches the currently focused file (for new sessions). */
   autoAttachActiveFile() {
-    if (this.suppressFocusedNote) return;
+    if (this.suppressFocusedNote || !this.isLocalFocus()) return;
     if (this.callbacks.getAutoAttachFocusedNote?.() === false) return;
     const activeFile = this.app.workspace.getActiveFile();
-    if (activeFile?.path && this.getExcludedTagState(activeFile) === 'not-excluded') {
+    if (activeFile?.path && activeFile.path !== this.dismissedNote && this.getExcludedTagState(activeFile) === 'not-excluded') {
       this.currentNotePath = activeFile.path;
       this.state.attachFile(activeFile.path);
       this.refreshCurrentNoteChip();
-      this.callbacks.onScopeChanged?.(activeFile.path);
     }
   }
 
   refreshAutoAttachSetting(): void {
     if (this.callbacks.getAutoAttachFocusedNote?.() !== false) {
       this.reconcileCurrentNote(this.app.workspace.getActiveFile(), false);
-      this.callbacks.onScopeChanged?.(this.currentNotePath);
       return;
     }
     const previous = this.currentNotePath;
@@ -392,13 +393,21 @@ export class FileContextManager {
     if (!this.manualFiles.has(previous)) this.state.detachFile(previous);
     this.state.markCurrentNoteChanged();
     this.callbacks.onCurrentNoteChanged?.(null);
-    this.callbacks.onScopeChanged?.(null);
     this.refreshCurrentNoteChip();
   }
 
+  /** File-open events only reach the active conversation. Recheck when returning to a retained composer. */
+  readonly refreshFocusedNote = (): void => {
+    if (this.suppressFocusedNote) return;
+    if (this.callbacks.getAutoAttachFocusedNote?.() === false) {
+      this.refreshAutoAttachSetting();
+      return;
+    }
+    this.reconcileCurrentNote(this.app.workspace.getActiveFile(), false);
+  };
+
   /** Handles file open event. */
   handleFileOpen(file: TFile) {
-    this.suppressFocusedNote = false;
     this.reconcileCurrentNote(file, true);
   }
 
@@ -476,6 +485,7 @@ export class FileContextManager {
 
   /** Cleans up event listeners (call on view close). */
   destroy() {
+    this.inputEl.removeEventListener('focusin', this.refreshFocusedNote);
     this.cancelPdfPicker?.();
     this.pdfGeneration++;
     this.dropTargetEl?.removeEventListener('paste', this.onPdfTransfer, true);
@@ -578,6 +588,7 @@ export class FileContextManager {
 
   private refreshCurrentNoteChip(): void {
     this.chipsView.renderCurrentNote(this.currentNotePath);
+    this.callbacks.onScopeChanged?.(this.currentNotePath);
     this.renderAttachedFiles();
     this.callbacks.onChipsChanged?.();
   }
@@ -597,6 +608,10 @@ export class FileContextManager {
 
     let needsUpdate = false;
 
+    if (this.dismissedNote) {
+      this.dismissedNote = rewriteVaultPathAfterRename(this.dismissedNote, normalizedOld, normalizedNew, includeDescendants)
+        ?? this.dismissedNote;
+    }
     const renamedCurrentNote = this.currentNotePath
       ? rewriteVaultPathAfterRename(
           this.currentNotePath,
@@ -644,12 +659,12 @@ export class FileContextManager {
 
     let needsUpdate = false;
 
+    if (this.dismissedNote && matches(this.dismissedNote)) this.dismissedNote = null;
     // Clear current note if deleted
     if (this.currentNotePath && matches(this.currentNotePath)) {
       this.currentNotePath = null;
       this.state.markCurrentNoteChanged();
       this.callbacks.onCurrentNoteChanged?.(null);
-      this.callbacks.onScopeChanged?.(null);
       needsUpdate = true;
     }
 
@@ -701,52 +716,30 @@ export class FileContextManager {
     this.mentionDropdown.updateMcpMentionsFromText(text);
   }
 
+  private isLocalFocus(): boolean {
+    const doc = this.app.workspace.getMostRecentLeaf?.()?.view?.containerEl?.ownerDocument;
+    return !doc || doc === this.inputEl.ownerDocument;
+  }
+
   private reconcileCurrentNote(file: TFile | null, isFileOpen: boolean): void {
+    if (!this.isLocalFocus()) return;
+    if (isFileOpen && file?.path) this.suppressFocusedNote = false;
     if (this.suppressFocusedNote) return;
     if (this.callbacks.getAutoAttachFocusedNote?.() === false) return;
     if (isFileOpen && !file?.path) return;
 
-    const linkablePath = file?.path && this.getExcludedTagState(file) === 'not-excluded'
+    if (file && file.path !== this.dismissedNote) this.dismissedNote = null;
+    const next = file?.path && file.path !== this.dismissedNote && this.getExcludedTagState(file) === 'not-excluded'
       ? file.path
       : null;
-
-    if (!this.state.isSessionStarted()) {
-      if (isFileOpen) {
-        this.state.clearAttachments();
-        this.manualFiles.clear();
-      }
-      if (!isFileOpen && linkablePath === this.currentNotePath) return;
-      this.currentNotePath = linkablePath;
-      if (linkablePath) {
-        this.state.attachFile(linkablePath);
-      }
-      this.callbacks.onCurrentNoteChanged?.(this.currentNotePath);
-      this.refreshCurrentNoteChip();
-      return;
-    }
-
-    if (!linkablePath) {
-      if (!isFileOpen && !this.currentNotePath) return;
-      if (this.currentNotePath) {
-        if (!this.manualFiles.has(this.currentNotePath)) this.state.detachFile(this.currentNotePath);
-      }
-      this.currentNotePath = null;
-      this.state.markCurrentNoteChanged();
-      this.callbacks.onCurrentNoteChanged?.(null);
-      this.refreshCurrentNoteChip();
-      return;
-    }
-
-    if (this.currentNotePath !== linkablePath) {
-      if (this.currentNotePath) {
-        if (!this.manualFiles.has(this.currentNotePath)) this.state.detachFile(this.currentNotePath);
-      }
-      this.currentNotePath = linkablePath;
-      this.state.attachFile(linkablePath);
-      this.state.markCurrentNoteChanged();
-      this.callbacks.onCurrentNoteChanged?.(linkablePath);
-      this.refreshCurrentNoteChip();
-    }
+    const previous = this.currentNotePath;
+    if (previous === next) return;
+    if (previous && !this.manualFiles.has(previous)) this.state.detachFile(previous);
+    this.currentNotePath = next;
+    if (next) this.state.attachFile(next);
+    this.state.markCurrentNoteChanged();
+    this.callbacks.onCurrentNoteChanged?.(next);
+    this.refreshCurrentNoteChip();
   }
 
   private getExcludedTagState(file: TFile): ExcludedTagState {

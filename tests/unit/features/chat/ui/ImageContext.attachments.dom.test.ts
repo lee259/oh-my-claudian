@@ -79,7 +79,13 @@ describe('ImageContextManager attachment lifetime', () => {
       expect(open.mock.results[0].value).toEqual({
         names: ['first.png', 'second.png'], selected: true, src: 'data:image/png;base64,AQI=',
       });
-      expect(container.querySelector('img')).toBeNull();
+      const thumbs = container.querySelectorAll<HTMLImageElement>('.claudian-context-chip-thumbnail');
+      expect([...thumbs].map(img => img.src)).toEqual(['data:image/png;base64,AQI=', 'data:image/png;base64,AQI=']);
+      expect(container.querySelectorAll('.claudian-context-chip-preview img')).toHaveLength(2);
+      expect(container.querySelectorAll('.claudian-context-chip-preview-heading')[1].textContent).toContain('second.png');
+      container.querySelectorAll<HTMLButtonElement>('.claudian-context-chip-preview-action--delete')[1].click();
+      expect(manager.getAttachedImages().map(image => image.name)).toEqual(['first.png']);
+      expect(container.querySelectorAll('img')).toHaveLength(2);
       expect(document.querySelector('.claudian-image-modal-overlay')).toBeNull();
     } finally {
       Reflect.deleteProperty(MarkdownPreviewRenderer.prototype, 'handleMediaClick');

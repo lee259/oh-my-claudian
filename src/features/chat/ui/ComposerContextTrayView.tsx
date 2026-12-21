@@ -32,6 +32,8 @@ export function ComposerContextTrayView({ entries, layout, onToggleMore, onAlign
         ].filter(Boolean).join(' ');
         const label = item.ariaLabel ?? item.label;
         const content = <>
+          {item.preview?.imageSrc && <img className="claudian-context-chip-thumbnail" src={item.preview.imageSrc}
+            alt="" draggable={false} decoding="async" />}
           {item.icon && <ObsidianIcon className="claudian-context-chip-icon" icon={item.icon} />}
           <span className="claudian-context-chip-label">{item.label}</span>
         </>;
@@ -55,7 +57,10 @@ export function ComposerContextTrayView({ entries, layout, onToggleMore, onAlign
                   </button>
                 </div>
               </div>
-              <div className="claudian-context-chip-preview-content" aria-live="polite">{item.preview.content}</div>
+              {item.preview.imageSrc
+                ? <img className="claudian-context-chip-preview-image" src={item.preview.imageSrc}
+                  alt={item.preview.content} draggable={false} decoding="async" />
+                : <div className="claudian-context-chip-preview-content" aria-live="polite">{item.preview.content}</div>}
             </div>}
             {item.onActivate
               ? <button className="claudian-context-chip-main" type="button" title={!item.preview ? item.title : undefined}

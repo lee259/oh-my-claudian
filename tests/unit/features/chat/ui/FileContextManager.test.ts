@@ -6,6 +6,7 @@ import * as path from 'node:path';
 import { createMockEl } from '@test/helpers/MockElement';
 import { TFile, TFolder } from 'obsidian';
 
+import { TurnSubmissionBuilder } from '@/features/chat/controllers/TurnSubmissionBuilder';
 import type { FileContextCallbacks } from '@/features/chat/ui/FileContext';
 import { FileContextManager } from '@/features/chat/ui/FileContext';
 import { VaultFolderCache } from '@/shared/mention/VaultMentionCache';
@@ -116,6 +117,83 @@ function createMockCallbacks(options: {
 describe('FileContextManager', () => {
   let containerEl: HTMLElement;
   let inputEl: HTMLTextAreaElement;
+
+  function submit(manager: FileContextManager, selected?: string) {
+    const builder = new TurnSubmissionBuilder({
+      getFileContextManager: () => manager,
+      getExternalContextSelector: () => null,
+      getMcpServerSelector: () => null,
+      selectionController: { getContext: () => null },
+      canvasSelectionController: { getContext: () => null },
+    } as never);
+    return builder.buildRequest({
+      content: 'Summarize this note',
+      editorContextOverride: selected ? { mode: 'selection', notePath: selected, selectedText: 'explicit' } : null,
+    }).turnRequest;
+  }
+
+  it('refreshes an inactive conversation on focus and again at send, keeping manual files', () => {
+    const app = createMockApp({ files: ['ref.md'], activeFilePath: 'second.md' });
+    const input = containerEl.createEl('textarea');
+    const manager = new FileContextManager(app, containerEl.createDiv(), input, createMockCallbacks());
+    manager.resetForLoadedConversation(true);
+    manager.setCurrentNote('first.md');
+    manager.restoreAttachedVaultFiles(['ref.md']);
+    input.dispatchEvent(new Event('focusin'));
+    expect(manager.getCurrentNotePath()).toBe('second.md');
+    app.workspace.getActiveFile.mockReturnValue(createMockTFile('third.md'));
+    expect(submit(manager)).toMatchObject({ currentNotePath: 'third.md', contextFiles: ['ref.md', 'third.md'] });
+    manager.markCurrentNoteSent();
+    expect(submit(manager).currentNotePath).toBeUndefined();
+    manager.destroy();
+  });
+
+  it('ignores a file opened in another Obsidian window', () => {
+    const app = createMockApp({ activeFilePath: 'foreign.md' });
+    const other = document.implementation.createHTMLDocument();
+    app.workspace.getMostRecentLeaf = () => ({ view: { containerEl: other.body } });
+    const manager = new FileContextManager(app, containerEl.createDiv(), containerEl.createEl('textarea'), createMockCallbacks());
+    manager.setCurrentNote('local.md');
+    manager.handleFileOpen(createMockTFile('foreign.md'));
+    expect(submit(manager).currentNotePath).toBe('local.md');
+    manager.destroy();
+  });
+
+  it('keeps manual references and skips unrelated focused files for explicit selections', () => {
+    const app = createMockApp({ files: ['ref.md'], activeFilePath: 'second.md' });
+    const manager = new FileContextManager(app, containerEl, inputEl, createMockCallbacks());
+    manager.autoAttachActiveFile();
+    manager.restoreAttachedVaultFiles(['ref.md']);
+    const request = submit(manager, 'first.md');
+    expect(request.editorSelection?.notePath).toBe('first.md');
+    expect(request.currentNotePath).toBeUndefined();
+    expect(request.contextFiles).toEqual(['ref.md']);
+    expect(submit(manager).currentNotePath).toBe('second.md');
+    manager.destroy();
+  });
+
+  it('honors removal, exclusions, handoff drafts and disabled auto-attach during submission', () => {
+    const app = createMockApp({ activeFilePath: 'active.md', fileCacheByPath: new Map([['active.md', {}], ['next.md', {}]]) });
+    let enabled = true;
+    const manager = new FileContextManager(app, containerEl, inputEl, {
+      ...createMockCallbacks({ excludedTags: ['private'] }), getAutoAttachFocusedNote: () => enabled,
+    });
+    manager.autoAttachActiveFile();
+    containerEl.querySelector<HTMLButtonElement>('.claudian-context-chip-remove')!.click();
+    manager.handleActiveFileMetadataChanged(null);
+    expect(submit(manager).currentNotePath).toBeUndefined();
+    app.workspace.getActiveFile.mockReturnValue(createMockTFile('next.md'));
+    expect(submit(manager).currentNotePath).toBe('next.md');
+    app.workspace.getActiveFile.mockReturnValue(createMockTFile('uncached.md'));
+    expect(submit(manager).contextFiles).toBeUndefined();
+    manager.prepareHandoffDraft();
+    app.workspace.getActiveFile.mockReturnValue(createMockTFile('active.md'));
+    expect(submit(manager).currentNotePath).toBeUndefined();
+    manager.resetForNewConversation();
+    enabled = false;
+    expect(submit(manager).currentNotePath).toBeUndefined();
+    manager.destroy();
+  });
 
   it('keeps unrelated focused notes out of a handoff until the next explicit file open', () => {
     const app = createMockApp({ files: ['active.md', 'other.md'], activeFilePath: 'active.md' });
@@ -766,15 +844,17 @@ describe('FileContextManager', () => {
       manager.destroy();
     });
 
-    it('should clear attachments when opening a new file before session starts', () => {
+    it('replaces the automatic note and keeps manual attachments before the first turn', () => {
       const app = createMockApp({ files: ['notes/a.md', 'notes/b.md'] });
       const manager = new FileContextManager(
         app, containerEl as any, inputEl, createMockCallbacks()
       );
 
       manager.setCurrentNote('notes/a.md');
+      manager.addExternalFiles(['/outside/ref.md']);
       const fileB = createMockTFile('notes/b.md');
       manager.handleFileOpen(fileB);
+      expect([...manager.getAttachedFiles()]).toEqual([path.normalize('/outside/ref.md'), 'notes/b.md']);
       expect(manager.getCurrentNotePath()).toBe('notes/b.md');
       manager.destroy();
     });
