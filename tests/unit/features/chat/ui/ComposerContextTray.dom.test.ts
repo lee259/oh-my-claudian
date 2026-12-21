@@ -44,3 +44,15 @@ it('opens the quoted source from its preview without removing or activating the 
   tray.destroy();
   host.remove();
 });
+
+it('distinguishes explicit context from the automatic note without consulting chip visibility', () => {
+  const tray = new ComposerContextTray(document.createElement('div'));
+  try {
+    tray.setItems('current-note', [{ id: 'note', kind: 'note', label: 'Current' }]);
+    expect(tray.hasExplicitContext()).toBe(false);
+    tray.setItems('images', [{ id: 'image', kind: 'image', label: 'Attached' }]);
+    expect(tray.hasExplicitContext()).toBe(true);
+    tray.clearItems('images');
+    expect(tray.hasExplicitContext()).toBe(false);
+  } finally { tray.destroy(); }
+});

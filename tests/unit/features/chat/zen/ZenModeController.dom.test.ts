@@ -432,7 +432,7 @@ it('opens the conversation picker independently of the transcript and switches t
 
     choice.click();
     await Promise.resolve();
-    expect(titleButton.textContent).toContain('Review checklist');
+    expect(titleButton.getAttribute('aria-label')).toContain('Review checklist');
     expect(titleButton.getAttribute('aria-expanded')).toBe('false');
 
     transcriptButton.click();
@@ -713,4 +713,53 @@ it('uses the live preview as a disclosure even when the conversation has a stabl
   document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
   expect(button.getAttribute('aria-expanded')).toBe('true');
   f.controller.dispose();
+});
+
+it('reveals composer actions on demand and follows attachment state without reading chips', () => {
+  const f = fixture();
+  const toolbar = document.createElement('div');
+  let attached = false;
+  f.source.getComposer = () => ({ editor: f.input, wrapper: f.source.surface, toolbar, attached });
+  try {
+    f.sidebar.collapsed = true;
+    f.controller.refresh();
+    const more = getByRole(f.center, 'button', { name: 'More actions' });
+    const slot = f.center.querySelector('.claudian-zen-surface-slot')!;
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    more.click();
+    expect(more.getAttribute('aria-expanded')).toBe('true');
+    expect(slot.getAttribute('data-tools')).toBe('true');
+    document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    attached = true;
+    f.controller.refresh();
+    expect(slot.getAttribute('data-attached')).toBe('true');
+    expect(slot.contains(f.input)).toBe(true);
+    expect(f.input.value).toBe('Keep my draft');
+  } finally { f.controller.dispose(); }
+});
+
+it('keeps runtime controls available and dismisses tools on approval or editor change', () => {
+  const f = fixture();
+  const toolbar = document.createElement('div');
+  let editor = f.input;
+  f.source.getComposer = () => ({ editor, toolbar, wrapper: f.source.surface, attached: false });
+  const preview = f.source.getPreview();
+  f.source.getPreview = () => ({ ...preview, working: true });
+  try {
+    f.sidebar.collapsed = true;
+    f.controller.refresh();
+    const slot = f.center.querySelector('.claudian-zen-surface-slot')!;
+    expect(slot.getAttribute('data-working')).toBe('true');
+    const more = getByRole(f.center, 'button', { name: 'More actions' });
+    more.click();
+    editor = document.createElement('textarea');
+    f.controller.refresh();
+    expect(slot.getAttribute('data-tools')).toBe('false');
+    more.click();
+    f.source.getPreview = () => ({ ...preview, requiresAction: true });
+    f.controller.refresh();
+    expect(slot.getAttribute('data-tools')).toBe('false');
+    expect(f.center.contains(more)).toBe(false);
+  } finally { f.controller.dispose(); }
 });

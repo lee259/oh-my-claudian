@@ -17,7 +17,15 @@ export interface ZenPreview {
   requiresAction: boolean;
 }
 
+export interface ZenComposer {
+  editor: HTMLElement;
+  wrapper: HTMLElement;
+  toolbar: HTMLElement;
+  attached: boolean;
+}
+
 export interface ZenModeSource {
+  getComposer?(): ZenComposer | undefined;
   readonly leaf: WorkspaceLeaf;
   readonly surface: HTMLElement;
   readonly scope?: Scope | null;

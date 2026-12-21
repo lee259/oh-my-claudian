@@ -19,7 +19,9 @@ export function getZenActivityPreview(state: ChatState | null | undefined, title
   else if (working && state?.response.thinking && !state.response.text) text = t('chat.zen.thinking');
   else {
     const finalText = message?.contentBlocks?.slice().reverse().find(block => block.type === 'text');
-    text = state?.response.text || (finalText?.type === 'text' ? finalText.content : message?.content) || t('chat.home.title');
+    const content = finalText?.type === 'text' ? finalText.content : message?.content;
+    const reply = working && message?.role === 'user' ? undefined : content;
+    text = state?.response.text || reply || t(working ? 'chat.zen.working' : 'chat.home.title');
   }
   const error = !working && message?.role === 'assistant'
     ? message.content.slice(-1000).match(/(?:^|\n)\*\*Error:\*\* ([^\n]+)\s*$/)?.[1] : undefined;

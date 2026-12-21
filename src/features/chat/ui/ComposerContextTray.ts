@@ -131,6 +131,10 @@ export class ComposerContextTray {
     this.render();
   }
 
+  hasExplicitContext(): boolean {
+    return Array.from(this.itemsBySlot.keys()).some(slot => slot !== 'current-note');
+  }
+
   refreshLayout(): void {
     if (this.destroyed) return;
     const chips = Array.from(

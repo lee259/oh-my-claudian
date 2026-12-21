@@ -55,3 +55,12 @@ it('keeps execution error detail visible even after a partial reply', () => {
   state.addMessage({ id: 'a', role: 'assistant', timestamp: 1, content: 'Starting…\n\n**Error:** Connection lost' });
   expect(getZenActivityPreview(state, 'Notes')).toMatchObject({ failed: true, text: 'Finished with an error · Connection lost' });
 });
+
+it('shows pending work before the first reply instead of echoing a prompt or the home title', () => {
+  const state = new ChatState();
+  state.isStreaming = true;
+  state.addMessage({ id: 'u', role: 'user', timestamp: 1, content: 'Read this' });
+  expect(getZenActivityPreview(state, 'Notes').text).toBe('Working…');
+  state.addMessage({ id: 'a', role: 'assistant', timestamp: 2, content: '' });
+  expect(getZenActivityPreview(state, 'Notes').text).toBe('Working…');
+});
