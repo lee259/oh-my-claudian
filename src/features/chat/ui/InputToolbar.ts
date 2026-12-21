@@ -85,6 +85,7 @@ export interface ToolbarSettings {
 
 export interface ToolbarCallbacks {
   reasoningReturnPoints?: Map<string, string>;
+  isProviderBound?: () => boolean;
   getModelProvider?: () => { id: ProviderId; label: string };
   getFavoriteModels?: () => StoredChatModelSelection[];
   onFavoriteModelToggle?: (model: ProviderUIOption) => Promise<void>;
@@ -160,6 +161,7 @@ export class ModelSelector {
       controlsRef: this.controlsRef,
       id: this.menuId,
       models: pickerModels,
+      providerBound: this.callbacks.isProviderBound?.() ?? false,
       currentProviderId,
       favoriteModels: this.callbacks.getFavoriteModels?.() ?? [],
       onFavoriteToggle: this.callbacks.onFavoriteModelToggle ? model => runToolbarAction(async () => {

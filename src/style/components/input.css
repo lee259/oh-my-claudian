@@ -862,7 +862,7 @@
 }
 
 @container (max-width: 246px) {
-  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar:is(:not(:has(> [data-overflow="true"])), :has(.claudian-input-stop-button--primary)) .claudian-model-provider-icon {
+  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar:is(:not(:has(> [data-overflow="true"])), :has(.claudian-input-stop-button--primary)) .claudian-model-btn .claudian-model-provider-icon {
     display: none;
   }
 }
@@ -873,7 +873,7 @@
 }
 
 @container (max-width: 210px) {
-  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar .claudian-model-provider-icon {
+  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar .claudian-model-btn .claudian-model-provider-icon {
     display: none;
   }
 }

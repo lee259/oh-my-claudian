@@ -53,3 +53,10 @@ describe('Model selector popover styles', () => {
     );
   });
 });
+
+it('keeps provider filters reachable above the full-width model list on narrow sidebars', () => {
+  const css = fs.readFileSync(path.join(process.cwd(), 'src/style/toolbar/model-selector.css'), 'utf8');
+  const narrow = css.split('@container (max-width: 260px)').at(-1)!;
+  expect(narrow).toMatch(/\.claudian-model-provider-rail\s*\{[^}]*flex-direction: row;/);
+  expect(narrow).toMatch(/\.claudian-model-provider-list\s*\{[^}]*overflow-x: auto;/);
+});

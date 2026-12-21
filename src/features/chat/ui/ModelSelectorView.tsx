@@ -24,6 +24,7 @@ export interface ModelSelectorViewProps {
   models: ProviderUIOption[];
   currentModel: string;
   currentProviderId?: ProviderId;
+  providerBound?: boolean;
   favoriteModels?: StoredChatModelSelection[];
   onFavoriteToggle?: (model: ProviderUIOption) => void;
   displayModelLabel: string;
@@ -78,9 +79,10 @@ function ProviderIcon({ icon }: { icon: ProviderIconSvg }) {
 export function ModelSelectorView({
   id,
   controlsRef,
-  models,
+  models: catalog,
+  providerBound = false,
   currentModel,
-  currentProviderId = models.find(model => model.value === currentModel)?.providerId ?? '',
+  currentProviderId = catalog.find(model => model.value === currentModel)?.providerId ?? '',
   favoriteModels = [],
   onFavoriteToggle,
   displayModelLabel,
@@ -107,18 +109,23 @@ export function ModelSelectorView({
   const [query, setQuery] = useState('');
   const [reasoningPreviewIndex, setReasoningPreviewIndex] = useState<number | null>(null);
   const reasoningInteractionRef = useRef(0);
+  // A draft may have only one enabled provider. Session binding alone determines the layout.
+  const models = providerBound
+    ? catalog.filter(model => !model.providerId || model.providerId === currentProviderId)
+    : catalog;
+  const showSearch = !providerBound || models.length > 6;
   const providers = Array.from(new Map([...models].reverse().map(model => {
     const providerId = model.providerId ?? currentProviderId;
     return [providerId, { id: providerId, label: model.group ?? providerId, icon: model.providerIcon ?? providerIcon }] as const;
   })).values());
-  const activeFilter = providers.some(provider => provider.id === filter) || filter === 'favorites'
+  const activeFilter = !providerBound && (providers.some(provider => provider.id === filter) || filter === 'favorites')
     ? filter
     : 'all';
   const favoriteKeys = new Set(favoriteModels.map(favorite => JSON.stringify([favorite.providerId, favorite.model])));
   const isFavorite = (model: ProviderUIOption): boolean => favoriteKeys.has(
     JSON.stringify([model.providerId ?? currentProviderId, model.value]),
   );
-  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const normalizedQuery = showSearch ? query.trim().toLocaleLowerCase() : '';
   const visibleModels = [...models].reverse().filter(model => (
     (activeFilter === 'all'
       || (activeFilter === 'favorites' ? isFavorite(model) : (model.providerId ?? currentProviderId) === activeFilter))
@@ -169,13 +176,20 @@ export function ModelSelectorView({
   );
   const isFastModeActive = isServiceTierActive && selectedTier?.value === serviceTier?.fastValue;
 
+  useLayoutEffect(() => {
+    setQuery('');
+    setFilter('all');
+  }, [providerBound, showSearch]);
+
   useEffect(() => {
     reasoningInteractionRef.current++;
     setReasoningPreviewIndex(null);
   }, [currentModel, currentProviderId]);
 
   useEffect(() => {
-    if (open && optionsRef.current) optionsRef.current.scrollTop = 0;
+    if (open && optionsRef.current && !optionsRef.current.contains(optionsRef.current.ownerDocument.activeElement)) {
+      optionsRef.current.scrollTop = 0;
+    }
   }, [open, activeFilter, normalizedQuery]);
 
   useLayoutEffect(() => {
@@ -185,9 +199,9 @@ export function ModelSelectorView({
     const ownerDocument = root.ownerDocument;
     if (!browsing) {
       modelNameRef.current?.focus();
-    } else if (openFromKeyboardRef.current) {
+    } else if (!showSearch || openFromKeyboardRef.current) {
       const selectedOption = root?.querySelector<HTMLButtonElement>('.claudian-model-option[aria-pressed="true"]');
-      (selectedOption ?? root?.querySelector<HTMLButtonElement>('.claudian-model-option'))?.focus();
+      (selectedOption ?? root.querySelector<HTMLButtonElement>('.claudian-model-option') ?? triggerRef.current)?.focus();
       openFromKeyboardRef.current = false;
     } else {
       searchRef.current?.focus();
@@ -210,7 +224,7 @@ export function ModelSelectorView({
       ownerDocument.removeEventListener('pointerdown', handlePointerDown, true);
       ownerDocument.defaultView?.removeEventListener('keydown', handleKeydown, true);
     };
-  }, [open, browsing]);
+  }, [open, browsing, providerBound, showSearch]);
 
   const moveModelFocus = (event: KeyboardEvent): void => {
     const navigationKeys = ['ArrowDown', 'ArrowUp', 'Home', 'End'];
@@ -238,7 +252,7 @@ export function ModelSelectorView({
   const renderModelOption = (model: ProviderUIOption, index: number) => {
     const selected = index === selectedModelIndex;
     const favorite = isFavorite(model);
-    const showProvider = activeFilter === 'all' || activeFilter === 'favorites';
+    const showProvider = !providerBound && (activeFilter === 'all' || activeFilter === 'favorites');
     return (
       <div
         className={`claudian-model-row${selected ? ' selected' : ''}`}
@@ -253,7 +267,10 @@ export function ModelSelectorView({
           title={model.description ? `${model.value} — ${model.description}` : model.value}
           type="button"
           onClick={() => {
-            if (selected) setBrowseKey(null);
+            if (providerBound && (selected || !hasControls)) {
+              setOpen(false);
+              triggerRef.current?.focus();
+            } else if (selected) setBrowseKey(null);
             onModelChange(model);
           }}
           onKeyDown={moveModelFocus}
@@ -262,7 +279,7 @@ export function ModelSelectorView({
           <span className="claudian-model-option-label">{model.label}</span>
           {selected && <ObsidianIcon className="claudian-model-option-check" icon="check" />}
         </button>
-        {onFavoriteToggle && (
+        {!providerBound && onFavoriteToggle && (
           <button
             aria-label={t(favorite ? 'chat.modelPicker.removeNamedFavorite' : 'chat.modelPicker.addNamedFavorite', { model: model.label })}
             aria-pressed={favorite}
@@ -390,6 +407,7 @@ export function ModelSelectorView({
       <div
         aria-label={t('chat.modelPicker.options')}
         className="claudian-model-dropdown"
+        data-bound={providerBound}
         data-effort={activeToggle?.effortStyle}
         data-view={browsing ? 'list' : 'controls'}
         hidden={!open}
@@ -398,16 +416,17 @@ export function ModelSelectorView({
         tabIndex={-1}
       >
         <div className="claudian-model-browser">
-          <nav hidden={!browsing} aria-label={t('chat.modelPicker.filter')} className="claudian-model-provider-rail">
+          {!providerBound && <nav hidden={!browsing} aria-label={t('chat.modelPicker.filter')} className="claudian-model-provider-rail">
             {renderFilter('favorites', t('chat.modelPicker.favorites'), undefined, 'star')}
             {renderFilter('all', t('chat.modelPicker.all'))}
             <div className="claudian-model-provider-divider" />
             <div className="claudian-model-provider-list">
               {providers.map(provider => renderFilter(provider.id, provider.label || t('chat.modelPicker.currentProvider'), provider.icon))}
             </div>
-          </nav>
+          </nav>}
           <div className="claudian-model-browser-main">
-            <div hidden={!browsing} className="claudian-model-search">
+            {providerBound && browsing && <div className="claudian-model-bound-heading">{t('chat.modelPicker.model')}</div>}
+            {showSearch && <div hidden={!browsing} className="claudian-model-search">
               <ObsidianIcon icon="search" />
               <input
                 aria-label={t('chat.modelPicker.search')}
@@ -436,7 +455,7 @@ export function ModelSelectorView({
                   <ObsidianIcon icon="x" />
                 </button>
               )}
-            </div>
+            </div>}
             <div hidden={!browsing} className="claudian-model-options" ref={optionsRef}>
               {visibleModels.length > 0
                 ? <div aria-label={t('chat.modelPicker.model')} className="claudian-model-list" role="list">{visibleModels.map(renderModelOption)}</div>
@@ -448,7 +467,14 @@ export function ModelSelectorView({
                       : t('chat.modelPicker.noFavorites')
                 }</div>}
             </div>
-            {hasControls && (
+            {providerBound && browsing && hasControls && (
+              <button type="button" className="claudian-model-bound-settings" onClick={() => setBrowseKey(null)}>
+                <span>{reasoningHasChoice ? reasoningLabel : t('chat.modelPicker.currentSettings')}</span>
+                {reasoningHasChoice && <span>{displayReasoning}</span>}
+                <ObsidianIcon icon="chevron-right" />
+              </button>
+            )}
+            {hasControls && (!providerBound || !browsing) && (
               <section aria-label={t('chat.modelPicker.currentSettings')} className="claudian-model-menu-footer">
                 <div className="claudian-model-settings-heading">
                   <button

@@ -143,6 +143,23 @@ describe('createInputToolbar', () => {
     toolbar = createInputToolbar(toolbarEl, callbacks);
   });
 
+  it('uses conversation binding, not the provider count, to choose the model picker', async () => {
+    let bound = false;
+    callbacks.isProviderBound = () => bound;
+    const selector = toolbar!.modelSelector;
+    selector.updateDisplay();
+    const trigger = toolbarEl.querySelector<HTMLButtonElement>('.claudian-model-btn')!;
+    await act(() => trigger.click());
+    expect(toolbarEl.querySelector('[data-provider-filter="all"]')).not.toBeNull();
+    bound = true;
+    await act(() => selector.updateDisplay());
+    expect(toolbarEl.querySelector('.claudian-model-provider-rail')).toBeNull();
+    expect(toolbarEl.querySelector('.claudian-model-option')?.textContent).toBe('Sonnet');
+    bound = false;
+    await act(() => selector.updateDisplay());
+    expect(toolbarEl.querySelector('[data-provider-filter="all"]')?.getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('keeps the selected catalog label when runtime metadata reports another model', () => {
     const uiConfig = callbacks.getUIConfig();
     Object.assign(callbacks, {
