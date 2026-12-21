@@ -16,9 +16,11 @@ Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCod
 
 [安装插件](https://community.obsidian.md/plugins/oh-my-claudian) · [快速开始](#快速开始) · [能力对照](#支持的提供商) · [English](README.md) · [版本更新](https://github.com/lee259/oh-my-claudian/releases) · [RSS 订阅更新](https://community.obsidian.md/plugins/oh-my-claudian/feed.xml) · [反馈问题](https://github.com/lee259/oh-my-claudian/issues)
 
-![Codex 在 Obsidian 中的会话动效，展示工具调用、审批请求和流式回复](assets/CodexRuntimeDemo.gif)
+![在 Obsidian 中对照 Project Atlas 的三篇笔记，查看带双链的行动清单并起草追问](assets/PreviewCurrent.png)
 
-[15 秒有声版（MP4）](assets/CodexRuntimeDemo.mp4) · [查看插件静态截图](assets/PreviewCurrent.png)
+*静态截图来自 Obsidian 桌面版 1.15.0，使用仓库里的 [Project Atlas 示例笔记](docs/demo-vault)。回答、工具调用和审批请求使用示例数据。*
+
+[Codex 会话动图](assets/CodexRuntimeDemo.gif) · [15 秒有声版（MP4）](assets/CodexRuntimeDemo.mp4)
 
 ## 功能亮点
 
@@ -35,9 +37,9 @@ Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCod
 
 </details>
 
-![在 Project Atlas 笔记旁对照三篇资料，生成带来源链接的行动清单](assets/screenshots/sidebar.png)
+<img src="assets/screenshots/sidebar.png" width="554" alt="输入框中附上 Project Brief 第 9 行选区和另外两篇笔记">
 
-*静态截图来自 Obsidian 桌面版 1.15.0，使用仓库里的 [Project Atlas 示例笔记](docs/demo-vault)。回答、工具调用和审批请求使用示例数据。上方 GIF 演示的是 Codex 会话。*
+草稿上方会列出选区和手动添加的文件，悬停可预览附件。开启自动附加后，发送前也要核对输入框下方显示的当前笔记。
 
 选中文字后，运行 **Oh My Claudian: 引用选区到聊天**，即可固定这段原文，之后修改或切换笔记也不会改变引用。编辑模式会附上笔记路径和行号，阅读模式只附路径和原文。可在「设置 → 快捷键」中绑定快捷键。
 
@@ -45,7 +47,9 @@ Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCod
 
 选中原文，在命令面板运行 **Oh My Claudian: 行内编辑**。对照差异预览，可以询问修改原因，也可以要求再改一版。点击「接受」才会写入笔记，点击「拒绝」保留原文。
 
-<img src="assets/screenshots/inline-edit.png" width="744" alt="行内编辑展示原文、修改建议和继续追问的输入框">
+想先讨论改法？在提交行内编辑请求前，点击输入框右侧的「打开聊天视图」。选中的原文和修改要求会追加到当前聊天草稿，已有内容会保留，你可以继续编辑后再发送。
+
+<img src="assets/screenshots/inline-edit.png" width="722" alt="行内编辑展示原文、修改建议和继续追问的输入框">
 
 ### 引用 PDF 中的几页
 
@@ -53,11 +57,15 @@ Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCod
 
 ### 选模型，调推理强度
 
-先在提供商设置里启用需要的模型。要换提供商，请新建会话。
+先在提供商设置里启用需要的模型，再点击输入框底部的模型名。
 
-**换模型** · 点击输入框底部的模型名，直接搜索、按提供商筛选或收藏模型。
+**新会话**中可以搜索已启用的模型、按提供商筛选，或给常用模型加星。
 
 <img src="assets/screenshots/models.png" width="300" alt="模型列表中选中 Opus，左侧可切换收藏和提供商">
+
+**已有会话**只列出当前提供商的模型。超过六个时会出现搜索框。要换提供商，请新建会话或使用下方的交接功能。
+
+<img src="assets/screenshots/conversation-models.png" width="240" alt="已有会话中只显示 Claude 模型、当前选中的 Haiku 和推理强度入口">
 
 **只调推理强度** · 如果模型支持，点击模型名旁的强度值（如「高」），拖动滑杆即可。
 
@@ -69,20 +77,20 @@ Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCod
 
 ### 找回会话，查看子代理结果
 
-- **会话历史。** 按标题或关联笔记搜索，置顶常用会话，或把稍后要看的内容标为未读。有分支时，在历史记录里右键选择「查看会话分支树」，可在原会话和分支间跳转。
+- **会话历史。** 在「整理会话」中按关联笔记或自定义分组浏览。也可以按标题或关联笔记搜索，置顶常用会话，或把稍后要看的内容标为未读。有分支时，在历史记录里右键选择「查看会话分支树」，可在原会话和分支间跳转。
 - **运行中开分支。** 使用 Claude Code、Codex、Grok Build、Pi、OpenCode v2 或 Antigravity CLI 1.5.28 及以上版本时，可以从已完成的回复创建分支，让原会话继续运行。正在生成的内容不会带入新分支。
-- **子代理。** 点击输入框上方的「子代理」，回看已结束的任务。提供商支持时，也可以单独停止运行中的任务。部分提供商支持完整对话回放，其他情况下显示会话中已记录的任务、工具调用和结果。按 Esc 逐级返回。清除列表不会删除原始消息。
+- **子代理。** 点击输入框上方的「子代理」，回看已结束的任务。提供商支持时，也可以单独停止运行中的任务。详情在主对话下方打开，拖动分隔条可以调整高度，也可以展开查看。部分提供商支持完整对话回放，其他情况下显示会话中已记录的任务、工具调用和结果。按 Esc 逐级返回。清除列表不会删除原始消息。
 - **长回答。** 展开已完成的工作摘要查看工具调用。提问到达顶部时，自动滚动会停下。向上滚动可提前暂停，回到底部继续跟随。复制或引用公式时可以保留 TeX 源码。
 
 <img src="assets/screenshots/tasks.png" width="406" alt="任务列表中显示两个已完成的子代理">
 
-<img src="assets/screenshots/subagent.png" width="406" alt="子代理详情中展示任务说明、回答和读取的笔记">
+<img src="assets/screenshots/subagent.png" width="468" alt="主对话下方的子代理面板显示任务、回答和读取的笔记，可拖动分隔条调整高度">
 
 ### 收起侧栏后继续聊天
 
-收起插件所在侧栏，输入框会悬浮在当前笔记上。可以展开消息、切换会话，或将面板缩到右下角。重新打开侧栏，聊天会回到原位。
+收起插件所在侧栏，在笔记上方的悬浮输入框里继续写草稿。输入框上方会预览最新回复，展开对话后可拖动上沿调整高度。你也可以切换会话或最小化面板。重新打开侧栏，聊天会回到原位。
 
-<img src="assets/screenshots/zen.png" width="820" alt="禅模式下在项目笔记上方继续输入，保留已附加的笔记">
+<img src="assets/screenshots/zen.png" width="820" alt="禅模式显示最新回复预览、两篇附件笔记和未发送的追问">
 
 <details>
 <summary>禅模式操作与快捷键</summary>
@@ -121,7 +129,7 @@ Claude 使用当前库的 `.claude/skills`，其余九种 Agent 共享 `.agents/
 1. 在「设置 → 第三方插件 → 浏览」搜索、安装并启用 [Oh My Claudian](https://community.obsidian.md/plugins/oh-my-claudian)。
 2. 先在终端配置一个 Agent。可以参考 [Claude Code 快速开始](https://code.claude.com/docs/en/quickstart)、[Codex 指南](https://developers.openai.com/codex/cli/)或[提供商接入指南](docs/providers/README.zh-CN.md)。使用 Antigravity 前请先看[账号限制](docs/providers/README.zh-CN.md#antigravity-cli)。
 3. 打开「设置 → Oh My Claudian → 提供商」，启用对应的 Agent，检查就绪状态，按需刷新模型目录，再启用一个聊天模型。
-4. 在命令面板运行 **Oh My Claudian: 打开聊天视图**。选择模型，用 `@` 选一篇笔记。确认输入框上方出现笔记标签后，发送下面的提示词。
+4. 在命令面板运行 **Oh My Claudian: 打开聊天视图**。选择模型，用 `@` 选一篇笔记。确认输入框中出现笔记标签后，发送下面的提示词。
 
 > 请用三个要点概括这篇笔记，附上来源笔记链接，并建议一个下一步。先不要修改任何文件。
 
@@ -138,6 +146,8 @@ Claude 使用当前库的 `.claude/skills`，其余九种 Agent 共享 `.agents/
 **发送前先检查权限。** 聊天中的工具可能直接写入文件，只有提供商请求审批时才会弹出确认。编辑卡片能否显示差异取决于提供商，看到差异时修改可能已经执行。请打开笔记核对结果。[完整示例步骤](docs/demo.md)
 
 <img src="assets/screenshots/approval.png" width="406" alt="编辑请求展示目标笔记，并提供拒绝、允许一次和始终允许的选项">
+
+如果变更文件列表中某个文件旁出现「撤销编辑」，等会话空闲后，核对文件名和编辑次数再确认。插件无法核实当前文件内容或会话状态时会停止恢复。回退会话不会替你撤销文件修改。
 
 ## 支持的提供商
 
