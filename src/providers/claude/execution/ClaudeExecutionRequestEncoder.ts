@@ -165,7 +165,10 @@ export class ClaudeExecutionRequestEncoder {
       ...(request.configuration.enabledMcpServers ?? []),
     ]);
     const policy = resolveToolPolicy(request);
-    const externalMcpServers = this.deps.mcpManager.getActiveServers(enabledMcpServers);
+    // Tool hooks veto execution only after the SDK has loaded definitions into the prompt.
+    const isolateMcp = request.toolPolicy.kind === 'passive' || request.toolPolicy.kind === 'read-only';
+    const enableChrome = !isolateMcp && claudeSettings.enableChrome;
+    const externalMcpServers = isolateMcp ? {} : this.deps.mcpManager.getActiveServers(enabledMcpServers);
     const obsidianVaultToolEnabled = shouldExposeObsidianVaultTool(request);
     const workspace = obsidianVaultToolEnabled
       ? await import('../runtime/ClaudeObsidianWorkspaceMcpServer')
@@ -264,13 +267,14 @@ export class ClaudeExecutionRequestEncoder {
       extraArgs: {
         'enable-auto-mode': null,
         'replay-user-messages': null,
-        ...(claudeSettings.enableChrome ? { chrome: null } : {}),
+        ...(enableChrome ? { chrome: null } : {}),
       },
       includePartialMessages: true,
       agentProgressSummaries: claudeSettings.agentProgressSummaries,
       enableFileCheckpointing: true,
       canUseTool,
       disallowedTools,
+      ...(isolateMcp ? { strictMcpConfig: true } : {}),
       ...(Object.keys(mcpServers).length > 0 ? { mcpServers } : {}),
       ...(externalPaths.length > 0
         ? { additionalDirectories: externalPaths }
@@ -309,7 +313,8 @@ export class ClaudeExecutionRequestEncoder {
         additionalDirectories: externalPaths,
         cliPath,
         settingSources: options.settingSources,
-        enableChrome: claudeSettings.enableChrome,
+        enableChrome,
+        isolateMcp,
         persistSession: options.persistSession,
       }),
       mcpServersKey: `${JSON.stringify(externalMcpServers)}|obsidian-vault:${obsidianVaultToolEnabled ? 'enabled' : 'disabled'}`,
