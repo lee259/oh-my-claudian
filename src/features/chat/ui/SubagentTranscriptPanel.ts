@@ -40,7 +40,7 @@ const STATUS_ICONS: Record<NonNullable<SubagentTranscriptPanelOptions['status']>
 const SCROLL_FOLLOW_THRESHOLD_PX = 24;
 
 /**
- * A per-tab overlay panel that shows a read-only transcript of one async
+ * A resizable drawer that shows a read-only transcript of one async
  * subagent while the live main conversation keeps streaming underneath.
  *
  * The panel owns only its DOM shell and status state. Rendering transcript
@@ -57,7 +57,13 @@ export class SubagentTranscriptPanel {
   private backBarEl: HTMLElement | null = null;
   private messagesContainerEl: HTMLElement | null = null;
   private renderer: TranscriptMessageRenderer | null = null;
-  private backHandler: (() => void) | null = null;
+  private backHandler: (() => boolean | void) | null = null;
+  private dismissHandler: (() => void) | null = null;
+  private split = 55;
+  private cancelRestore?: () => void;
+  private drag?: { id: number; y: number; split: number };
+  private grip?: HTMLElement;
+  private expandButton?: HTMLButtonElement;
   private status: NonNullable<SubagentTranscriptPanelOptions['status']> = 'running';
   private lastRenderedSignature: string | null = null;
   private previouslyFocusedEl: HTMLElement | null = null;
@@ -79,13 +85,41 @@ export class SubagentTranscriptPanel {
     return this.messagesContainerEl?.scrollTop ?? 0;
   }
 
-  restorePosition(top: number): void {
-    if (this.messagesContainerEl) this.messagesContainerEl.scrollTop = top;
-    this.backBarEl?.focus?.();
+  restorePosition(top: number, focus = true): void {
+    this.cancelRestore?.();
+    const body = this.messagesContainerEl;
+    if (!body) return;
+    if (focus) this.backBarEl?.focus?.({ preventScroll: true });
+    body.scrollTop = top;
+    const win = body.ownerDocument.defaultView;
+    if (!win || body.scrollTop + 1 >= top) return;
+
+    // Markdown is rendered asynchronously. Stop retrying as soon as the user takes over.
+    const restore = () => {
+      body.scrollTop = top;
+      if (body.scrollTop + 1 >= top) stop();
+    };
+    const observer = new win.MutationObserver(restore);
+    const stop = () => {
+      observer.disconnect();
+      win.clearTimeout(timer);
+      body.removeEventListener('load', restore, true);
+      for (const event of ['wheel', 'pointerdown', 'keydown']) body.removeEventListener(event, stop);
+      this.cancelRestore = undefined;
+    };
+    const timer = win.setTimeout(stop, 3000);
+    this.cancelRestore = stop;
+    observer.observe(body, { childList: true, subtree: true });
+    body.addEventListener('load', restore, true);
+    for (const event of ['wheel', 'pointerdown', 'keydown']) body.addEventListener(event, stop);
   }
 
   /** Register a handler invoked when the user leaves the transcript view. */
-  setBackHandler(handler: () => void): void {
+  setDismissHandler(handler: () => void): void {
+    this.dismissHandler = handler;
+  }
+
+  setBackHandler(handler: () => boolean | void): void {
     this.backHandler = handler;
   }
 
@@ -107,6 +141,8 @@ export class SubagentTranscriptPanel {
   close(): void {
     if (!this.rootEl) return;
     const wasOpen = this.isOpen();
+    this.cancelRestore?.();
+    this.setFullHeight(false);
     this.rootEl.addClass('claudian-hidden');
     if (wasOpen) {
       this.restoreFocus();
@@ -192,6 +228,12 @@ export class SubagentTranscriptPanel {
   }
 
   destroy(): void {
+    this.cancelRestore?.();
+    this.hostEl.style.removeProperty?.('--claudian-agent-split');
+    this.drag = undefined;
+    this.grip = undefined;
+    this.expandButton = undefined;
+    this.dismissHandler = null;
     this.rootEl?.remove();
     this.rootEl = null;
     this.backBarEl = null;
@@ -204,6 +246,70 @@ export class SubagentTranscriptPanel {
     this.previouslyFocusedEl = null;
   }
 
+  private setSplit(percent: number): void {
+    this.split = Math.min(80, Math.max(25, Math.round(percent)));
+    this.hostEl.style.setProperty?.('--claudian-agent-split', this.split + '%');
+    this.grip?.setAttribute('aria-valuenow', String(this.split));
+  }
+
+  cancelResize(): boolean {
+    if (!this.drag) return false;
+    this.setSplit(this.drag.split);
+    this.drag = undefined;
+    return true;
+  }
+
+  private setFullHeight(full: boolean): void {
+    this.cancelResize();
+    this.rootEl?.toggleClass('is-full-height', full);
+    if (this.grip) this.grip.hidden = full;
+    const button = this.expandButton;
+    if (!button) return;
+    button.setAttribute('aria-pressed', String(full));
+    button.setAttribute('aria-label', t(full ? 'chat.subagentTranscript.restore' : 'chat.subagentTranscript.expand'));
+    setIcon(button, full ? 'minimize-2' : 'maximize-2');
+  }
+
+  private buildGrip(root: HTMLElement): void {
+    const grip = this.grip = root.createDiv({ cls: 'claudian-agent-resizer' });
+    grip.setAttribute('role', 'separator');
+    grip.setAttribute('tabindex', '0');
+    grip.setAttribute('aria-label', t('chat.timer.resize'));
+    grip.setAttribute('aria-orientation', 'horizontal');
+    grip.setAttribute('aria-valuemin', '25');
+    grip.setAttribute('aria-valuemax', '80');
+    this.setSplit(this.split);
+    grip.addEventListener('pointerdown', event => {
+      if (this.drag || event.button !== 0) return;
+      event.preventDefault();
+      grip.focus({ preventScroll: true });
+      grip.setPointerCapture(event.pointerId);
+      this.drag = { id: event.pointerId, y: event.clientY, split: this.split };
+    });
+    grip.addEventListener('pointermove', event => {
+      const height = this.hostEl.clientHeight;
+      if (this.drag && this.drag.id === event.pointerId && height) {
+        this.setSplit(this.drag.split + 100 * (this.drag.y - event.clientY) / height);
+      }
+    });
+    grip.addEventListener('pointerup', event => {
+      if (this.drag?.id === event.pointerId) this.drag = undefined;
+    });
+    grip.addEventListener('pointercancel', () => this.cancelResize());
+    grip.addEventListener('lostpointercapture', () => this.cancelResize());
+    grip.addEventListener('dblclick', () => this.setSplit(55));
+    grip.addEventListener('keydown', event => {
+      if (event.isComposing || !['Home', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      this.setSplit(event.key === 'Home' ? 55 : this.split + (event.key === 'ArrowUp' ? 5 : -5));
+    });
+  }
+
+  private goBack(): void {
+    if (!this.cancelResize() && !this.backHandler?.()) this.close();
+  }
+
   private ensureDom(): void {
     if (this.rootEl) return;
 
@@ -213,7 +319,10 @@ export class SubagentTranscriptPanel {
     rootEl.setAttribute('role', 'dialog');
     rootEl.setAttribute('aria-description', t('chat.subagentTranscript.subtitle'));
 
-    const backBar = rootEl.createDiv({ cls: 'claudian-subagent-transcript-backbar' });
+    this.rootEl = rootEl;
+    this.buildGrip(rootEl);
+    const header = rootEl.createDiv({ cls: 'claudian-agent-header' });
+    const backBar = header.createDiv({ cls: 'claudian-subagent-transcript-backbar' });
     backBar.setAttribute('role', 'button');
     backBar.setAttribute('tabindex', '0');
     backBar.setAttribute('aria-label', t('chat.subagentTranscript.backAriaLabel'));
@@ -227,30 +336,42 @@ export class SubagentTranscriptPanel {
     const titleId = `claudian-agent-heading-${SubagentTranscriptPanel.nextTitleId++}`;
     titleEl.setAttribute('id', titleId);
     rootEl.setAttribute('aria-labelledby', titleId);
+    this.grip?.setAttribute('aria-describedby', titleId);
 
     const statusWrapEl = backBar.createDiv({ cls: 'claudian-subagent-transcript-status-wrap' });
     const statusEl = statusWrapEl.createDiv({ cls: 'claudian-subagent-transcript-status-icon' });
     statusEl.setAttribute('aria-hidden', 'true');
     const statusTextEl = statusWrapEl.createDiv({ cls: 'claudian-subagent-transcript-status' });
 
+    const expand = this.expandButton = header.createEl('button', {
+      cls: 'claudian-agent-expand', attr: { type: 'button', 'data-tooltip-position': 'top' },
+    });
+    this.setFullHeight(false);
+    expand.addEventListener('click', () => this.setFullHeight(!rootEl.hasClass('is-full-height')));
+    const dismiss = header.createEl('button', {
+      cls: 'claudian-agent-close', attr: { type: 'button', 'aria-label': t('common.close'), 'data-tooltip-position': 'top' },
+    });
+    setIcon(dismiss, 'x');
+    dismiss.addEventListener('click', () => {
+      if (this.dismissHandler) this.dismissHandler();
+      else this.close();
+    });
+
     backBar.addEventListener('click', (event: Event) => {
       event.stopPropagation();
-      this.close();
-      this.backHandler?.();
+      this.goBack();
     });
     backBar.addEventListener('keydown', (event: KeyboardEvent) => {
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
-        this.close();
-        this.backHandler?.();
+        this.goBack();
       }
     });
     // Escape leaves the transcript view while focus stays inside the panel.
     rootEl.addEventListener('keydown', (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !event.isComposing && !event.defaultPrevented) {
         event.preventDefault();
-        this.close();
-        this.backHandler?.();
+        this.goBack();
       }
     });
 
@@ -268,7 +389,6 @@ export class SubagentTranscriptPanel {
       messagesContainerEl.addClass('claudian-no-subagent-transcript');
     }
 
-    this.rootEl = rootEl;
     this.backBarEl = backBar;
     this.titleEl = titleEl;
     this.statusTextEl = statusTextEl;
@@ -303,7 +423,7 @@ export class SubagentTranscriptPanel {
     const previous = this.previouslyFocusedEl;
     this.previouslyFocusedEl = null;
     if (previous && typeof previous.focus === 'function' && previous.isConnected !== false) {
-      previous.focus();
+      previous.focus({ preventScroll: true });
     }
   }
 

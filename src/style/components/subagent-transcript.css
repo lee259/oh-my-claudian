@@ -1,33 +1,120 @@
-/* Subagent transcript overlay: read-only full-conversation view for an async
- * subagent, shown above the live main conversation while it keeps streaming. */
-
+/* Keep the composer and any blocking interaction outside the drawer. */
 .claudian-subagent-transcript {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  container-type: inline-size;
   z-index: 120;
   display: flex;
+  flex: none;
   flex-direction: column;
-  min-height: 0;
-  height: 100%;
+  box-sizing: border-box;
+  height: var(--claudian-agent-split, 55%);
+  min-height: min(96px, 100%);
+  max-height: 100%;
   overflow: hidden;
   background: var(--background-primary);
+  border-top: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m) var(--radius-m) 0 0;
+  box-shadow: var(--shadow-s);
+}
+
+.claudian-subagent-transcript.is-full-height {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.claudian-messages-wrapper:has(> .claudian-subagent-transcript.is-full-height) > :not(.claudian-subagent-transcript) {
+  visibility: hidden;
+}
+
+.claudian-messages-wrapper:has(> .claudian-subagent-transcript:not(.claudian-hidden)) > .claudian-nav-sidebar {
+  top: calc((100% - var(--claudian-agent-split)) / 2);
+  max-height: calc(100% - var(--claudian-agent-split));
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+/* Preserve the main viewport while the drawer covers it. */
+.claudian-messages-wrapper:has(> .claudian-subagent-transcript.is-full-height)::after {
+  content: "";
+  flex: 0 0 var(--claudian-agent-split);
+}
+
+.claudian-agent-resizer {
+  flex: 0 0 14px;
+  display: grid;
+  place-items: center;
+  touch-action: none;
+  cursor: ns-resize;
+}
+
+.claudian-agent-resizer[hidden] { display: none; }
+
+.claudian-agent-resizer::before {
+  content: "";
+  width: 42px;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--text-faint);
+}
+
+.claudian-agent-resizer:is(:hover, :focus-visible, :active)::before {
+  background: var(--interactive-accent);
+}
+
+.claudian-agent-header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  padding: 0 4px 5px;
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+
+.claudian-agent-header button,
+.claudian-agent-header button:is(:hover, :focus-visible, :active, :disabled) {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.claudian-agent-header button:is(:hover, :focus-visible, :active) {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.claudian-agent-header button:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.claudian-agent-header button svg {
+  width: 16px;
+  height: 16px;
 }
 
 .claudian-subagent-transcript-backbar {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 9px 14px 9px 10px;
-  position: relative;
-  z-index: 1;
-  background: var(--background-primary);
-  box-shadow: none;
+  flex: 1;
+  min-width: 0;
+  padding: 6px 4px;
+  border-radius: var(--radius-s);
   color: var(--text-muted);
-  border: 0;
-  border-bottom: 1px solid var(--background-modifier-border);
   cursor: pointer;
   user-select: none;
-  flex-shrink: 0;
 }
 
 .claudian-subagent-transcript-backbar:hover,
@@ -35,7 +122,7 @@
   color: var(--text-normal);
   background-color: var(--background-modifier-hover);
   box-shadow: none;
-  outline: none;
+  outline-offset: -2px;
 }
 
 .claudian-subagent-transcript-back {
@@ -98,11 +185,11 @@
 
 .claudian-subagent-transcript-status-icon.status-error svg,
 .claudian-subagent-transcript-status-icon.status-orphaned svg {
-  color: var(--color-red);
+  color: var(--claudian-failure, var(--color-red));
 }
 
 .claudian-subagent-transcript-status-icon.status-completed svg {
-  color: var(--color-green);
+  color: var(--claudian-success, var(--color-green));
 }
 
 .claudian-subagent-transcript-messages {
@@ -223,4 +310,14 @@
   font-size: 0.84em;
   line-height: 1.5;
   word-break: break-all;
+}
+
+@container (max-width: 340px) {
+  .claudian-subagent-transcript-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
 }

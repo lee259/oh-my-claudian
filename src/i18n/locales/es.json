@@ -152,6 +152,8 @@
       "copyFailed": "No se pudo copiar al portapapeles"
     },
     "subagentTranscript": {
+      "expand": "Ampliar detalles",
+      "restore": "Volver a la vista dividida",
       "task": "Tarea",
       "runningLabel": "Ejecutándose en segundo plano",
       "completedLabel": "Completado",

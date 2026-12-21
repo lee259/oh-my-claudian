@@ -685,7 +685,7 @@ export class ClaudianView extends ItemView {
         }
         const transcript = tab.executionCoordinator.openBackgroundTaskTranscript(task.id);
         if (transcript) {
-          void controller?.openBackgroundTaskTranscript(task.description, transcript.read, transcript.isRunning, returnToTasks);
+          void controller?.openBackgroundTaskTranscript(task.description, transcript.read, transcript.isRunning, returnToTasks, task.id);
         }
       },
       () => this.plugin.zenMode?.refresh(),

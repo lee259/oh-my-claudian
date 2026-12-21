@@ -152,6 +152,8 @@
       "copyFailed": "클립보드에 복사하지 못했습니다"
     },
     "subagentTranscript": {
+      "expand": "세부 정보 전체 화면",
+      "restore": "분할 보기 복원",
       "task": "작업",
       "runningLabel": "백그라운드에서 실행 중",
       "completedLabel": "완료됨",

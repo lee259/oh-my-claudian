@@ -3052,6 +3052,32 @@ describe('ConversationController subagent transcript view', () => {
     expect(loadSubagentConversation).not.toHaveBeenCalled();
   });
 
+  it('restores agent-specific scroll offsets on switch and reopen, including after async loading', async () => {
+    await controller.openSubagentTranscript(transcriptDetail());
+    const body = messagesEl.querySelector('.claudian-subagent-transcript-messages');
+    body.scrollTop = 123;
+    await controller.openSubagentTranscript(transcriptDetail({ agentId: 'other' }));
+    expect(body.scrollTop).toBe(0);
+    body.scrollTop = 56;
+    controller.closeSubagentTranscript();
+    await controller.openSubagentTranscript(transcriptDetail());
+    expect(body.scrollTop).toBe(123);
+    await controller.openSubagentTranscript(transcriptDetail({ agentId: 'other' }));
+    expect(body.scrollTop).toBe(56);
+  });
+
+  it('closes the whole nested drawer without reopening the task picker', async () => {
+    const onReturn = jest.fn();
+    await controller.openSubagentTranscript(transcriptDetail(), undefined, onReturn);
+    const body = messagesEl.querySelector('.claudian-subagent-transcript-messages');
+    body.dispatchEvent({ type: OPEN_SUBAGENT_TRANSCRIPT_EVENT,
+      detail: transcriptDetail({ agentId: 'child', taskToolId: 'child-tool' }) });
+    messagesEl.querySelector('.claudian-agent-close').click();
+    expect(controller.isSubagentTranscriptOpen()).toBe(false);
+    expect(controller.backFromSubagentTranscript()).toBe(false);
+    expect(onReturn).not.toHaveBeenCalled();
+  });
+
   it('returns from nested cards to the pinned parent and ignores late child reads', async () => {
     deps.resolveTranscriptProviderSessionId = jest.fn().mockReturnValueOnce('original').mockReturnValue('changed');
     await controller.openSubagentTranscript(transcriptDetail());
