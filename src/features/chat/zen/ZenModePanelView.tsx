@@ -10,6 +10,9 @@ import type { ZenPreview } from './ZenModeController';
 
 interface ZenModePanelViewProps {
   activity: ZenPreview;
+  notePath?: string;
+  noteOpen: boolean;
+  onToggleNote: () => void;
   backgroundTasks: BackgroundTasksDisclosure | null;
   expanded: boolean;
   minimized: boolean;
@@ -29,7 +32,7 @@ interface ZenModePanelViewProps {
 
 /** Owns Zen controls; the slot hosts the existing chat without reconciling its children. */
 export function ZenModePanelView({
-  activity, backgroundTasks, expanded, minimized, historyId, conversationPickerId, conversationPickerOpen, surface, surfaceId,
+  activity, notePath, noteOpen, onToggleNote, backgroundTasks, expanded, minimized, historyId, conversationPickerId, conversationPickerOpen, surface, surfaceId,
   disclosureRef, gripRef, minimizeRef, onToggleHistory, onToggleConversationPicker, onToggleBackgroundTasks, onToggleMinimized,
 }: ZenModePanelViewProps) {
   const slot = useRef<HTMLDivElement>(null);
@@ -67,10 +70,13 @@ export function ZenModePanelView({
             onToggleConversationPicker(event.currentTarget);
           }}
         >
-          <ObsidianIcon icon="messages-square" />
-          <span className="claudian-zen-title claudian-zen-preview">{title}</span>
-          <ObsidianIcon className="claudian-zen-chevron" icon={conversationPickerOpen ? 'chevron-up' : 'chevron-down'} />
+          <ObsidianIcon icon="history" />
+          <span className="claudian-zen-title">{title}</span>
         </button>
+        {notePath && !minimized && <button type="button" className="claudian-zen-note"
+          aria-label={notePath} aria-expanded={noteOpen} data-tooltip-position="top" onClick={onToggleNote}>
+          <ObsidianIcon icon="file-text" />
+        </button>}
         {!minimized && status && (
           <span
             className="claudian-zen-status"
@@ -80,7 +86,7 @@ export function ZenModePanelView({
           >
             <ObsidianIcon icon={activity.requiresAction ? 'circle-alert' : 'loader-circle'} />
             {!showHistory && (activity.startedAt == null || activity.requiresAction
-              ? <span className="claudian-zen-preview">{status}</span>
+              ? <span className="claudian-zen-status-label">{status}</span>
               : <ZenElapsedTime startedAt={activity.startedAt} ownerDocument={surface.ownerDocument} />)}
           </span>
         )}
@@ -98,7 +104,7 @@ export function ZenModePanelView({
             }}
           >
             <ObsidianIcon icon="list-todo" />
-            <span className="claudian-zen-preview">{taskLabel}</span>
+            <span className="claudian-zen-status-label">{taskLabel}</span>
           </button>
         )}
         <button
@@ -110,10 +116,13 @@ export function ZenModePanelView({
           aria-controls={historyId}
           aria-expanded={showHistory}
           aria-label={disclosureLabel}
+          aria-description={showHistory ? undefined : activity.text}
+          data-failed={activity.failed || undefined}
           data-tooltip-position="top"
           onClick={onToggleHistory}
         >
-          <ObsidianIcon icon={showHistory ? 'panel-top-close' : 'panel-top-open'} />
+          {!showHistory && <span className="claudian-zen-preview">{activity.text || title}</span>}
+          <ObsidianIcon icon={showHistory ? 'chevron-down' : 'chevron-up'} />
         </button>
         <button
           ref={minimizeRef}
@@ -156,7 +165,7 @@ function ZenElapsedTime({ startedAt, ownerDocument }: { startedAt: number; owner
   }, [ownerDocument, startedAt]);
   const minutes = Math.floor(seconds / 60);
   return (
-    <span className="claudian-zen-preview" role="timer">
+    <span className="claudian-zen-status-label" role="timer">
       {minutes > 0
         ? t('chat.completedWork.inProgressMinutes', { minutes, seconds: seconds % 60 })
         : t('chat.completedWork.inProgress', { seconds })}

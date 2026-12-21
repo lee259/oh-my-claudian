@@ -31,3 +31,27 @@ it('does not split a supplementary character at the bounded scan edge', () => {
   expect(preview.text).not.toContain('\ud83d');
   expect(preview.text).toBe('');
 });
+
+it('shows duration and only the first nonempty line of the completed reply', () => {
+  const state = new ChatState();
+  state.addMessage({ id: 'a', role: 'assistant', timestamp: 1, content: '   \nFirst line\nSecond line', durationSeconds: 65 });
+  expect(getZenActivityPreview(state, 'Notes').text).toBe('Took 1m 5s · First line');
+});
+
+it('does not present an interrupted message as a completed reply', () => {
+  const state = new ChatState();
+  state.addMessage({ id: 'a', role: 'assistant', timestamp: 1, content: 'Partial', isInterrupt: true, durationSeconds: 4 });
+  expect(getZenActivityPreview(state, 'Notes').text).toBe('Interrupted');
+});
+
+it('uses native turn timing for sub-second replies with no wall clock duration', () => {
+  const state = new ChatState();
+  state.addMessage({ id: 'a', role: 'assistant', timestamp: 1, content: 'Ready', turnStats: { outputTokens: 3, durationMs: 42 } });
+  expect(getZenActivityPreview(state, 'Notes').text).toBe('Took 0s · Ready');
+});
+
+it('keeps execution error detail visible even after a partial reply', () => {
+  const state = new ChatState();
+  state.addMessage({ id: 'a', role: 'assistant', timestamp: 1, content: 'Starting…\n\n**Error:** Connection lost' });
+  expect(getZenActivityPreview(state, 'Notes')).toMatchObject({ failed: true, text: 'Finished with an error · Connection lost' });
+});

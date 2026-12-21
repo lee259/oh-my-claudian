@@ -11,7 +11,7 @@
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
-  width: min(760px, calc(100% - 24px));
+  width: min(720px, calc(100% - 24px));
   max-height: calc(100% - 64px);
   min-width: 0;
   color: var(--text-normal);
@@ -19,14 +19,15 @@
   background: var(--background-primary);
   border: 1px solid var(--background-modifier-border);
   border-radius: 16px;
-  box-shadow: 0 8px 28px rgb(0 0 0 / 14%);
+  box-shadow: var(--shadow-s);
+  --zen-lead: 34px;
   overflow: visible;
 }
 
 .claudian-zen .claudian-zen-surface.oh-my-claudian-root.claudian-container {
   height: auto;
   min-height: 0;
-  padding: 0 8px 4px;
+  padding: 0 6px;
   overflow: visible;
   background: var(--background-primary);
   border-radius: 0 0 16px 16px;
@@ -55,7 +56,7 @@
 
 .claudian-zen .claudian-input-footer {
   flex: 0 0 auto;
-  padding-bottom: 0;
+  padding: 7px 0;
 }
 
 .claudian-zen .claudian-input {
@@ -73,11 +74,21 @@
   min-width: 0;
 }
 
-.claudian-zen:not(.is-expanded, .is-minimized) .claudian-zen-header {
+.claudian-zen.has-note {
+  --zen-lead: 62px;
+}
+
+.claudian-zen.has-history:not(.is-minimized) .claudian-zen-header {
+  min-height: 30px;
+  padding-inline: 6px;
   border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-disclosure, .claudian-zen-minimize),
+.claudian-zen:not(.is-minimized) .claudian-zen-header {
+  gap: 3px;
+}
+
+.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-note, .claudian-zen-disclosure, .claudian-zen-minimize),
 .claudian-zen > .claudian-zen-grip {
   display: flex;
   align-items: center;
@@ -97,7 +108,7 @@
   cursor: pointer;
 }
 
-.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-disclosure, .claudian-zen-minimize):is(:hover, :focus-visible, :active),
+.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-note, .claudian-zen-disclosure, .claudian-zen-minimize):is(:hover, :focus-visible, :active),
 .claudian-zen > .claudian-zen-grip:is(:hover, :focus-visible, :active) {
   border: 0;
   background: transparent;
@@ -105,13 +116,13 @@
   color: var(--text-normal);
 }
 
-.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-disclosure, .claudian-zen-minimize):focus-visible,
+.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-note, .claudian-zen-disclosure, .claudian-zen-minimize):focus-visible,
 .claudian-zen > .claudian-zen-grip:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: -3px;
 }
 
-.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-disclosure, .claudian-zen-minimize):disabled,
+.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-note, .claudian-zen-disclosure, .claudian-zen-minimize):disabled,
 .claudian-zen > .claudian-zen-grip:disabled {
   border: 0;
   background: transparent;
@@ -120,7 +131,7 @@
   cursor: default;
 }
 
-.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-disclosure, .claudian-zen-minimize) svg,
+.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-note, .claudian-zen-disclosure, .claudian-zen-minimize) svg,
 .claudian-zen > .claudian-zen-grip svg {
   width: 16px;
   height: 16px;
@@ -128,39 +139,103 @@
   color: currentColor;
 }
 
-.claudian-zen-header > .claudian-zen-conversation-picker {
-  flex: 0 1 auto;
-  width: auto;
-  height: auto;
-  min-height: 28px;
-  margin-block: 2px;
-  margin-inline: 6px auto;
-  padding: 4px 8px;
+.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-note, .claudian-zen-minimize) {
+  flex: none;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-height: 0;
+  padding: 0;
   border-radius: 8px;
 }
 
-.claudian-zen-conversation-picker > .claudian-obsidian-icon {
+.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-note) {
+  position: absolute;
+  z-index: 2;
+  top: calc(var(--zen-input-top, 8px) + 5px);
+  inset-inline-start: 9px;
+}
+
+.claudian-zen-header > .claudian-zen-note {
+  inset-inline-start: 37px;
+}
+
+.claudian-zen-header > .claudian-zen-note[aria-expanded="true"] {
+  color: var(--text-accent);
+}
+
+.claudian-zen[data-attention="true"] .claudian-zen-note,
+.claudian-zen-title {
+  display: none;
+}
+
+.claudian-zen[data-attention="true"] .claudian-zen-conversation-picker {
+  position: static;
+  margin-inline-end: auto;
+}
+
+.claudian-zen-header > .claudian-zen-disclosure {
+  flex: 1 1 auto;
+  min-height: 30px;
+  min-width: 0;
+  width: auto;
+  padding: 4px 7px;
+  gap: 5px;
+  text-align: start;
+  border-radius: 8px;
+}
+
+.claudian-zen-disclosure .claudian-zen-preview {
+  flex: 1;
+}
+
+.claudian-zen-disclosure[data-failed="true"] .claudian-zen-preview {
+  color: var(--claudian-failure, var(--text-error));
+}
+
+.claudian-zen.has-history.is-expanded:not(.is-minimized) .claudian-zen-header {
+  min-height: 0;
+  height: 0;
+  border: 0;
+}
+
+.claudian-zen.has-history.is-expanded:not(.is-minimized) .claudian-zen-header > :not(.claudian-zen-note, .claudian-zen-conversation-picker) {
+  z-index: 1;
+  position: relative;
+  bottom: 13px;
+}
+
+.claudian-zen.is-expanded .claudian-zen-disclosure {
+  flex: none;
+  padding: 0 6px;
+  min-height: 24px;
+}
+
+.claudian-zen.is-expanded button.claudian-zen-resizer {
+  height: 26px;
+}
+
+.claudian-zen.is-expanded[data-attention="true"] .claudian-zen-conversation-picker {
+  position: relative;
+  top: -13px;
+  inset-inline-start: 0;
+}
+
+.claudian-zen-header > button:not(.claudian-zen-background-tasks) > .claudian-obsidian-icon {
   display: flex;
   flex: none;
 }
 
-.claudian-zen-conversation-picker .claudian-zen-chevron svg {
-  width: 12px;
-  height: 12px;
-  flex-basis: 12px;
+.claudian-zen:not(.has-history, .is-minimized) .claudian-zen-minimize {
+  position: absolute;
+  inset-inline-end: calc(50% - 60px);
+  bottom: -21px;
+  height: 22px;
+  opacity: 0;
 }
 
-.claudian-zen-title {
-  color: var(--text-normal);
-  font-weight: var(--font-medium, 500);
-}
-
-.claudian-zen-header > :is(.claudian-zen-disclosure, .claudian-zen-minimize) {
-  flex: 0 0 36px;
-  justify-content: center;
-  width: 36px;
-  padding: 0;
-  border-radius: 10px;
+.claudian-zen:not(.is-minimized):is(:hover, :focus-within, .is-dragging) :is(.claudian-zen-grip, .claudian-zen-minimize) {
+  opacity: 1;
 }
 
 .claudian-zen-status {
@@ -184,6 +259,7 @@
   height: 14px;
 }
 
+.claudian-zen-status-label,
 .claudian-zen-preview {
   min-width: 0;
   overflow: hidden;
@@ -229,8 +305,15 @@
 
 .claudian-zen > .claudian-zen-grip {
   justify-content: center;
-  min-height: 24px;
-  padding: 2px 12px;
+  position: absolute;
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  bottom: -20px;
+  height: 20px;
+  min-height: 0;
+  width: 60px;
+  padding: 0;
+  opacity: 0;
   border-radius: 0 0 16px 16px;
   cursor: grab;
   touch-action: none;
@@ -248,7 +331,7 @@
 /* Obsidian sizes every direct split child as a pane; the overlay is not a pane. */
 .workspace-split.mod-root > .claudian-zen {
   flex: none;
-  width: min(760px, calc(100% - 24px));
+  width: min(720px, calc(100% - 24px));
   height: auto;
 }
 
@@ -282,16 +365,79 @@
 }
 
 /* Compact only the presentation; the original editor document remains the owner. */
-.claudian-zen:not(.has-history) .claudian-view-input-nav-row,
-.claudian-zen:not(.is-expanded) .claudian-view-input-nav-row {
+.claudian-zen .claudian-view-input-nav-row {
   height: 0;
   overflow: hidden;
   visibility: hidden;
 }
 
+.claudian-zen .claudian-active-input-slot .claudian-input-wrapper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  border: 0;
+  box-shadow: none;
+}
+
+.claudian-zen .claudian-input-wrapper > :not(.claudian-input-editor, .claudian-input-toolbar) {
+  grid-column: 1 / -1;
+}
+
+.claudian-zen.has-note:not(.show-note) .claudian-active-input-slot .claudian-context-row {
+  display: none;
+}
+
+.claudian-zen .claudian-active-input-slot .claudian-input-editor {
+  margin-inline-start: var(--zen-lead);
+  min-width: 0;
+}
+
+.claudian-zen .claudian-active-input-slot .claudian-input-toolbar {
+  width: max-content;
+  max-width: 100%;
+  justify-self: end;
+  padding: 0 2px;
+}
+
+.claudian-zen.is-stacked .claudian-input-wrapper > :is(.claudian-input-editor, .claudian-input-toolbar) {
+  grid-column: 1 / -1;
+}
+
+.claudian-zen .oh-my-claudian-root .claudian-model-label {
+  max-width: min(110px, 20cqi);
+}
+
 .claudian-zen .oh-my-claudian-root .claudian-composer-editor,
 .claudian-zen .oh-my-claudian-root .claudian-composer-editor .cm-content {
-  min-height: 36px;
+  min-height: 40px;
+}
+
+.claudian-zen .claudian-composer-editor:not(.is-mounted),
+.claudian-zen .claudian-composer-editor .cm-content {
+  padding: 10px 6px;
+}
+
+.claudian-zen .claudian-composer-editor:empty::before,
+.claudian-zen .cm-placeholder {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.claudian-zen .cm-content:has(.cm-placeholder) {
+  min-width: 0;
+  width: 0;
+}
+
+.claudian-zen .cm-line:has(.cm-placeholder) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.claudian-zen .cm-line .cm-placeholder {
+  display: inline;
 }
 
 .claudian-zen .oh-my-claudian-root .claudian-composer-editor .cm-scroller {

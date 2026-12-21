@@ -13,6 +13,7 @@ export interface ZenPreview {
   startedAt?: number | null;
   hasMessages: boolean;
   working: boolean;
+  failed?: boolean;
   requiresAction: boolean;
 }
 
