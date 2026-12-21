@@ -628,6 +628,17 @@
       "unexpected": "Choix d’autorisation inattendu : « {value} »",
       "suspicious": "Cette commande contient des caractères invisibles ou de contrôle bidirectionnel. Vérifiez-la attentivement."
     },
+    "timer": {
+      "hold": "Suspendre le délai",
+      "pending": "Suspension…",
+      "held": "En pause",
+      "remaining": "{seconds} s restantes",
+      "checking": "Vérification…",
+      "failed": "Échec de la pause. Le délai continue.",
+      "computerUse": "Contrôle de l’ordinateur",
+      "timed": "Demande limitée dans le temps",
+      "resize": "Ajuster la hauteur de la conversation"
+    },
     "zen": {
       "toggleHistory": "Afficher ou masquer l’historique Zen",
       "toggleVisibility": "Afficher ou masquer le panneau Zen",
@@ -1775,6 +1786,10 @@
         "name": "Commandes et compétences DeepSeek masquées",
         "desc": "Masquer les commandes ou compétences natives du menu."
       }
+    },
+    "accessibleColors": {
+      "name": "Palette adaptée au daltonisme",
+      "desc": "Ajouts en bleu et suppressions en orange, avec des icônes d’état distinctes."
     },
     "enableZenMode": {
       "name": "Activer le mode zen",

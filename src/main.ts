@@ -159,6 +159,11 @@ export default class ClaudianPlugin extends Plugin {
   readonly zenMode = new ZenModeController({
     app: this.app,
     isEnabled: () => this.settings?.enableZenMode !== false,
+    getHeight: () => this.settings?.zenHistoryHeight ?? null,
+    saveHeight: height => {
+      void this.mutateSettings(settings => { settings.zenHistoryHeight = height; })
+        .catch(() => new Notice(t('chat.zen.savePositionFailed')));
+    },
     getPosition: () => this.settings?.zenModePosition ?? null,
     savePosition: position => {
       void this.mutateSettings(settings => { settings.zenModePosition = position; })
@@ -203,6 +208,8 @@ export default class ClaudianPlugin extends Plugin {
         ),
       ]);
       if (this.isUnloading) return;
+      this.registerEvent(this.app.workspace.on('window-open', (_, win) => this.applyPalette(win.document)));
+      this.registerEvent(this.app.workspace.on('window-close', (_, win) => this.paletteDocuments.delete(win.document)));
       this.chatViewClass = ui.ClaudianView;
       this.registerEditorExtension(ui.createSelectionExtension());
       this.cliLifecycle = new ProviderCliLifecycleService({
@@ -301,6 +308,8 @@ export default class ClaudianPlugin extends Plugin {
   onunload(): void {
     if (this.isUnloading) return;
     this.isUnloading = true;
+    for (const doc of this.paletteDocuments) doc.body?.classList.remove('claudian-accessible-colors');
+    this.paletteDocuments.clear();
     const cleanup = new Cleanup();
     cleanup.attempt(() => this.zenMode.dispose());
     if (this.cliUpdateTimer !== null) {
@@ -739,8 +748,18 @@ export default class ClaudianPlugin extends Plugin {
     );
   }
 
-  /** Applies the user's chat text size relative to Obsidian's note text. */
+  private readonly paletteDocuments = new Set<Document>();
+
+  private applyPalette(doc: Document): void {
+    if (this.isUnloading || !doc.body) return;
+    this.paletteDocuments.add(doc);
+    doc.body.classList.toggle('claudian-accessible-colors', this.settings.accessibleColors === true);
+  }
+
+  /** Apply display preferences to the main workspace and open popouts. */
   private applyChatFontScale(): void {
+    if (typeof activeDocument !== 'undefined') this.paletteDocuments.add(activeDocument);
+    for (const doc of this.paletteDocuments) this.applyPalette(doc);
     const percent = this.settings.chatFontScale ?? 100;
     const scale = Math.min(120, Math.max(80, percent)) / 100;
     if (typeof activeDocument !== 'undefined') {

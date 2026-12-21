@@ -628,6 +628,17 @@
       "unexpected": "意外的审批选项：“{value}”",
       "suspicious": "此命令包含不可见字符或双向控制字符，请仔细检查命令。"
     },
+    "timer": {
+      "hold": "暂停计时",
+      "pending": "请求暂停中…",
+      "held": "已暂停",
+      "remaining": "剩余 {seconds} 秒",
+      "checking": "正在确认请求状态…",
+      "failed": "暂停失败，计时仍在继续。",
+      "computerUse": "自动电脑操作",
+      "timed": "限时请求",
+      "resize": "调整对话区域高度"
+    },
     "zen": {
       "toggleHistory": "展开或收起禅模式对话",
       "toggleVisibility": "显示或隐藏禅模式面板",
@@ -1775,6 +1786,10 @@
         "name": "隐藏的 DeepSeek 命令和技能",
         "desc": "从命令菜单中隐藏原生命令或技能。"
       }
+    },
+    "accessibleColors": {
+      "name": "色觉友好配色",
+      "desc": "用蓝色和橙色区分新增与删除，搭配不同图标标识状态。"
     },
     "enableZenMode": {
       "name": "启用禅模式",

@@ -290,7 +290,7 @@
 /* Animated running indicator on async subagent cards */
 .claudian-subagent-list.async .claudian-subagent-status.status-running svg {
   color: var(--interactive-accent);
-  animation: claudian-spin 0.9s linear infinite;
+  animation: claudian-spin 0.9s linear;
 }
 
 /* Open full-conversation entry on async subagent cards */

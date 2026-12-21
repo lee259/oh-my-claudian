@@ -628,6 +628,17 @@
       "unexpected": "予期しない承認の選択: 「{value}」",
       "suspicious": "このコマンドには不可視文字または双方向制御文字が含まれます。慎重に確認してください。"
     },
+    "timer": {
+      "hold": "計時を一時停止",
+      "pending": "停止中…",
+      "held": "一時停止中",
+      "remaining": "残り {seconds} 秒",
+      "checking": "確認中…",
+      "failed": "停止できません。計時は継続中です。",
+      "computerUse": "コンピューター操作",
+      "timed": "時間制限あり",
+      "resize": "会話の高さを調整"
+    },
     "zen": {
       "toggleHistory": "Zen の会話履歴を切り替え",
       "toggleVisibility": "Zen パネルの表示を切り替え",
@@ -1775,6 +1786,10 @@
         "name": "非表示の DeepSeek コマンドとスキル",
         "desc": "ネイティブのコマンドやスキルをメニューから非表示にします。"
       }
+    },
+    "accessibleColors": {
+      "name": "色覚に配慮した配色",
+      "desc": "追加は青、削除はオレンジで表示し、状態をアイコンで区別します。"
     },
     "enableZenMode": {
       "name": "Zen モードを有効化",

@@ -628,6 +628,17 @@
       "unexpected": "Unexpected approval selection: \"{value}\"",
       "suspicious": "This command contains invisible or bidirectional control characters. Review the command carefully."
     },
+    "timer": {
+      "hold": "Pause timer",
+      "pending": "Pausing…",
+      "held": "Paused",
+      "remaining": "{seconds}s left",
+      "checking": "Checking request…",
+      "failed": "Could not pause. Timer still running.",
+      "computerUse": "Computer use",
+      "timed": "Timed request",
+      "resize": "Resize conversation height"
+    },
     "zen": {
       "toggleHistory": "Toggle Zen conversation history",
       "toggleVisibility": "Toggle Zen panel",
@@ -1775,6 +1786,10 @@
         "name": "Hidden DeepSeek commands and skills",
         "desc": "Hide native commands or skills from the command menu."
       }
+    },
+    "accessibleColors": {
+      "name": "Color vision friendly palette",
+      "desc": "Use blue and orange for additions and deletions, with distinct status icons."
     },
     "enableZenMode": {
       "name": "Enable zen mode",

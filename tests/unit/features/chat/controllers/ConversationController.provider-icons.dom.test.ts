@@ -20,7 +20,8 @@ function createHarness(conversations: ConversationMeta[]) {
     getMessagesEl: () => null,
   } as unknown as ConversationControllerDeps);
   const onSelectConversation = jest.fn();
-  const render = () => controller.renderHistoryDropdown(container, {
+  const render = (searchQuery?: string) => controller.renderHistoryDropdown(container, {
+    searchQuery,
     onSelectConversation,
     preserveListState: true,
     sessionActionMode: 'mixed',
@@ -130,4 +131,20 @@ it('marks forked conversations with an accessible origin badge', () => {
 
   const badge = container.querySelector('.claudian-history-item-origin');
   expect(badge?.getAttribute('aria-label')).toBe('Forked');
+});
+
+it('refreshes matched title ranges when the same session remains visible', () => {
+  const { container, render } = createHarness([conversation('claude')]);
+  render('claude');
+  render('conversation');
+  expect(container.querySelector('.claudian-history-search-match')?.textContent).toBe('conversation');
+});
+
+it('resolves the provider logo once per history render and keeps separate interactive rows', () => {
+  const lookup = jest.spyOn(ProviderRegistry, 'getChatUIConfig');
+  const { container, render } = createHarness([conversation('codex'), { ...conversation('codex'), id: 'second' }]);
+  render();
+  expect(lookup).toHaveBeenCalledTimes(1);
+  expect(container.querySelectorAll('.claudian-history-item-provider svg')).toHaveLength(2);
+  lookup.mockRestore();
 });

@@ -174,6 +174,8 @@ export interface ClaudianSettings {
 
   // UI preferences
   enableZenMode?: boolean;
+  zenHistoryHeight?: number | null;
+  accessibleColors?: boolean;
   zenModePosition?: { x: number; y: number } | null;
   maxWarmAgentProcesses: number;
   providerDiagnosticLogsEnabled: boolean;

@@ -4,6 +4,7 @@ import { h } from 'preact';
 import { t } from '@/i18n/i18n';
 import { createPreactRoot, type PreactRoot } from '@/shared/ui/PreactRoot';
 
+import { ZenHistoryResize } from './ZenHistoryResize';
 import type { ZenModeControllerOptions, ZenModeSource } from './ZenModeController';
 import { ZenModePanelView } from './ZenModePanelView';
 import { ZenPanelDock } from './ZenPanelDock';
@@ -21,11 +22,13 @@ export class ZenModePanel {
   private readonly surfaceId: string;
   private readonly observer: MutationObserver;
   private readonly keyScope: Scope;
+  private readonly resize: ZenHistoryResize;
   private readonly dock: ZenPanelDock;
   private pushedScope = false;
   private expanded = false;
   private minimized = false;
   private destroyed = false;
+  private lastHeader = '';
   private scrollPositions = new Map<HTMLElement, number>();
 
   constructor(
@@ -58,6 +61,12 @@ export class ZenModePanel {
     this.observer.observe(source.surface, { childList: true, characterData: true, subtree: true });
     this.observer.observe(source.conversationPicker.element, { attributes: true, attributeFilter: ['class'] });
     this.dock = new ZenPanelDock(host, this.root, this.grip!, options.getPosition(), position => options.savePosition(position));
+    this.resize = new ZenHistoryResize(host, this.root, this.root.querySelector<HTMLElement>('.claudian-zen-resizer')!,
+      historyEl, options.getHeight(), height => options.saveHeight(height), () => this.dock.refresh());
+    // Obsidian handles scoped shortcuts before the DOM listener. Preserve the parent's Stop shortcut otherwise.
+    this.keyScope.register([], 'Escape', event => {
+      if (!event.isComposing && this.resize.cancel()) return false;
+    });
     this.setExpanded(history.expanded);
     this.refresh();
   }
@@ -86,6 +95,7 @@ export class ZenModePanel {
 
   private setExpanded(expanded: boolean): void {
     if (!expanded && this.expanded) {
+      this.resize.cancel();
       this.captureScroll();
       const historyEl = this.source.surface.querySelector('.claudian-tab-content-container');
       if (historyEl?.contains(this.root.ownerDocument.activeElement)) this.disclosure?.focus({ preventScroll: true });
@@ -103,6 +113,13 @@ export class ZenModePanel {
     const backgroundTasks = !activity.working && !activity.requiresAction
       ? this.source.backgroundTasks?.getDisclosure() ?? null
       : null;
+    // Streaming replaces transcript nodes frequently. The retained surface renders independently.
+    const pickerOpen = this.source.conversationPicker.element.classList.contains('visible');
+    const header = JSON.stringify([activity.title ?? activity.text, activity.hasMessages, activity.working,
+      activity.requiresAction, activity.startedAt, backgroundTasks, pickerOpen, this.minimized, this.expanded,
+      t('chat.zen.switchConversation')]);
+    if (header === this.lastHeader) return;
+    this.lastHeader = header;
     const previousTaskTrigger = this.root.querySelector('.claudian-zen-background-tasks');
     const restoreFocus = !backgroundTasks && previousTaskTrigger
       && previousTaskTrigger === this.root.ownerDocument.activeElement;
@@ -114,7 +131,7 @@ export class ZenModePanel {
       minimized: this.minimized,
       historyId: this.historyId,
       conversationPickerId: this.source.conversationPicker.element.id,
-      conversationPickerOpen: this.source.conversationPicker.element.classList.contains('visible'),
+      conversationPickerOpen: pickerOpen,
       surface: this.source.surface,
       surfaceId: this.surfaceId,
       disclosureRef: this.setDisclosure,
@@ -163,6 +180,7 @@ export class ZenModePanel {
 
   private onToggleMinimized = (): void => {
     if (!this.minimized) {
+      this.resize.cancel();
       this.source.conversationPicker.close();
       if (this.expanded) this.captureScroll();
     }
@@ -212,6 +230,7 @@ export class ZenModePanel {
     origin.replaceWith(this.source.surface);
     this.destroyed = true;
     this.observer.disconnect();
+    this.resize.destroy();
     this.dock.destroy();
     this.view.unmount();
     this.popScope();

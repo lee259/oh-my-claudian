@@ -8,7 +8,7 @@ import { confirm } from '@/shared/modals/ConfirmModal';
 
 import { ConversationRenameModal } from '../ui/ConversationRenameModal';
 import {
-  ACTIVITIES, type Activity, activityFor, activityLabels, type ActivityMap, countActivity, currentActivity,
+  ACTIVITIES, type Activity, activityFor, activityIcons, activityLabels, type ActivityMap, countActivity, currentActivity,
   groupSessions, moveSession, recordVisit, type SessionSection,
 } from './SessionOrganization';
 
@@ -109,7 +109,7 @@ export class HistoryOrganizer {
       const summary = list.createDiv({ cls: 'claudian-session-summary' });
       for (const key of ACTIVITIES) {
         if (!counts[key] && this.filter !== key) continue;
-        const button = control(summary, `${t(activityLabels[key])} ${counts[key]}`, () => this.toggleFilter(key));
+        const button = control(summary, `${t(activityLabels[key])} ${counts[key]}`, () => this.toggleFilter(key), activityIcons[key]);
         button.dataset.activity = key;
         button.setAttribute('aria-pressed', String(key === this.filter));
       }
@@ -140,7 +140,10 @@ export class HistoryOrganizer {
         if (ACTIVITIES.some(key => totals[key])) {
           const line = header.createDiv({ cls: 'claudian-session-summary' });
           for (const key of ACTIVITIES) {
-            if (totals[key]) line.createSpan({ text: `${t(activityLabels[key])} ${totals[key]}`, attr: { 'data-activity': key } });
+            if (!totals[key]) continue;
+            const badge = line.createSpan({ attr: { 'data-activity': key } });
+            setIcon(badge.createSpan(), activityIcons[key]);
+            badge.createSpan({ text: `${t(activityLabels[key])} ${totals[key]}` });
           }
         }
       } else {

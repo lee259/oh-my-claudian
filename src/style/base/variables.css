@@ -158,3 +158,13 @@ body.theme-light .claudian-settings {
   --claudian-brand: var(--claudian-brand-hermes);
   --claudian-brand-rgb: var(--claudian-brand-hermes-rgb);
 }
+
+/* Only Claudian semantic tokens change. The vault theme and provider brands retain their colors. */
+body.claudian-accessible-colors {
+  --claudian-add: color-mix(in srgb, var(--color-blue) 74%, var(--text-normal));
+  --claudian-delete: color-mix(in srgb, var(--color-orange) 65%, var(--text-normal));
+  --claudian-success: color-mix(in srgb, var(--color-cyan) 65%, var(--text-normal));
+  --claudian-failure: color-mix(in srgb, var(--color-pink) 72%, var(--text-normal));
+  --claudian-wait: color-mix(in srgb, var(--color-yellow) 58%, var(--text-normal));
+  --claudian-unread: color-mix(in srgb, var(--color-purple) 77%, var(--text-normal));
+}

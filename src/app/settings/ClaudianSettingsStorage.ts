@@ -403,6 +403,9 @@ export class ClaudianSettingsStorage {
       providerConfigs,
       chatViewPlacement,
       enableZenMode: typeof stored.enableZenMode === 'boolean' ? stored.enableZenMode : true,
+      accessibleColors: stored.accessibleColors === true,
+      zenHistoryHeight: typeof stored.zenHistoryHeight === 'number' && Number.isFinite(stored.zenHistoryHeight)
+        && stored.zenHistoryHeight >= 80 ? Math.round(stored.zenHistoryHeight) : null,
       zenModePosition: normalizeZenModePosition(stored.zenModePosition),
       lastSelectedChatModel,
       favoriteModels: normalizeFavoriteModels(stored.favoriteModels),

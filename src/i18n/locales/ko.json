@@ -628,6 +628,17 @@
       "unexpected": "예상치 못한 승인 선택: \"{value}\"",
       "suspicious": "이 명령에는 보이지 않거나 양방향 제어 문자가 있습니다. 주의 깊게 검토하세요."
     },
+    "timer": {
+      "hold": "타이머 일시 정지",
+      "pending": "일시 정지 중…",
+      "held": "일시 정지됨",
+      "remaining": "{seconds}초 남음",
+      "checking": "요청 확인 중…",
+      "failed": "일시 정지하지 못해 타이머가 계속 작동합니다.",
+      "computerUse": "컴퓨터 사용",
+      "timed": "시간 제한 요청",
+      "resize": "대화 높이 조절"
+    },
     "zen": {
       "toggleHistory": "Zen 대화 기록 전환",
       "toggleVisibility": "Zen 패널 표시 전환",
@@ -1775,6 +1786,10 @@
         "name": "숨겨진 DeepSeek 명령과 스킬",
         "desc": "명령 메뉴에서 네이티브 명령이나 스킬을 숨깁니다."
       }
+    },
+    "accessibleColors": {
+      "name": "색각 친화적 색상",
+      "desc": "추가와 삭제를 파란색과 주황색으로 구분하고 상태별 아이콘을 표시합니다."
     },
     "enableZenMode": {
       "name": "젠 모드 활성화",

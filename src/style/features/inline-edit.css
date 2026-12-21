@@ -87,7 +87,7 @@ body.claudian-selection-highlight-active ::highlight(claudian-selection) {
   border-top-color: var(--interactive-accent);
   border-radius: 50%;
   box-sizing: border-box;
-  animation: claudian-spin 0.8s linear infinite;
+  animation: claudian-spin 0.8s linear;
 }
 
 /* Promote to sidebar chat button - shares trailing slot when idle */
@@ -276,22 +276,22 @@ body.claudian-selection-highlight-active ::highlight(claudian-selection) {
 }
 
 .claudian-diff-del:not(.claudian-diff-block) {
-  background: color-mix(in srgb, var(--color-red) 20%, var(--background-primary));
+  background: color-mix(in srgb, var(--claudian-delete, var(--color-red)) 20%, var(--background-primary));
   text-decoration: line-through;
   color: var(--text-muted);
 }
 
 .claudian-diff-ins:not(.claudian-diff-block) {
-  background: color-mix(in srgb, var(--color-green) 20%, var(--background-primary));
+  background: color-mix(in srgb, var(--claudian-add, var(--color-green)) 20%, var(--background-primary));
 }
 
 .claudian-diff-block.claudian-diff-del {
-  background: color-mix(in srgb, var(--color-red) 14%, var(--background-primary));
+  background: color-mix(in srgb, var(--claudian-delete, var(--color-red)) 14%, var(--background-primary));
   color: var(--text-muted);
 }
 
 .claudian-diff-block.claudian-diff-ins {
-  background: color-mix(in srgb, var(--color-green) 14%, var(--background-primary));
+  background: color-mix(in srgb, var(--claudian-add, var(--color-green)) 14%, var(--background-primary));
 }
 
 .claudian-inline-preview-actions {
@@ -322,7 +322,7 @@ body.claudian-selection-highlight-active ::highlight(claudian-selection) {
 }
 
 .claudian-inline-preview-actions button.claudian-inline-preview-action.reject {
-  color: var(--color-red);
+  color: var(--claudian-failure, var(--color-red));
 }
 
 .claudian-inline-preview-actions button.claudian-inline-preview-action.accept {

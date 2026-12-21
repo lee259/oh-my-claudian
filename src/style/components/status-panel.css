@@ -53,7 +53,7 @@
 .claudian-status-panel-activity-icon svg {
   width: 15px;
   height: 15px;
-  animation: claudian-spin 0.9s linear infinite;
+  animation: claudian-spin 0.9s linear;
 }
 
 .claudian-status-panel-activity-label {
@@ -148,7 +148,7 @@
 }
 
 .claudian-status-panel-status.status-completed {
-  color: var(--color-green);
+  color: var(--claudian-success, var(--color-green));
 }
 
 .claudian-status-panel-content {
@@ -206,7 +206,7 @@
 }
 
 .claudian-todo-list-container .claudian-todo-completed .claudian-todo-status-icon {
-  color: var(--color-green);
+  color: var(--claudian-success, var(--color-green));
 }
 
 .claudian-todo-list-container .claudian-todo-completed .claudian-todo-text {

@@ -50,6 +50,9 @@ export function ZenModePanelView({
     : backgroundTasks ? 'list-todo' : 'messages-square';
   return (
     <>
+      <button type="button" className="claudian-zen-resizer" hidden={minimized || !showHistory}
+        role="slider" aria-orientation="vertical" aria-valuemin={80} aria-label={t('chat.timer.resize')}
+        aria-controls={historyId} data-tooltip-position="top" />
       <div className="claudian-zen-header">
         <button
           className="claudian-zen-conversation-picker"

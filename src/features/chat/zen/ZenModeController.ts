@@ -38,6 +38,8 @@ export interface ZenPosition { x: number; y: number }
 export interface ZenModeControllerOptions {
   app: App;
   isEnabled(): boolean;
+  getHeight(): number | null;
+  saveHeight(height: number | null): void;
   getPosition(): ZenPosition | null;
   savePosition(position: ZenPosition | null): void;
 }

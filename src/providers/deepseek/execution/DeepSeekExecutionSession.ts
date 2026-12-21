@@ -39,6 +39,7 @@ import { assertDeepSeekModelAvailable } from '../runtime/DeepSeekModels';
 import { getDeepSeekProviderSettings } from '../settings';
 import { decodeDeepSeekState, type DeepSeekPreset, type DeepSeekProviderState, encodeDeepSeekCheckpoint, isDeepSeekAuxiliaryPreset, isDeepSeekPreset } from '../types';
 import { applyDeepSeekPermission, type DeepSeekPermission, readDeepSeekPermission } from './DeepSeekPermissions';
+import { requestDeepSeekQuestions } from './DeepSeekQuestions';
 import { DeepSeekSessionObserver } from './DeepSeekSessionObserver';
 
 interface Request {
@@ -889,21 +890,16 @@ export class DeepSeekExecutionSession implements ProviderExecutionSession {
     const identity = { interactionId: eventId, sessionInstanceId: this.sessionInstanceId, turnId };
     const generation = this.generation;
     const nativeRequest = value.request as Record<string, unknown>;
-    const questionInput = { ...nativeRequest,
-      questions: Array.isArray(nativeRequest.questions) ? nativeRequest.questions.filter(isRecord).map(question => ({
-        ...question, isOther: true,
-      })) : [],
-    };
     const reason = localizedReason(nativeRequest, this.host.settings.locale);
     const presentation = call
       ? { toolName: call.name, input: { ...call.input }, description: getActionDescription(call.name, call.input), ...(reason ? { decisionReason: reason } : {}) }
       : { toolName: typeof nativeRequest.toolName === 'string' ? deepseekToolName(nativeRequest.toolName) : 'DeepSeek tool', input: {}, description: reason ?? t('chat.approval.deepseekRequest') };
     const response = value.event === 'approval/request'
-      ? this.config.interactionPort.requestApproval({ ...identity, kind: 'approval', ...presentation, decisionOptions: [{ label: t('chat.approval.allowOnce'), value: 'allow', decision: 'allow' }, { label: t('chat.approval.deny'), value: 'deny', decision: 'deny' }] }, pending.signal).then(answer => ({ answer, value: answer.decision === 'allow' || answer.decision === 'allow-always' ? 'allowed-once' : answer.decision === 'cancel' ? 'cancelled' : 'rejected' }))
-      : this.config.interactionPort.askUserQuestion({ ...identity, kind: 'question', input: questionInput }, pending.signal).then(answer => ({ answer, value: questionAnswers(nativeRequest, answer.answers) }));
-    void response.then(async ({ answer, value: result }) => {
+      ? this.config.interactionPort.requestApproval({ ...identity, kind: 'approval', ...presentation, decisionOptions: [{ label: t('chat.approval.allowOnce'), value: 'allow', decision: 'allow' }, { label: t('chat.approval.deny'), value: 'deny', decision: 'deny' }] }, pending.signal).then(answer => ({ answer, outcome: { kind: 'result', value: answer.decision === 'allow' || answer.decision === 'allow-always' ? 'allowed-once' : answer.decision === 'cancel' ? 'cancelled' : 'rejected' } }))
+      : requestDeepSeekQuestions(this.config.interactionPort, this.lease!.client, agentId, identity, nativeRequest, pending.signal);
+    void response.then(async ({ answer, outcome }) => {
       if (generation !== this.generation || this.interactions.isStaleResponse(pending, answer)) return;
-      await this.lease!.client.call('$events/result', { clientId: this.lease!.client.clientId, eventId: pending.interactionId, outcome: { kind: 'result', value: result } });
+      await this.lease!.client.call('$events/result', { clientId: this.lease!.client.clientId, eventId: pending.interactionId, outcome });
       if (generation === this.generation) this.interactions.settle(pending, 'resolved');
     }).catch(error => { if (!pending.signal.aborted && generation === this.generation) void this.fail(error, 'transport'); }).finally(() => {
       if (generation === this.generation) this.observer?.setInteraction(pending.interactionId, undefined);
@@ -1193,22 +1189,6 @@ function localizedReason(request: Record<string, unknown>, locale: string): stri
   const keys = locale === 'zh-TW' ? [locale, 'zh-Hant', 'en'] : [locale, locale.split('-')[0], 'en'];
   const text = keys.map(key => display[key]).find(value => typeof value === 'string' && value);
   return typeof text === 'string' ? text : typeof request.reason === 'string' && request.reason ? request.reason : undefined;
-}
-
-function questionAnswers(request: Record<string, unknown>, answers: Record<string, string | string[]> | null): unknown {
-  return { answers: Array.isArray(request.questions) ? request.questions.filter(isRecord).map(question => {
-    const id = typeof question.id === 'string' ? question.id : '';
-    const text = typeof question.question === 'string' ? question.question : '';
-    // Own-key reads keep inherited entries out; the string check and ?? retain the
-    // original question-text fallback, including an own empty-string text key.
-    const value = (answers && Object.hasOwn(answers, id) ? answers[id] : undefined)
-      ?? (answers && typeof question.question === 'string' && Object.hasOwn(answers, text) ? answers[text] : undefined);
-    const values = Array.isArray(value) ? value : value ? [value] : [];
-    const options = Array.isArray(question.options) ? question.options.filter(isRecord).map(option => option.label) : [];
-    const selected = values.filter(value => options.includes(value));
-    const custom = values.filter(value => !options.includes(value)).join('\n');
-    return { id, selected, ...(custom ? { custom } : {}) };
-  }) : [] };
 }
 
 /** Projections report a missing session as `session/missing`; resolving one to resume it reports `session/not-found`. */
