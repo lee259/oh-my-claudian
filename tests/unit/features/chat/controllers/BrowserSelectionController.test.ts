@@ -109,7 +109,8 @@ describe('BrowserSelectionController', () => {
     });
     expect(contextTray.setItems).toHaveBeenLastCalledWith('browser-selection', [
       expect.objectContaining({
-        label: '1 line selected',
+        label: 'example.com · Surfing',
+        preview: expect.objectContaining({ heading: 'Surfing · https://example.com/', content: selectionText }),
       }),
     ]);
     expect(contextTray.setItems.mock.calls[0][1][0]).not.toHaveProperty('title');
@@ -196,14 +197,15 @@ describe('BrowserSelectionController', () => {
     }
   });
 
-  it('shows line-based indicator text for multi-line browser selection', async () => {
+  it('previews multiline web text without exposing URL credentials, query or fragment', async () => {
+    browserView.currentUrl = 'https://user:secret@example.com/article?key=hidden#section';
     selectionText = 'line 1\nline 2';
     controller.start();
     jest.advanceTimersByTime(250);
     await flushMicrotasks();
 
     expect(contextTray.setItems).toHaveBeenLastCalledWith('browser-selection', [
-      expect.objectContaining({ label: '2 lines selected' }),
+      expect.objectContaining({ preview: expect.objectContaining({ heading: 'Surfing · https://example.com/article', content: selectionText }) }),
     ]);
   });
 

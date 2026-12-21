@@ -41,6 +41,7 @@ describe('PDF review', () => {
     const preview = modal.contentEl.querySelector('textarea')!;
     const confirm = modal.contentEl.querySelector<HTMLButtonElement>('.mod-cta')!;
     expect(preview.value).toBe('Page 1');
+    expect(modal.contentEl.textContent).toContain('6 characters');
     range.value = '3';
     range.dispatchEvent(new Event('input'));
     expect(confirm.disabled).toBe(true);
@@ -51,6 +52,9 @@ describe('PDF review', () => {
     await jest.advanceTimersByTimeAsync(220);
     expect(preview.value).toBe('Page 2');
     expect(insert).not.toHaveBeenCalled();
+    preview.value = 'Edit';
+    preview.dispatchEvent(new Event('input'));
+    expect(modal.contentEl.textContent).toContain('4 characters');
     preview.value = 'Edited';
     confirm.click();
     expect(insert).toHaveBeenCalledWith('Atlas.pdf · PDF · 2\nEdited');

@@ -1,5 +1,7 @@
 import type { App, EventRef, ItemView } from 'obsidian';
 
+import { t } from '@/i18n/i18n';
+
 import type { BrowserSelectionContext } from '../../../utils/browser';
 import type { ComposerContextTray } from '../ui/ComposerContextTray';
 import { VisibilityGatedPoller } from './VisibilityGatedPoller';
@@ -306,19 +308,29 @@ export class BrowserSelectionController {
 
   private updateIndicator(): void {
     if (this.storedSelection) {
-      const lineCount = this.storedSelection.selectedText.split(/\r?\n/).length;
-      const lineLabel = lineCount === 1 ? 'line' : 'lines';
-      const label = `${lineCount} ${lineLabel} selected`;
+      const { selectedText, title, url } = this.storedSelection;
+      const page = url && URL.canParse(url) ? new URL(url) : null;
+      const web = page && ['http:', 'https:'].includes(page.protocol) ? page : null;
+      const label = [web?.host, title].filter(Boolean).join(' · ') || t('chat.composer.browserSelection');
+      const address = web ? web.origin + web.pathname : undefined;
+      const heading = [title, address].filter(Boolean).join(' · ') || label;
+      const remove = () => {
+        this.clear();
+        this.onUserSelectionChanged?.();
+      };
       this.contextTray.setItems('browser-selection', [{
         id: 'browser-selection',
         kind: 'selection',
         label,
         icon: 'globe',
         ariaLabel: label,
-        onRemove: () => {
-          this.clear();
-          this.onUserSelectionChanged?.();
+        preview: {
+          heading,
+          content: selectedText,
+          deleteLabel: t('common.remove'),
+          onDelete: remove,
         },
+        onRemove: remove,
       }]);
     } else {
       this.contextTray.clearItems('browser-selection');

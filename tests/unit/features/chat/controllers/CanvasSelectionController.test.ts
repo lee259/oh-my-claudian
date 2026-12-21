@@ -68,7 +68,7 @@ describe('CanvasSelectionController', () => {
       nodeIds: expect.arrayContaining(['abc123', 'def456']),
     });
     expect(contextTray.setItems).toHaveBeenLastCalledWith('canvas-selection', [
-      expect.objectContaining({ label: '2 nodes selected' }),
+      expect.objectContaining({ label: 'my-canvas.canvas · 2 nodes', preview: expect.objectContaining({ heading: 'my-canvas.canvas', content: 'abc123\ndef456' }) }),
     ]);
     expect(contextTray.setItems.mock.calls[0][1][0]).not.toHaveProperty('title');
   });
@@ -82,7 +82,7 @@ describe('CanvasSelectionController', () => {
 
     expect(controller.getContext()?.nodeIds).toEqual(['single1']);
     expect(contextTray.setItems).toHaveBeenLastCalledWith('canvas-selection', [
-      expect.objectContaining({ label: '1 node selected' }),
+      expect.objectContaining({ label: 'my-canvas.canvas · 1 node' }),
     ]);
   });
 

@@ -37,7 +37,12 @@ export class PdfTextModal extends Modal {
     const confirm = actions.createEl('button', { text: t('chat.composer.pdfInsert'), cls: 'mod-cta', attr: { type: 'button' } });
     preview.disabled = confirm.disabled = true;
     cancel.addEventListener('click', () => this.close());
-    preview.addEventListener('input', () => { confirm.disabled = !preview.value.trim(); });
+    const updateCount = () => {
+      const count = t('chat.composer.pdfCharacters', { count: Array.from(preview.value).length });
+      status.setText(`${count} · ${t('chat.composer.pdfHint')}`);
+      confirm.disabled = !preview.value.trim();
+    };
+    preview.addEventListener('input', updateCount);
     confirm.addEventListener('click', () => {
       if (confirm.disabled || preview.disabled || this.closed) return;
       const header = `${this.file.name.replace(/[\r\n]/g, ' ')} · PDF · ${range.value.trim()}`;
@@ -91,8 +96,9 @@ export class PdfTextModal extends Modal {
           status.setText(t('common.loading'));
           void extractPdfText(pdf, pages, current).then(text => {
             if (!current() || text === null) return;
-            status.setText(t(text ? 'chat.composer.pdfHint' : 'chat.composer.pdfEmpty'));
             preview.value = text;
+            if (text) updateCount();
+            else status.setText(t('chat.composer.pdfEmpty'));
             preview.disabled = confirm.disabled = !text;
           }).catch(error => {
             if (current()) status.setText(t(error instanceof PdfExcerptTooLong ? 'chat.composer.pdfLimit' : 'chat.composer.pdfError'));

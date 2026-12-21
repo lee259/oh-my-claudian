@@ -1,5 +1,7 @@
 import type { App, EventRef, ItemView } from 'obsidian';
 
+import { t } from '@/i18n/i18n';
+
 import type { CanvasSelectionContext } from '../../../utils/canvas';
 import type { ComposerContextTray } from '../ui/ComposerContextTray';
 import { VisibilityGatedPoller } from './VisibilityGatedPoller';
@@ -157,19 +159,27 @@ export class CanvasSelectionController {
 
   private updateIndicator(): void {
     if (this.storedSelection) {
-      const { nodeIds } = this.storedSelection;
-      const nodeLabel = nodeIds.length === 1 ? '1 node' : `${nodeIds.length} nodes`;
-      const label = `${nodeLabel} selected`;
+      const { nodeIds, canvasPath } = this.storedSelection;
+      const count = nodeIds.length;
+      const nodes = t(count === 1 ? 'chat.composer.canvasNode' : 'chat.composer.canvasNodes', { count });
+      const label = `${canvasPath.split('/').pop()} · ${nodes}`;
+      const remove = () => {
+        this.clear();
+        this.onUserSelectionChanged?.();
+      };
       this.contextTray.setItems('canvas-selection', [{
         id: 'canvas-selection',
         kind: 'selection',
         label,
         icon: 'network',
         ariaLabel: label,
-        onRemove: () => {
-          this.clear();
-          this.onUserSelectionChanged?.();
+        preview: {
+          heading: canvasPath,
+          content: nodeIds.join('\n'),
+          deleteLabel: t('common.remove'),
+          onDelete: remove,
         },
+        onRemove: remove,
       }]);
     } else {
       this.contextTray.clearItems('canvas-selection');
