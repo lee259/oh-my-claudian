@@ -145,6 +145,7 @@ interface PromptRecord {
 
 interface ActiveExecution {
   lastModelStep?: number;
+  awaitingCompactReply?: boolean;
   checkpoint?: { priorUsage: ACPRequestedTurn['contextUsage'] };
   promptId?: string;
   replyStep?: string;
@@ -536,6 +537,7 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
         : buildPromptBlocks(active.request, !this.nativeConversationContextEstablished);
       // agy's own reply to an earlier run keeps that run's policy until this prompt reaches agy.
       this.latestPolicy = approvalPolicyOf(active.request);
+      active.awaitingCompactReply = compact !== null;
       const promptIndex = this.#sendPrompt(active, owner.native, sessionId, blocks);
       // Consumers treat the first user boundary as the turn's own input; only later ones mark steers.
       active.run.emit({ content: getInputText(active.request), type: 'user_message_started' });
@@ -917,10 +919,14 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
         const match = /^step-(\d+)$/.exec(update.messageId ?? '');
         const step = match ? Number(match[1]) : -1;
         const previous = active.lastModelStep ?? -1;
-        if (Number.isSafeInteger(step) && step > previous) {
-          active.lastModelStep = step;
+        // agy 1.5.25 omits messageId. Check the native log once at the first reply after /compact.
+        const unnumberedReply = !update.messageId && active.awaitingCompactReply && active.latestPrompt === 1;
+        active.awaitingCompactReply = false;
+        if (unnumberedReply || (Number.isSafeInteger(step) && step > previous)) {
+          if (!unnumberedReply) active.lastModelStep = step;
           const root = resolveAntigravityStoreRoot(owner.native.launch.env);
-          if (root && hasAntigravityCheckpoint(root, notification.sessionId, previous, step)) {
+          const before = unnumberedReply ? Number.MAX_SAFE_INTEGER : step;
+          if (root && hasAntigravityCheckpoint(root, notification.sessionId, previous, before)) {
             active.turn.accept();
             active.checkpoint = { priorUsage: active.turn.contextUsage };
             active.run.emit({ type: 'context_compacted' });

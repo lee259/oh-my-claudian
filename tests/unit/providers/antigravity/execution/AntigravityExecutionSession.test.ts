@@ -298,7 +298,12 @@ describe('AntigravityExecutionSession agy 1.5.10 streaming', () => {
     await session.dispose();
   });
 
-  it.each([true, false])('counts only usage after a native checkpoint (fresh report: %s)', async fresh => {
+  it.each([
+    { fresh: true, messageId: 'step-3' },
+    { fresh: false, messageId: 'step-3' },
+    { fresh: true, messageId: undefined },
+    { fresh: false, messageId: undefined },
+  ])('counts only usage after a native checkpoint (fresh: $fresh, id: $messageId)', async ({ fresh, messageId }) => {
     mockHome = mkdtempSync(join(tmpdir(), 'agy-compact-'));
     const dir = join(mockHome, '.gemini', 'antigravity-cli', 'conversations');
     mkdirSync(dir, { recursive: true });
@@ -310,7 +315,7 @@ describe('AntigravityExecutionSession agy 1.5.10 streaming', () => {
       await until(() => mockNativeConnections[0]?.prompts === 1);
       const native = mockNativeConnections[0];
       native.emit({ sessionUpdate: 'usage_update', size: 1000, used: 900 });
-      native.emit({ sessionUpdate: 'agent_message_chunk', messageId: 'step-3', content: { type: 'text', text: 'After' } });
+      native.emit({ sessionUpdate: 'agent_message_chunk', messageId, content: { type: 'text', text: 'After' } });
       if (fresh) native.emit({ sessionUpdate: 'usage_update', size: 1000, used: 120 });
       native.finishPrompt({ stopReason: 'end_turn', usage: { totalTokens: 1020 } });
       const output = await events;
