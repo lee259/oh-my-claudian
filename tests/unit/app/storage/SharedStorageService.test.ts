@@ -50,3 +50,31 @@ describe('SharedStorageService', () => {
     expect(Notice).toHaveBeenCalledWith('Failed to save tab layout');
   });
 });
+
+it('merges concurrent history preferences and current-session writes without duplicating transcripts', async () => {
+  let data: any = { unrelated: 1, sessionOrganization: {
+    mode: 'project', recent: ['a', 'a', null], collapsed: ['p:g'],
+    groups: [{ id: 'g', name: ' Plan ', members: ['a', 'a', 3], messages: ['private'] },
+      { id: 'h', name: 'Review', members: ['a', 'b'] }],
+  } };
+  const storage = new SharedStorageService({
+    app: { vault: { adapter: {} } },
+    loadData: async () => structuredClone(data),
+    saveData: async (next: unknown) => { data = next; },
+  } as any);
+  await storage.loadSessionOrganization();
+  expect(storage.sessionOrganization.groups).toEqual([
+    { id: 'g', name: 'Plan', members: ['a'] },
+    { id: 'h', name: 'Review', members: ['b'] },
+  ]);
+  const layout = { activeTabId: 'x', openTabs: [{ tabId: 'x', conversationId: 'a' }] };
+  await Promise.all([
+    storage.updateSessionOrganization(state => { state.recent.unshift('b'); }),
+    storage.setTabManagerState(layout),
+    storage.updateSessionOrganization(state => { state.mode = 'note'; }),
+  ]);
+  expect(data).toMatchObject({ unrelated: 1, tabManagerState: layout, sessionOrganization: {
+    mode: 'note', recent: ['b', 'a'], collapsed: ['p:g'],
+  } });
+  expect(JSON.stringify(data)).not.toContain('private');
+});

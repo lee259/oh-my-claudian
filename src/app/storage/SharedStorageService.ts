@@ -3,6 +3,7 @@ import { Notice } from 'obsidian';
 
 import { ComposerDraftStorage } from '../../core/bootstrap/ComposerDraftStorage';
 import { ConversationPersistenceStore } from '../../core/bootstrap/ConversationPersistenceStore';
+import { normalizeSessionOrganization, type SessionOrganization } from '../../core/bootstrap/SessionOrganization';
 import { SessionStorage } from '../../core/bootstrap/SessionStorage';
 import type { SharedAppStorage } from '../../core/bootstrap/storage';
 import { normalizeTabManagerState } from '../../core/bootstrap/tabManagerState';
@@ -41,12 +42,44 @@ export class SharedStorageService implements SharedAppStorage {
     await this.claudianSettings.save(settings as StoredClaudianSettings);
   }
 
+  private dataQueue = Promise.resolve();
+  private organization = normalizeSessionOrganization(null);
+
+  get sessionOrganization(): SessionOrganization { return this.organization; }
+
+  /** Both layout and organization live in plugin data. Serialize their entire read-modify-write cycles. */
+  private queueData(operation: (data: Record<string, unknown>) => Promise<void>): Promise<void> {
+    const work = this.dataQueue.then(async () => {
+      const loaded: unknown = await this.plugin.loadData();
+      await operation(isRecord(loaded) ? { ...loaded } : {});
+    });
+    this.dataQueue = work.catch(() => undefined);
+    return work;
+  }
+
+  loadSessionOrganization(): Promise<void> {
+    return this.queueData(async data => {
+      this.organization = normalizeSessionOrganization(data.sessionOrganization);
+    });
+  }
+
+  updateSessionOrganization(change: (state: SessionOrganization) => void): Promise<void> {
+    return this.queueData(async data => {
+      const state = normalizeSessionOrganization(data.sessionOrganization);
+      change(state);
+      const next = normalizeSessionOrganization(state);
+      data.sessionOrganization = next;
+      await this.plugin.saveData(data);
+      this.organization = next;
+    });
+  }
+
   async setTabManagerState(state: AppTabManagerState): Promise<void> {
     try {
-      const loaded: unknown = await this.plugin.loadData();
-      const data = isRecord(loaded) ? loaded : {};
-      data.tabManagerState = state;
-      await this.plugin.saveData(data);
+      await this.queueData(async data => {
+        data.tabManagerState = state;
+        await this.plugin.saveData(data);
+      });
     } catch (error) {
       new Notice('Failed to save tab layout');
       throw error;
