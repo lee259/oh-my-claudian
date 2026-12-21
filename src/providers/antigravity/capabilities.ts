@@ -27,10 +27,18 @@ const CHECKPOINT_CAPABILITIES: Readonly<ProviderCapabilities> = Object.freeze({
 });
 
 export function supportsAntigravityCheckpoints(version?: string | null): boolean {
+  return supportsAgyRelease(version, 28);
+}
+
+export function supportsAntigravityUsageCommand(version?: string | null): boolean {
+  return supportsAgyRelease(version, 31);
+}
+
+function supportsAgyRelease(version: string | null | undefined, minimumPatchIn15: number): boolean {
   const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(version?.trim() ?? '');
   if (!match) return false;
   const [major, minor, patch] = match.slice(1).map(Number);
-  return major > 1 || (major === 1 && (minor > 5 || (minor === 5 && patch >= 28)));
+  return major > 1 || (major === 1 && (minor > 5 || (minor === 5 && patch >= minimumPatchIn15)));
 }
 
 export function getAntigravityConversationCapabilities(state?: Record<string, unknown>): ProviderCapabilities {

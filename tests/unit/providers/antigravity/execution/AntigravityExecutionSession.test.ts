@@ -347,6 +347,29 @@ describe('AntigravityExecutionSession agy 1.5.10 streaming', () => {
     await session.dispose();
   });
 
+  it.each([
+    ['1.5.31', '/usage', '/usage'],
+    ['1.6.1', '/usage ', '/usage'],
+    ['1.5.25', '/usage', expect.stringContaining('Sample.md')],
+    ['1.5.31', '/usage details', expect.stringContaining('Sample.md')],
+  ] as const)('handles %s input "%s" with attached context', async (version, input, expectedText) => {
+    mockVersion = version;
+    const { session } = createSession();
+    const events = collect(session.execute({
+      ...request(input),
+      context: { currentNote: { path: 'Sample.md' }, contextFiles: ['Sample.md'] },
+      conversationHistory: [{ id: 'old', timestamp: 0, role: 'user', content: 'previous' }],
+    }).events);
+    await until(() => mockNativeConnections[0]?.prompts === 1);
+    const peer = mockNativeConnections[0];
+    peer.finishPrompt();
+    await events;
+    await session.dispose();
+    expect(peer.lastPrompt).toEqual([{
+      type: 'text', text: expectedText,
+    }]);
+  });
+
   it('bounds cold replay and keeps the current prompt outside the history budget', async () => {
     const { session } = createSession();
     const onResolved = jest.fn();

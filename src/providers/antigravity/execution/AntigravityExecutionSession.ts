@@ -59,7 +59,7 @@ import {
   DEFAULT_HISTORY_REPLAY_BUDGET,
 } from '../../../utils/session';
 import { isAntigravityAccessFailure } from '../AntigravityErrors';
-import { supportsAntigravityCheckpoints } from '../capabilities';
+import { supportsAntigravityCheckpoints, supportsAntigravityUsageCommand } from '../capabilities';
 import { filterAntigravityCommands } from '../commands/AntigravityCommandCatalog';
 import { hasAntigravityCheckpoint, readWorkflowOutput } from '../history/AntigravityCommandOutput';
 import { resolveAntigravityStoreRoot } from '../history/AntigravityHistoryPaths';
@@ -182,6 +182,7 @@ interface NativeCreation {
 }
 
 interface NativeOwner {
+  supportsUsageCommand: boolean;
   nextPromptStep?: number;
   /** Latest filtered `available_commands_update` per native session; it can precede session capture. */
   readonly commandsBySession: Map<string, SlashCommand[]>;
@@ -459,7 +460,7 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
     const previous = active.prompts.get(active.latestPrompt)!;
     const steer: PendingSteer = { applied: false, text: getInputText(request) };
     active.steers.push(steer);
-    const index = this.#sendPrompt(active, owner.native, sessionId, buildPromptBlocks(request));
+    const index = this.#sendPrompt(active, owner.native, sessionId, buildPromptBlocks(request, owner));
     const ownPrompt = active.prompts.get(index)!.response;
     // agy echoes no steer; it answers the prompt it takes over once the steer joins the turn.
     const pending = new Promise<never>(() => {});
@@ -534,7 +535,7 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
       });
       const blocks = compact
         ? [{ text: `/compact${compact.instructions ? ` ${compact.instructions}` : ''}`, type: 'text' as const }]
-        : buildPromptBlocks(active.request, !this.nativeConversationContextEstablished);
+        : buildPromptBlocks(active.request, owner, !this.nativeConversationContextEstablished);
       // agy's own reply to an earlier run keeps that run's policy until this prompt reaches agy.
       this.latestPolicy = approvalPolicyOf(active.request);
       active.awaitingCompactReply = compact !== null;
@@ -632,6 +633,7 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
       commandsBySession: new Map(),
       configOptions: [],
       initialized: false,
+      supportsUsageCommand: false,
       loaded: null,
       creationAgentName,
       native,
@@ -658,6 +660,7 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
       } else if ('checkpointForks' in this.state.providerState) {
         this.state.deleteProviderStateValue('checkpointForks');
       }
+      owner.supportsUsageCommand = supportsAntigravityUsageCommand(initialized?.agentInfo?.version);
       owner.initialized = true;
       return owner;
     } catch (error) {
@@ -1219,9 +1222,17 @@ function getInputText(request: ProviderExecutionRequest): string {
   return request.input.filter(block => block.type === 'text').map(block => block.text).join('\n');
 }
 
-function buildPromptBlocks(request: ProviderExecutionRequest, replayConversationHistory = false): ACPContentBlock[] {
+function buildPromptBlocks(
+  request: ProviderExecutionRequest,
+  owner: NativeOwner,
+  replayConversationHistory = false,
+): ACPContentBlock[] {
   const blocks: ACPContentBlock[] = [];
   let text = getInputText(request);
+  // agy treats /usage with appended note context or replayed history as a model prompt.
+  if (owner.supportsUsageCommand && text.trim() === '/usage') {
+    return [{ type: 'text', text: '/usage' }];
+  }
   const context = request.context;
   if (context?.currentNote) text = appendCurrentNote(text, context.currentNote.path);
   if (context?.editorSelection && context.editorSelection.mode !== 'none') {
