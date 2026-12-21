@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
+import type { Ref } from 'preact';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 import { t } from '@/i18n/i18n';
 
@@ -12,7 +13,13 @@ import type {
 import type { StoredChatModelSelection } from '../../../core/types/settings';
 import { ObsidianIcon } from '../../../shared/ui/ObsidianIcon';
 
+export interface ModelControls {
+  label: string;
+  open: () => void;
+}
+
 export interface ModelSelectorViewProps {
+  controlsRef?: Ref<ModelControls | null>;
   id: string;
   models: ProviderUIOption[];
   currentModel: string;
@@ -70,6 +77,7 @@ function ProviderIcon({ icon }: { icon: ProviderIconSvg }) {
 
 export function ModelSelectorView({
   id,
+  controlsRef,
   models,
   currentModel,
   currentProviderId = models.find(model => model.value === currentModel)?.providerId ?? '',
@@ -147,6 +155,12 @@ export function ModelSelectorView({
   const sliderProgress = selectedIndex / Math.max(1, stops.length - 1);
   // Keep the full name for the picker and accessible label, even in a narrow sidebar.
   const namespaceEnd = /\s|\/$/.test(displayModelLabel) ? 0 : displayModelLabel.lastIndexOf('/') + 1;
+  const localLabel = displayModelLabel.slice(namespaceEnd);
+  const capacity = localLabel.match(/\[\d+(?:\.\d+)?[km]\]$/i)?.[0] ?? '';
+  const modelName = localLabel.slice(0, localLabel.length - capacity.length);
+  const family = namespaceEnd && modelName.match(/^([a-zA-Z]{5,})-[a-zA-Z]/)?.[1];
+  const compactName = family && !models.some(model => model.label !== displayModelLabel
+    && model.label.split('/').at(-1)?.startsWith(family)) ? family : modelName;
   const serviceTierOptions = serviceTier?.options ?? [];
   const standardTier = serviceTierOptions[0];
   const selectedTier = serviceTierOptions.find(option => option.value === serviceTier?.selectedValue);
@@ -302,6 +316,15 @@ export function ModelSelectorView({
     setOpen(true);
   };
 
+  useImperativeHandle(controlsRef ?? null, () => hasControls ? {
+    label: reasoningHasChoice ? `${reasoningLabel} · ${displayReasoning}` : t('chat.modelPicker.currentSettings'),
+    open: () => {
+      togglePanel(false);
+      // The settings trigger is hidden at this width. Escape returns to the model button.
+      openedSettings.current = false;
+    },
+  } : null);
+
   return (
     <div
       className={`claudian-model-selector${open ? ' claudian-model-selector--open' : ''}`}
@@ -333,7 +356,9 @@ export function ModelSelectorView({
         {providerIcon && <ProviderIcon icon={providerIcon} />}
         <span className="claudian-model-label">
           {namespaceEnd > 0 && <span className="claudian-model-namespace">{displayModelLabel.slice(0, namespaceEnd)}</span>}
-          {displayModelLabel.slice(namespaceEnd)}
+          {compactName}
+          {compactName !== modelName && <span className="claudian-model-variant">{modelName.slice(compactName.length)}</span>}
+          {capacity && <span className="claudian-model-capacity">{capacity}</span>}
         </span>
         {!hasControls && <ObsidianIcon className="claudian-model-chevron" icon="chevron-down" />}
       </button>

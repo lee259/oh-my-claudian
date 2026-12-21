@@ -221,6 +221,42 @@ describe('createInputToolbar', () => {
     expect(setIcon).toHaveBeenCalledWith(expect.any(HTMLElement), 'plus');
   });
 
+  it('keeps permission text and opens the existing model controls from More in a narrow sidebar', async () => {
+    toolbar!.destroy();
+    const sidebar = document.createElement('div');
+    sidebar.className = 'oh-my-claudian-root';
+    Object.defineProperty(sidebar, 'offsetWidth', { value: 240 });
+    document.body.append(sidebar);
+    sidebar.append(toolbarEl);
+    toolbar = createInputToolbar(toolbarEl, callbacks);
+    const trigger = toolbarEl.querySelector<HTMLButtonElement>('.claudian-context-actions-trigger')!;
+    toolbar.contextUsageMeter!.update({ inputTokens: 0, cacheCreationInputTokens: 0,
+      cacheReadInputTokens: 0, contextWindow: 200000, contextTokens: 50000, percentage: 25 });
+    expect(trigger.getAttribute('aria-label')).toBe('More actions');
+    expect(toolbarEl.querySelector('.claudian-permission-mode-trigger-label')?.textContent).toBe('Safe');
+    await act(() => trigger.click());
+    const menu = toolbarEl.querySelector<HTMLElement>('.claudian-context-actions-menu')!;
+    expect(menu.querySelector('.claudian-context-action-add-context')).toBeTruthy();
+    const usage = menu.querySelector<HTMLButtonElement>('.claudian-context-action-usage')!;
+    expect(usage.textContent).toContain('25%');
+    await act(() => usage.click());
+    expect(menu.hidden).toBe(true);
+    expect(toolbarEl.querySelector('.claudian-context-popover')?.textContent).toContain('25%');
+    await act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+    expect(document.activeElement).toBe(trigger);
+    await act(() => trigger.click());
+    const settings = menu.querySelector<HTMLButtonElement>('.claudian-context-action-settings')!;
+    expect(settings.textContent).toContain('High');
+    await act(() => settings.click());
+    expect(menu.hidden).toBe(true);
+    const panel = toolbarEl.querySelector<HTMLElement>('.claudian-model-dropdown')!;
+    expect(panel.hidden).toBe(false);
+    expect(panel.dataset.view).toBe('controls');
+    expect(document.activeElement).toBe(panel.querySelector('.claudian-model-settings-name'));
+    document.body.append(toolbarEl);
+    sidebar.remove();
+  });
+
   it('opens a Preact mode menu with the selected provider mode marked', () => {
     const trigger = toolbarEl.querySelector<HTMLButtonElement>(
       '.claudian-permission-mode-trigger',

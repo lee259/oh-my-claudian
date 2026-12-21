@@ -1,5 +1,9 @@
+import { useRef } from 'preact/hooks';
+
 import { t } from '../../../i18n/i18n';
 import { ObsidianIcon } from '../../../shared/ui/ObsidianIcon';
+import type { UsageControls } from './ContextUsageMeterView';
+import type { ModelControls } from './ModelSelectorView';
 import {
   type PermissionModeMenuOption,
   PermissionModeMenuView,
@@ -13,6 +17,9 @@ export type InputToolbarSlot =
   | 'send';
 
 export interface InputToolbarViewProps {
+  narrow: boolean;
+  usageControls?: UsageControls | null;
+  modelControls?: ModelControls | null;
   addContextLabel: string;
   menuId: string;
   menuOpen: boolean;
@@ -41,6 +48,9 @@ function Slot({
 }
 
 export function InputToolbarView({
+  narrow,
+  usageControls,
+  modelControls,
   addContextLabel,
   menuId,
   menuOpen,
@@ -57,22 +67,25 @@ export function InputToolbarView({
   onPermissionModeChange,
   onSlot,
 }: InputToolbarViewProps) {
+  const actionsRef = useRef<HTMLButtonElement>(null);
+  const actionsLabel = narrow ? t('chat.followUp.more') : addContextLabel;
   return (
     <>
-      <div className={`claudian-context-actions${menuOpen ? ' is-open' : ''}`}>
+      <div data-overflow={narrow} className={`claudian-context-actions${menuOpen ? ' is-open' : ''}`}>
         <button
+          ref={actionsRef}
           aria-controls={menuId}
           aria-expanded={menuOpen}
           aria-haspopup="true"
-          aria-label={addContextLabel}
+          aria-label={actionsLabel}
           className={`claudian-context-actions-trigger${menuOpen ? ' is-open' : ''}`}
           type="button"
           onClick={onMenuToggle}
         >
-          <ObsidianIcon icon="plus" />
+          <ObsidianIcon icon={narrow ? 'ellipsis' : 'plus'} />
         </button>
         <div
-          aria-label={addContextLabel}
+          aria-label={actionsLabel}
           className="claudian-context-actions-menu"
           hidden={!menuOpen}
           id={menuId}
@@ -92,6 +105,34 @@ export function InputToolbarView({
             <button className="claudian-context-action-button" type="button" onClick={onAddPdf}>
               <ObsidianIcon className="claudian-context-action-icon" icon="file-text" />
               <span>{t('chat.composer.pdfInput')}</span>
+            </button>
+          )}
+          {narrow && modelControls && (
+            <button
+              type="button"
+              className="claudian-context-action-button claudian-context-action-settings"
+              aria-haspopup="dialog"
+              onClick={() => {
+                onMenuToggle();
+                modelControls.open();
+              }}
+            >
+              <ObsidianIcon className="claudian-context-action-icon" icon="sliders-horizontal" />
+              <span>{modelControls.label}</span>
+            </button>
+          )}
+          {narrow && usageControls && (
+            <button
+              type="button"
+              className="claudian-context-action-button claudian-context-action-usage"
+              aria-haspopup="dialog"
+              onClick={() => {
+                onMenuToggle();
+                if (actionsRef.current) usageControls.open(actionsRef.current);
+              }}
+            >
+              <ObsidianIcon className="claudian-context-action-icon" icon="gauge" />
+              <span>{t('chat.composer.contextUsage')} · {usageControls.percentage}%</span>
             </button>
           )}
           <div className="claudian-context-action-section claudian-context-action-section--external">

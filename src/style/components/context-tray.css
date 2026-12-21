@@ -483,3 +483,10 @@
 .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-composer-linked-note {
   min-height: 24px;
 }
+
+@media (hover: hover) {
+  .claudian-linked-note-row:not(:hover, :focus-within) .claudian-linked-note-remove {
+    opacity: 0;
+    pointer-events: none;
+  }
+}

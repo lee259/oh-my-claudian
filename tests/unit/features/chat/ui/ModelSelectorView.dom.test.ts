@@ -70,6 +70,16 @@ describe('ModelSelectorView browsing', () => {
     expect(button.getAttribute('aria-label')).toContain(displayModelLabel);
   });
 
+  it('isolates optional context sizes and machine label variants for compact presentation', async () => {
+    const displayModelLabel = 'router/engine-flash[1m]';
+    await act(() => render(h(ModelSelectorView, { ...props, displayModelLabel }), container));
+    const button = container.querySelector('.claudian-model-btn')!;
+    expect(button.querySelector('.claudian-model-capacity')?.textContent).toBe('[1m]');
+    expect(button.querySelector('.claudian-model-variant')?.textContent).toBe('-flash');
+    expect(button.getAttribute('aria-label')).toContain(displayModelLabel);
+    expect(button.textContent).toBe(displayModelLabel);
+  });
+
   it('opens search directly and returns focus to the effort trigger on Escape', async () => {
     expect(document.activeElement).toBe(container.querySelector('input[type="search"]'));
     await click('.claudian-model-settings-trigger');

@@ -696,7 +696,7 @@
 }
 
 @container (max-width: 220px) {
-  .oh-my-claudian-root .claudian-input-toolbar-execution-group .claudian-permission-mode-trigger-label {
+  .oh-my-claudian-root.claudian-zen-surface .claudian-input-toolbar-execution-group .claudian-permission-mode-trigger-label {
     display: none;
   }
 
@@ -745,23 +745,46 @@
   font-family: var(--font-monospace);
 }
 
+/* Keep the floating Zen composer independent of the sidebar's control density. */
+.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-wrapper:not(.claudian-input-instruction-mode, .claudian-input-bang-bash-mode) {
+  background: transparent;
+  --claudian-input-wrapper-border-color: color-mix(in srgb, var(--text-normal) 14%, transparent);
+}
 
-/* Compact the sidebar without suppressing the active provider's execution controls. */
+.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-wrapper:not(.claudian-input-instruction-mode, .claudian-input-bang-bash-mode):focus-within {
+  --claudian-input-wrapper-border-color: var(--background-modifier-border-hover);
+}
+
 .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar {
-  --claudian-send-size: 28px;
-  padding: 1px 6px 3px;
+  --claudian-send-size: 25px;
+  padding: 2px 6px 4px;
   min-height: 34px;
+}
+
+.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar > [data-toolbar-slot="send"]:has(.claudian-input-send-button:disabled):has(.claudian-input-stop-button.claudian-hidden) {
+  display: none;
+}
+
+.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar > [data-toolbar-slot="send"] > .claudian-input-send-button {
+  background: color-mix(in srgb, var(--oh-my-claudian-brand) 13%, transparent);
+  color: var(--text-normal);
+  border: 0;
+}
+
+.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar > [data-toolbar-slot="send"] > .claudian-input-send-button:enabled:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--oh-my-claudian-brand) 26%, transparent);
 }
 
 .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar > [data-toolbar-slot="send"] > .claudian-input-stop-button {
   width: var(--claudian-send-size);
   height: var(--claudian-send-size);
+  min-width: var(--claudian-send-size);
   flex-basis: var(--claudian-send-size);
 }
 
 .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar > [data-toolbar-slot="send"] > button svg {
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
 }
 
 .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar-status-group {
@@ -774,56 +797,114 @@
 }
 
 .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-permission-mode-trigger {
-  padding: 2px 5px;
+  padding: 2px 4px;
   height: 28px;
-  gap: 4px;
+  max-width: min(140px, max(58px, 28cqi));
+  gap: 3px;
   font-size: 12px;
 }
 
+.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar .claudian-context-actions-trigger {
+  width: 24px;
+  height: 26px;
+  flex-basis: 24px;
+  justify-content: center;
+  padding: 0;
+}
+
+@container (min-width: 374px) {
+  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar .claudian-context-meter-percent {
+    display: inline;
+  }
+
+  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar .claudian-context-meter:not(.warning) .claudian-context-meter-percent {
+    color: var(--text-muted);
+  }
+}
+
 @container (max-width: 380px) {
-  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar .claudian-model-btn,
-  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar .claudian-model-settings-trigger {
+  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar :is(.claudian-model-btn, .claudian-model-settings-trigger) {
     padding-inline: 3px;
     gap: 3px;
   }
 
-  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar .claudian-context-actions-trigger {
-    width: 22px;
-    flex-basis: 22px;
-    justify-content: center;
-    padding: 0;
-  }
-}
-
-@container (min-width: 261px) and (max-width: 380px) {
   .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-permission-mode-trigger-icon {
     display: none;
   }
-
-  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-permission-mode-trigger {
-    max-width: 28cqi;
-  }
 }
 
-
-@container (max-width: 380px) {
-  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-model-namespace {
+@container (max-width: 270px) {
+  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-permission-mode-trigger-chevron {
     display: none;
   }
 }
 
-@container (max-width: 260px) {
-  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-permission-mode-trigger:has(.claudian-permission-mode-trigger-icon) :is(.claudian-permission-mode-trigger-label, .claudian-permission-mode-trigger-chevron) {
+.claudian-context-actions[data-overflow="true"] {
+  order: 1;
+  margin: 0;
+}
+
+.claudian-input-toolbar:has(.claudian-context-meter.warning:not(.claudian-hidden)) > [data-overflow="true"] .claudian-context-actions-trigger {
+  color: var(--color-orange);
+}
+
+.claudian-context-actions[data-overflow="true"] .claudian-context-actions-menu {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+
+.claudian-input-toolbar:has(> [data-overflow="true"]) {
+  gap: 0;
+}
+
+.claudian-input-toolbar:has(> [data-overflow="true"]) :is(.claudian-model-settings-trigger, .claudian-model-chevron) {
+  display: none;
+}
+
+@container (max-width: 246px) {
+  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar:is(:not(:has(> [data-overflow="true"])), :has(.claudian-input-stop-button--primary)) .claudian-model-provider-icon {
     display: none;
   }
+}
 
-  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-permission-mode-trigger {
-    max-width: 50px;
-  }
+.claudian-input-toolbar:has(> [data-overflow="true"]) .claudian-context-meter:not(.claudian-context-meter--open),
+.claudian-input-toolbar:has(> [data-overflow="true"]) .claudian-context-meter-gauge {
+  display: none;
 }
 
 @container (max-width: 210px) {
   .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar .claudian-model-provider-icon {
     display: none;
+  }
+}
+
+@container (max-width: 450px) {
+  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-model-namespace,
+  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-model-capacity {
+    display: none;
+  }
+}
+
+@container (max-width: 310px) {
+  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-model-variant {
+    display: none;
+  }
+}
+
+@container (max-width: 280px) {
+  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar:has(.claudian-input-stop-button--primary) > [data-toolbar-slot="send"] {
+    gap: 1px;
+  }
+}
+
+@container (max-width: 210px) {
+  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar:has(.claudian-input-stop-button--primary) {
+    --claudian-send-size: 22px;
+    padding-inline: 2px;
+  }
+
+  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar:has(.claudian-input-stop-button--primary) :is(.claudian-model-btn, .claudian-permission-mode-trigger) {
+    font-size: 11px;
+    padding-inline: 1px;
   }
 }

@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import { type App, Notice } from 'obsidian';
 import * as os from 'os';
 import * as path from 'path';
-import { h } from 'preact';
+import { createRef, h, type Ref } from 'preact';
 
 import type { McpServerManager } from '../../../core/mcp/McpServerManager';
 import type {
@@ -27,11 +27,11 @@ import { filterValidPaths, findConflictingPath, getFolderName, isDuplicatePath, 
 import { expandHomePath, normalizePathForFilesystem } from '../../../utils/path';
 import { toggleServiceTier } from '../actions/toggleServiceTier';
 import type { ComposerContextTray } from './ComposerContextTray';
-import { ContextUsageMeterView } from './ContextUsageMeterView';
+import { ContextUsageMeterView, type UsageControls } from './ContextUsageMeterView';
 import { ExternalContextSelectorView } from './ExternalContextSelectorView';
 import { type InputToolbarSlot, InputToolbarView } from './InputToolbarView';
 import { McpSessionModal } from './McpSessionModal';
-import { ModelSelectorView } from './ModelSelectorView';
+import { type ModelControls, ModelSelectorView } from './ModelSelectorView';
 import type { PermissionModeMenuOption } from './PermissionModeMenuView';
 import type { WorkingContextFile } from './workingContextSummary';
 
@@ -117,7 +117,7 @@ export class ModelSelector {
   private readonly callbacks: ToolbarCallbacks;
   private readonly menuId = `claudian-model-menu-${++nextPermissionModeMenuId}`;
 
-  constructor(parentEl: HTMLElement, callbacks: ToolbarCallbacks) {
+  constructor(parentEl: HTMLElement, callbacks: ToolbarCallbacks, private readonly controlsRef?: Ref<ModelControls | null>) {
     this.callbacks = callbacks;
     this.root = createPreactRoot(parentEl);
     this.updateDisplay();
@@ -157,6 +157,7 @@ export class ModelSelector {
     const serviceTier = uiConfig.getServiceTierToggle?.(settings) ?? null;
 
     this.root.render(h(ModelSelectorView, {
+      controlsRef: this.controlsRef,
       id: this.menuId,
       models: pickerModels,
       currentProviderId,
@@ -799,7 +800,7 @@ export class ContextUsageMeter {
   private onOpenFile: ((path: string) => void) | undefined;
   private destroyed = false;
 
-  constructor(parentEl: HTMLElement) {
+  constructor(parentEl: HTMLElement, private readonly controlsRef?: Ref<UsageControls | null>) {
     this.root = createPreactRoot(parentEl);
     this.render();
   }
@@ -846,6 +847,7 @@ export class ContextUsageMeter {
   private render(): void {
     if (!this.destroyed) {
       this.root.render(h(ContextUsageMeterView, {
+        controlsRef: this.controlsRef,
         usage: this.usage,
         visible: this.visible,
         files: this.files,
@@ -931,12 +933,16 @@ export class InputToolbarLayoutController {
   private mutationObserver: MutationObserver | null = null;
   private pendingLayout: ScheduledAnimationFrame | null = null;
 
-  constructor(private readonly toolbarEl: HTMLElement) {
+  constructor(
+    private readonly toolbarEl: HTMLElement,
+    private readonly onLayout?: () => void,
+  ) {
     this.observeLayoutChanges();
     this.scheduleLayout();
   }
 
   refreshLayout(): void {
+    this.onLayout?.();
     this.toolbarEl.classList.remove(TOOLBAR_COMPACT_CLASS);
     this.toolbarEl.classList.toggle(TOOLBAR_COMPACT_CLASS, this.hasWrappedItems());
   }
@@ -1033,7 +1039,16 @@ export function createInputToolbar(
 } {
   const root: PreactRoot = createPreactRoot(parentEl);
   const contextActionsMenu = new ContextActionsMenu();
+  const controls = createRef<ModelControls | null>();
+  const usageControls = createRef<UsageControls | null>();
   const slots = new Map<InputToolbarSlot, HTMLElement>();
+  const isNarrow = () => {
+    const width = parentEl.closest<HTMLElement>('.oh-my-claudian-root:not(.claudian-zen-surface)')?.offsetWidth ?? 0;
+    // A queued draft needs both Send and Stop. Give it room before clipping mode or model text.
+    const actionsWidth = slots.get('send')?.offsetWidth ?? 0;
+    return width > 0 && width < (actionsWidth > 40 ? 320 : 260);
+  };
+  let narrow = isNarrow();
   const modeMenuId = `claudian-permission-mode-menu-${++nextPermissionModeMenuId}`;
   let externalContextSelector: ExternalContextSelector | null = null;
   let permissionModeMenuVisible = true;
@@ -1066,6 +1081,9 @@ export function createInputToolbar(
     currentSelectedMode = selectedMode;
 
     root.render(h(InputToolbarView, {
+      narrow,
+      modelControls: controls.current,
+      usageControls: usageControls.current,
       addContextLabel: t('chat.composer.addContext'),
       menuId: contextActionsMenu.id,
       menuOpen: contextActionsMenu.open,
@@ -1114,7 +1132,7 @@ export function createInputToolbar(
     },
   );
   const mcpServerSelector = new McpServerSelector();
-  const modelSelector = new ModelSelector(getSlot('model'), callbacks);
+  const modelSelector = new ModelSelector(getSlot('model'), callbacks, controls);
   const thinkingBudgetSelector = new ThinkingBudgetSelector(
     getSlot('model'),
     callbacks,
@@ -1125,7 +1143,7 @@ export function createInputToolbar(
     callbacks,
     modelSelector,
   );
-  const contextUsageMeter = new ContextUsageMeter(getSlot('status'));
+  const contextUsageMeter = new ContextUsageMeter(getSlot('status'), usageControls);
   const permissionToggle: PermissionModeMenuHandle = {
     updateDisplay: render,
     canCycle: () => currentModeOptions.length > 1,
@@ -1149,7 +1167,12 @@ export function createInputToolbar(
     },
   };
   const modeSelector = new ModeSelector(getSlot('provider-mode'), callbacks);
-  const layoutController = new InputToolbarLayoutController(parentEl);
+  const layoutController = new InputToolbarLayoutController(parentEl, () => {
+    const next = isNarrow();
+    if (next === narrow) return;
+    narrow = next;
+    render();
+  });
   const refreshLocale = (): void => {
     render();
     modelSelector.updateDisplay();
