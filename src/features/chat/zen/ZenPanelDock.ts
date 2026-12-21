@@ -13,6 +13,7 @@ export class ZenPanelDock {
     private readonly grip: HTMLButtonElement,
     position: ZenPosition | null,
     private readonly save: (position: ZenPosition | null) => void,
+    private readonly getToolbar?: () => HTMLElement | undefined,
   ) {
     this.position = position;
     grip.addEventListener('pointerdown', this.onPointerDown);
@@ -47,10 +48,8 @@ export class ZenPanelDock {
     const top = Math.max(8, Math.min(g.maxY, g.homeY + (this.position?.y ?? 0) * g.height));
     Object.assign(this.root.style, { left: `${left}px`, top: `${top}px`, bottom: 'auto', transform: 'none' });
     const host = this.host.getBoundingClientRect();
-    // Retained inactive chats also contain toolbars, but have no rendered geometry.
-    const anchor = Array.from(this.root.querySelectorAll('.claudian-input-toolbar'))
-      .map(toolbar => toolbar.getBoundingClientRect())
-      .find(rect => rect.width > 0 && rect.height > 0) ?? this.root.getBoundingClientRect();
+    const toolbar = this.getToolbar?.()?.getBoundingClientRect();
+    const anchor = toolbar?.width && toolbar.height ? toolbar : this.root.getBoundingClientRect();
     const above = anchor.top - host.top;
     const below = host.bottom - anchor.bottom;
     this.root.classList.toggle('opens-below', below > above);

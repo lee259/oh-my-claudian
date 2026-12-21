@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { ZenComposerLayout } from '@/features/chat/zen/ZenComposerLayout';
+import { shouldStackComposer } from '@/features/chat/zen/useZenComposerLayout';
 
 it('reflows with available space, actual text and attachment rows, without replacing the editor', () => {
   const root = document.createElement('div');
@@ -15,31 +15,30 @@ it('reflows with available space, actual text and attachment rows, without repla
   const range = document.createRange();
   range.getBoundingClientRect = () => ({ width: textWidth, height: 20 } as DOMRect);
   const mock = jest.spyOn(document, 'createRange').mockReturnValue(range);
-  const layout = new ZenComposerLayout(root);
-  const stacked = () => {
-    layout.refresh();
-    return root.classList.contains('is-stacked');
-  };
+  const stacked = (attached = false) => shouldStackComposer({ editor, wrapper, toolbar: tools, attached });
   try {
     expect(stacked()).toBe(false);
     textWidth = 450;
     expect(stacked()).toBe(true);
     textWidth = 55;
     expect(stacked()).toBe(false);
+    // A compact prompt still fits between the history button and a long model label.
+    width = 390;
+    textWidth = 84;
+    expect(stacked()).toBe(false);
+    textWidth = 110;
+    expect(stacked()).toBe(true);
+    textWidth = 55;
     width = 260;
     expect(stacked()).toBe(true);
     width = 580;
     editor.textContent = 'a\nb';
     expect(stacked()).toBe(true);
     editor.textContent = 'short';
-    const row = root.querySelector('.claudian-context-row')!;
-    row.innerHTML = '<div class="claudian-context-chip" data-context-slot="images"></div>';
-    expect(stacked()).toBe(true);
-    row.innerHTML = '<div class="claudian-context-chip" data-context-slot="current-note"></div>';
+    expect(stacked(true)).toBe(true);
     expect(stacked()).toBe(false);
     expect(root.querySelector('.claudian-composer-editor')).toBe(editor);
   } finally {
-    layout.destroy();
     mock.mockRestore();
     root.remove();
   }

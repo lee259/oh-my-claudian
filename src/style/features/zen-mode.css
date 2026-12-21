@@ -16,21 +16,32 @@
   min-width: 0;
   color: var(--text-normal);
   font-family: var(--font-interface);
-  background: var(--background-primary);
-  border: 1px solid var(--background-modifier-border);
-  border-radius: 16px;
-  box-shadow: var(--shadow-s);
-  --zen-lead: 34px;
+  padding: 8px;
+  pointer-events: none;
   overflow: visible;
 }
 
 .claudian-zen .claudian-zen-surface.oh-my-claudian-root.claudian-container {
   height: auto;
   min-height: 0;
-  padding: 0 6px;
+  padding: 0;
   overflow: visible;
-  background: var(--background-primary);
-  border-radius: 0 0 16px 16px;
+  background: transparent;
+}
+
+/* Only the capsule and the inset drawer cover the note. */
+.claudian-zen :is(.claudian-tab-content-container, .claudian-input-footer, .claudian-zen-header > button, .claudian-zen-grip, .claudian-zen-resizer, .claudian-history-menu),
+.claudian-zen.is-minimized {
+  pointer-events: auto;
+}
+
+.claudian-zen :is(.claudian-input-footer, .claudian-tab-content-container),
+.claudian-zen.has-history:not(.is-expanded, .is-minimized) .claudian-zen-header,
+.claudian-zen.is-minimized {
+  background-color: var(--background-secondary);
+  background-image: linear-gradient(var(--background-primary), var(--background-primary));
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: var(--shadow-s);
 }
 
 /* Keep the retained chat in the overlay's flex layout across Preact updates. */
@@ -49,14 +60,29 @@
 
 .claudian-zen.is-expanded .claudian-tab-content-container {
   flex: 0 1 auto;
-  height: var(--claudian-zen-history-height, min(36vh, 340px));
+  width: 90%;
+  align-self: center;
+  height: var(--claudian-zen-history-height, calc(100vh / 3));
+  border-bottom: 0;
+  border-radius: var(--radius-l) var(--radius-l) 0 0;
   min-height: 80px;
   overflow: hidden;
 }
 
 .claudian-zen .claudian-input-footer {
   flex: 0 0 auto;
-  padding: 7px 0;
+  z-index: 1;
+  padding: 1px 4px;
+  border-radius: 19px;
+}
+
+.claudian-zen .claudian-conversation-header-host {
+  display: none;
+}
+
+.claudian-zen .claudian-active-input-slot :is(.claudian-input-wrapper, .claudian-input-container) {
+  border-radius: 18px;
+  background: transparent;
 }
 
 .claudian-zen .claudian-input {
@@ -74,21 +100,21 @@
   min-width: 0;
 }
 
-.claudian-zen.has-note {
-  --zen-lead: 62px;
-}
-
 .claudian-zen.has-history:not(.is-minimized) .claudian-zen-header {
+  width: 90%;
+  align-self: center;
   min-height: 30px;
-  padding-inline: 6px;
-  border-bottom: 1px solid var(--background-modifier-border);
+  padding-inline: 4px;
+  border-radius: var(--radius-l) var(--radius-l) 0 0;
+  border-bottom: 0;
+  pointer-events: auto;
 }
 
 .claudian-zen:not(.is-minimized) .claudian-zen-header {
   gap: 3px;
 }
 
-.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-note, .claudian-zen-disclosure, .claudian-zen-minimize),
+.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-tools, .claudian-zen-disclosure, .claudian-zen-minimize),
 .claudian-zen > .claudian-zen-grip {
   display: flex;
   align-items: center;
@@ -108,7 +134,7 @@
   cursor: pointer;
 }
 
-.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-note, .claudian-zen-disclosure, .claudian-zen-minimize):is(:hover, :focus-visible, :active),
+.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-tools, .claudian-zen-disclosure, .claudian-zen-minimize):is(:hover, :focus-visible, :active),
 .claudian-zen > .claudian-zen-grip:is(:hover, :focus-visible, :active) {
   border: 0;
   background: transparent;
@@ -116,13 +142,13 @@
   color: var(--text-normal);
 }
 
-.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-note, .claudian-zen-disclosure, .claudian-zen-minimize):focus-visible,
+.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-tools, .claudian-zen-disclosure, .claudian-zen-minimize):focus-visible,
 .claudian-zen > .claudian-zen-grip:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: -3px;
 }
 
-.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-note, .claudian-zen-disclosure, .claudian-zen-minimize):disabled,
+.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-tools, .claudian-zen-disclosure, .claudian-zen-minimize):disabled,
 .claudian-zen > .claudian-zen-grip:disabled {
   border: 0;
   background: transparent;
@@ -131,7 +157,7 @@
   cursor: default;
 }
 
-.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-note, .claudian-zen-disclosure, .claudian-zen-minimize) svg,
+.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-tools, .claudian-zen-disclosure, .claudian-zen-minimize) svg,
 .claudian-zen > .claudian-zen-grip svg {
   width: 16px;
   height: 16px;
@@ -139,7 +165,7 @@
   color: currentColor;
 }
 
-.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-note, .claudian-zen-minimize) {
+.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-tools, .claudian-zen-minimize) {
   flex: none;
   justify-content: center;
   width: 28px;
@@ -149,27 +175,23 @@
   border-radius: 8px;
 }
 
-.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-note) {
+.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-tools) {
   position: absolute;
   z-index: 2;
-  top: calc(var(--zen-input-top, 8px) + 5px);
-  inset-inline-start: 9px;
+  top: calc(var(--zen-input-top) + 3px);
+  inset-inline-start: 14px;
 }
 
-.claudian-zen-header > .claudian-zen-note {
-  inset-inline-start: 37px;
+.claudian-zen-header > .claudian-zen-tools {
+  inset-inline-start: auto;
+  inset-inline-end: 13px;
 }
 
-.claudian-zen-header > .claudian-zen-note[aria-expanded="true"] {
+.claudian-zen-header > .claudian-zen-tools[aria-expanded="true"] {
   color: var(--text-accent);
 }
 
-.claudian-zen[data-attention="true"] .claudian-zen-note,
-.claudian-zen-title {
-  display: none;
-}
-
-.claudian-zen[data-attention="true"] .claudian-zen-conversation-picker {
+.claudian-zen-header[data-attention="true"] .claudian-zen-conversation-picker {
   position: static;
   margin-inline-end: auto;
 }
@@ -199,10 +221,10 @@
   border: 0;
 }
 
-.claudian-zen.has-history.is-expanded:not(.is-minimized) .claudian-zen-header > :not(.claudian-zen-note, .claudian-zen-conversation-picker) {
-  z-index: 1;
+.claudian-zen.has-history.is-expanded:not(.is-minimized) .claudian-zen-header > :not(.claudian-zen-tools, .claudian-zen-conversation-picker) {
   position: relative;
-  bottom: 13px;
+  bottom: -14px;
+  z-index: 2;
 }
 
 .claudian-zen.is-expanded .claudian-zen-disclosure {
@@ -212,12 +234,18 @@
 }
 
 .claudian-zen.is-expanded button.claudian-zen-resizer {
-  height: 26px;
+  position: absolute;
+  top: 8px;
+  inset-inline-start: 20%;
+  width: 60%;
+  height: 14px;
+  z-index: 2;
 }
 
-.claudian-zen.is-expanded[data-attention="true"] .claudian-zen-conversation-picker {
+.claudian-zen.is-expanded .claudian-zen-header[data-attention="true"] .claudian-zen-conversation-picker {
   position: relative;
-  top: -13px;
+  top: 14px;
+  z-index: 2;
   inset-inline-start: 0;
 }
 
@@ -229,12 +257,19 @@
 .claudian-zen:not(.has-history, .is-minimized) .claudian-zen-minimize {
   position: absolute;
   inset-inline-end: calc(50% - 60px);
-  bottom: -21px;
+  bottom: -6px;
   height: 22px;
   opacity: 0;
 }
 
-.claudian-zen:not(.is-minimized):is(:hover, :focus-within, .is-dragging) :is(.claudian-zen-grip, .claudian-zen-minimize) {
+.claudian-zen-grip-line {
+  width: 36px;
+  height: 4px;
+  background: var(--text-faint);
+  border-radius: 4px;
+}
+
+.claudian-zen:not(.is-minimized):is(:hover, :has(:focus-visible:not(.cm-content)), .is-dragging) :is(.claudian-zen-grip, .claudian-zen-minimize) {
   opacity: 1;
 }
 
@@ -267,11 +302,11 @@
   text-overflow: ellipsis;
 }
 
-.claudian-zen[data-attention="true"] .claudian-zen-status {
+.claudian-zen-header[data-attention="true"] .claudian-zen-status {
   color: var(--claudian-wait, var(--text-warning));
 }
 
-.claudian-zen[data-background-tasks] .claudian-background-tasks > .claudian-background-tasks-trigger {
+.claudian-zen-header[data-background-tasks="true"] + .claudian-zen-surface-slot .claudian-background-tasks > .claudian-background-tasks-trigger {
   display: none;
 }
 
@@ -308,8 +343,8 @@
   position: absolute;
   inset-inline-start: 50%;
   transform: translateX(-50%);
-  bottom: -20px;
-  height: 20px;
+  bottom: -4px;
+  height: 14px;
   min-height: 0;
   width: 60px;
   padding: 0;
@@ -340,6 +375,7 @@
   right: 12px;
   transform: none;
   width: 44px;
+  padding: 0;
   border-radius: 50%;
 }
 
@@ -349,7 +385,7 @@
   border-radius: 50%;
 }
 
-.claudian-zen.is-minimized[data-attention="true"] .claudian-zen-minimize {
+.claudian-zen.is-minimized .claudian-zen-header[data-attention="true"] .claudian-zen-minimize {
   color: var(--claudian-wait, var(--text-warning));
 }
 
@@ -358,8 +394,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .claudian-zen[data-working="true"][data-attention="false"] .claudian-zen-status > .claudian-obsidian-icon,
-  .claudian-zen.is-minimized[data-working="true"][data-attention="false"] .claudian-zen-minimize > .claudian-obsidian-icon {
+  .claudian-zen-header[data-working="true"][data-attention="false"] .claudian-zen-status > .claudian-obsidian-icon,
+  .claudian-zen.is-minimized .claudian-zen-header[data-working="true"][data-attention="false"] .claudian-zen-minimize > .claudian-obsidian-icon {
     animation: claudian-spin 1s linear;
   }
 }
@@ -383,12 +419,16 @@
   grid-column: 1 / -1;
 }
 
-.claudian-zen.has-note:not(.show-note) .claudian-active-input-slot .claudian-context-row {
+.claudian-zen-surface-slot[data-tools="false"][data-attached="false"] .claudian-active-input-slot .claudian-context-row,
+.claudian-zen-surface-slot[data-tools="false"] .claudian-input-toolbar > :is(.claudian-context-actions, .claudian-input-toolbar-execution-group),
+.claudian-zen-surface-slot[data-tools="false"][data-working="false"] .claudian-input-toolbar > .claudian-input-toolbar-slot:has(.claudian-input-stop-button.claudian-hidden),
+.claudian-zen-surface-slot[data-tools="false"] .claudian-model-chevron,
+.claudian-zen-surface-slot[data-tools="false"] .claudian-context-meter-percent {
   display: none;
 }
 
 .claudian-zen .claudian-active-input-slot .claudian-input-editor {
-  margin-inline-start: var(--zen-lead);
+  margin-inline-start: 30px;
   min-width: 0;
 }
 
@@ -399,7 +439,21 @@
   padding: 0 2px;
 }
 
-.claudian-zen.is-stacked .claudian-input-wrapper > :is(.claudian-input-editor, .claudian-input-toolbar) {
+.claudian-zen-surface-slot[data-tools="false"] .claudian-active-input-slot .claudian-input-toolbar {
+  max-width: calc(100% - 58px);
+  min-height: 32px;
+  margin-inline-end: 28px;
+}
+
+.claudian-zen-surface-slot[data-tools="false"][data-stacked="true"] .claudian-active-input-slot .claudian-input-editor {
+  margin-inline: 6px;
+}
+
+.claudian-zen-surface-slot[data-tools="true"] .claudian-active-input-slot .claudian-input-editor {
+  margin-inline-end: 28px;
+}
+
+.claudian-zen-surface-slot[data-stacked="true"] .claudian-input-wrapper > :is(.claudian-input-editor, .claudian-input-toolbar) {
   grid-column: 1 / -1;
 }
 
@@ -409,12 +463,12 @@
 
 .claudian-zen .oh-my-claudian-root .claudian-composer-editor,
 .claudian-zen .oh-my-claudian-root .claudian-composer-editor .cm-content {
-  min-height: 40px;
+  min-height: 36px;
 }
 
 .claudian-zen .claudian-composer-editor:not(.is-mounted),
 .claudian-zen .claudian-composer-editor .cm-content {
-  padding: 10px 6px;
+  padding: 8px 6px;
 }
 
 .claudian-zen .claudian-composer-editor:empty::before,
@@ -450,8 +504,25 @@
   display: none;
 }
 
-.claudian-zen:not(.has-history) .claudian-zen-surface.oh-my-claudian-root.claudian-container {
-  border-radius: 16px;
+.claudian-zen .oh-my-claudian-root .claudian-message-user > .claudian-message-content {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--text-normal) 30%, var(--background-primary));
+}
+
+.claudian-zen .claudian-messages:not(:hover, :focus-within) {
+  scrollbar-color: transparent transparent;
+}
+
+.claudian-zen .claudian-messages:not(:hover, :focus-within)::-webkit-scrollbar-thumb {
+  background: transparent;
+}
+
+/* The compact toolbar ends at the capsule edge. Keep both model views inside it. */
+.claudian-zen-surface-slot[data-tools="false"] .oh-my-claudian-root .claudian-model-dropdown {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  width: min(300px, calc(100cqi - 48px));
+  min-width: min(160px, calc(100cqi - 48px));
 }
 
 .claudian-zen .claudian-model-dropdown,
@@ -504,8 +575,22 @@
   width: 42px;
   border-radius: 3px;
   background: currentColor;
+  opacity: 0;
 }
 
-.claudian-zen[data-working="true"][data-attention="false"] .claudian-zen-status {
+.claudian-zen-header[data-working="true"][data-attention="false"] .claudian-zen-status {
   color: var(--claudian-success, var(--text-muted));
+}
+
+.claudian-zen-resizer:is(:hover, :focus-visible, :active)::before {
+  opacity: 0.65;
+}
+
+.claudian-zen.is-expanded .claudian-zen-header[data-attention="false"] > :is(.claudian-zen-minimize, .claudian-zen-disclosure) {
+  opacity: 0;
+}
+
+.claudian-zen.is-expanded .claudian-zen-header:is(:hover, :focus-within) > :is(.claudian-zen-minimize, .claudian-zen-disclosure) {
+  opacity: 1;
+  background: var(--background-primary);
 }

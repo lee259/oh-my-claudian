@@ -361,6 +361,17 @@ export class ClaudianView extends ItemView {
           },
         },
         focusInput: () => this.focusActiveInput(),
+        getComposer: () => {
+          const tab = this.getActiveTab();
+          const toolbar = tab?.dom.sendButtonEl.closest<HTMLElement>('.claudian-input-toolbar');
+          if (!tab || !toolbar) return undefined;
+          return {
+            editor: tab.dom.inputEl,
+            wrapper: tab.dom.inputWrapper,
+            toolbar,
+            attached: tab.ui.contextTray?.hasExplicitContext() ?? false,
+          };
+        },
         getPreview: () => {
           const tab = this.getActiveTab();
           return getZenActivityPreview(tab?.state, this.getConversationHeaderTitle(tab));

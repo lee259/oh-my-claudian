@@ -6,13 +6,14 @@ import type { BackgroundTasksDisclosure } from '@/features/chat/ui/BackgroundTas
 import { t } from '@/i18n/i18n';
 import { ObsidianIcon } from '@/shared/ui/ObsidianIcon';
 
-import type { ZenPreview } from './ZenModeController';
+import { useZenComposerLayout } from './useZenComposerLayout';
+import type { ZenComposer, ZenPreview } from './ZenModeController';
 
 interface ZenModePanelViewProps {
   activity: ZenPreview;
-  notePath?: string;
-  noteOpen: boolean;
-  onToggleNote: () => void;
+  composer?: ZenComposer;
+  toolsOpen: boolean;
+  onToggleTools: () => void;
   backgroundTasks: BackgroundTasksDisclosure | null;
   expanded: boolean;
   minimized: boolean;
@@ -22,6 +23,8 @@ interface ZenModePanelViewProps {
   surface: HTMLElement;
   surfaceId: string;
   disclosureRef: Ref<HTMLButtonElement>;
+  taskRef: Ref<HTMLButtonElement>;
+  resizerRef: Ref<HTMLButtonElement>;
   gripRef: Ref<HTMLButtonElement>;
   minimizeRef: Ref<HTMLButtonElement>;
   onToggleHistory: () => void;
@@ -32,13 +35,12 @@ interface ZenModePanelViewProps {
 
 /** Owns Zen controls; the slot hosts the existing chat without reconciling its children. */
 export function ZenModePanelView({
-  activity, notePath, noteOpen, onToggleNote, backgroundTasks, expanded, minimized, historyId, conversationPickerId, conversationPickerOpen, surface, surfaceId,
-  disclosureRef, gripRef, minimizeRef, onToggleHistory, onToggleConversationPicker, onToggleBackgroundTasks, onToggleMinimized,
+  activity, composer, toolsOpen, onToggleTools, backgroundTasks, expanded, minimized,
+  historyId, conversationPickerId, conversationPickerOpen, surface, surfaceId,
+  disclosureRef, taskRef, resizerRef, gripRef, minimizeRef,
+  onToggleHistory, onToggleConversationPicker, onToggleBackgroundTasks, onToggleMinimized,
 }: ZenModePanelViewProps) {
-  const slot = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    slot.current?.appendChild(surface);
-  }, [surface]);
+  const { stacked, top } = useZenComposerLayout(surface, minimized ? undefined : composer, toolsOpen);
   const hasHistory = activity.hasMessages || activity.requiresAction;
   const showHistory = expanded && hasHistory;
   const title = activity.title ?? (activity.text || t('chat.home.title'));
@@ -53,10 +55,14 @@ export function ZenModePanelView({
     : backgroundTasks ? 'list-todo' : 'messages-square';
   return (
     <>
-      <button type="button" className="claudian-zen-resizer" hidden={minimized || !showHistory}
+      <button type="button" ref={resizerRef} className="claudian-zen-resizer" hidden={minimized || !showHistory}
         role="slider" aria-orientation="vertical" aria-valuemin={80} aria-label={t('chat.timer.resize')}
         aria-controls={historyId} data-tooltip-position="top" />
-      <div className="claudian-zen-header">
+      <div className="claudian-zen-header"
+        data-attention={activity.requiresAction}
+        data-working={activity.working}
+        data-background-tasks={!minimized && !!backgroundTasks}
+        style={{ '--zen-input-top': top + 'px' }}>
         <button
           className="claudian-zen-conversation-picker"
           type="button"
@@ -71,12 +77,14 @@ export function ZenModePanelView({
           }}
         >
           <ObsidianIcon icon="history" />
-          <span className="claudian-zen-title">{title}</span>
         </button>
-        {notePath && !minimized && <button type="button" className="claudian-zen-note"
-          aria-label={notePath} aria-expanded={noteOpen} data-tooltip-position="top" onClick={onToggleNote}>
-          <ObsidianIcon icon="file-text" />
-        </button>}
+        {composer && !minimized && !activity.requiresAction && (
+          <button type="button" className="claudian-zen-tools" aria-controls={surfaceId}
+            aria-label={t('chat.followUp.more')} aria-expanded={toolsOpen}
+            data-tooltip-position="top" onClick={onToggleTools}>
+            <ObsidianIcon icon={toolsOpen ? 'x' : 'ellipsis'} />
+          </button>
+        )}
         {!minimized && status && (
           <span
             className="claudian-zen-status"
@@ -92,6 +100,7 @@ export function ZenModePanelView({
         )}
         {!minimized && backgroundTasks && (
           <button
+            ref={taskRef}
             className="claudian-zen-status claudian-zen-background-tasks"
             type="button"
             aria-controls={backgroundTasks.id}
@@ -137,7 +146,8 @@ export function ZenModePanelView({
           <ObsidianIcon icon={minimized ? toggleIcon : 'minus'} />
         </button>
       </div>
-      <div id={surfaceId} className="claudian-zen-surface-slot" ref={slot} hidden={minimized} />
+      <ZenSurfaceSlot surface={surface} surfaceId={surfaceId} minimized={minimized}
+        toolsOpen={toolsOpen} working={activity.working} stacked={stacked} attached={composer?.attached ?? false} />
       <button
         ref={gripRef}
         className="claudian-zen-grip"
@@ -146,9 +156,27 @@ export function ZenModePanelView({
         aria-label={t('chat.zen.move')}
         data-tooltip-position="top"
       >
-        <ObsidianIcon icon="grip-horizontal" />
+        <span className="claudian-zen-grip-line" />
       </button>
     </>
+  );
+}
+
+// The existing chat owns the editor, transcript and pending prompts for their entire lifetime.
+function ZenSurfaceSlot({
+  surface, surfaceId, minimized, toolsOpen, working, stacked, attached,
+}: Pick<ZenModePanelViewProps, 'surface' | 'surfaceId' | 'minimized' | 'toolsOpen'> & {
+  working: boolean;
+  stacked: boolean;
+  attached: boolean;
+}) {
+  const slot = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    slot.current?.appendChild(surface);
+  }, [surface]);
+  return (
+    <div id={surfaceId} className="claudian-zen-surface-slot" ref={slot} hidden={minimized}
+      data-tools={toolsOpen} data-working={working} data-stacked={stacked} data-attached={attached} />
   );
 }
 
