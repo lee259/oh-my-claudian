@@ -18,7 +18,7 @@ import {
   stripAntigravityResultHeader,
 } from '../normalization/antigravityToolNormalization';
 import type { AntigravityInheritedHistory } from '../types';
-import { readCommandOutputs } from './AntigravityCommandOutput';
+import { readBackgroundOutputs } from './AntigravityCommandOutput';
 import { readAntigravityCompletionTimes } from './AntigravityCompletionTime';
 import { resolveAntigravityTranscriptPaths } from './AntigravityHistoryPaths';
 
@@ -144,7 +144,7 @@ export async function loadAntigravityHistory(
   }
   const times = readAntigravityCompletionTimes(storeRoot, sessionId, created);
   // Inherited transcripts are frozen at the fork. A later result must not cross that boundary.
-  const outputs = endStep === undefined ? readCommandOutputs(storeRoot, sessionId, steps) : undefined;
+  const outputs = endStep === undefined ? readBackgroundOutputs(storeRoot, sessionId, steps) : undefined;
   const reported = new Map<string, ToolCallInfo>();
   const messages = parseSteps(steps, sessionId, transcript.argumentsEncoded, times, outputs, reported, checkpointForks);
   // Child transcripts have no inherited step cutoff. Never follow them from a fork prefix.
@@ -159,8 +159,8 @@ export async function loadAntigravityHistory(
           || SYSTEM_REPORT_PATTERN.exec(first.content ?? '')?.[1] !== sessionId
           || last?.type !== 'PLANNER_RESPONSE' || last.status !== 'DONE' || last.tool_calls?.length) continue;
         const childSteps = alignParallelResults(child.steps);
-        const commands = readCommandOutputs(storeRoot, childId, childSteps);
-        const records = parseAntigravityTranscript(childSteps, childId, child.argumentsEncoded, undefined, commands);
+        const childOutputs = readBackgroundOutputs(storeRoot, childId, childSteps);
+        const records = parseAntigravityTranscript(childSteps, childId, child.argumentsEncoded, undefined, childOutputs);
         call.subagent = {
           id: call.id,
           agentId: childId,
@@ -257,9 +257,9 @@ export function parseAntigravityTranscript(
   sessionId: string,
   argumentsEncoded = false,
   completionTimes?: ReadonlyMap<number, number>,
-  commandOutputs?: ReadonlyMap<number, string>,
+  backgroundOutputs?: ReadonlyMap<number, string>,
 ): ChatMessage[] {
-  return parseSteps(steps, sessionId, argumentsEncoded, completionTimes, commandOutputs);
+  return parseSteps(steps, sessionId, argumentsEncoded, completionTimes, backgroundOutputs);
 }
 
 function parseSteps(
@@ -267,7 +267,7 @@ function parseSteps(
   sessionId: string,
   argumentsEncoded: boolean,
   completionTimes?: ReadonlyMap<number, number>,
-  commandOutputs?: ReadonlyMap<number, string>,
+  backgroundOutputs?: ReadonlyMap<number, string>,
   reported?: Map<string, ToolCallInfo>,
   checkpointForks = false,
 ): ChatMessage[] {
@@ -405,8 +405,8 @@ function parseSteps(
       case 'GENERIC': {
         const pending = (turn as TurnBuilder | null)?.pending.shift();
         if (!pending) break;
-        const output = pending.rawName === 'run_command' && step.step_index !== undefined
-          ? commandOutputs?.get(step.step_index) : undefined;
+        const output = (pending.rawName === 'run_command' || pending.rawName === 'run_workflow') && step.step_index !== undefined
+          ? backgroundOutputs?.get(step.step_index) : undefined;
         completeTool(pending, output ? { ...step, content: output, status: 'DONE' } : step);
         if (pending.rawName === 'invoke_subagent' && pending.call.status === 'completed') {
           const body = stripAntigravityResultHeader(step.content ?? '');

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import * as path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
+import { readWorkflowOutput } from '@/providers/antigravity/history/AntigravityCommandOutput';
 import { loadAntigravityHistory } from '@/providers/antigravity/history/AntigravityHistoryStore';
 
 function bytes(field: number, value: string | Buffer): Buffer {
@@ -11,7 +12,7 @@ function bytes(field: number, value: string | Buffer): Buffer {
   return Buffer.concat([Buffer.from(key < 128 ? [key, data.length] : [(key & 127) | 128, key >> 7, data.length]), data]);
 }
 
-it('replays final background command output only for a matching native call outside inherited history', async () => {
+it.each(['run_command', 'run_workflow'])('replays final %s output only for a matching call outside inherited history', async name => {
   const root = mkdtempSync(path.join(tmpdir(), 'agy-command-'));
   try {
     const logs = path.join(root, 'brain', 'session', '.system_generated', 'logs');
@@ -19,7 +20,7 @@ it('replays final background command output only for a matching native call outs
     mkdirSync(path.join(root, 'conversations'));
     const launch = 'Tool is running as a background task';
     const steps = [
-      { step_index: 1, type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'read_file' }, { name: 'run_command' }] },
+      { step_index: 1, type: 'PLANNER_RESPONSE', tool_calls: [{ name: 'read_file' }, { name }] },
       { step_index: 2, type: 'GENERIC', status: 'DONE', content: 'Read result' },
       { step_index: 3, type: 'GENERIC', status: 'RUNNING', content: launch, created_at: new Date(11000) },
     ];
@@ -31,12 +32,17 @@ it('replays final background command output only for a matching native call outs
       const insert = db.prepare('INSERT OR REPLACE INTO steps VALUES (?,?,?,?,?)');
       insert.run(1, 15, 3, null, bytes(20, Buffer.concat([bytes(7, bytes(1, 'a')), bytes(7, bytes(1, 'b'))])));
       const settle = (id: string) => insert.run(3, 132, 3, Buffer.concat([
-        bytes(1, Buffer.from([8, 11])), bytes(4, Buffer.concat([bytes(1, id), bytes(2, 'run_command')])),
-      ]), bytes(140, bytes(2, bytes(1, 'Command exited with code 0.\nCommand output:\nReady'))));
+        bytes(1, Buffer.from([8, 11])), bytes(4, Buffer.concat([bytes(1, id), bytes(2, name)])),
+      ]), bytes(140, bytes(2, bytes(1, name === 'run_workflow' ? 'Ready' : 'Command exited with code 0.\nCommand output:\nReady'))));
       settle('a');
       const original = await read();
       expect(original.result).not.toBe('Ready');
       settle('b');
+      insert.run(0, 14, 3, null, null);
+      expect(readWorkflowOutput(root, 'session', 'a')).toBeUndefined();
+      expect(readWorkflowOutput(root, 'session', 'b')).toBe(name === 'run_workflow' ? 'Ready' : undefined);
+      insert.run(4, 14, 3, null, null);
+      expect(readWorkflowOutput(root, 'session', 'b')).toBeUndefined();
       expect(await read()).toMatchObject({ result: 'Ready', status: 'completed' });
       expect(await read(4)).toEqual(original);
 

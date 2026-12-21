@@ -61,6 +61,7 @@ import {
 import { isAntigravityAccessFailure } from '../AntigravityErrors';
 import { supportsAntigravityCheckpoints } from '../capabilities';
 import { filterAntigravityCommands } from '../commands/AntigravityCommandCatalog';
+import { hasAntigravityCheckpoint, readWorkflowOutput } from '../history/AntigravityCommandOutput';
 import { resolveAntigravityStoreRoot } from '../history/AntigravityHistoryPaths';
 import { readAntigravityTranscriptEnd } from '../history/AntigravityHistoryStore';
 import {
@@ -143,6 +144,8 @@ interface PromptRecord {
 }
 
 interface ActiveExecution {
+  lastModelStep?: number;
+  checkpoint?: { priorUsage: ACPRequestedTurn['contextUsage'] };
   promptId?: string;
   replyStep?: string;
   readonly abortController: AbortController;
@@ -538,10 +541,9 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
       active.run.emit({ content: getInputText(active.request), type: 'user_message_started' });
       const response = await Promise.race([closed, this.#waitForLatestPrompt(active)]);
       if (this.#isCancellationRequested(active)) return;
-      // agy reports compaction only in its transcript; a completed `/compact` prompt (not a steer that took
-      // over its turn) has compacted the context.
+      // Without a subsequent model step, only successful completion confirms an explicit /compact.
       const compacted = compact !== null && response.stopReason === 'end_turn' && active.latestPrompt === promptIndex;
-      if (compacted) active.run.emit({ type: 'context_compacted' });
+      if (compacted && !active.checkpoint) active.run.emit({ type: 'context_compacted' });
       // Completion confirms steers whose handoff it raced, so they still need their boundary.
       if (response.stopReason !== 'cancelled') {
         for (const steer of active.steers) this.#applySteer(active, steer);
@@ -888,6 +890,12 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
         this.lateWork = { phase: 'idle' };
       }
     }
+    if (update.sessionUpdate === 'tool_call_update' && update.status === 'completed'
+      && update.name === 'run_workflow' && !update.content?.length && update.rawOutput == null) {
+      const root = resolveAntigravityStoreRoot(owner.native.launch.env);
+      const text = root && readWorkflowOutput(root, notification.sessionId, update.toolCallId);
+      if (text) update = { ...update, content: [{ type: 'content', content: { type: 'text', text } }] };
+    }
     const background = this.#backgroundFor(
       notification.sessionId,
       ANTIGRAVITY_REPLY_OUTPUT_KINDS.has(update.sessionUpdate),
@@ -903,6 +911,20 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
         if (content.type === 'text' && isAntigravityAccessFailure(content.text)) {
           active.providerFailure = content.text;
           return;
+        }
+      }
+      if (update.sessionUpdate === 'agent_message_chunk' || update.sessionUpdate === 'agent_thought_chunk') {
+        const match = /^step-(\d+)$/.exec(update.messageId ?? '');
+        const step = match ? Number(match[1]) : -1;
+        const previous = active.lastModelStep ?? -1;
+        if (Number.isSafeInteger(step) && step > previous) {
+          active.lastModelStep = step;
+          const root = resolveAntigravityStoreRoot(owner.native.launch.env);
+          if (root && hasAntigravityCheckpoint(root, notification.sessionId, previous, step)) {
+            active.turn.accept();
+            active.checkpoint = { priorUsage: active.turn.contextUsage };
+            active.run.emit({ type: 'context_compacted' });
+          }
         }
       }
       // agy assigns ids to model calls. Keep one ACP reply and publish its final step on completion.
@@ -1022,8 +1044,9 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
       // compaction's report measures the summarizing call over the old context, so it stays unmeasured until the
       // next call. An unmeasured context or window reports none, which hides the meter.
       const contextUsage = active.turn.contextUsage;
+      const stale = active.checkpoint ? contextUsage === active.checkpoint.priorUsage : compacted;
       const usage = buildACPUsageInfo({
-        contextWindow: { size: contextUsage?.size ?? 0, used: compacted ? 0 : contextUsage?.used ?? 0 },
+        contextWindow: { size: contextUsage?.size ?? 0, used: stale ? 0 : contextUsage?.used ?? 0 },
         model,
         promptUsage: response.usage,
       });
