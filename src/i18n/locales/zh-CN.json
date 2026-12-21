@@ -340,6 +340,22 @@
       "noPrevious": "没有上一个分支。",
       "noNext": "没有下一个分支。"
     },
+    "organizer": {
+      "recent": "最近查看",
+      "projects": "按自定义分组",
+      "ungrouped": "未分组",
+      "noNote": "未关联笔记",
+      "create": "新建分组",
+      "move": "移至「{name}」",
+      "remove": "移出分组",
+      "dissolve": "解散分组",
+      "keep": "解散「{name}」？会话和草稿都会保留。",
+      "summary": "首页显示任务摘要",
+      "waiting": "待操作",
+      "failed": "失败",
+      "saveError": "保存会话整理信息失败",
+      "all": "最近活动"
+    },
     "history": {
       "newTab": "新标签页",
       "new": "新建",

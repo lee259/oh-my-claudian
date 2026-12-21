@@ -340,6 +340,22 @@
       "noPrevious": "Kein vorheriger Zweig.",
       "noNext": "Kein nächster Zweig."
     },
+    "organizer": {
+      "recent": "Zuletzt angesehen",
+      "projects": "Nach Gruppe",
+      "ungrouped": "Ohne Gruppe",
+      "noNote": "Ohne Notiz",
+      "create": "Neue Gruppe",
+      "move": "Nach „{name}“ verschieben",
+      "remove": "Aus Gruppe entfernen",
+      "dissolve": "Gruppe auflösen",
+      "keep": "„{name}“ auflösen? Chats und Entwürfe bleiben erhalten.",
+      "summary": "Aktivität auf der Startseite",
+      "waiting": "Eingabe nötig",
+      "failed": "Fehlgeschlagen",
+      "saveError": "Chatordnung konnte nicht gespeichert werden",
+      "all": "Letzte Aktivität"
+    },
     "history": {
       "newTab": "Neuer Tab",
       "new": "Neu",

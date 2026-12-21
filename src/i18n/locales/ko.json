@@ -340,6 +340,22 @@
       "noPrevious": "이전 분기가 없습니다.",
       "noNext": "다음 분기가 없습니다."
     },
+    "organizer": {
+      "recent": "최근 본 대화",
+      "projects": "그룹별",
+      "ungrouped": "미분류",
+      "noNote": "연결된 노트 없음",
+      "create": "새 그룹",
+      "move": "{name}(으)로 이동",
+      "remove": "그룹에서 제거",
+      "dissolve": "그룹 해제",
+      "keep": "{name} 그룹을 해제할까요? 대화와 초안은 유지됩니다.",
+      "summary": "홈에 작업 요약 표시",
+      "waiting": "응답 필요",
+      "failed": "실패",
+      "saveError": "대화 정리를 저장하지 못했습니다",
+      "all": "최근 활동"
+    },
     "history": {
       "newTab": "새 탭",
       "new": "새로 만들기",

@@ -340,6 +340,22 @@
       "noPrevious": "Não há um ramo anterior.",
       "noNext": "Não há um próximo ramo."
     },
+    "organizer": {
+      "recent": "Vistos recentemente",
+      "projects": "Por grupo",
+      "ungrouped": "Sem grupo",
+      "noNote": "Sem nota vinculada",
+      "create": "Novo grupo",
+      "move": "Mover para “{name}”",
+      "remove": "Remover do grupo",
+      "dissolve": "Dissolver grupo",
+      "keep": "Dissolver “{name}”? As conversas e os rascunhos serão mantidos.",
+      "summary": "Mostrar atividade no início",
+      "waiting": "Ação necessária",
+      "failed": "Falha",
+      "saveError": "Não foi possível salvar a organização",
+      "all": "Atividade recente"
+    },
     "history": {
       "newTab": "Nova aba",
       "new": "Novo",

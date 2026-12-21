@@ -7,6 +7,7 @@ import { t } from '../../../i18n/i18n';
 import { createProviderIconSvg } from '../../../shared/icons';
 import { IconButton } from '../../../shared/ui/IconButton';
 import { ProjectLinks } from '../../../shared/ui/ProjectLinks';
+import { ACTIVITIES, type Activity, activityLabels } from '../session-manager/SessionOrganization';
 import { getFileBasename } from '../utils/activityFilePath';
 import { formatActivity } from '../utils/formatActivity';
 
@@ -55,6 +56,9 @@ export interface WelcomeProviderSummary {
 
 export interface WelcomeHomeOptions {
   getConversations: () => readonly ConversationMeta[];
+  getConversationActivity?: (item: ConversationMeta) => Activity | undefined;
+  getActivityCounts?: (items: ConversationMeta[]) => Record<Activity, number> | undefined;
+  onFilterHistory?: (activity: Activity) => void;
   getActiveNotePath?: () => string | null;
   isConversationRunning?: (conversationId: string) => boolean;
   onArchiveConversation?: (conversationId: string) => void;
@@ -150,6 +154,8 @@ function HomeConversationRow({
   conversation: ConversationMeta;
   options: WelcomeHomeOptions;
 }) {
+  const activity = options.getConversationActivity?.(conversation);
+  const attention = activity === 'waiting' || activity === 'failed' ? t(activityLabels[activity]) : undefined;
   const hasRuntimeStatus = typeof options.isConversationRunning === 'function';
   const isLoading = hasRuntimeStatus
     ? options.isConversationRunning?.(conversation.id) === true
@@ -165,8 +171,8 @@ function HomeConversationRow({
         type="button"
         aria-label={[
           conversation.title,
-          conversation.isUnread && t('chat.history.unread'),
-          isLoading && t(hasRuntimeStatus ? 'chat.history.running' : 'chat.history.generatingTitle'),
+          attention ?? (conversation.isUnread && t('chat.history.unread')),
+          !attention && isLoading && t(hasRuntimeStatus ? 'chat.history.running' : 'chat.history.generatingTitle'),
         ].filter(Boolean).join(' · ')}
         onClick={(event) => {
           event.stopPropagation();
@@ -174,14 +180,14 @@ function HomeConversationRow({
         }}
       >
         <HomeConversationProviderIcon providerId={conversation.providerId} />
-        {conversation.isUnread && <span className="claudian-history-item-attention" aria-hidden="true" />}
+        {!attention && conversation.isUnread && <span className="claudian-history-item-attention" aria-hidden="true" />}
         <span className="claudian-home-conversation-title">{conversation.title}</span>
-        {!(isLoading && hasRuntimeStatus) && (
-          <span className="claudian-home-conversation-time">
-            {formatActivity(conversation.lastActivityAt)}
+        {(attention || !(isLoading && hasRuntimeStatus)) && (
+          <span className="claudian-home-conversation-time" data-activity={activity}>
+            {attention ?? formatActivity(conversation.lastActivityAt)}
           </span>
         )}
-        {isLoading && (
+        {!attention && isLoading && (
           <HomeConversationLoadingIndicator
             running={hasRuntimeStatus}
             label={t(hasRuntimeStatus ? 'chat.history.running' : 'chat.history.generatingTitle')}
@@ -211,6 +217,7 @@ function HomeSurface({ greeting, options }: { greeting?: string; options: Welcom
     .filter(conversation => !conversation.isArchived)
     .sort((a, b) => b.lastActivityAt - a.lastActivityAt);
 
+  const counts = options.getActivityCounts?.(conversations);
   const activeNotePath = options.getActiveNotePath?.() ?? null;
   const related = activeNotePath
     ? conversations.filter(conversation => conversation.currentNote === activeNotePath).slice(0, 2)
@@ -223,6 +230,12 @@ function HomeSurface({ greeting, options }: { greeting?: string; options: Welcom
   return (
     <>
       <div className="claudian-home-recent">
+        {counts && ACTIVITIES.some(key => counts[key]) && <div className="claudian-session-summary">
+          {ACTIVITIES.map(key => counts[key] > 0 && <button key={key} type="button" data-activity={key}
+            onClick={event => { event.stopPropagation(); options.onFilterHistory?.(key); }}>
+            {t(activityLabels[key])} {counts[key]}
+          </button>)}
+        </div>}
         {related.length > 0 && activeNotePath && (
           <div className="claudian-home-related" data-note-path={activeNotePath}>
             <div

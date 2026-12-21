@@ -1,6 +1,7 @@
 import type { AppTabManagerState } from '../providers/types';
 import type { VaultFileAdapter } from '../storage/VaultFileAdapter';
 import type { ComposerDraftStorage } from './ComposerDraftStorage';
+import type { SessionOrganization } from './SessionOrganization';
 import type { SessionMetadataReader } from './SessionStorage';
 
 /**
@@ -13,6 +14,9 @@ import type { SessionMetadataReader } from './SessionStorage';
  * agents, MCP config) live behind provider-owned modules.
  */
 export interface SharedAppStorage {
+  readonly sessionOrganization: SessionOrganization;
+  loadSessionOrganization(): Promise<void>;
+  updateSessionOrganization(change: (state: SessionOrganization) => void): Promise<void>;
   readonly composerDrafts: ComposerDraftStorage;
   initialize(): Promise<{ claudian: Record<string, unknown> }>;
   saveClaudianSettings(settings: Record<string, unknown>): Promise<void>;

@@ -17,6 +17,7 @@ import { ProviderRegistry } from '../../core/providers/ProviderRegistry';
 import { ProviderSettingsCoordinator } from '../../core/providers/ProviderSettingsCoordinator';
 import { type AppTabManagerState, DEFAULT_CHAT_PROVIDER_ID, type ProviderId } from '../../core/providers/types';
 import {
+  type ConversationMeta,
   OH_MY_CLAUDIAN_ROOT_CLASS,
   VIEW_TYPE_CLAUDIAN,
 } from '../../core/types';
@@ -33,6 +34,8 @@ import { buildAgentHandoff } from './controllers/SessionHandoff';
 import { refreshWelcomeContent } from './rendering/WelcomeRenderer';
 import { MentionCacheCoordinator } from './services/MentionCacheCoordinator';
 import { TabStatePersistenceCoordinator } from './services/TabStatePersistenceCoordinator';
+import { HistoryOrganizer } from './session-manager/HistoryOrganizer';
+import { type Activity, activityFor } from './session-manager/SessionOrganization';
 import {
   commitProvisionalTab,
   getBlankTabModelOptions,
@@ -94,11 +97,13 @@ export class ClaudianView extends ItemView {
   // Event refs for cleanup
   private eventRefs: EventRef[] = [];
 
+  private organizer?: HistoryOrganizer;
   private tabStatePersistence: TabStatePersistenceCoordinator;
 
   constructor(leaf: WorkspaceLeaf, plugin: ChatFeatureHost) {
     super(leaf);
     this.plugin = plugin;
+    this.organizer = new HistoryOrganizer(plugin, () => this.updateHistoryDropdown());
     this.tabStatePersistence = new TabStatePersistenceCoordinator(
       state => this.plugin.storage.setTabManagerState(state),
     );
@@ -330,6 +335,10 @@ export class ClaudianView extends ItemView {
     );
 
     this.wireEventHandlers();
+    if (this.organizer) {
+      try { await this.plugin.storage.loadSessionOrganization(); }
+      catch { new Notice(t('chat.organizer.saveError')); }
+    }
     await this.restoreCurrentTab();
     this.syncProviderBrandColor();
     this.attachNavRowContentToInputFooter();
@@ -416,6 +425,15 @@ export class ClaudianView extends ItemView {
   getWelcomeHomeOptions() {
     return {
       getConversations: () => this.plugin.getConversationList(),
+      getConversationActivity: (item: ConversationMeta) => {
+        const runtime = this.plugin.conversationRuntimes?.get(item.id);
+        return activityFor(runtime?.isRunning ?? false, runtime?.state.attention ?? null, item.isUnread);
+      },
+      getActivityCounts: (items: ConversationMeta[]) => this.organizer?.homeCounts(items),
+      onFilterHistory: (activity: Activity) => {
+        if (this.organizer) this.organizer.filter = activity;
+        this.toggleHistoryDropdown();
+      },
       getActiveNotePath: () => this.plugin.app?.workspace?.getActiveFile?.()?.path ?? null,
       isConversationRunning: (conversationId: string) => this.plugin.conversationRuntimes?.isRunning(conversationId)
         ?? this.getHistoryConversationStatus(conversationId).isRunning,
@@ -843,6 +861,7 @@ export class ClaudianView extends ItemView {
     this.cancelHistoryRendering();
     this.destroyHistorySurface();
     this.historySearchQuery = '';
+    if (this.organizer) this.organizer.filter = undefined;
   }
 
   private historyDropdownDirty = true;
@@ -992,6 +1011,7 @@ export class ClaudianView extends ItemView {
 
     if (isSearching) {
       conversationController.renderHistoryDropdown(container, {
+        organizer: this.organizer,
         onSelectConversation: (id, options) => this.openHistoryConversation(id, options),
         getConversationStatus: (id) => this.getHistoryConversationStatus(id),
         onStopConversation: (id) => this.plugin.conversationRuntimes.stop(id),
@@ -1035,6 +1055,7 @@ export class ClaudianView extends ItemView {
     }
 
     conversationController.renderHistoryDropdown(container, {
+      organizer: this.organizer,
       onSelectConversation: (id, options) => this.openHistoryConversation(id, options),
       getConversationStatus: (id) => this.getHistoryConversationStatus(id),
       onStopConversation: (id) => this.plugin.conversationRuntimes.stop(id),
@@ -1246,7 +1267,9 @@ export class ClaudianView extends ItemView {
 
   private readActiveConversation(): void {
     const id = this.tabManager?.getActiveTab()?.conversationId;
-    if (!id || !this.plugin.getConversationSync?.(id)?.isUnread) return;
+    if (!id) return;
+    this.organizer?.visit(id);
+    if (!this.plugin.getConversationSync?.(id)?.isUnread) return;
     void this.plugin.setConversationUnread(id, false).catch(() => new Notice(t('chat.history.readStateFailed')));
   }
 
