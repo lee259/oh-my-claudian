@@ -16,17 +16,19 @@ Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCod
 
 [安装插件](https://community.obsidian.md/plugins/oh-my-claudian) · [快速开始](#快速开始) · [能力对照](#支持的提供商) · [English](README.md) · [版本更新](https://github.com/lee259/oh-my-claudian/releases) · [RSS 订阅更新](https://community.obsidian.md/plugins/oh-my-claudian/feed.xml) · [反馈问题](https://github.com/lee259/oh-my-claudian/issues)
 
-![在 Obsidian 中对照 Project Atlas 的三篇笔记，查看带双链的行动清单并起草追问](assets/PreviewCurrent.png)
+![在 Obsidian 中对照两篇笔记，批准将带双链的行动项写入项目简报，再切换到禅模式](assets/ProjectAtlasDemo.gif)
 
-*静态截图来自 Obsidian 桌面版 1.15.0，使用仓库里的 [Project Atlas 示例笔记](docs/demo-vault)。回答、工具调用和审批请求使用示例数据。*
-
-[Codex 会话动图](assets/CodexRuntimeDemo.gif) · [15 秒有声版（MP4）](assets/CodexRuntimeDemo.mp4)
+*在 macOS 版 Obsidian 中录制，回复、工具调用和审批请求使用示例数据。*
 
 ## 功能亮点
 
 ### 把几篇笔记整理成带双链的计划
 
 用 `@` 选几篇笔记，或把文件和文件夹拖进输入框。发送前，点击输入框里的笔记引用就能核对原文。发送后，展开回答上方的执行记录，可以看到 Agent 读了哪些文件。
+
+![在 Obsidian 中对照 Project Atlas 的三篇笔记，查看带双链的行动清单并起草追问](assets/PreviewCurrent.png)
+
+*静态截图来自 Obsidian 桌面版 1.15.0（macOS），使用仓库里的 [Project Atlas 示例笔记](docs/demo-vault)。*
 
 点击回答中的双链回到原文。对应的 Markdown 笔记已经打开时，插件会优先复用现有标签页。选中回答中的一段文字，点「引用」继续追问，或点「保存到笔记」，预览后新建笔记或追加到已有笔记。
 
