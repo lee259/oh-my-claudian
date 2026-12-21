@@ -1044,13 +1044,21 @@ export function createInputToolbar(
   const controls = createRef<ModelControls | null>();
   const usageControls = createRef<UsageControls | null>();
   const slots = new Map<InputToolbarSlot, HTMLElement>();
+  const getSidebarWidth = () => (
+    parentEl.closest<HTMLElement>('.oh-my-claudian-root:not(.claudian-zen-surface)')?.offsetWidth ?? 0
+  );
   const isNarrow = () => {
-    const width = parentEl.closest<HTMLElement>('.oh-my-claudian-root:not(.claudian-zen-surface)')?.offsetWidth ?? 0;
+    const width = getSidebarWidth();
     // A queued draft needs both Send and Stop. Give it room before clipping mode or model text.
     const actionsWidth = slots.get('send')?.offsetWidth ?? 0;
     return width > 0 && width < (actionsWidth > 40 ? 320 : 260);
   };
+  const isCompactUsage = () => {
+    const width = getSidebarWidth();
+    return width > 0 && width < 380;
+  };
   let narrow = isNarrow();
+  let showUsageInMenu = isCompactUsage();
   const modeMenuId = `claudian-permission-mode-menu-${++nextPermissionModeMenuId}`;
   let externalContextSelector: ExternalContextSelector | null = null;
   let permissionModeMenuVisible = true;
@@ -1084,6 +1092,7 @@ export function createInputToolbar(
 
     root.render(h(InputToolbarView, {
       narrow,
+      showUsageInMenu,
       modelControls: controls.current,
       usageControls: usageControls.current,
       addContextLabel: t('chat.composer.addContext'),
@@ -1170,9 +1179,11 @@ export function createInputToolbar(
   };
   const modeSelector = new ModeSelector(getSlot('provider-mode'), callbacks);
   const layoutController = new InputToolbarLayoutController(parentEl, () => {
-    const next = isNarrow();
-    if (next === narrow) return;
-    narrow = next;
+    const nextNarrow = isNarrow();
+    const nextCompactUsage = isCompactUsage();
+    if (nextNarrow === narrow && nextCompactUsage === showUsageInMenu) return;
+    narrow = nextNarrow;
+    showUsageInMenu = nextCompactUsage;
     render();
   });
   const refreshLocale = (): void => {

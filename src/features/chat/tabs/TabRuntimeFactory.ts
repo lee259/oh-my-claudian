@@ -226,14 +226,14 @@ function buildTabDOM(
     attr: {
       type: 'button',
       'aria-label': 'Send message',
-      title: 'Send message (enter)',
+      'data-tooltip-position': 'top',
     },
   });
   const stopButtonEl = inputWrapper.createEl('button', {
     cls: 'claudian-input-stop-button claudian-hidden', attr: { type: 'button' },
   });
   setIcon(stopButtonEl, 'square');
-  setIcon(sendButtonEl, 'send');
+  setIcon(sendButtonEl, 'arrow-up');
 
   return {
     contentEl,

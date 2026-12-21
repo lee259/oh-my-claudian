@@ -264,7 +264,6 @@ export function ModelSelectorView({
           className={`claudian-model-option${selected ? ' selected' : ''}`}
           data-model-value={model.value}
           tabIndex={selected || (selectedModelIndex === -1 && index === 0) ? 0 : -1}
-          title={model.description ? `${model.value} — ${model.description}` : model.value}
           type="button"
           onClick={() => {
             if (providerBound && (selected || !hasControls)) {
@@ -405,7 +404,7 @@ export function ModelSelectorView({
       )}
 
       <div
-        aria-label={t('chat.modelPicker.options')}
+        aria-labelledby={`${id}-dialog-label`}
         className="claudian-model-dropdown"
         data-bound={providerBound}
         data-effort={activeToggle?.effortStyle}
@@ -415,8 +414,10 @@ export function ModelSelectorView({
         role="dialog"
         tabIndex={-1}
       >
+        <span id={`${id}-dialog-label`} className="claudian-sr-only">{t('chat.modelPicker.options')}</span>
         <div className="claudian-model-browser">
-          {!providerBound && <nav hidden={!browsing} aria-label={t('chat.modelPicker.filter')} className="claudian-model-provider-rail">
+          {!providerBound && <nav hidden={!browsing} aria-labelledby={`${id}-filter-label`} className="claudian-model-provider-rail">
+            <span id={`${id}-filter-label`} className="claudian-sr-only">{t('chat.modelPicker.filter')}</span>
             {renderFilter('favorites', t('chat.modelPicker.favorites'), undefined, 'star')}
             {renderFilter('all', t('chat.modelPicker.all'))}
             <div className="claudian-model-provider-divider" />
@@ -457,8 +458,9 @@ export function ModelSelectorView({
               )}
             </div>}
             <div hidden={!browsing} className="claudian-model-options" ref={optionsRef}>
+              <span id={`${id}-list-label`} className="claudian-sr-only">{t('chat.modelPicker.model')}</span>
               {visibleModels.length > 0
-                ? <div aria-label={t('chat.modelPicker.model')} className="claudian-model-list" role="list">{visibleModels.map(renderModelOption)}</div>
+                ? <div aria-labelledby={`${id}-list-label`} className="claudian-model-list" role="list">{visibleModels.map(renderModelOption)}</div>
                 : <div className="claudian-model-empty" role="status">{
                   models.length === 0
                     ? t('chat.modelPicker.empty')
@@ -475,7 +477,8 @@ export function ModelSelectorView({
               </button>
             )}
             {hasControls && (!providerBound || !browsing) && (
-              <section aria-label={t('chat.modelPicker.currentSettings')} className="claudian-model-menu-footer">
+              <section aria-labelledby={`${id}-settings-label`} className="claudian-model-menu-footer">
+                <span id={`${id}-settings-label`} className="claudian-sr-only">{t('chat.modelPicker.currentSettings')}</span>
                 <div className="claudian-model-settings-heading">
                   <button
                     ref={modelNameRef}
@@ -550,9 +553,9 @@ export function ModelSelectorView({
                 </div>
                 <div className="claudian-model-settings-controls">
                   {reasoningHasChoice && (
-                    <section aria-label={reasoningLabel} className="claudian-thinking-selector">
+                    <section aria-labelledby={`${id}-reasoning-label`} className="claudian-thinking-selector">
                       <div className="claudian-model-slider-heading">
-                        <span className="claudian-model-slider-label">{reasoningLabel}</span>
+                        <span id={`${id}-reasoning-label`} className="claudian-model-slider-label">{reasoningLabel}</span>
                         <span className="claudian-model-slider-value">{displayReasoning}</span>
                       </div>
                       {stops.length > 1 && (<>
@@ -564,7 +567,7 @@ export function ModelSelectorView({
                           <div aria-hidden="true" className="claudian-model-slider-track">
                             <span
                               className="claudian-model-slider-fill"
-                              style={{ width: `calc(${sliderProgress * 100}% + ${(0.5 - sliderProgress) * 28}px)` }}
+                              style={{ width: `calc(${sliderProgress * 100}% + ${(0.5 - sliderProgress)} * var(--claudian-model-slider-thumb-width, 24px))` }}
                             />
                           </div>
                           <div aria-hidden="true" className="claudian-model-slider-stops">
@@ -578,7 +581,7 @@ export function ModelSelectorView({
                           <span
                             aria-hidden="true"
                             className="claudian-model-slider-thumb"
-                            style={{ insetInlineStart: `calc(${sliderProgress * 100}% - ${sliderProgress * 28}px)` }}
+                            style={{ insetInlineStart: `calc(${sliderProgress * 100}% - ${sliderProgress} * var(--claudian-model-slider-thumb-width, 24px))` }}
                           />
                           <input
                             aria-label={reasoningLabel}

@@ -171,14 +171,15 @@ export class SelectableDropdown<T> {
     for (let i = 0; i < options.items.length; i++) {
       const group = groups[nextGroup];
       if (groupStyle && group?.start === i) {
+        const headingId = `${this.listboxId}-group-${i}`;
         parent = this.dropdownEl!.createDiv({
           cls: groupStyle.groupClassName,
-          attr: { role: 'group', 'aria-label': group.label },
+          attr: { role: 'group', 'aria-labelledby': headingId },
         });
         parent.createDiv({
           cls: groupStyle.headingClassName,
           text: group.label,
-          attr: { 'aria-hidden': 'true' },
+          attr: { id: headingId },
         });
         nextGroup++;
       }

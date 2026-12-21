@@ -348,18 +348,12 @@ export function updateSendButton(tab: TabData): void {
   if (steerBlocked) sendButtonEl.setAttribute('aria-disabled', 'true');
   else sendButtonEl.removeAttribute('aria-disabled');
   sendButtonEl.toggleClass('is-streaming', false);
-  setIcon(sendButtonEl, 'send');
+  setIcon(sendButtonEl, 'arrow-up');
   sendButtonEl.toggleClass('claudian-hidden', !showSend);
   const label = isStreaming ? t(isSteer ? 'chat.followUp.submitSteer' : 'chat.followUp.submitQueue') : t('chat.followUp.send');
   sendButtonEl.setAttribute('aria-label', label);
-  const titleParts = [label];
-  if (isStreaming && supportsSteer) {
-    titleParts.push(t('chat.followUp.mode'));
-  }
-  if (isStreaming && canSend && !isStopping) {
-    titleParts.push(`${t('chat.followUp.stop')} (Esc)`);
-  }
-  sendButtonEl.setAttribute('title', titleParts.join(' · '));
+  sendButtonEl.setAttribute('data-tooltip-position', 'top');
+  sendButtonEl.removeAttribute('title');
   sendButtonEl.setAttribute('aria-haspopup', isStreaming && supportsSteer ? 'menu' : 'false');
   stopButtonEl.toggleClass('claudian-hidden', !isStreaming);
   stopButtonEl.toggleClass('claudian-input-stop-button--primary', isStreaming);

@@ -480,6 +480,18 @@
   }
 }
 
+.claudian-model-dropdown[data-bound="true"] {
+  width: min(240px, calc(100cqi - 16px));
+  max-width: min(240px, calc(100cqi - 16px));
+}
+
+@container (max-width: 480px) {
+  .oh-my-claudian-root .claudian-model-dropdown[data-bound="true"] {
+    width: min(240px, calc(100cqi - 16px));
+    max-width: min(240px, calc(100cqi - 16px));
+  }
+}
+
 .claudian-model-dropdown[data-view="controls"] {
   height: auto;
   max-height: 60vh;
@@ -558,17 +570,17 @@ button.claudian-model-settings-name:disabled {
   justify-self: center;
   min-width: min(121px, 100%);
   max-width: 100%;
-  gap: 0;
+  gap: 1px;
   border-radius: 6px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
-  padding: 2px 6px;
+  min-height: 34px;
+  padding: 2px 8px;
   color: var(--text-muted);
-  font-size: 12px;
-  line-height: 16px;
+  font-size: 11px;
+  line-height: 15px;
 }
 
 .claudian-model-dropdown[data-view="controls"] button.claudian-model-settings-name:enabled:hover {
@@ -580,9 +592,9 @@ button.claudian-model-settings-name:disabled {
 }
 
 .claudian-model-current-effort {
-  color: var(--text-accent);
-  font-size: 15px;
-  line-height: 20px;
+  color: var(--oh-my-claudian-brand);
+  font-size: 14px;
+  line-height: 18px;
   font-weight: 600;
   max-width: 100%;
 }

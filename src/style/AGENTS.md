@@ -41,6 +41,21 @@ Choose a folder by UI ownership, not by the screen where a selector happens to a
 - Do not add literal foreground or background colors for plan, permission, mode, warning, error, selection, code, or diff states. Provider brand colors may remain literal behind the `--claudian-brand-*` tokens because they identify providers; verify their light/dark contrast when changing them.
 - Fixed black/white values are limited to intentional overlays and depth effects. Component surfaces and popovers must use `--background-*` variables directly instead of light/dark hex fallbacks.
 
+## Design System Invariants
+
+Enforced by `tests/unit/style/design-system.test.ts`. Do not introduce ad-hoc color or surface divergences without updating both this contract and the guardrail tests.
+
+| Channel | Token(s) | Owns |
+| --- | --- | --- |
+| Neutral chrome | `--background-*`, `--text-*`, `--background-modifier-*` | Containers, inputs, popovers, dividers, resting controls |
+| Session brand | `--oh-my-claudian-brand`, `--oh-my-claudian-brand-rgb` | Active provider identity: provider icons, user message bubbles, enabled Send CTA, reasoning slider fill, context usage fill |
+| Host focus | `--interactive-accent` | Keyboard `:focus-visible` outlines and Obsidian-native focus/selection rings only |
+| Semantic state | `--text-error`, `--color-orange`, `--color-purple` | Stop/destructive/error (`--text-error`), context >80% warning (`--color-orange`), infinity effort (`--color-purple`) |
+
+- **Sidebar / Zen parity**: `features/zen-mode.css` owns the floating capsule shell and collapsed-tools visibility only. Never override user message bubble colors, Send/Stop button colors, or shared slider/popover tokens in `zen-mode.css`.
+- **Composer popovers**: All composer popovers share `--background-secondary`, `1px solid var(--background-modifier-border)`, `var(--shadow-s)`, and `12px` radius. Width follows two tiers: `240px` for compact popovers (bound-conversation model picker in both list and controls views, context usage, `+` menu) and `300px` for rich list popovers (unbound multi-provider model browser, permission modes). Never change a popover's width when switching sub-views (`data-view`) inside the same popover.
+- **Composer toolbar anchors**: `+` (`claudian-context-actions`) stays left-anchored (never reorder past Send), Send/Stop stays right-anchored and mounted without layout shifts, and sidebar popovers anchor above `.claudian-input-wrapper` so they never cover typed text.
+
 ## Specific Element Rules
 
 Every Claudian-owned instance of an element listed below must use its required base pattern. A departure is allowed only through an explicit semantic or surface modifier; selector order, nesting, and inherited Obsidian styles are not exceptions.
@@ -64,7 +79,8 @@ Every Claudian-owned instance of an element listed below must use its required b
 
 ### Tooltips
 
-- A name-only hint uses `aria-label` plus `data-tooltip-position`; Obsidian renders it. Do not also set `title`, which makes the browser draw a second, unthemed tooltip.
+- A name-only hint on an icon-only control uses `aria-label` plus `data-tooltip-position`; Obsidian renders it. Do not also set `title`, which makes the browser draw a second, unthemed tooltip.
+- Obsidian's global tooltip listener walks `closest('[aria-label]')`. Never put `aria-label` on containers or landmarks (`role="region"`, `dialog`, `group`, `list`, `radiogroup`, `<section>`, `<nav>`) or on controls whose visible text already names them; use `aria-labelledby` (pointing to a visible heading or `.claudian-sr-only`) instead so hovering inside a panel never spawns stray tooltips.
 - A tooltip names a control. Teaching text, warnings, and errors belong in visible UI, not in a hover hint.
 
 ### In-flight feedback

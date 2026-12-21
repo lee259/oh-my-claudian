@@ -22,6 +22,7 @@ export class ZenModePanel {
   private readonly taskTrigger = createRef<HTMLButtonElement>();
   private readonly historyId: string;
   private readonly surfaceId: string;
+  private readonly regionLabelId: string;
   private readonly observer: MutationObserver;
   private readonly keyScope: Scope;
   private toolsOpen = false;
@@ -45,9 +46,10 @@ export class ZenModePanel {
     this.root = host.createDiv();
     this.root.className = 'claudian-zen';
     this.root.setAttribute('role', 'region');
-    this.root.setAttribute('aria-label', t('chat.zen.regionLabel'));
     const historyEl = source.surface.querySelector<HTMLElement>('.claudian-tab-content-container') ?? source.surface;
     const id = ++sequence;
+    this.regionLabelId = `claudian-zen-region-label-${id}`;
+    this.root.setAttribute('aria-labelledby', this.regionLabelId);
     historyEl.id ||= `claudian-zen-history-${id}`;
     source.conversationPicker.element.id ||= `claudian-zen-picker-${id}`;
     this.historyId = historyEl.id;
@@ -146,6 +148,7 @@ export class ZenModePanel {
         expanded={this.expanded}
         minimized={this.minimized}
         historyId={this.historyId}
+        regionLabelId={this.regionLabelId}
         conversationPickerId={this.source.conversationPicker.element.id}
         conversationPickerOpen={pickerOpen}
         surface={this.source.surface}

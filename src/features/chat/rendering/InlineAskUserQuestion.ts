@@ -94,9 +94,14 @@ export class InlineAskUserQuestion {
     }
 
     if (!this.config.immediateSelect) {
+      this.rootEl.createSpan({
+        cls: 'claudian-sr-only',
+        text: t('chat.questions.questions'),
+        attr: { id: 'claudian-ask-tab-bar-label' },
+      });
       this.tabBar = this.rootEl.createDiv({ cls: 'claudian-ask-tab-bar' });
       this.tabBar.setAttribute('role', 'group');
-      this.tabBar.setAttribute('aria-label', t('chat.questions.questions'));
+      this.tabBar.setAttribute('aria-labelledby', 'claudian-ask-tab-bar-label');
       this.renderTabBar();
     }
     this.contentArea = this.rootEl.createDiv({ cls: 'claudian-ask-content' });

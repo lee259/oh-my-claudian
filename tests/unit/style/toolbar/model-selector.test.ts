@@ -19,6 +19,12 @@ describe('Model selector popover styles', () => {
     expect(controls).not.toMatch(/width: /);
   });
 
+  it('uses the compact 240px tier for bound-conversation model pickers in both views', () => {
+    const bound = css.match(/\.claudian-model-dropdown\[data-bound="true"\]\s*\{([^}]*)\}/)?.[1];
+    expect(bound).toBeDefined();
+    expect(bound).toContain('width: min(240px, calc(100cqi - 16px));');
+  });
+
   it('keeps the model centered and Fast on the right without a back control', () => {
     const controls = '.claudian-model-dropdown[data-view="controls"]';
     expect(css).not.toContain('.claudian-model-settings-back');

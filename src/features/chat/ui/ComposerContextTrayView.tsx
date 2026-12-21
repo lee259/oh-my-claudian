@@ -58,7 +58,6 @@ export function ComposerContextTrayView({ entries, layout, onToggleMore, onAlign
     return (
       <div key={`${slot}:${item.id}`} className={classes} data-context-slot={slot} data-context-id={item.id}
         tabIndex={item.preview ? 0 : undefined} role={item.preview ? 'group' : undefined}
-        aria-label={item.preview ? label : undefined}
         onMouseEnter={item.preview ? event => onAlignPreview(event.currentTarget) : undefined}
         onFocusIn={item.preview ? event => onAlignPreview(event.currentTarget) : undefined}>
         {item.preview && <div className="claudian-context-chip-preview">

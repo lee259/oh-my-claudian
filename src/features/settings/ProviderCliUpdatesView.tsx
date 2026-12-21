@@ -16,9 +16,9 @@ export function ProviderCliUpdatesView({
 }: ProviderCliUpdatesViewProps) {
   const pending = snapshots.filter(snapshot => snapshot.enabled && snapshot.canUpdate && snapshot.operation?.status !== 'running');
   return (
-    <section className="claudian-cli-updates" aria-label={t('settings.cliUpdates.title')} onClick={event => event.stopPropagation()}>
+    <section className="claudian-cli-updates" aria-labelledby="claudian-cli-updates-heading" onClick={event => event.stopPropagation()}>
       <div className="claudian-cli-updates-heading">
-        <strong>{t('settings.cliUpdates.title')}</strong>
+        <strong id="claudian-cli-updates-heading">{t('settings.cliUpdates.title')}</strong>
         {onDismiss && <button type="button" onClick={onDismiss} aria-label={t('settings.cliUpdates.dismiss')}>×</button>}
       </div>
       <p>{t('settings.cliUpdates.summary')}</p>

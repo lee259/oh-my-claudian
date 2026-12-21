@@ -97,7 +97,10 @@ describe('InlineAskUserQuestion', () => {
     const option = findItems(container)[0];
 
     expect(tabBar?.getAttribute('role')).toBe('group');
-    expect(tabBar?.getAttribute('aria-label')).toBe('Questions');
+    expect(tabBar?.getAttribute('aria-label')).toBeNull();
+    const tabBarLabel = container.querySelector('.claudian-sr-only');
+    expect(tabBar?.getAttribute('aria-labelledby')).toBe('claudian-ask-tab-bar-label');
+    expect(tabBarLabel?.textContent).toBe('Questions');
     expect(tab?.tagName).toBe('BUTTON');
     expect(tab?.getAttribute('aria-current')).toBe('step');
     expect(tab?.getAttribute('aria-label')).toContain('Choose tools');

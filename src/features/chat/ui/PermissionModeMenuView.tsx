@@ -142,14 +142,15 @@ export function PermissionModeMenuView({
             </span>
           </span>
         </div>
-        <div className="claudian-permission-mode-options" role="radiogroup" aria-label={label}>
+        <div className="claudian-permission-mode-options" role="radiogroup" aria-labelledby={`${id}-label`}>
           {options.map((option, index) => {
+            const labelId = `${id}-option-label-${index}`;
             const descriptionId = option.description ? `${id}-description-${index}` : undefined;
             const selected = option.value === selectedValue;
             return (
               <button
                 aria-checked={selected}
-                aria-label={option.label}
+                aria-labelledby={labelId}
                 aria-describedby={descriptionId}
                 className={`claudian-permission-mode-option${selected ? ' is-selected' : ''}${option.isDangerous ? ' is-dangerous' : ''}`}
                 data-mode-value={option.value}
@@ -169,7 +170,7 @@ export function PermissionModeMenuView({
                   icon={option.icon ?? 'circle'}
                 />
                 <span className="claudian-permission-mode-option-copy">
-                  <span className="claudian-permission-mode-option-label">{option.label}</span>
+                  <span id={labelId} className="claudian-permission-mode-option-label">{option.label}</span>
                   {option.description && (
                     <span className="claudian-permission-mode-option-description" id={descriptionId}>
                       {option.description}
