@@ -12,6 +12,7 @@ export function getZenActivityPreview(state: ChatState | null | undefined, title
   const status = { title, startedAt, hasMessages, working, requiresAction };
   if (requiresAction) return { ...status, text: t('chat.zen.actionRequired') };
   const message = state?.messages.at(-1);
+  if (!working && message?.isInterrupt) return { ...status, text: t('chat.rendering.interrupted') };
   const runningTool = message?.toolCalls?.slice().reverse().find(tool => tool.status === 'running');
   let text: string;
   if (working && runningTool) text = t('chat.zen.toolRunning', { tool: runningTool.name });
@@ -20,11 +21,23 @@ export function getZenActivityPreview(state: ChatState | null | undefined, title
     const finalText = message?.contentBlocks?.slice().reverse().find(block => block.type === 'text');
     text = state?.response.text || (finalText?.type === 'text' ? finalText.content : message?.content) || t('chat.home.title');
   }
+  const error = !working && message?.role === 'assistant'
+    ? message.content.slice(-1000).match(/(?:^|\n)\*\*Error:\*\* ([^\n]+)\s*$/)?.[1] : undefined;
+  if (error) text = error;
   const before = text.charCodeAt(999);
   const after = text.charCodeAt(1000);
   const scanEnd = before >= 0xD800 && before <= 0xDBFF && after >= 0xDC00 && after <= 0xDFFF ? 999 : 1000;
-  const prefix = text.slice(0, scanEnd).replace(/\s+/g, ' ').trim();
+  let prefix = text.slice(0, scanEnd).trim().split(/\r?\n/, 1)[0].replace(/\s+/g, ' ');
+  const failed = !working && (state?.attention?.outcome === 'error' || !!error);
+  const duration = message?.durationSeconds ?? (message?.turnStats && message.turnStats.durationMs / 1000);
+  if (failed) prefix = [t('chat.history.failedResult'), prefix].filter(Boolean).join(' · ');
+  else if (!working && message?.role === 'assistant' && duration !== undefined && Number.isFinite(duration) && duration >= 0) {
+    const minutes = Math.floor(duration / 60);
+    const seconds = Math.floor(duration % 60);
+    const elapsed = minutes ? t('chat.completedWork.minutes', { minutes, seconds }) : t('chat.completedWork.seconds', { seconds });
+    prefix = [elapsed, prefix].filter(Boolean).join(' · ');
+  }
   // Array.from keeps a trailing supplementary-plane character intact.
   const characters = Array.from(prefix);
-  return { ...status, text: characters.length > 240 ? `${characters.slice(0, 239).join('')}…` : prefix };
+  return { ...status, failed, text: characters.length > 240 ? `${characters.slice(0, 239).join('')}…` : prefix };
 }

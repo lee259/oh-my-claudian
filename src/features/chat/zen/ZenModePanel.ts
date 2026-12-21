@@ -4,6 +4,7 @@ import { h } from 'preact';
 import { t } from '@/i18n/i18n';
 import { createPreactRoot, type PreactRoot } from '@/shared/ui/PreactRoot';
 
+import { ZenComposerLayout } from './ZenComposerLayout';
 import { ZenHistoryResize } from './ZenHistoryResize';
 import type { ZenModeControllerOptions, ZenModeSource } from './ZenModeController';
 import { ZenModePanelView } from './ZenModePanelView';
@@ -22,6 +23,9 @@ export class ZenModePanel {
   private readonly surfaceId: string;
   private readonly observer: MutationObserver;
   private readonly keyScope: Scope;
+  private readonly layout: ZenComposerLayout;
+  private noteOpen = false;
+  private notePath?: string;
   private readonly resize: ZenHistoryResize;
   private readonly dock: ZenPanelDock;
   private pushedScope = false;
@@ -49,12 +53,13 @@ export class ZenModePanel {
     this.surfaceId = `claudian-zen-slot-${id}`;
     this.captureScroll();
     this.view = createPreactRoot(this.root);
+    this.layout = new ZenComposerLayout(this.root);
     this.render();
     source.surface.classList.add('claudian-zen-surface');
     this.keyScope = new Scope(source.scope ?? options.app.scope);
     this.root.addEventListener('focusin', this.onFocusIn);
-    this.root.ownerDocument.addEventListener('pointerdown', this.dismissPickerOutside, true);
-    this.root.ownerDocument.addEventListener('focusin', this.dismissPickerOutside, true);
+    this.root.ownerDocument.addEventListener('pointerdown', this.onOutsideInteraction, true);
+    this.root.ownerDocument.addEventListener('focusin', this.onOutsideInteraction, true);
     this.root.ownerDocument.defaultView?.addEventListener('blur', this.onWindowBlur);
     this.root.addEventListener('focusout', this.onFocusOut);
     this.observer = new MutationObserver(() => this.refresh());
@@ -73,6 +78,7 @@ export class ZenModePanel {
 
   refresh(): void {
     if (this.destroyed) return;
+    this.layout.schedule();
     const activity = this.source.getPreview();
     const hasHistory = activity.hasMessages || activity.requiresAction;
     this.root.classList.toggle('has-history', hasHistory);
@@ -115,7 +121,14 @@ export class ZenModePanel {
       : null;
     // Streaming replaces transcript nodes frequently. The retained surface renders independently.
     const pickerOpen = this.source.conversationPicker.element.classList.contains('visible');
-    const header = JSON.stringify([activity.title ?? activity.text, activity.hasMessages, activity.working,
+    const tray = this.source.surface.querySelector('.claudian-active-input-slot .claudian-context-row');
+    const notePath = tray && !tray.querySelector('.claudian-context-chip:not([data-context-slot="current-note"])')
+      ? tray.querySelector<HTMLElement>('[data-context-slot="current-note"]')?.dataset.contextId : undefined;
+    if (notePath !== this.notePath) this.noteOpen = false;
+    this.notePath = notePath;
+    this.root.classList.toggle('has-note', !!notePath);
+    this.root.classList.toggle('show-note', this.noteOpen);
+    const header = JSON.stringify([notePath, this.noteOpen, activity.title, activity.text, activity.failed, activity.hasMessages, activity.working,
       activity.requiresAction, activity.startedAt, backgroundTasks, pickerOpen, this.minimized, this.expanded,
       t('chat.zen.switchConversation')]);
     if (header === this.lastHeader) return;
@@ -126,6 +139,13 @@ export class ZenModePanel {
     this.root.toggleAttribute('data-background-tasks', !this.minimized && !!backgroundTasks);
     this.view.render(h(ZenModePanelView, {
       activity,
+      notePath,
+      noteOpen: this.noteOpen,
+      onToggleNote: () => {
+        this.noteOpen = !this.noteOpen;
+        this.render();
+        this.layout.schedule();
+      },
       backgroundTasks,
       expanded: this.expanded,
       minimized: this.minimized,
@@ -142,6 +162,7 @@ export class ZenModePanel {
       onToggleBackgroundTasks: this.onToggleBackgroundTasks,
       onToggleMinimized: this.onToggleMinimized,
     }));
+    this.layout.schedule();
     if (restoreFocus) this.source.focusInput();
   }
 
@@ -150,22 +171,26 @@ export class ZenModePanel {
   private setMinimizeButton = (element: HTMLButtonElement | null): void => { this.minimizeButton = element; };
   private onToggleHistory = (): void => { this.toggleHistory(); };
 
-  private dismissPickerOutside = (event: Event): void => {
-    if (event.target instanceof Element) this.dismissPickerFor(event.target);
+  private onOutsideInteraction = (event: Event): void => {
+    if (event.target instanceof Element) this.dismissOutside(event.target);
   };
 
   private onWindowBlur = (): void => {
     // Embedded documents receive the press themselves. Ignore ordinary window switches.
     const active = this.root.ownerDocument.activeElement;
-    if (active?.matches('iframe, webview')) this.dismissPickerFor(active);
+    if (active?.matches('iframe, webview')) this.dismissOutside(active);
   };
 
-  private dismissPickerFor(target: Element): void {
+  private dismissOutside(target: Element): void {
     const picker = this.source.conversationPicker;
-    if (!picker.element.classList.contains('visible') || picker.element.contains(target)) return;
-    if (target.closest('.menu, .modal-container, .suggestion-container')) return;
-    if (this.root.contains(target) && target.closest('.claudian-zen-conversation-picker')) return;
-    picker.close();
+    if (picker.element.contains(target)) return;
+    if (target.closest('.menu, .modal-container, .suggestion-container, body > .lightbox, .claudian-image-modal-overlay')) return;
+    const inside = this.root.contains(target);
+    if (inside && target.closest('.claudian-zen-conversation-picker')) return;
+    if (picker.element.classList.contains('visible')) picker.close();
+    if (!inside && !this.minimized && this.expanded && !this.source.getPreview().requiresAction) {
+      this.setExpanded(false);
+    }
   }
 
   private onToggleConversationPicker = (trigger: HTMLButtonElement): void => {
@@ -230,12 +255,13 @@ export class ZenModePanel {
     origin.replaceWith(this.source.surface);
     this.destroyed = true;
     this.observer.disconnect();
+    this.layout.destroy();
     this.resize.destroy();
     this.dock.destroy();
     this.view.unmount();
     this.popScope();
-    this.root.ownerDocument.removeEventListener('pointerdown', this.dismissPickerOutside, true);
-    this.root.ownerDocument.removeEventListener('focusin', this.dismissPickerOutside, true);
+    this.root.ownerDocument.removeEventListener('pointerdown', this.onOutsideInteraction, true);
+    this.root.ownerDocument.removeEventListener('focusin', this.onOutsideInteraction, true);
     this.root.ownerDocument.defaultView?.removeEventListener('blur', this.onWindowBlur);
     this.root.removeEventListener('focusin', this.onFocusIn);
     this.root.removeEventListener('focusout', this.onFocusOut);

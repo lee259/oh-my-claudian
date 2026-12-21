@@ -446,7 +446,7 @@ it('opens the conversation picker independently of the transcript and switches t
   }
 });
 
-it('keeps the transcript open while the user works in the note behind it', () => {
+it('collapses the transcript without stealing focus when the user returns to the note', () => {
   const f = fixture();
   try {
     f.sidebar.collapsed = true;
@@ -455,11 +455,19 @@ it('keeps the transcript open while the user works in the note behind it', () =>
     disclosure.click();
     f.input.focus();
 
+    for (const className of ['lightbox', 'claudian-image-modal-overlay', 'menu']) {
+      const overlay = document.body.appendChild(document.createElement('div'));
+      overlay.className = className;
+      overlay.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+      overlay.remove();
+      expect(disclosure.getAttribute('aria-expanded')).toBe('true');
+    }
+
     const note = f.center.appendChild(document.createElement('textarea'));
     note.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
     note.focus();
 
-    expect(disclosure.getAttribute('aria-expanded')).toBe('true');
+    expect(disclosure.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(note);
     expect(f.app.keymap.popScope).toHaveBeenCalledTimes(1);
   } finally {
@@ -607,7 +615,7 @@ it('uncovers a new action request without preventing a deliberate return to hist
   } finally { f.controller.dispose(); }
 });
 
-it.each(['iframe', 'webview'])('dismisses only the Zen picker on focus entering an outside %s', tag => {
+it.each(['iframe', 'webview'])('collapses the transcript and picker on focus entering an outside %s', tag => {
   const f = fixture();
   const frame = document.createElement(tag);
   const overlay = f.parent.appendChild(document.createElement('div'));
@@ -634,7 +642,7 @@ it.each(['iframe', 'webview'])('dismisses only the Zen picker on focus entering 
       f.parent.appendChild(frame);
       blur();
       expect(f.picker.classList.contains('visible')).toBe(false);
-      expect(f.center.querySelector('.claudian-zen')?.classList.contains('is-expanded')).toBe(true);
+      expect(f.center.querySelector('.claudian-zen')?.classList.contains('is-expanded')).toBe(false);
       f.sidebar.collapsed = false;
       f.controller.refresh();
       f.picker.classList.add('visible');
@@ -681,5 +689,28 @@ it('consumes Escape in the Zen scope only while resizing, before chat can cancel
   expect(escape.func(new KeyboardEvent('keydown', { key: 'Escape' }))).toBe(false);
   expect(escape.func(new KeyboardEvent('keydown', { key: 'Escape' }))).toBeUndefined();
   expect(f.saveHeight).not.toHaveBeenCalled();
+  f.controller.dispose();
+});
+
+it('uses the live preview as a disclosure even when the conversation has a stable title', () => {
+  const f = fixture();
+  let text = 'Searching notes';
+  f.source.getPreview = () => ({ title: 'My notes', text, hasMessages: true, working: true, requiresAction: false });
+  f.sidebar.collapsed = true;
+  f.controller.refresh();
+  const button = f.center.querySelector<HTMLButtonElement>('.claudian-zen-disclosure')!;
+  expect(button.textContent).toContain(text);
+  text = 'Reading results';
+  f.controller.refresh();
+  expect(button.textContent).toContain(text);
+  button.click();
+  const overlay = f.center.appendChild(document.createElement('div'));
+  overlay.className = 'suggestion-container';
+  overlay.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+  expect(button.getAttribute('aria-expanded')).toBe('true');
+  f.source.getPreview = () => ({ text, hasMessages: true, working: true, requiresAction: true });
+  f.controller.refresh();
+  document.body.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+  expect(button.getAttribute('aria-expanded')).toBe('true');
   f.controller.dispose();
 });
