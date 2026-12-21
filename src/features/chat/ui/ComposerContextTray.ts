@@ -25,6 +25,7 @@ export type ComposerContextItemKind = 'note' | 'file' | 'folder' | 'selection' |
 export interface ComposerContextPreview {
   heading: string;
   content: string;
+  imageSrc?: string;
   deleteLabel: string;
   onDelete: () => void;
   sourceAction?: { label: string; onOpen: () => void };
@@ -67,6 +68,7 @@ function samePresentation(left: readonly ComposerContextItem[], right: readonly 
       && item.removeLabel === next.removeLabel && Boolean(item.onActivate) === Boolean(next.onActivate)
       && Boolean(item.onRemove) === Boolean(next.onRemove)
       && item.preview?.heading === next.preview?.heading && item.preview?.content === next.preview?.content
+      && item.preview?.imageSrc === next.preview?.imageSrc
       && item.preview?.deleteLabel === next.preview?.deleteLabel
       && item.preview?.sourceAction?.label === next.preview?.sourceAction?.label
       && Boolean(item.preview) === Boolean(next.preview);

@@ -6,7 +6,7 @@ import type { ComposerInputElement } from '@/shared/components/ComposerInput';
 import { normalizeImageMediaType } from '@/utils/imageAttachment';
 
 import type { ImageAttachment, ImageMediaType } from '../../../core/types';
-import { ComposerContextTray } from './ComposerContextTray';
+import { type ComposerContextItem, ComposerContextTray } from './ComposerContextTray';
 import { markImageDrop } from './ComposerDrop';
 import { ImagePreviewModal, tryOpenNativeMarkdownImage } from './ImagePreviewModal';
 
@@ -306,27 +306,36 @@ export class ImageContextManager {
     }
 
     const images = Array.from(this.attachedImages);
-    this.contextTray.setItems('images', images.map(([id, image], index) => ({
-      id,
-      kind: 'image' as const,
-      label: images.length === 1 ? t('chat.images.image') : t('chat.images.numbered', { count: index + 1 }),
-      title: `${image.name} · ${this.formatSize(image.size)}`,
-      ariaLabel: t('chat.images.attachment', { name: image.name }),
-      onActivate: event => this.showFullImage(id, event),
-      onRemove: () => {
-        this.attachedImages.delete(id);
+    this.contextTray.setItems('images', images.map(([id, image], index): ComposerContextItem => {
+      const remove = () => {
+        if (!this.attachedImages.delete(id)) return;
         this.updateImagePreview();
         this.callbacks.onImagesChanged?.();
         this.callbacks.onUserImagesChanged?.();
-      },
-    })));
+      };
+      return {
+        id,
+        kind: 'image',
+        label: images.length === 1 ? t('chat.images.image') : t('chat.images.numbered', { count: index + 1 }),
+        ariaLabel: t('chat.images.attachment', { name: image.name }),
+        preview: {
+          heading: `${image.name} · ${this.formatSize(image.size)}`,
+          imageSrc: `data:${image.mediaType};base64,${image.data}`,
+          content: image.name,
+          deleteLabel: t('common.remove'),
+          onDelete: remove,
+        },
+        onActivate: event => this.showFullImage(id, event),
+        onRemove: remove,
+      };
+    }));
   }
 
   private showFullImage(id: string, event: MouseEvent) {
     const image = this.attachedImages.get(id);
     if (this.destroyed || !image) return;
     const ownerDocument = this.containerEl.ownerDocument ?? window.document;
-    // The composer has text chips, so build the native gallery only on activation.
+    // Keep the native gallery separate from thumbnails and hover previews.
     const gallery = ownerDocument.defaultView?.createDiv?.();
     if (gallery) {
       let selected: HTMLImageElement | undefined;

@@ -700,7 +700,7 @@ describe('ImageContextManager - Private Helpers', () => {
       expect(manager['contextTray']['containerEl'].hasClass('has-content')).toBe(true);
     });
 
-    it('renders a compact image pill without a thumbnail preview', () => {
+    it('renders a compact image pill with its thumbnail', () => {
       manager.setImages([createImageAttachment({ id: 'img-1', name: 'photo.png', size: 2048 })]);
 
       const trayEl = manager['contextTray']['containerEl'];
@@ -708,7 +708,7 @@ describe('ImageContextManager - Private Helpers', () => {
       expect(chipEl).not.toBeNull();
 
       const thumbEl = chipEl.querySelector('.claudian-context-chip-thumbnail');
-      expect(thumbEl).toBeNull();
+      expect(thumbEl).not.toBeNull();
 
       const labelEl = chipEl.querySelector('.claudian-context-chip-label');
       expect(labelEl?.textContent).toBe('Image');
