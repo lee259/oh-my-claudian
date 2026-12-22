@@ -238,23 +238,36 @@ export class ProviderCliLifecycleService implements ProviderCliLifecyclePort {
     const current = this.getSnapshot(id);
     if (this.busy.has(id) && current) return current;
     const pending = this.readinessChecks.get(id);
-    if (pending) return pending;
-    if (!force && current && current.status !== 'checking'
-      && this.now() - current.checkedAt < 30_000) return current;
-    const work = this.inspectReadiness(id, force, publishResult).finally(() => this.readinessChecks.delete(id));
+    if (pending) {
+      if (!force && current?.status === 'ready') return current;
+      return pending;
+    }
+    if (!force && current && current.status !== 'checking') {
+      if (this.now() - current.checkedAt < 30_000) return current;
+      if (current.status === 'ready') {
+        const work = this.inspectReadiness(id, false, publishResult, true)
+          .catch(() => current)
+          .finally(() => this.readinessChecks.delete(id));
+        this.readinessChecks.set(id, work);
+        return current;
+      }
+    }
+    const work = this.inspectReadiness(id, force, publishResult, false).finally(() => this.readinessChecks.delete(id));
     this.readinessChecks.set(id, work);
     return work;
   }
 
-  private async inspectReadiness(id: ProviderId, reset: boolean, publishResult: boolean): Promise<ProviderCliSnapshot> {
+  private async inspectReadiness(id: ProviderId, reset: boolean, publishResult: boolean, silent = false): Promise<ProviderCliSnapshot> {
     const previous = this.getSnapshot(id);
     const entry = this.entry(id);
-    this.publish({
-      providerId: id, displayName: entry.displayName, enabled: entry.enabled,
-      status: 'checking', path: previous?.path ?? null, version: previous?.version ?? null,
-      latestVersion: previous?.latestVersion ?? null, error: null, checkedAt: 0,
-      canInstall: false, canUpdate: false, operation: previous?.operation,
-    });
+    if (!silent) {
+      this.publish({
+        providerId: id, displayName: entry.displayName, enabled: entry.enabled,
+        status: 'checking', path: previous?.path ?? null, version: previous?.version ?? null,
+        latestVersion: previous?.latestVersion ?? null, error: null, checkedAt: 0,
+        canInstall: false, canUpdate: false, operation: previous?.operation,
+      });
+    }
     await this.options.prepareDetection?.({ force: reset, signal: this.abort.signal });
     this.assertAvailable();
     await this.options.resetResolver(id);
