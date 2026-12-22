@@ -9,7 +9,8 @@
   line-height: 1.45;
   color: var(--text-normal);
   border: 1px solid var(--background-modifier-border);
-  border-radius: 6px;
+  border-radius: 10px;
+  background: var(--background-primary);
   outline: none;
 }
 
@@ -17,25 +18,42 @@
   border-inline-start: 3px solid var(--claudian-warning, var(--color-orange));
 }
 
-.claudian-ask-question-inline.is-risk-medium {
-  border-inline-start: 3px solid var(--interactive-accent);
+.claudian-ask-content:has(> .claudian-ask-list.is-compact-actions) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 6px 12px 10px;
+}
+
+.claudian-ask-content:has(> .claudian-ask-list.is-compact-actions) > .claudian-ask-question-text {
+  margin-bottom: 0;
+  font-size: var(--font-ui-smaller);
+  font-weight: 500;
+  color: var(--text-muted);
 }
 
 .claudian-ask-list.is-compact-actions {
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
+  margin: 0;
 }
 
 .claudian-ask-list.is-compact-actions button.claudian-ask-item {
   width: auto;
   flex: 0 1 auto;
-  padding: 5px 10px;
+  padding: 4px 10px;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--background-primary);
   color: var(--text-normal);
+  font-size: var(--font-ui-smaller);
+  font-weight: 500;
+  line-height: 1.4;
 }
 
 .claudian-ask-list.is-compact-actions button.claudian-ask-item:hover,
@@ -44,10 +62,9 @@
 }
 
 .claudian-ask-list.is-compact-actions button.claudian-ask-item.is-tone-primary {
-  border-color: var(--interactive-accent);
-  background: var(--interactive-accent);
+  border-color: transparent;
+  background: var(--oh-my-claudian-brand, var(--interactive-accent));
   color: var(--text-on-accent);
-  font-weight: 500;
 }
 
 .claudian-ask-list.is-compact-actions button.claudian-ask-item.is-tone-primary:hover,
@@ -58,21 +75,31 @@
 
 .claudian-ask-list.is-compact-actions button.claudian-ask-item.is-tone-danger {
   color: var(--claudian-delete, var(--color-red));
+  border-color: color-mix(in srgb, var(--claudian-delete, var(--color-red)) 28%, var(--background-modifier-border));
 }
 
-.claudian-ask-shortcut {
+.claudian-ask-list.is-compact-actions button.claudian-ask-item.is-tone-danger:hover,
+.claudian-ask-list.is-compact-actions button.claudian-ask-item.is-tone-danger.is-focused {
+  background: color-mix(in srgb, var(--claudian-delete, var(--color-red)) 10%, transparent);
+}
+
+kbd.claudian-ask-shortcut {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 16px;
-  height: 16px;
+  min-width: 15px;
+  height: 15px;
   margin-inline-start: 6px;
-  padding-inline: 3px;
+  padding: 0 4px;
+  border: 0;
   border-radius: 4px;
-  border: 1px solid currentColor;
-  opacity: 0.55;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  box-shadow: none;
+  color: inherit;
+  opacity: 0.8;
   font-family: var(--font-monospace);
   font-size: 10px;
+  font-weight: 500;
   line-height: 1;
 }
 
@@ -486,21 +513,27 @@ button.claudian-ask-action.claudian-ask-action--primary .claudian-ask-item-label
 /* ── Approval header (inline permission request) ── */
 
 .claudian-ask-approval-info {
-  padding: 8px 10px;
+  padding: 6px 12px 4px;
 }
 
 .claudian-ask-approval-tool {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  background: var(--background-secondary);
-  border-radius: 6px;
-  margin-bottom: 8px;
+  gap: 6px;
+  padding: 0;
+  background: transparent;
+  margin-bottom: 6px;
 }
 
 .claudian-ask-approval-icon {
+  display: inline-flex;
+  align-items: center;
   color: var(--claudian-brand);
+}
+
+.claudian-ask-approval-icon svg {
+  width: 15px;
+  height: 15px;
 }
 
 .claudian-ask-approval-tool-name {
@@ -541,14 +574,16 @@ button.claudian-ask-action.claudian-ask-action--primary .claudian-ask-item-label
 }
 
 .claudian-ask-approval-desc {
-  max-height: min(30vh, 240px);
+  max-height: min(26vh, 200px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 8px 10px;
-  background: var(--background-primary-alt);
-  border-radius: 6px;
+  padding: 6px 10px;
+  background: var(--background-secondary);
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 55%, transparent);
+  border-radius: 8px;
   font-family: var(--font-monospace);
-  font-size: 12px;
+  font-size: var(--font-ui-smaller);
+  line-height: 1.45;
   color: var(--text-normal);
   word-break: break-all;
 }

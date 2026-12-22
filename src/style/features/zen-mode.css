@@ -502,6 +502,18 @@
   padding: 4px 10px 0;
 }
 
+/* Keep inline approval/question cards borderless inside the single Zen capsule. */
+.claudian-zen .claudian-ask-question-inline {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.claudian-zen .claudian-ask-question-inline.is-risk-high {
+  border-inline-start: 3px solid var(--claudian-warning, var(--color-orange));
+  border-radius: 0 0 0 12px;
+}
+
 .claudian-zen-surface-slot[data-tools="false"][data-stacked="true"] .claudian-active-input-slot .claudian-input-editor {
   margin-inline: 6px;
 }
