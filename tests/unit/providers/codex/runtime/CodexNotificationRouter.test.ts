@@ -940,6 +940,7 @@ describe('CodexNotificationRouter', () => {
         id: 'call_raw',
         name: 'Bash',
         input: { command: 'ls -1' },
+        presentation: { name: 'List', summary: '.' },
       });
       expect(chunks).toContainEqual({
         type: 'tool_result',
@@ -982,6 +983,7 @@ describe('CodexNotificationRouter', () => {
           id: 'call_exec_wrapper',
           name: 'Bash',
           input: { command: 'ls -1' },
+          presentation: { name: 'List', summary: '.' },
         },
         {
           type: 'tool_result',
