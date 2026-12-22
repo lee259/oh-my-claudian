@@ -565,7 +565,12 @@
       "confirm": "Desfazer as edições em {path} ({count}) e restaurar o conteúdo original?",
       "action": "Desfazer edições",
       "success": "Arquivo restaurado — {path}",
-      "conflict": "Não foi possível verificar o arquivo ou a conversa. Aguarde o fim da edição e confira as alterações."
+      "conflict": "Não foi possível verificar o arquivo ou a conversa. Aguarde o fim da edição e confira as alterações.",
+      "undoAllAriaLabel": "Desfazer todos os {count} arquivos editados",
+      "confirmAll": "Desfazer as edições em {count} arquivos e restaurar o conteúdo original?",
+      "actionAll": "Desfazer tudo",
+      "successAll": "{count} arquivos restaurados",
+      "partialAll": "{restored} de {total} arquivos restaurados. Confira os arquivos restantes."
     },
     "saveNote": {
       "title": "Guardar como nota",
@@ -628,7 +633,9 @@
       },
       "details": "Detalhes de aprovação de {tool}",
       "unexpected": "Seleção de aprovação inesperada: «{value}»",
-      "suspicious": "Este comando contém caracteres invisíveis ou de controle bidirecional. Revise-o com cuidado."
+      "suspicious": "Este comando contém caracteres invisíveis ou de controle bidirecional. Revise-o com cuidado.",
+      "backgroundActionRequired": "{title} aguarda sua confirmação.",
+      "switchToTab": "Alternar"
     },
     "timer": {
       "hold": "Pausar contagem",
@@ -785,6 +792,7 @@
       "viewFullOutput": "Ver saída completa ({count} linhas)",
       "showOutputPreview": "Mostrar prévia",
       "copyCommand": "Copiar comando",
+      "copyOutput": "Copiar saída",
       "copyFailed": "Falha ao copiar para a área de transferência"
     },
     "toolStatus": {

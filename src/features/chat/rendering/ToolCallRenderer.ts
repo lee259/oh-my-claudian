@@ -1357,6 +1357,50 @@ function contentFallback(container: HTMLElement, text: string): void {
   resultText.setText(text);
 }
 
+function createToolCopyButton(
+  parentEl: HTMLElement,
+  cls: string,
+  text: string,
+  label: string,
+): HTMLButtonElement {
+  const copyBtn = parentEl.createEl('button', {
+    cls,
+    attr: {
+      type: 'button',
+      'aria-label': label,
+      'data-tooltip-position': 'top',
+    },
+  });
+  setIcon(copyBtn, 'copy');
+  let feedbackTimeout: number | undefined;
+  copyBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    const clipboard = copyBtn.ownerDocument.defaultView?.navigator.clipboard ?? navigator.clipboard;
+    if (!clipboard) {
+      new Notice(t('chat.tools.copyFailed'));
+      return;
+    }
+    void clipboard.writeText(text).then(() => {
+      copyBtn.empty();
+      setIcon(copyBtn, 'check');
+      copyBtn.setAttribute('aria-label', t('chat.rendering.copied'));
+      copyBtn.classList.add('copied');
+      const owner = copyBtn.ownerDocument.defaultView ?? window;
+      if (feedbackTimeout) owner.clearTimeout(feedbackTimeout);
+      feedbackTimeout = owner.setTimeout(() => {
+        copyBtn.empty();
+        setIcon(copyBtn, 'copy');
+        copyBtn.setAttribute('aria-label', label);
+        copyBtn.classList.remove('copied');
+        feedbackTimeout = undefined;
+      }, 1500);
+    }, () => {
+      new Notice(t('chat.tools.copyFailed'));
+    });
+  });
+  return copyBtn;
+}
+
 function renderBashContent(
   container: HTMLElement,
   input: Record<string, unknown>,
@@ -1369,46 +1413,14 @@ function renderBashContent(
   if (command) {
     const cmdEl = container.createDiv({ cls: 'claudian-tool-bash-command' });
     cmdEl.createSpan({ cls: 'claudian-tool-bash-command-text', text: `$ ${command}` });
-    const copyBtn = cmdEl.createEl('button', {
-      cls: 'claudian-tool-copy-command',
-      attr: {
-        type: 'button',
-        'aria-label': t('chat.tools.copyCommand'),
-        'data-tooltip-position': 'top',
-      },
-    });
-    setIcon(copyBtn, 'copy');
-    let feedbackTimeout: number | undefined;
-    copyBtn.addEventListener('click', (event) => {
-      event.stopPropagation();
-      const clipboard = copyBtn.ownerDocument.defaultView?.navigator.clipboard ?? navigator.clipboard;
-      if (!clipboard) {
-        new Notice(t('chat.tools.copyFailed'));
-        return;
-      }
-      void clipboard.writeText(command).then(() => {
-        copyBtn.empty();
-        setIcon(copyBtn, 'check');
-        copyBtn.setAttribute('aria-label', t('chat.rendering.copied'));
-        copyBtn.classList.add('copied');
-        const owner = copyBtn.ownerDocument.defaultView ?? window;
-        if (feedbackTimeout) owner.clearTimeout(feedbackTimeout);
-        feedbackTimeout = owner.setTimeout(() => {
-          copyBtn.empty();
-          setIcon(copyBtn, 'copy');
-          copyBtn.setAttribute('aria-label', t('chat.tools.copyCommand'));
-          copyBtn.classList.remove('copied');
-          feedbackTimeout = undefined;
-        }, 1500);
-      }, () => {
-        new Notice(t('chat.tools.copyFailed'));
-      });
-    });
+    createToolCopyButton(cmdEl, 'claudian-tool-copy-command', command, t('chat.tools.copyCommand'));
   }
   if (initialText) {
     contentFallback(container, initialText);
   } else if (result) {
-    renderLinesExpanded(container, result, 20, { allowFullOutput: true });
+    const outputEl = container.createDiv({ cls: 'claudian-tool-output-block' });
+    createToolCopyButton(outputEl, 'claudian-tool-copy-output', result, t('chat.tools.copyOutput'));
+    renderLinesExpanded(outputEl, result, 20, { allowFullOutput: true });
   } else if (!hasResultImages) {
     container.createDiv({ cls: 'claudian-tool-empty', text: t('chat.tools.noResult') });
   }

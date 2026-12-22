@@ -6,6 +6,7 @@ import type {
 } from '../../../core/execution';
 import type { ApprovalDecision } from '../../../core/types';
 import { t } from '../../../i18n/i18n';
+import { parseApplyPatchDiffs, parseFileUpdateChangeDiffs } from '../../../utils/diff';
 import { normalizeCodexToolName } from '../normalization/codexToolNormalization';
 import type {
   CommandApprovalRequest,
@@ -63,6 +64,7 @@ export class CodexExecutionServerRequestRouter {
     private readonly interactionPort: ProviderInteractionPort,
     private readonly observeNativeTurn: NativeTurnObserver,
     private readonly supportsStrictReview: () => boolean = () => false,
+    private readonly getFileChangeInput: (itemId: string) => Record<string, unknown> | undefined = () => undefined,
   ) {}
 
   setActiveTurn(turn: ActiveInteractionTurn | null): void {
@@ -205,6 +207,7 @@ export class CodexExecutionServerRequestRouter {
       return { decision: 'decline' };
     }
 
+    const fileChangeInput = this.getFileChangeInput(params.itemId);
     const pending = this.createPending(requestId, params.threadId);
     try {
       const response = await this.interactionPort.requestApproval({
@@ -214,10 +217,13 @@ export class CodexExecutionServerRequestRouter {
         kind: 'approval',
         toolName: normalizeCodexToolName('file_change'),
         input: {
+          ...(fileChangeInput ?? {}),
           reason: params.reason ?? null,
           grantRoot: params.grantRoot ?? null,
         },
-        description: params.reason ? `File change: ${params.reason}` : 'File change',
+        description: describeFileChangeApproval(params, fileChangeInput),
+        ...(params.reason ? { decisionReason: params.reason } : {}),
+        ...(params.grantRoot ? { blockedPath: params.grantRoot } : {}),
         nativeContext: {
           requestId,
           threadId: params.threadId,
@@ -482,6 +488,36 @@ function describeCommandApproval(params: CommandApprovalRequest): string {
     return `Allow ${params.networkApprovalContext.protocol} access to ${params.networkApprovalContext.host}`;
   }
   return params.command ? `Execute: ${params.command}` : 'Execute command';
+}
+
+const MAX_FILE_CHANGE_APPROVAL_LINES = 8;
+
+function describeFileChangeApproval(
+  params: FileChangeApprovalRequest,
+  fileChangeInput?: Record<string, unknown>,
+): string {
+  const fromChanges = parseFileUpdateChangeDiffs(fileChangeInput?.changes);
+  const diffs = fromChanges.length > 0
+    ? fromChanges
+    : typeof fileChangeInput?.patch === 'string'
+      ? parseApplyPatchDiffs(fileChangeInput.patch)
+      : [];
+  if (diffs.length === 0) {
+    return params.reason ? `File change: ${params.reason}` : 'File change';
+  }
+
+  const lines = diffs.slice(0, MAX_FILE_CHANGE_APPROVAL_LINES).map(diff => {
+    const target = diff.movedTo ? `${diff.filePath} -> ${diff.movedTo}` : diff.filePath;
+    const statsParts: string[] = [];
+    if (diff.stats.added > 0) statsParts.push(`+${diff.stats.added}`);
+    if (diff.stats.removed > 0) statsParts.push(`-${diff.stats.removed}`);
+    const stats = statsParts.length > 0 ? ` (${statsParts.join(' ')})` : '';
+    return `${diff.operation} ${target}${stats}`;
+  });
+  if (diffs.length > MAX_FILE_CHANGE_APPROVAL_LINES) {
+    lines.push(`+${diffs.length - MAX_FILE_CHANGE_APPROVAL_LINES} more files`);
+  }
+  return lines.join('\n');
 }
 
 function buildCommandApprovalDecisionOptions(

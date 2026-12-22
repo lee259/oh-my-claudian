@@ -423,8 +423,8 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
   });
 
   it.each([
-    ['two commands', false, '执行了 2 条命令'],
-    ['two commands and a failure', true, '执行了 3 条命令'],
+    ['two commands', false, '读取了 1 个文件 · 执行了 1 条命令'],
+    ['two commands and a failure', true, '读取了 1 个文件 · 执行了 2 条命令'],
   ] as const)('summarizes stored command activity %s', (_case, includeFailure, expected) => {
     setLocale('zh-CN');
     const { renderer, component, messagesEl, user, assistant } = createTurn('codex');

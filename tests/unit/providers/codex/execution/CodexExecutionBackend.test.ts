@@ -3520,6 +3520,44 @@ describe('CodexExecutionBackend', () => {
 
     await session.dispose();
   });
+
+  it('subscribes to auto-approval review and guardian warning notifications on the transport', async () => {
+    configureSteerTransport('thread-1', 'turn-1', () => ({}));
+    const session = new CodexExecutionBackend(
+      createProviderWorkerHost(createPlugin(), 'codex', 'tools'),
+    ).createSession(createSessionConfig());
+
+    const run = session.execute(createRequest());
+    const eventsPromise = collectEvents(run.events);
+    await waitForCondition(() => mockTransportRequest.mock.calls.some(([method]) => method === 'turn/start'));
+
+    expect(notificationHandlers.has('item/autoApprovalReview/completed')).toBe(true);
+    expect(notificationHandlers.has('guardianWarning')).toBe(true);
+    expect(notificationHandlers.has('autoApprovalReview/strictReviewRequired')).toBe(true);
+
+    emitNotification('guardianWarning', {
+      threadId: 'thread-1',
+      message: 'Network access to registry.example',
+    });
+    emitNotification('autoApprovalReview/strictReviewRequired', {
+      threadId: 'thread-1',
+      turnId: 'turn-1',
+    });
+    completeTurn('thread-1', 'turn-1');
+    const events = await eventsPromise;
+
+    expect(events).toContainEqual(expect.objectContaining({
+      type: 'notice',
+      message: 'Network access to registry.example',
+      level: 'warning',
+    }));
+    expect(events).toContainEqual(expect.objectContaining({
+      type: 'notice',
+      message: 'Strict auto-review is required for this turn.',
+    }));
+
+    await session.dispose();
+  });
 });
 
 describe('Codex provider execution contract', () => {

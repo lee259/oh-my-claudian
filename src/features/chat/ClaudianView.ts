@@ -35,7 +35,10 @@ import { refreshWelcomeContent } from './rendering/WelcomeRenderer';
 import { MentionCacheCoordinator } from './services/MentionCacheCoordinator';
 import { TabStatePersistenceCoordinator } from './services/TabStatePersistenceCoordinator';
 import { HistoryOrganizer } from './session-manager/HistoryOrganizer';
-import { type Activity, activityFor } from './session-manager/SessionOrganization';
+import {
+  type Activity, activityFor, summarizeBackgroundAttention,
+} from './session-manager/SessionOrganization';
+import type { TabAttention } from './state/types';
 import {
   commitProvisionalTab,
   getBlankTabModelOptions,
@@ -71,6 +74,7 @@ export class ClaudianView extends ItemView {
   private releaseZen: (() => void) | null = null;
   private tabManager: TabManager | null = null;
   private mentionCacheCoordinator: MentionCacheCoordinator | null = null;
+  private backgroundAttentionNotices?: Map<TabId, { since: number; notice: Notice }>;
   private chatPanelEl: HTMLElement | null = null;
   private tabContentEl: HTMLElement | null = null;
   private navRowContent: HTMLElement | null = null;
@@ -274,7 +278,8 @@ export class ClaudianView extends ItemView {
           this.updateInputLocation();
           this.syncProviderBrandColor();
         },
-        onActiveTabChanged: () => {
+        onActiveTabChanged: (tabId) => {
+          if (tabId) this.dismissBackgroundAttentionNotice(tabId);
           this.dismissFind();
           this.updateTabBar();
           this.notifyConversationNavigationChanged();
@@ -283,13 +288,16 @@ export class ClaudianView extends ItemView {
           this.persistCurrentTabState();
         },
         onTabSwitched: () => {
+          const activeTabId = this.tabManager?.getActiveTab()?.id;
+          if (activeTabId) this.dismissBackgroundAttentionNotice(activeTabId);
           this.readActiveConversation();
           this.updateTabBar();
           this.notifyConversationNavigationChanged();
           this.updateInputLocation();
           this.syncProviderBrandColor();
         },
-        onTabClosed: () => {
+        onTabClosed: (tabId) => {
+          this.dismissBackgroundAttentionNotice(tabId);
           this.updateTabBar();
           this.notifyConversationNavigationChanged();
           this.updateInputLocation();
@@ -308,7 +316,8 @@ export class ClaudianView extends ItemView {
           this.updateTabBar();
           this.updateConversationHeaders();
         },
-        onTabAttentionChanged: () => {
+        onTabAttentionChanged: (tabId, attention) => {
+          this.syncBackgroundAttentionNotice(tabId, attention);
           this.updateTabBar();
           this.notifyConversationNavigationChanged();
           this.refreshConversationRuntimeState();
@@ -381,6 +390,7 @@ export class ClaudianView extends ItemView {
   }
 
   async onClose() {
+    this.clearBackgroundAttentionNotices();
     this.dismissFind();
     this.releaseZen?.();
     this.releaseZen = null;
@@ -444,6 +454,19 @@ export class ClaudianView extends ItemView {
         runtime.state.requiresAction && runtime.state.interactions.pending.some(request =>
           (request.kind === 'approval' || request.kind === 'question') && request.timeout)),
       getActivityCounts: (items: ConversationMeta[]) => this.organizer?.homeCounts(items),
+      getBackgroundAttention: (excludeConversationId?: string | null) => {
+        const activity = new Map<string, Activity | undefined>();
+        for (const runtime of this.plugin.conversationRuntimes?.getAll() ?? []) {
+          if (runtime.conversationId) {
+            activity.set(runtime.conversationId, activityFor(runtime.isRunning, runtime.state.attention));
+          }
+        }
+        return summarizeBackgroundAttention(
+          this.plugin.getConversationList(),
+          activity,
+          excludeConversationId,
+        );
+      },
       onFilterHistory: (activity: Activity) => {
         if (this.organizer) this.organizer.filter = activity;
         this.toggleHistoryDropdown();
@@ -634,6 +657,47 @@ export class ClaudianView extends ItemView {
       }).open();
   }
 
+  private syncBackgroundAttentionNotice(tabId: TabId, attention: TabAttention): void {
+    const activeTabId = this.tabManager?.getActiveTab?.()?.id;
+    if (attention?.kind !== 'action-required' || activeTabId === tabId) {
+      this.dismissBackgroundAttentionNotice(tabId);
+      return;
+    }
+
+    const notices = this.backgroundAttentionNotices ??= new Map<TabId, { since: number; notice: Notice }>();
+    const existing = notices.get(tabId);
+    if (existing?.since === attention.since) return;
+    existing?.notice.hide?.();
+
+    const title = this.tabManager?.getTabBarItems?.().find(item => item.id === tabId)?.title?.trim()
+      || this.getDisplayText();
+    const fragment = createFragment();
+    const button = createEl('button', { text: t('chat.approval.switchToTab') });
+    fragment.append(t('chat.approval.backgroundActionRequired', { title }), ' ', button);
+    const notice = new Notice(fragment, 15000);
+    notices.set(tabId, { since: attention.since, notice });
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.dismissBackgroundAttentionNotice(tabId);
+      void this.tabManager?.switchToTab?.(tabId);
+    });
+  }
+
+  private dismissBackgroundAttentionNotice(tabId: TabId): void {
+    const existing = this.backgroundAttentionNotices?.get(tabId);
+    if (!existing) return;
+    this.backgroundAttentionNotices?.delete(tabId);
+    existing.notice.hide?.();
+  }
+
+  private clearBackgroundAttentionNotices(): void {
+    if (!this.backgroundAttentionNotices) return;
+    for (const entry of this.backgroundAttentionNotices.values()) {
+      entry.notice.hide?.();
+    }
+    this.backgroundAttentionNotices.clear();
+  }
+
   offerSessionHandoff(text: string, draftModel: string | null): void {
     const fragment = createFragment();
     const button = createEl('button', { text: t('chat.handoff.preview') });
@@ -820,6 +884,7 @@ export class ClaudianView extends ItemView {
         }
       },
     } : undefined);
+    this.updateConversationHeaders();
     this.plugin.zenMode?.refresh();
   }
 

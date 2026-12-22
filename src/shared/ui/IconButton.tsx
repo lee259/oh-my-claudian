@@ -1,4 +1,5 @@
 import { setIcon } from 'obsidian';
+import type { ComponentChildren } from 'preact';
 
 export interface IconButtonProps {
   className: string;
@@ -8,6 +9,7 @@ export interface IconButtonProps {
   ariaExpanded?: boolean;
   ariaHasPopup?: 'menu';
   onClick?: (event: MouseEvent) => void;
+  children?: ComponentChildren;
 }
 
 /**
@@ -22,6 +24,7 @@ export function IconButton({
   ariaExpanded,
   ariaHasPopup,
   onClick,
+  children,
 }: IconButtonProps) {
   return (
     <button
@@ -42,6 +45,7 @@ export function IconButton({
           if (element) setIcon(element, icon);
         }}
       />
+      {children}
     </button>
   );
 }

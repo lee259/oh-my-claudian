@@ -565,7 +565,12 @@
       "confirm": "¿Deshacer los cambios en {path} ({count}) y restaurar el contenido original?",
       "action": "Deshacer cambios",
       "success": "Se restauró {path}",
-      "conflict": "No se pudo verificar el archivo o la conversación. Espera a que termine la edición y revisa los cambios."
+      "conflict": "No se pudo verificar el archivo o la conversación. Espera a que termine la edición y revisa los cambios.",
+      "undoAllAriaLabel": "Deshacer todos los {count} archivos editados",
+      "confirmAll": "¿Deshacer los cambios en {count} archivos y restaurar su contenido original?",
+      "actionAll": "Deshacer todo",
+      "successAll": "Se restauraron {count} archivos",
+      "partialAll": "Se restauraron {restored} de {total} archivos. Revisa los archivos restantes."
     },
     "saveNote": {
       "title": "Guardar como nota",
@@ -628,7 +633,9 @@
       },
       "details": "Detalles de aprobación de {tool}",
       "unexpected": "Selección de aprobación inesperada: «{value}»",
-      "suspicious": "Este comando contiene caracteres invisibles o de control bidireccional. Revísalo con cuidado."
+      "suspicious": "Este comando contiene caracteres invisibles o de control bidireccional. Revísalo con cuidado.",
+      "backgroundActionRequired": "{title} necesita tu confirmación.",
+      "switchToTab": "Cambiar"
     },
     "timer": {
       "hold": "Pausar temporizador",
@@ -785,6 +792,7 @@
       "viewFullOutput": "Ver toda la salida ({count} líneas)",
       "showOutputPreview": "Mostrar vista previa",
       "copyCommand": "Copiar comando",
+      "copyOutput": "Copiar salida",
       "copyFailed": "No se pudo copiar al portapapeles"
     },
     "toolStatus": {

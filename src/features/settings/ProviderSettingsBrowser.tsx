@@ -75,7 +75,8 @@ export function ProviderSettingsBrowser({
             {t('settings.providerSettings.enabledOnly')}
           </label>
         </div>
-        <ul aria-label={t('settings.tabs.providers')}>
+        <span id="claudian-provider-browser-list-label" className="claudian-sr-only">{t('settings.tabs.providers')}</span>
+        <ul aria-labelledby="claudian-provider-browser-list-label">
           {matches.map(provider => (
             <li key={provider.id}>
               <button

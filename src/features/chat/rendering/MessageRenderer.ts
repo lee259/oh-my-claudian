@@ -41,7 +41,7 @@ import { stripLegacyInterruptIndicator } from '../../../utils/interrupt';
 import { openVaultFile } from '../../../utils/obsidianCompat';
 import { findRewindContext } from '../rewind';
 import { ImagePreviewModal, tryOpenNativeMarkdownImage } from '../ui/ImagePreviewModal';
-import { extractActivityFilePath } from '../utils/activityFilePath';
+import { extractActivityFilePaths } from '../utils/activityFilePath';
 import { formatConversationDirectoryTitle } from '../utils/conversationDirectoryTitle';
 import {
   type ActivityWorkKind,
@@ -2261,15 +2261,29 @@ export class MessageRenderer {
       if (isToolElement) toolElementCount += 1;
       const renderedLabel = element.querySelector<HTMLElement>('.claudian-tool-name')?.textContent?.trim();
       const presentationName = toolCall?.presentation?.name;
-      const label = presentationName && imageNames.has(presentationName)
+      const semanticPresentationNames = new Set<string>([
+        ...imageNames,
+        TOOL_READ,
+        'List',
+        'Find',
+      ]);
+      const label = presentationName && semanticPresentationNames.has(presentationName)
         ? presentationName : toolCall?.name || renderedLabel;
       if (label) {
         names.push(label);
-        const filePath = extractActivityFilePath(toolCall);
+        const filePaths = extractActivityFilePaths(toolCall);
         if (readNames.has(label)) {
-          readTargets.add(filePath ?? `__read_${index}`);
+          if (filePaths.length > 0) {
+            for (const filePath of filePaths) readTargets.add(filePath);
+          } else {
+            readTargets.add(`__read_${index}`);
+          }
         } else if (isWriteEditTool(label) || label === TOOL_APPLY_PATCH) {
-          editTargets.add(filePath ?? `__edit_${index}`);
+          if (filePaths.length > 0) {
+            for (const filePath of filePaths) editTargets.add(filePath);
+          } else {
+            editTargets.add(`__edit_${index}`);
+          }
         }
       }
       if (isToolElement && label) toolLabels.push(label);
@@ -2290,7 +2304,7 @@ export class MessageRenderer {
 
     if (names.length > 0) {
       const commandNames = commandToolNames;
-      const searchNames = new Set<string>([TOOL_GREP, TOOL_GLOB, TOOL_LS, TOOL_WEB_SEARCH, 'Search']);
+      const searchNames = new Set<string>([TOOL_GREP, TOOL_GLOB, TOOL_LS, TOOL_WEB_SEARCH, 'Search', 'List', 'Find']);
       // Deduplicate read/edit targets by file path so editing the same file twice reports 1 file.
       const commands = names.filter((name) => commandNames.has(name)).length;
       const reads = readTargets.size;
@@ -2497,7 +2511,13 @@ export class MessageRenderer {
       }
       if (nextBlockIndex !== undefined) boundaryBeforeIndexes.add(nextBlockIndex);
     }
-    const toolNames = new Map((msg.toolCalls ?? []).map((toolCall) => [toolCall.id, toolCall.name]));
+    const toolNames = new Map((msg.toolCalls ?? []).map((toolCall) => {
+      const presentationName = toolCall.presentation?.name;
+      const effectiveName = presentationName === TOOL_READ || presentationName === 'List' || presentationName === 'Find'
+        ? presentationName
+        : toolCall.name;
+      return [toolCall.id, effectiveName];
+    }));
     const timeline = buildActivityTimeline(transcriptRun, {
       pendingToolIds,
       backgroundToolIds,

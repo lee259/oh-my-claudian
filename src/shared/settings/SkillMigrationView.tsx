@@ -56,7 +56,8 @@ export function SkillMigrationView({ getService, onCopy }: Props) {
     {item.nonPortablePaths?.length ? <p><code>{item.nonPortablePaths.join(', ')}</code></p> : null}
     {item.extraFiles.length > 0 && <ul className="claudian-skill-migration-files">{item.extraFiles.map(file => <li key={file}><code>{file}</code></li>)}</ul>}
     {!item.blocked && <button type="button" className="claudian-skill-migration-button" disabled={busy} onClick={() => setPending(item)}>{t('settings.skillMigration.copy')}</button>}
-    {pending?.source === item.source && <div className="claudian-skill-migration-confirm" role="region" aria-label={t('settings.skillMigration.confirmTitle')}>
+    {pending?.source === item.source && <div className="claudian-skill-migration-confirm" role="region" aria-labelledby="claudian-skill-migration-confirm-label">
+      <span id="claudian-skill-migration-confirm-label" className="claudian-sr-only">{t('settings.skillMigration.confirmTitle')}</span>
       <p>{t('settings.skillMigration.confirmDesc', { source: item.source, name: item.name })}</p>
       <button type="button" className="claudian-skill-migration-button" disabled={busy} onClick={() => { void confirmCopy(item); }}>{t('common.confirm')}</button>
       <button type="button" className="claudian-skill-migration-button" disabled={busy} onClick={() => setPending(null)}>{t('common.cancel')}</button>

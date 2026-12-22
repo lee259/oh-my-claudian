@@ -165,4 +165,65 @@ describe('collectChangedFiles', () => {
       hasDiffStats: false,
     });
   });
+
+  it('extracts every file and diff stats from multi-file Codex apply_patch calls', () => {
+    const messages: ChatMessage[] = [
+      assistantMessage('a1', [
+        {
+          id: 'p1',
+          name: 'apply_patch',
+          presentation: { name: 'Edit', summary: 'notes/a.md +1' },
+          input: {
+            changes: [
+              { path: 'notes/a.md', kind: 'update', diff: '@@ -1 +1 @@\n-old a\n+new a' },
+              { path: 'notes/b.md', kind: 'add', diff: '@@ -0,0 +1,2 @@\n+line 1\n+line 2' },
+            ],
+          },
+          status: 'completed',
+        },
+      ]),
+    ];
+
+    const result = collectChangedFiles(messages);
+    expect(result.files.map(file => file.path)).toEqual(['notes/b.md', 'notes/a.md']);
+    expect(result.files[0]).toMatchObject({ path: 'notes/b.md', added: 2, removed: 0, hasDiffStats: true });
+    expect(result.files[1]).toMatchObject({ path: 'notes/a.md', added: 1, removed: 1, hasDiffStats: true });
+    expect(result.totalAdded).toBe(3);
+    expect(result.totalRemoved).toBe(1);
+    expect(result.hasDiffStats).toBe(true);
+  });
+
+  it('tracks per-file undo receipts independently across a multi-file apply_patch', () => {
+    const patchTool = {
+      id: 'p1',
+      name: 'apply_patch',
+      input: {
+        patch: [
+          '*** Begin Patch',
+          '*** Update File: notes/a.md',
+          '@@',
+          '-old a',
+          '+new a',
+          '*** Update File: notes/b.md',
+          '@@',
+          '-old b',
+          '+new b',
+          '*** End Patch',
+        ].join('\n'),
+      },
+      status: 'completed' as const,
+    };
+    const receiptB = { path: 'notes/b.md', count: 1 };
+    const result = collectChangedFiles([assistantMessage('a1', [patchTool])], {
+      resolve: path => path,
+      lookup: (path, tool) => (tool === patchTool && path === 'notes/b.md' ? receiptB : null),
+      reverted: (tool, path) => tool === patchTool && path === 'notes/a.md',
+      restore: async () => true,
+    });
+
+    expect(result.files).toEqual([
+      expect.objectContaining({ path: 'notes/b.md', undo: receiptB }),
+      expect.objectContaining({ path: 'notes/a.md', undo: undefined }),
+    ]);
+  });
 });

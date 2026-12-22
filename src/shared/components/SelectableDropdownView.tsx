@@ -77,10 +77,13 @@ export function SelectableDropdownView<T>({
   };
 
   if (!groups || !groupStyle) return items.map(renderOption);
-  return groups.map(({ label, start, end }) => (
-    <div key={start} className={groupStyle.groupClassName} role="group" aria-label={label}>
-      <div className={groupStyle.headingClassName} aria-hidden="true">{label}</div>
-      {items.slice(start, end).map((item, offset) => renderOption(item, start + offset))}
-    </div>
-  ));
+  return groups.map(({ label, start, end }) => {
+    const headingId = `${listboxId ?? 'claudian-dropdown'}-group-${start}`;
+    return (
+      <div key={start} className={groupStyle.groupClassName} role="group" aria-labelledby={headingId}>
+        <div id={headingId} className={groupStyle.headingClassName}>{label}</div>
+        {items.slice(start, end).map((item, offset) => renderOption(item, start + offset))}
+      </div>
+    );
+  });
 }

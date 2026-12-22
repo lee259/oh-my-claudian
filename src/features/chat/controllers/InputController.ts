@@ -2014,11 +2014,16 @@ export class InputController {
       hasAdditionalPermissions: Boolean(approvalOptions?.additionalPermissions),
     });
 
+    headerEl.createSpan({
+      text: t('chat.approval.details', { tool: toolName }),
+      cls: 'claudian-sr-only',
+      attr: { id: 'claudian-ask-approval-desc-label' },
+    });
     const descriptionEl = headerEl.createDiv({
       text: description,
       cls: 'claudian-ask-approval-desc',
     });
-    descriptionEl.setAttribute('aria-label', t('chat.approval.details', { tool: toolName }));
+    descriptionEl.setAttribute('aria-labelledby', 'claudian-ask-approval-desc-label');
     descriptionEl.setAttribute('role', 'region');
     descriptionEl.setAttribute('tabindex', '0');
     descriptionEl.addEventListener('keydown', (event) => {

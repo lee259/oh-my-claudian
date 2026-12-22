@@ -124,9 +124,13 @@ interface DeferredRawExecCall {
 const COLLAB_AGENT_TOOL_MAP: Record<string, string> = {
   spawnAgent: 'spawn_agent',
   wait: 'wait',
+  waitAgent: 'wait_agent',
   sendInput: 'send_input',
+  sendMessage: 'send_message',
+  listAgents: 'list_agents',
   resumeAgent: 'resume_agent',
   closeAgent: 'close_agent',
+  interruptAgent: 'interrupt_agent',
 };
 
 export class CodexNotificationRouter {
@@ -880,14 +884,15 @@ export class CodexNotificationRouter {
     const command = normalized.name === 'Bash'
       ? firstString(normalized.input.command)
       : '';
+    let commandWorkingDirectory: string | undefined;
     if (command) {
-      const workingDirectory = this.readRawCommandWorkingDirectory(rawName, toolArguments);
-      const canonicalCommand = this.takeUniqueCanonicalCommand(command, workingDirectory);
+      commandWorkingDirectory = this.readRawCommandWorkingDirectory(rawName, toolArguments);
+      const canonicalCommand = this.takeUniqueCanonicalCommand(command, commandWorkingDirectory);
       const projection: RawCommandProjection = {
         callId,
         visibleId: canonicalCommand?.itemId ?? callId,
         command,
-        workingDirectory,
+        workingDirectory: commandWorkingDirectory,
         rawOwnsCompletion: this.immediateRawOutputCallIds.has(callId),
       };
       if (canonicalCommand) {
@@ -908,13 +913,20 @@ export class CodexNotificationRouter {
       }
     }
 
+    const presentation = normalized.presentation
+      ?? presentCodexRawTool(
+        normalized.name,
+        command || undefined,
+        readRawCommandDisplayDirectory(rawName, toolArguments, this.workingDirectory),
+      );
+
     this.resetAssistantSegmentText();
     this.emit({
       type: 'tool_use',
       id: callId,
       name: normalized.name,
       input: normalized.input,
-      ...(normalized.presentation ? { presentation: normalized.presentation } : {}),
+      ...(presentation ? { presentation } : {}),
     });
   }
 
@@ -1758,6 +1770,10 @@ export class CodexNotificationRouter {
     return merged;
   }
 
+  getFileChangeInput(itemId: string): Record<string, unknown> | undefined {
+    return this.fileChangeInputsById.get(itemId);
+  }
+
   // -- imageView --------------------------------------------------------------
 
   private emitToolUseFromImageView(item: ImageViewItem): void {
@@ -1815,14 +1831,16 @@ export class CodexNotificationRouter {
       type: 'tool_use',
       id: item.id,
       name: toolName,
-      input: item.arguments ?? {},
+      input: buildCollabAgentInput(item),
     });
   }
 
   private emitToolResultFromCollabAgent(item: CollabAgentToolCallItem): void {
-    const resultText = item.result && typeof item.result === 'object'
-      ? JSON.stringify(item.result)
-      : item.status === 'completed' ? 'Completed' : item.status ?? 'Done';
+    const resultText = typeof item.result === 'string' && item.result
+      ? item.result
+      : item.result && typeof item.result === 'object'
+        ? JSON.stringify(item.result)
+        : item.status === 'completed' ? 'Completed' : item.status ?? 'Done';
 
     this.emit({
       type: 'tool_result',
@@ -2206,7 +2224,7 @@ function buildCanonicalToolProjection(
       return {
         itemId: item.id,
         name: COLLAB_AGENT_TOOL_MAP[item.tool] ?? item.tool,
-        input: item.arguments ?? {},
+        input: buildCollabAgentInput(item),
       };
 
     case 'mcpToolCall':
@@ -2302,24 +2320,81 @@ function projectRawSemanticToolCall(
     };
   }
   if (name === 'Bash') {
+    const rawWorkingDirectory = firstString(
+      rawInput?.workdir,
+      rawInput?.cwd,
+      rawInput?.workingDirectory,
+    );
+    const resolvedWorkingDirectory = resolveToolWorkingDirectory(
+      rawWorkingDirectory,
+      workingDirectory,
+    );
+    const presentation = presentCodexCommand({
+      command: input.command,
+      cwd: rawWorkingDirectory || workingDirectory,
+    });
     return {
       name,
       input,
+      ...(presentation ? { presentation } : {}),
       comparisonInput: {
         ...input,
-        workingDirectory: resolveToolWorkingDirectory(
-          firstString(
-            rawInput?.workdir,
-            rawInput?.cwd,
-            rawInput?.workingDirectory,
-          ),
-          workingDirectory,
-        ),
+        workingDirectory: resolvedWorkingDirectory,
       },
     };
   }
-  const presentation = presentCodexImageTool(rawName);
-  return { name: semanticToolName(name), input, ...(presentation ? { presentation } : {}) };
+  const semanticName = semanticToolName(name);
+  const presentation = presentCodexImageTool(rawName)
+    ?? presentCodexRawTool(semanticName, undefined, workingDirectory);
+  return { name: semanticName, input, ...(presentation ? { presentation } : {}) };
+}
+
+function buildCollabAgentInput(item: CollabAgentToolCallItem): Record<string, unknown> {
+  const input: Record<string, unknown> = { ...(item.arguments ?? {}) };
+  if (typeof item.prompt === 'string' && item.prompt && input.message === undefined) {
+    input.message = item.prompt;
+  }
+  if (Array.isArray(item.receiverThreadIds) && item.receiverThreadIds.length > 0 && input.ids === undefined) {
+    input.ids = item.receiverThreadIds;
+  }
+  return input;
+}
+
+function readRawCommandDisplayDirectory(
+  rawName: string,
+  rawArguments: Record<string, unknown>,
+  fallbackDirectory?: string,
+): string | undefined {
+  let commandInput = rawArguments;
+  if (rawName === 'exec') {
+    const calls = decodeCodexExecEnvelopeCalls(rawArguments);
+    const commandCall = calls?.length === 1 && calls[0]?.name === 'Bash'
+      ? calls[0]
+      : undefined;
+    commandInput = commandCall?.rawInput ?? {};
+  }
+  return firstString(
+    commandInput.workdir,
+    commandInput.cwd,
+    commandInput.workingDirectory,
+  ) || fallbackDirectory;
+}
+
+function presentCodexRawTool(
+  normalizedName: string,
+  command?: string,
+  workingDirectory?: string,
+): ToolCallPresentation | undefined {
+  if (normalizedName === 'Bash' && command) {
+    return presentCodexCommand({ command, cwd: workingDirectory });
+  }
+  if (normalizedName.startsWith('mcp__')) {
+    const parts = normalizedName.slice('mcp__'.length).split('__');
+    if (parts.length >= 2) {
+      return presentCodexMcpToolCall(parts[0], parts.slice(1).join('__'));
+    }
+  }
+  return undefined;
 }
 
 function normalizeWebRunInput(input: Record<string, unknown>): Record<string, unknown> {

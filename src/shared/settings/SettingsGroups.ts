@@ -1,3 +1,5 @@
+let nextSettingsGroupHeadingId = 0;
+
 /** Frame each existing heading and its following siblings without rebuilding controls. */
 export function frameSettingsGroups(container: HTMLElement): void {
   let body: HTMLElement | null = null;
@@ -6,7 +8,8 @@ export function frameSettingsGroups(container: HTMLElement): void {
     if (child.classList.contains('setting-item-heading')) {
       const group = container.createDiv({ cls: 'claudian-settings-group' });
       group.setAttribute('role', 'group');
-      group.setAttribute('aria-label', child.textContent?.trim() ?? '');
+      child.id ||= `claudian-settings-group-heading-${++nextSettingsGroupHeadingId}`;
+      group.setAttribute('aria-labelledby', child.id);
       container.insertBefore(group, child);
       group.appendChild(child);
       body = group.createDiv({ cls: 'claudian-settings-group-body' });

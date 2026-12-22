@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 
 import { t } from '../../../i18n/i18n';
 import { IconButton } from '../../../shared/ui/IconButton';
+import { activityLabels, type BackgroundAttentionSummary } from '../session-manager/SessionOrganization';
 
 export interface ConversationHeaderViewProps {
   title: string;
@@ -17,6 +18,28 @@ export interface ConversationHeaderViewProps {
   onArchiveConversation?: () => void;
   onToggleDirectory?: () => void;
   isRunning?: boolean;
+  backgroundAttention?: BackgroundAttentionSummary | null;
+}
+
+function formatHistoryLabel(baseLabel: string, attention: BackgroundAttentionSummary | null | undefined): string {
+  if (!attention?.kind || attention.count <= 0) return baseLabel;
+  return `${baseLabel} · ${attention.count} ${t(activityLabels[attention.kind])}`;
+}
+
+function renderAttentionBadge(attention: BackgroundAttentionSummary | null | undefined) {
+  if (!attention?.kind || attention.count <= 0) return null;
+  const text = attention.kind !== 'running' && attention.count > 1
+    ? (attention.count > 9 ? '9+' : String(attention.count))
+    : '';
+  return (
+    <span
+      className={`claudian-header-attention-badge is-${attention.kind}`}
+      data-attention-kind={attention.kind}
+      aria-hidden="true"
+    >
+      {text}
+    </span>
+  );
 }
 
 export function ConversationHeaderView({
@@ -32,6 +55,7 @@ export function ConversationHeaderView({
   onArchiveConversation,
   onToggleDirectory,
   isRunning = false,
+  backgroundAttention,
 }: ConversationHeaderViewProps) {
   const [isConversationMenuOpen, setIsConversationMenuOpen] = useState(false);
   const conversationMenuAnchorRef = useRef<HTMLDivElement>(null);
@@ -126,9 +150,11 @@ export function ConversationHeaderView({
             className="claudian-conversation-header-action"
             iconClassName="claudian-conversation-header-icon"
             icon="history"
-            label={t('chat.home.history')}
+            label={formatHistoryLabel(t('chat.home.history'), backgroundAttention)}
             onClick={onOpenHistory}
-          />
+          >
+            {renderAttentionBadge(backgroundAttention)}
+          </IconButton>
           <IconButton
             className="claudian-conversation-header-action"
             iconClassName="claudian-conversation-header-icon"
@@ -209,9 +235,11 @@ export function ConversationHeaderView({
           className="claudian-conversation-header-action"
           icon="history"
           iconClassName="claudian-conversation-header-icon"
-          label={t('chat.header.history')}
+          label={formatHistoryLabel(t('chat.header.history'), backgroundAttention)}
           onClick={onOpenHistory}
-        />
+        >
+          {renderAttentionBadge(backgroundAttention)}
+        </IconButton>
         <IconButton
           className="claudian-conversation-header-action"
           icon="settings"

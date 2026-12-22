@@ -641,4 +641,11 @@ describe('Codex MCP completion', () => {
     expect(normalizeCodexMcpToolCompletion('failed', undefined, undefined))
       .toEqual({ result: 'Failed', isError: true });
   });
+
+  it('treats Codex Code Mode "Script failed" / "Script error:" outputs as tool errors', () => {
+    expect(isCodexToolOutputError(
+      'Script failed\nWall time 0.2 seconds\nOutput:\nScript error:\napply_patch verification failed: Failed to find expected lines',
+    )).toBe(true);
+    expect(isCodexToolOutputError('Script completed\nWall time 0.1 seconds\nOutput:\nOK')).toBe(false);
+  });
 });
