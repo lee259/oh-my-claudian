@@ -914,7 +914,11 @@ export class CodexNotificationRouter {
     }
 
     const presentation = normalized.presentation
-      ?? presentCodexRawTool(normalized.name, command || undefined, commandWorkingDirectory ?? this.workingDirectory);
+      ?? presentCodexRawTool(
+        normalized.name,
+        command || undefined,
+        readRawCommandDisplayDirectory(rawName, toolArguments, this.workingDirectory),
+      );
 
     this.resetAssistantSegmentText();
     this.emit({
@@ -2316,17 +2320,18 @@ function projectRawSemanticToolCall(
     };
   }
   if (name === 'Bash') {
+    const rawWorkingDirectory = firstString(
+      rawInput?.workdir,
+      rawInput?.cwd,
+      rawInput?.workingDirectory,
+    );
     const resolvedWorkingDirectory = resolveToolWorkingDirectory(
-      firstString(
-        rawInput?.workdir,
-        rawInput?.cwd,
-        rawInput?.workingDirectory,
-      ),
+      rawWorkingDirectory,
       workingDirectory,
     );
     const presentation = presentCodexCommand({
       command: input.command,
-      cwd: resolvedWorkingDirectory,
+      cwd: rawWorkingDirectory || workingDirectory,
     });
     return {
       name,
@@ -2353,6 +2358,26 @@ function buildCollabAgentInput(item: CollabAgentToolCallItem): Record<string, un
     input.ids = item.receiverThreadIds;
   }
   return input;
+}
+
+function readRawCommandDisplayDirectory(
+  rawName: string,
+  rawArguments: Record<string, unknown>,
+  fallbackDirectory?: string,
+): string | undefined {
+  let commandInput = rawArguments;
+  if (rawName === 'exec') {
+    const calls = decodeCodexExecEnvelopeCalls(rawArguments);
+    const commandCall = calls?.length === 1 && calls[0]?.name === 'Bash'
+      ? calls[0]
+      : undefined;
+    commandInput = commandCall?.rawInput ?? {};
+  }
+  return firstString(
+    commandInput.workdir,
+    commandInput.cwd,
+    commandInput.workingDirectory,
+  ) || fallbackDirectory;
 }
 
 function presentCodexRawTool(
