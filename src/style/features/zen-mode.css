@@ -420,12 +420,34 @@
 }
 
 .claudian-zen-surface-slot[data-tools="false"] .claudian-composer-linked-note,
-.claudian-zen-surface-slot[data-tools="false"][data-attached="false"] .claudian-active-input-slot .claudian-context-row,
 .claudian-zen-surface-slot[data-tools="false"] .claudian-input-toolbar > :is(.claudian-context-actions, .claudian-input-toolbar-execution-group),
 .claudian-zen-surface-slot[data-tools="false"][data-working="false"] .claudian-input-toolbar > .claudian-input-toolbar-slot:has(.claudian-input-stop-button.claudian-hidden),
 .claudian-zen-surface-slot[data-tools="false"] .claudian-model-chevron,
 .claudian-zen-surface-slot[data-tools="false"] .claudian-context-meter-percent {
   display: none;
+}
+
+.claudian-zen-surface-slot[data-tools="false"] .claudian-active-input-slot .claudian-context-row {
+  max-height: 80px;
+  opacity: 1;
+  overflow: hidden;
+  transition:
+    max-height var(--claudian-motion-fast, 140ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1)),
+    opacity var(--claudian-motion-fast, 120ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1)),
+    padding var(--claudian-motion-fast, 140ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.claudian-zen-surface-slot[data-tools="false"][data-attached="false"] .claudian-active-input-slot .claudian-context-row {
+  max-height: 0;
+  opacity: 0;
+  padding-block: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .claudian-zen-surface-slot[data-tools="false"] .claudian-active-input-slot .claudian-context-row {
+    transition: none;
+  }
 }
 
 .claudian-zen .claudian-active-input-slot .claudian-input-editor {

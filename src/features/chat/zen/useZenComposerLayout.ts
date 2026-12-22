@@ -48,7 +48,7 @@ export function useZenComposerLayout(surface: HTMLElement, composer: ZenComposer
     // Programmatic draft restoration can replace a line without dispatching input.
     const changes = new win.MutationObserver(schedule);
     changes.observe(editor, { childList: true, characterData: true, subtree: true });
-    schedule();
+    measure();
     return () => {
       changes.disconnect();
       observer?.disconnect();
