@@ -1163,5 +1163,48 @@ describe('InlineAskUserQuestion - immediateSelect mode', () => {
       const items = findItems(container);
       expect(items[1]?.hasClass('is-focused')).toBe(true);
     });
+
+    it('renders compact actions with tones, risk level, keycap hints, and 1-9 instant selection', () => {
+      const input = makeInput([{
+        question: 'Allow this action?',
+        options: [
+          { label: 'Deny', value: 'Deny' },
+          { label: 'Allow once', value: 'Allow once' },
+          { label: 'Always allow', value: 'Always allow' },
+        ],
+      }]);
+      const { container, resolve, widget } = renderWidget(input, undefined, {
+        immediateSelect: true,
+        showCustomInput: false,
+        compactActions: true,
+        riskLevel: 'high',
+        optionTones: new Map([
+          ['Deny', 'danger'],
+          ['Allow once', 'primary'],
+          ['Always allow', 'neutral'],
+        ]),
+      });
+
+      const root = findRoot(container);
+      expect(root?.hasClass('is-risk-high')).toBe(true);
+      expect(root?.getAttribute('data-approval-risk')).toBe('high');
+      const list = container.querySelector('.claudian-ask-list');
+      expect(list?.hasClass('is-compact-actions')).toBe(true);
+
+      const items = findItems(container);
+      expect(items[0]?.hasClass('is-tone-danger')).toBe(true);
+      expect(items[1]?.hasClass('is-tone-primary')).toBe(true);
+      expect(items[2]?.hasClass('is-tone-neutral')).toBe(true);
+      expect(items[1]?.querySelector('.claudian-ask-shortcut')?.textContent).toBe('2');
+
+      fireKeyDown(root, 'ArrowRight');
+      expect(items[1]?.hasClass('is-focused')).toBe(true);
+      fireKeyDown(root, 'ArrowLeft');
+      expect(items[0]?.hasClass('is-focused')).toBe(true);
+
+      fireKeyDown(root, '2');
+      expect(resolve).toHaveBeenCalledWith({ 'Allow this action?': 'Allow once' });
+      widget.destroy();
+    });
   });
 });

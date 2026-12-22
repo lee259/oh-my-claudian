@@ -13,6 +13,69 @@
   outline: none;
 }
 
+.claudian-ask-question-inline.is-risk-high {
+  border-inline-start: 3px solid var(--claudian-warning, var(--color-orange));
+}
+
+.claudian-ask-question-inline.is-risk-medium {
+  border-inline-start: 3px solid var(--interactive-accent);
+}
+
+.claudian-ask-list.is-compact-actions {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.claudian-ask-list.is-compact-actions button.claudian-ask-item {
+  width: auto;
+  flex: 0 1 auto;
+  padding: 5px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  color: var(--text-normal);
+}
+
+.claudian-ask-list.is-compact-actions button.claudian-ask-item:hover,
+.claudian-ask-list.is-compact-actions button.claudian-ask-item.is-focused {
+  background: var(--background-modifier-hover);
+}
+
+.claudian-ask-list.is-compact-actions button.claudian-ask-item.is-tone-primary {
+  border-color: var(--interactive-accent);
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-weight: 500;
+}
+
+.claudian-ask-list.is-compact-actions button.claudian-ask-item.is-tone-primary:hover,
+.claudian-ask-list.is-compact-actions button.claudian-ask-item.is-tone-primary.is-focused {
+  filter: brightness(1.06);
+  color: var(--text-on-accent);
+}
+
+.claudian-ask-list.is-compact-actions button.claudian-ask-item.is-tone-danger {
+  color: var(--claudian-delete, var(--color-red));
+}
+
+.claudian-ask-shortcut {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  margin-inline-start: 6px;
+  padding-inline: 3px;
+  border-radius: 4px;
+  border: 1px solid currentColor;
+  opacity: 0.55;
+  font-family: var(--font-monospace);
+  font-size: 10px;
+  line-height: 1;
+}
+
 /* The flex display above would otherwise defeat the widget's hidden attribute. */
 .claudian-ask-question-inline[hidden] {
   display: none;
