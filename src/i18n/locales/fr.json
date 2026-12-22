@@ -565,7 +565,12 @@
       "confirm": "Annuler les modifications de {path} ({count}) et restaurer le contenu initial ?",
       "action": "Annuler les modifications",
       "success": "Fichier restauré — {path}",
-      "conflict": "Impossible de vérifier le fichier ou la conversation. Attendez la fin de la modification et vérifiez les changements."
+      "conflict": "Impossible de vérifier le fichier ou la conversation. Attendez la fin de la modification et vérifiez les changements.",
+      "undoAllAriaLabel": "Annuler les {count} fichiers modifiés",
+      "confirmAll": "Annuler les modifications de {count} fichiers et restaurer leur contenu initial ?",
+      "actionAll": "Tout annuler",
+      "successAll": "{count} fichiers restaurés",
+      "partialAll": "{restored} sur {total} fichiers restaurés. Vérifiez les fichiers restants."
     },
     "saveNote": {
       "title": "Enregistrer comme note",

@@ -565,7 +565,12 @@
       "confirm": "Änderungen an {path} ({count}) rückgängig machen und den ursprünglichen Inhalt wiederherstellen?",
       "action": "Rückgängig machen",
       "success": "{path} wiederhergestellt",
-      "conflict": "Datei oder Chat nicht überprüfbar. Warte das Ende der Bearbeitung ab und prüfe die Änderungen."
+      "conflict": "Datei oder Chat nicht überprüfbar. Warte das Ende der Bearbeitung ab und prüfe die Änderungen.",
+      "undoAllAriaLabel": "Alle {count} bearbeiteten Dateien rückgängig machen",
+      "confirmAll": "Änderungen an {count} Dateien rückgängig machen und den ursprünglichen Inhalt wiederherstellen?",
+      "actionAll": "Alle rückgängig",
+      "successAll": "{count} Dateien wiederhergestellt",
+      "partialAll": "{restored} von {total} Dateien wiederhergestellt. Prüfe die übrigen Dateien auf Änderungen."
     },
     "saveNote": {
       "title": "Als Notiz speichern",

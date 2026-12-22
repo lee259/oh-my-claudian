@@ -565,7 +565,12 @@
       "confirm": "¿Deshacer los cambios en {path} ({count}) y restaurar el contenido original?",
       "action": "Deshacer cambios",
       "success": "Se restauró {path}",
-      "conflict": "No se pudo verificar el archivo o la conversación. Espera a que termine la edición y revisa los cambios."
+      "conflict": "No se pudo verificar el archivo o la conversación. Espera a que termine la edición y revisa los cambios.",
+      "undoAllAriaLabel": "Deshacer todos los {count} archivos editados",
+      "confirmAll": "¿Deshacer los cambios en {count} archivos y restaurar su contenido original?",
+      "actionAll": "Deshacer todo",
+      "successAll": "Se restauraron {count} archivos",
+      "partialAll": "Se restauraron {restored} de {total} archivos. Revisa los archivos restantes."
     },
     "saveNote": {
       "title": "Guardar como nota",

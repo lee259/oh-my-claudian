@@ -361,3 +361,54 @@ it('recovers raw apply_patch without real line numbers when the edit is not on l
   await undo.restore(vault, eveningReceipt, () => true);
   expect(files.get('Claudian-Demo-bUidM2/Evening.md')).toBe('# Evening\nTea\n');
 });
+
+it('supports Write overwriting an existing file and chaining with prior Edit', async () => {
+  const f = fixture('v1');
+  const e1 = edit('e1', 'v1', 'v2');
+  await f.run(e1, 'v2');
+
+  const w1: ToolCallInfo = {
+    id: 'w1', name: 'Write', status: 'running',
+    input: { file_path: 'notes/a.md', content: 'v3 full rewrite' },
+  };
+  await f.run(w1, 'v3 full rewrite');
+
+  const receipt = f.undo.lookup('notes/a.md', w1);
+  expect(receipt).toEqual({ path: 'notes/a.md', count: 2 });
+  await f.undo.restore(f.vault, receipt!, () => true);
+  expect(f.text()).toBe('v1');
+});
+
+it('does not record undo when Write creates a new file or post-image mismatches content', async () => {
+  const undo = new FileEditUndo();
+  const files = new Map<string, string>([['notes/existing.md', 'before']]);
+  const vault: FileEditVault = {
+    resolve: raw => raw.replace(/^\/vault\//, ''),
+    read: async path => {
+      const value = files.get(path);
+      if (value === undefined) throw new Error('ENOENT');
+      return { text: value, version: value };
+    },
+    restore: jest.fn(),
+  };
+
+  const createTool: ToolCallInfo = {
+    id: 'w-new', name: 'Write', status: 'running',
+    input: { file_path: 'notes/new.md', content: 'brand new' },
+  };
+  undo.begin(vault, createTool);
+  files.set('notes/new.md', 'brand new');
+  createTool.status = 'completed';
+  await undo.finish(vault, createTool);
+  expect(undo.lookup('notes/new.md', createTool)).toBeNull();
+
+  const mismatchTool: ToolCallInfo = {
+    id: 'w-bad', name: 'Write', status: 'running',
+    input: { file_path: 'notes/existing.md', content: 'expected' },
+  };
+  undo.begin(vault, mismatchTool);
+  files.set('notes/existing.md', 'different');
+  mismatchTool.status = 'completed';
+  await undo.finish(vault, mismatchTool);
+  expect(undo.lookup('notes/existing.md', mismatchTool)).toBeNull();
+});

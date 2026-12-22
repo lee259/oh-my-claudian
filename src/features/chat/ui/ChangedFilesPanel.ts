@@ -3,6 +3,7 @@ import { setIcon } from 'obsidian';
 import type { ChatMessage, DiffLine } from '../../../core/types';
 import { t } from '../../../i18n/i18n';
 import { renderDiffContent } from '../rendering/DiffRenderer';
+import type { FileUndoReceipt } from '../sessions/FileEditUndo';
 import { getFileBasename, getFileParentLabels } from '../utils/activityFilePath';
 import type { ChangedFileUndo } from './changedFilesSummary';
 import { type ChangedFileSummary, collectChangedFiles, snapshotDiffLines } from './changedFilesSummary';
@@ -56,6 +57,7 @@ export class ChangedFilesPanel {
   private readonly callbacks: ChangedFilesPanelCallbacks;
   private panelEl: HTMLElement | null = null;
   private headerEl: HTMLButtonElement | null = null;
+  private undoAllBtn: HTMLButtonElement | null = null;
   private labelEl: HTMLElement | null = null;
   private headerStatsEl: HTMLElement | null = null;
   private chevronEl: HTMLElement | null = null;
@@ -65,6 +67,8 @@ export class ChangedFilesPanel {
   private conversationId: string | null = null;
   private headerSignature = '';
   private pendingFiles: ChangedFileSummary[] | null = null;
+  private lastMessages: readonly ChatMessage[] = [];
+  private reversibleReceipts: FileUndoReceipt[] = [];
 
   constructor(callbacks: ChangedFilesPanelCallbacks) {
     this.callbacks = callbacks;
@@ -78,7 +82,8 @@ export class ChangedFilesPanel {
     if (beforeEl && beforeEl.parentElement === containerEl) {
       containerEl.insertBefore(panelEl, beforeEl);
     }
-    const headerEl = panelEl.createEl('button', {
+    const headerRowEl = panelEl.createDiv({ cls: 'claudian-changed-files-header-row' });
+    const headerEl = headerRowEl.createEl('button', {
       cls: 'claudian-changed-files-header',
       attr: {
         type: 'button',
@@ -95,6 +100,40 @@ export class ChangedFilesPanel {
     });
     setIcon(chevronEl, 'chevron-right');
 
+    const undoAllBtn = headerRowEl.createEl('button', {
+      cls: 'claudian-changed-files-revert-all claudian-hidden',
+      attr: {
+        type: 'button',
+        'data-tooltip-position': 'top',
+      },
+    });
+    undoAllBtn.hidden = true;
+    const undoAllIcon = undoAllBtn.createSpan({
+      cls: 'claudian-changed-files-revert-all-icon',
+      attr: { 'aria-hidden': 'true' },
+    });
+    setIcon(undoAllIcon, 'rotate-ccw');
+    undoAllBtn.createSpan({
+      cls: 'claudian-changed-files-revert-all-label',
+      text: t('chat.fileUndo.actionAll'),
+    });
+    undoAllBtn.addEventListener('click', () => {
+      const undo = this.callbacks.undo;
+      if (!undo?.restoreAll || undoAllBtn.disabled || this.reversibleReceipts.length < 2) return;
+      const batch = [...this.reversibleReceipts];
+      undoAllBtn.disabled = true;
+      void undo.restoreAll(batch).then(restored => {
+        if (!restored.length) return;
+        const hadFocus = undoAllBtn.ownerDocument.activeElement === undoAllBtn;
+        this.update(this.lastMessages, this.conversationId);
+        if (hadFocus && undoAllBtn.classList.contains('claudian-hidden')) {
+          this.headerEl?.focus();
+        }
+      }).finally(() => {
+        undoAllBtn.disabled = false;
+      });
+    });
+
     const listEl = panelEl.createDiv({
       cls: 'claudian-changed-files-list',
       attr: { id: listId },
@@ -107,6 +146,7 @@ export class ChangedFilesPanel {
 
     this.panelEl = panelEl;
     this.headerEl = headerEl;
+    this.undoAllBtn = undoAllBtn;
     this.labelEl = labelEl;
     this.headerStatsEl = headerStatsEl;
     this.chevronEl = chevronEl;
@@ -116,6 +156,7 @@ export class ChangedFilesPanel {
   update(messages: readonly ChatMessage[], conversationId: string | null = null): void {
     if (!this.panelEl || !this.labelEl || !this.headerStatsEl || !this.listEl) return;
 
+    this.lastMessages = messages;
     const collection = collectChangedFiles(messages, this.callbacks.undo);
     if (!collection.files.length && !this.headerSignature) return;
     if (this.conversationId !== conversationId || collection.files.length === 0) {
@@ -127,12 +168,30 @@ export class ChangedFilesPanel {
     }
     if (collection.files.length === 0) {
       this.panelEl.addClass('claudian-hidden');
+      if (this.undoAllBtn) {
+        this.undoAllBtn.addClass('claudian-hidden');
+        this.undoAllBtn.hidden = true;
+      }
+      this.reversibleReceipts = [];
       this.headerStatsEl.empty();
       this.headerSignature = '';
       return;
     }
 
     const { files, totalAdded, totalRemoved, hasDiffStats } = collection;
+    this.reversibleReceipts = files.flatMap(file => (file.undo ? [file.undo] : []));
+    const showUndoAll = Boolean(this.callbacks.undo?.restoreAll) && this.reversibleReceipts.length >= 2;
+    if (this.undoAllBtn) {
+      this.undoAllBtn.toggleClass('claudian-hidden', !showUndoAll);
+      this.undoAllBtn.hidden = !showUndoAll;
+      if (showUndoAll) {
+        this.undoAllBtn.setAttribute(
+          'aria-label',
+          t('chat.fileUndo.undoAllAriaLabel', { count: this.reversibleReceipts.length }),
+        );
+      }
+    }
+
     const signature = [files.length, totalAdded, totalRemoved, hasDiffStats].join(':');
     if (signature !== this.headerSignature) {
       this.headerSignature = signature;
@@ -274,6 +333,11 @@ export class ChangedFilesPanel {
           if (!restored) return;
           const hadFocus = button.ownerDocument.activeElement === button;
           button.remove();
+          this.reversibleReceipts = this.reversibleReceipts.filter(item => item !== receipt);
+          if (this.undoAllBtn && this.reversibleReceipts.length < 2) {
+            this.undoAllBtn.addClass('claudian-hidden');
+            this.undoAllBtn.hidden = true;
+          }
           if (hadFocus) {
             (actionsEl.querySelector<HTMLButtonElement>('button') ?? fileBtn).focus();
           }
@@ -306,6 +370,7 @@ export class ChangedFilesPanel {
     this.panelEl?.remove();
     this.panelEl = null;
     this.headerEl = null;
+    this.undoAllBtn = null;
     this.labelEl = null;
     this.headerStatsEl = null;
     this.chevronEl = null;
@@ -313,6 +378,8 @@ export class ChangedFilesPanel {
     this.isExpanded = false;
     this.headerSignature = '';
     this.pendingFiles = null;
+    this.lastMessages = [];
+    this.reversibleReceipts = [];
     this.entries.clear();
     this.conversationId = null;
   }

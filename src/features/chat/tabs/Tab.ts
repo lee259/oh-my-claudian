@@ -371,6 +371,54 @@ function initializeInstructionAndTodo(tab: TabData, plugin: ChatFeatureHost): vo
         return false;
       }
     },
+    restoreAll: async receipts => {
+      const session = tab.session;
+      const presentation = session.presentation;
+      const isSessionActive = () => tab.session === session && session.presentation === presentation
+        && presentation?.isActive?.() === true && session.lifecycleState !== 'closing'
+        && !session.hasWork;
+      if (!isSessionActive() || receipts.length === 0) {
+        new Notice(t('chat.fileUndo.conflict'));
+        return [];
+      }
+      const activeReceipts = new Set(
+        collectChangedFiles(session.state.messages, undo).files
+          .flatMap(file => (file.undo ? [file.undo] : [])),
+      );
+      const batch = receipts.filter(receipt => activeReceipts.has(receipt));
+      if (batch.length === 0) {
+        new Notice(t('chat.fileUndo.conflict'));
+        return [];
+      }
+      if (!await confirm(
+        plugin.app,
+        t('chat.fileUndo.confirmAll', { count: batch.length }),
+        t('chat.fileUndo.actionAll'),
+        'destructive',
+      )) {
+        return [];
+      }
+      const restored = [];
+      for (const receipt of batch) {
+        const valid = () => isSessionActive()
+          && collectChangedFiles(session.state.messages, undo).files.some(file => file.undo === receipt);
+        try {
+          if (!valid()) continue;
+          await session.fileEditUndo.restore(vault, receipt, valid);
+          restored.push(receipt);
+        } catch {
+          // Continue attempting remaining files and summarize partial results.
+        }
+      }
+      if (restored.length === batch.length) {
+        new Notice(t('chat.fileUndo.successAll', { count: restored.length }));
+      } else if (restored.length > 0) {
+        new Notice(t('chat.fileUndo.partialAll', { restored: restored.length, total: batch.length }));
+      } else {
+        new Notice(t('chat.fileUndo.conflict'));
+      }
+      return restored;
+    },
   };
   tab.ui.changedFilesPanel = new ChangedFilesPanel({
     undo: vault ? undo : undefined,
