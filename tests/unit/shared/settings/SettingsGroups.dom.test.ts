@@ -31,7 +31,11 @@ describe('settings group presentation', () => {
     frameSettingsGroups(page);
 
     const groups = Array.from(page.querySelectorAll<HTMLElement>('[role="group"]'));
-    expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual(['Display', 'Input']);
+    expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual([null, null]);
+    expect(groups.map((group) => {
+      const headingId = group.getAttribute('aria-labelledby');
+      return headingId ? page.querySelector(`#${headingId}`)?.textContent?.trim() : null;
+    })).toEqual(['Display', 'Input']);
     expect(groups[0].textContent).toBe('DisplayToggle displayPlacement');
     expect(groups[1].querySelector('input[aria-label="Send shortcut"]')).toBeTruthy();
     expect(page.firstElementChild?.textContent).toBe('Language');

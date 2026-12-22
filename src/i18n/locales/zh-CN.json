@@ -565,7 +565,12 @@
       "confirm": "撤销对 {path} 的 {count} 次编辑并恢复原始内容？",
       "action": "撤销编辑",
       "success": "已恢复 {path}",
-      "conflict": "无法确认文件或会话状态。请等待编辑结束，并检查文件是否已更改。"
+      "conflict": "无法确认文件或会话状态。请等待编辑结束，并检查文件是否已更改。",
+      "undoAllAriaLabel": "撤销全部 {count} 个已编辑文件",
+      "confirmAll": "撤销对 {count} 个文件的编辑并恢复原始内容？",
+      "actionAll": "全部撤销",
+      "successAll": "已恢复 {count} 个文件",
+      "partialAll": "已恢复 {restored}/{total} 个文件，请检查其余文件的更改。"
     },
     "saveNote": {
       "title": "保存为笔记",
@@ -628,7 +633,9 @@
       },
       "details": "{tool} 审批详情",
       "unexpected": "意外的审批选项：“{value}”",
-      "suspicious": "此命令包含不可见字符或双向控制字符，请仔细检查命令。"
+      "suspicious": "此命令包含不可见字符或双向控制字符，请仔细检查命令。",
+      "backgroundActionRequired": "「{title}」正在等待你的确认。",
+      "switchToTab": "切换"
     },
     "timer": {
       "hold": "暂停计时",
@@ -785,6 +792,7 @@
       "viewFullOutput": "查看完整输出（{count} 行）",
       "showOutputPreview": "显示预览",
       "copyCommand": "复制命令",
+      "copyOutput": "复制输出",
       "copyFailed": "复制到剪贴板失败"
     },
     "toolStatus": {

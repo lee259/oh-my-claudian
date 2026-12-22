@@ -18,6 +18,7 @@ export type InputToolbarSlot =
 
 export interface InputToolbarViewProps {
   narrow: boolean;
+  showUsageInMenu?: boolean;
   usageControls?: UsageControls | null;
   modelControls?: ModelControls | null;
   addContextLabel: string;
@@ -49,6 +50,7 @@ function Slot({
 
 export function InputToolbarView({
   narrow,
+  showUsageInMenu = narrow,
   usageControls,
   modelControls,
   addContextLabel,
@@ -68,46 +70,59 @@ export function InputToolbarView({
   onSlot,
 }: InputToolbarViewProps) {
   const actionsRef = useRef<HTMLButtonElement>(null);
-  const actionsLabel = narrow ? t('chat.followUp.more') : addContextLabel;
+  const showUsageRow = Boolean(showUsageInMenu && usageControls);
+  const showSettingsRow = Boolean(narrow && modelControls);
+  const clampedUsage = Math.min(100, Math.max(0, usageControls?.percentage ?? 0));
   return (
     <>
       <div data-overflow={narrow} className={`claudian-context-actions${menuOpen ? ' is-open' : ''}`}>
         <button
           ref={actionsRef}
+          id={`${menuId}-trigger`}
           aria-controls={menuId}
           aria-expanded={menuOpen}
           aria-haspopup="true"
-          aria-label={actionsLabel}
+          aria-label={addContextLabel}
+          data-tooltip-position="top"
           className={`claudian-context-actions-trigger${menuOpen ? ' is-open' : ''}`}
           type="button"
           onClick={onMenuToggle}
         >
-          <ObsidianIcon icon={narrow ? 'ellipsis' : 'plus'} />
+          <ObsidianIcon icon="plus" />
         </button>
         <div
-          aria-label={actionsLabel}
+          aria-labelledby={`${menuId}-trigger`}
           className="claudian-context-actions-menu"
           hidden={!menuOpen}
           id={menuId}
           role="group"
           tabIndex={-1}
         >
-          <button
-            aria-label={addContextLabel}
-            className="claudian-context-action-button claudian-context-action-add-context"
-            type="button"
-            onClick={onAddContext}
-          >
-            <ObsidianIcon className="claudian-context-action-icon" icon="file-plus" />
-            <span>{addContextLabel}</span>
-          </button>
-          {onAddPdf && (
-            <button className="claudian-context-action-button" type="button" onClick={onAddPdf}>
-              <ObsidianIcon className="claudian-context-action-icon" icon="file-text" />
-              <span>{t('chat.composer.pdfInput')}</span>
+          {showUsageRow && usageControls && (
+            <button
+              type="button"
+              className={`claudian-context-action-button claudian-context-action-usage${usageControls.warning ? ' is-warning' : ''}`}
+              aria-haspopup="dialog"
+              onClick={() => {
+                onMenuToggle();
+                if (actionsRef.current) usageControls.open(actionsRef.current);
+              }}
+            >
+              <ObsidianIcon className="claudian-context-action-icon" icon="gauge" />
+              <span className="claudian-context-action-usage-body">
+                <span className="claudian-context-action-usage-row">
+                  <span>{t('chat.composer.contextUsage')}</span>
+                  <span className="claudian-context-action-usage-meta">
+                    {usageControls.percentage}%{usageControls.details ? ` · ${usageControls.details}` : ''}
+                  </span>
+                </span>
+                <span className="claudian-context-action-usage-track" aria-hidden="true">
+                  <span className="claudian-context-action-usage-fill" style={{ width: `${clampedUsage}%` }} />
+                </span>
+              </span>
             </button>
           )}
-          {narrow && modelControls && (
+          {showSettingsRow && modelControls && (
             <button
               type="button"
               className="claudian-context-action-button claudian-context-action-settings"
@@ -121,18 +136,21 @@ export function InputToolbarView({
               <span>{modelControls.label}</span>
             </button>
           )}
-          {narrow && usageControls && (
-            <button
-              type="button"
-              className="claudian-context-action-button claudian-context-action-usage"
-              aria-haspopup="dialog"
-              onClick={() => {
-                onMenuToggle();
-                if (actionsRef.current) usageControls.open(actionsRef.current);
-              }}
-            >
-              <ObsidianIcon className="claudian-context-action-icon" icon="gauge" />
-              <span>{t('chat.composer.contextUsage')} · {usageControls.percentage}%</span>
+          {(showUsageRow || showSettingsRow) && (
+            <div className="claudian-context-action-divider" role="separator" />
+          )}
+          <button
+            className="claudian-context-action-button claudian-context-action-add-context"
+            type="button"
+            onClick={onAddContext}
+          >
+            <ObsidianIcon className="claudian-context-action-icon" icon="file-plus" />
+            <span>{addContextLabel}</span>
+          </button>
+          {onAddPdf && (
+            <button className="claudian-context-action-button" type="button" onClick={onAddPdf}>
+              <ObsidianIcon className="claudian-context-action-icon" icon="file-text" />
+              <span>{t('chat.composer.pdfInput')}</span>
             </button>
           )}
           <div className="claudian-context-action-section claudian-context-action-section--external">

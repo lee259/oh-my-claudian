@@ -16,15 +16,19 @@ Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCod
 
 [Install](https://community.obsidian.md/plugins/oh-my-claudian) · [Quick start](#quick-start) · [Compare providers](#supported-providers) · [简体中文](README.zh-CN.md) · [Releases](https://github.com/lee259/oh-my-claudian/releases) · [Subscribe via RSS](https://community.obsidian.md/plugins/oh-my-claudian/feed.xml) · [Report a bug](https://github.com/lee259/oh-my-claudian/issues)
 
-![An animated Codex session in Obsidian showing tool activity, an approval prompt, and a streaming reply](assets/CodexRuntimeDemo.gif)
+![Compare two notes in Obsidian, approve a linked edit to the brief and continue in Zen mode](assets/ProjectAtlasDemo.gif)
 
-[15-second video with sound (MP4)](assets/CodexRuntimeDemo.mp4) · [Static screenshot of the plugin](assets/PreviewCurrent.png)
+*Recorded in Obsidian on macOS with sample replies, tool calls and an approval request.*
 
 ## Highlights
 
 ### From notes to a linked plan
 
 Use `@` to pick notes or drag files and folders into the composer. Click a note mention to check the source before sending. After the reply arrives, expand the activity above it to see which files the agent read.
+
+![Project Atlas in Obsidian with three source notes, linked actions and a follow-up draft](assets/PreviewCurrent.png)
+
+*Captured in Obsidian Desktop 1.15.0 on macOS with the [Project Atlas demo notes](docs/demo-vault).*
 
 Follow a wikilink in the reply to revisit a source. If the Markdown note is already open, the plugin reuses its tab when possible. Select a passage and choose **Quote** to ask a follow-up, or **Save to note** to preview it before creating a note or appending to an existing one.
 
@@ -35,9 +39,9 @@ Headings, links, lists, tables and code blocks are converted back to Markdown. C
 
 </details>
 
-![Project Atlas open beside a chat that turns three notes into linked next steps](assets/screenshots/sidebar.png)
+<img src="assets/screenshots/sidebar.png" width="554" alt="Composer with a selection from line 9 of Project Brief and two attached notes">
 
-*Captured in Obsidian Desktop 1.15.0 with the [Project Atlas demo notes](docs/demo-vault). Replies, tool calls and approval requests use sample data. The GIF above shows a Codex session.*
+The row above your draft shows the selection and files you added. Hover over an attachment to preview it. When automatic attachment is on, check the focused note below the composer before sending.
 
 Select a passage and run **Oh My Claudian: Quote selection in chat** to keep a snapshot while you edit or switch notes. In editing mode the quote includes the note path and line range. Reading mode keeps the selected text and path without guessing line numbers. Assign a shortcut in **Settings → Hotkeys**.
 
@@ -45,7 +49,9 @@ Select a passage and run **Oh My Claudian: Quote selection in chat** to keep a s
 
 Select text in a note and run **Oh My Claudian: Inline edit**. Compare the proposed wording with the original. Ask a follow-up or request another draft in the same preview. **Accept** applies the change. **Reject** leaves the note untouched.
 
-<img src="assets/screenshots/inline-edit.png" width="744" alt="Inline edit showing the original and proposed wording, a follow-up request, and Accept and Reject controls">
+To discuss the change first, click **Open chat view** on the right before submitting the inline request. The plugin appends the selection and your instructions to the active chat draft for you to review and send.
+
+<img src="assets/screenshots/inline-edit.png" width="722" alt="Inline edit showing the original and proposed wording, a follow-up request, and Accept and Reject controls">
 
 ### Quote pages from a PDF
 
@@ -53,11 +59,15 @@ Choose **+ → Insert PDF text**, or drop or paste a PDF file into chat. Enter a
 
 ### Choose a model
 
-Enable models in provider settings. Start a new chat to switch providers.
+Enable the models you want in provider settings. Click the model name in the composer to see the available choices.
 
-**Switch models** · Click the model name below the composer to search, filter by provider, or star a favorite.
+**New chat.** Search enabled models, filter by provider or star a favorite.
 
 <img src="assets/screenshots/models.png" width="300" alt="Model list with Opus selected and filters for favorites and providers">
+
+**Existing chat.** Once a chat is tied to a provider, the menu lists only that provider’s models. Search appears when there are more than six. To change providers, start a new chat or use the handoff below.
+
+<img src="assets/screenshots/conversation-models.png" width="240" alt="Claude models in an existing chat with Haiku selected and a shortcut to effort settings">
 
 **Adjust reasoning effort** · On supported models, click the effort label next to the model name (such as **High**) to open the slider directly.
 
@@ -69,20 +79,20 @@ Choose **Hand off to another agent** from the conversation’s **…** menu, the
 
 ### Follow tasks and pick up earlier work
 
-- **History.** Search by title or linked note, pin a conversation, or mark it unread. Right-click a related conversation and choose **View branch tree** to switch between forks.
+- **History.** Group chats by linked note or project. Search by title or linked note, pin a conversation, or mark it unread. Right-click a related conversation and choose **View branch tree** to switch between forks.
 - **Branch during a reply.** With Claude Code, Codex, Grok Build, Pi, OpenCode v2 or Antigravity CLI 1.5.28+, you can start a branch from a completed turn while the original chat keeps running. The partial reply stays in the original chat.
-- **Subagents.** Open **Subagents** above the composer to stop supported running tasks or revisit recorded results. A provider may supply a full transcript or only the recorded prompt, tools, and result. Escape goes back one level. Clearing finished entries keeps the original conversation.
+- **Subagents.** Open **Subagents** above the composer to stop supported running tasks or revisit recorded results. Drag the divider to resize the transcript below the main chat, or expand it for a closer look. A provider may supply a full transcript or only the recorded prompt, tools, and result. Escape goes back one level. Clearing finished entries keeps the original conversation.
 - **Long replies.** Expand completed work to inspect tool calls. Auto-scroll stops when your question reaches the top. Scroll up to pause earlier, or return to the bottom to keep following the reply. Copy or quote rendered formulas as TeX.
 
 <img src="assets/screenshots/tasks.png" width="406" alt="Two completed subagents in the task list">
 
-<img src="assets/screenshots/subagent.png" width="406" alt="A completed subagent showing the task, its answer and the note it read">
+<img src="assets/screenshots/subagent.png" width="468" alt="Main chat above a resizable subagent transcript with the task, result and source note">
 
 ### Keep reading in Zen mode
 
-Collapse the sidebar to keep the composer floating over the note. Open the message history, switch conversations, or minimize the panel. Reopen the sidebar to dock it again.
+Collapse the sidebar to keep a floating composer over your note. Preview the latest reply above your draft, expand the conversation and drag its top edge to adjust the height. You can switch chats or minimize the panel. Reopen the sidebar to dock it again.
 
-<img src="assets/screenshots/zen.png" width="820" alt="Floating Zen composer with Project Brief attached below the note">
+<img src="assets/screenshots/zen.png" width="820" alt="Zen mode showing a reply preview, two attached notes and an unsent follow-up">
 
 <details>
 <summary>Zen controls and keyboard shortcuts</summary>
@@ -121,7 +131,7 @@ You need **Obsidian desktop 1.7.2+** and one supported agent. The plugin is free
 1. In **Settings → Community plugins → Browse**, install and enable [Oh My Claudian](https://community.obsidian.md/plugins/oh-my-claudian).
 2. Set up one agent in your terminal. Follow the [Claude Code quick start](https://code.claude.com/docs/en/quickstart), [Codex guide](https://developers.openai.com/codex/cli/) or [provider setup guide](docs/providers/README.md). **Antigravity users** should read the [account restrictions](docs/providers/README.md#antigravity-cli) first.
 3. In **Settings → Oh My Claudian → Providers**, enable that agent, check **Readiness**, refresh the catalog if needed, and enable a chat model.
-4. Run **Oh My Claudian: Open chat view** from the command palette. Select a model, type `@` and choose a note. Check that the note appears above the input, then send the following prompt.
+4. Run **Oh My Claudian: Open chat view** from the command palette. Select a model, type `@` and choose a note. Check that the note appears in the composer, then send the following prompt.
 
 > Summarize this note in three bullets. Link the source note and suggest one next step. Do not modify any files.
 
@@ -138,6 +148,8 @@ Check the links. When you are ready to write, send a second request.
 **Check permissions before sending.** Chat tools may write files immediately. An approval prompt appears only when the provider requests one. An edit card shows a diff when supported, and the edit may already have happened. Open the note to verify it. [Full walkthrough](docs/demo.md)
 
 <img src="assets/screenshots/approval.png" width="406" alt="An edit approval request with Deny, Allow once and Always allow options">
+
+If a file in the changed files list offers **Undo edits**, wait for the chat to finish, then check the filename and edit count before confirming. The plugin stops if it cannot verify the file contents or the active conversation. Rewinding a chat is separate from restoring a file.
 
 ## Supported providers
 

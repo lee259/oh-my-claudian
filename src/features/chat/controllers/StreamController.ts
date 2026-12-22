@@ -1477,8 +1477,14 @@ export class StreamController {
         ? extractDiffData(chunk.toolUseResult, existingToolCall) : undefined;
       if (diffData) existingToolCall.diffData = diffData;
       const { fileEditUndo, plugin } = this.deps;
-      if (fileEditUndo && plugin.fileEditVault && existingToolCall.name === TOOL_EDIT) {
-        const evidence = chunk.toolUseResult
+      if (
+        fileEditUndo
+        && plugin.fileEditVault
+        && (existingToolCall.name === TOOL_EDIT
+          || existingToolCall.name === TOOL_WRITE
+          || existingToolCall.name === TOOL_APPLY_PATCH)
+      ) {
+        const evidence = existingToolCall.name === TOOL_EDIT && chunk.toolUseResult
           ? ProviderRegistry.getFileEditEvidenceReader(this.getActiveProviderId())?.(existingToolCall.input, chunk.toolUseResult)
           : undefined;
         await fileEditUndo.finish(plugin.fileEditVault, existingToolCall, evidence);

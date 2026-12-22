@@ -25,6 +25,7 @@ describe('presentCodexCommand', () => {
     ['rg -n Codex src/providers', { name: 'Find', summary: 'Codex · src/providers' }],
     ['rg --files -g AGENTS.md', { name: 'Find', summary: 'files' }],
     ['ls src/providers', { name: 'List', summary: 'src/providers' }],
+    ['ls -la', { name: 'List', summary: '.' }],
     ["sed -i '' 's/a/b/' src/main.ts", { name: 'Edit', summary: 'src/main.ts' }],
   ])('infers a clear intent from %s', (command, expected) => {
     expect(presentCodexCommand({ command, cwd: '/workspace' })).toEqual(expected);

@@ -89,7 +89,10 @@ export function FollowUpQueuePanel(props: FollowUpQueuePanelProps) {
   if (!props.items.length) return null;
   return (
     <>
-      <div className="claudian-follow-up-list" role="list" aria-label={t('chat.followUp.title', { count: props.items.length })}>
+      <span id="claudian-follow-up-list-label" className="claudian-sr-only">
+        {t('chat.followUp.title', { count: props.items.length })}
+      </span>
+      <div className="claudian-follow-up-list" role="list" aria-labelledby="claudian-follow-up-list-label">
         {props.items.map(item => (
           <div className={`claudian-follow-up-item${draggingId === item.id ? ' claudian-follow-up-item--dragging' : ''}`}
             role="listitem" data-id={item.id} data-status={item.status} key={item.id}

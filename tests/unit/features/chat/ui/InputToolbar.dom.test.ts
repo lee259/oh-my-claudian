@@ -238,7 +238,7 @@ describe('createInputToolbar', () => {
     expect(setIcon).toHaveBeenCalledWith(expect.any(HTMLElement), 'plus');
   });
 
-  it('keeps permission text and opens the existing model controls from More in a narrow sidebar', async () => {
+  it('keeps Add context anchored on the left and shows inline usage details and model controls in a narrow sidebar', async () => {
     toolbar!.destroy();
     const sidebar = document.createElement('div');
     sidebar.className = 'oh-my-claudian-root';
@@ -249,13 +249,14 @@ describe('createInputToolbar', () => {
     const trigger = toolbarEl.querySelector<HTMLButtonElement>('.claudian-context-actions-trigger')!;
     toolbar.contextUsageMeter!.update({ inputTokens: 0, cacheCreationInputTokens: 0,
       cacheReadInputTokens: 0, contextWindow: 200000, contextTokens: 50000, percentage: 25 });
-    expect(trigger.getAttribute('aria-label')).toBe('More actions');
+    expect(trigger.getAttribute('aria-label')).toBe('Add context');
     expect(toolbarEl.querySelector('.claudian-permission-mode-trigger-label')?.textContent).toBe('Safe');
     await act(() => trigger.click());
     const menu = toolbarEl.querySelector<HTMLElement>('.claudian-context-actions-menu')!;
     expect(menu.querySelector('.claudian-context-action-add-context')).toBeTruthy();
     const usage = menu.querySelector<HTMLButtonElement>('.claudian-context-action-usage')!;
     expect(usage.textContent).toContain('25%');
+    expect(usage.textContent).toContain('50k / 200k');
     await act(() => usage.click());
     expect(menu.hidden).toBe(true);
     expect(toolbarEl.querySelector('.claudian-context-popover')?.textContent).toContain('25%');

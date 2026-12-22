@@ -618,6 +618,7 @@
 }
 
 .oh-my-claudian-root .claudian-input-toolbar {
+  --claudian-send-size: 26px;
   box-sizing: border-box;
   flex-wrap: nowrap;
   gap: 0 2px;
@@ -756,33 +757,70 @@
 }
 
 .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar {
-  --claudian-send-size: 25px;
-  padding: 2px 6px 4px;
+  --claudian-send-size: 26px;
+  position: static;
+  padding: 2px 6px 5px;
   min-height: 34px;
+  gap: 0 3px;
 }
 
-.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar > [data-toolbar-slot="send"]:has(.claudian-input-send-button:disabled):has(.claudian-input-stop-button.claudian-hidden) {
-  display: none;
+.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-context-actions {
+  position: static;
+  margin-inline-end: 0;
 }
 
-.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar > [data-toolbar-slot="send"] > .claudian-input-send-button {
-  background: color-mix(in srgb, var(--oh-my-claudian-brand) 13%, transparent);
-  color: var(--text-normal);
+.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-context-actions-menu {
+  inset-inline-start: 0;
+  bottom: calc(100% + 6px);
+  max-width: min(240px, calc(100cqi - 16px));
+  border-radius: 12px;
+}
+
+.oh-my-claudian-root .claudian-input-toolbar > [data-toolbar-slot="send"] {
+  flex: 0 0 auto;
+  gap: 4px;
+}
+
+.oh-my-claudian-root .claudian-input-toolbar > [data-toolbar-slot="send"] > .claudian-input-send-button {
+  width: var(--claudian-send-size, 26px);
+  height: var(--claudian-send-size, 26px);
+  min-width: var(--claudian-send-size, 26px);
+  flex-basis: var(--claudian-send-size, 26px);
   border: 0;
+  border-radius: 50%;
+  background: var(--oh-my-claudian-brand);
+  color: var(--background-primary);
+  transition: opacity var(--claudian-motion-fast, 140ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1)), background-color var(--claudian-motion-fast, 140ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
 }
 
-.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar > [data-toolbar-slot="send"] > .claudian-input-send-button:enabled:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--oh-my-claudian-brand) 26%, transparent);
+.oh-my-claudian-root .claudian-input-toolbar > [data-toolbar-slot="send"] > .claudian-input-send-button:enabled:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--oh-my-claudian-brand) 82%, var(--text-normal));
+  color: var(--background-primary);
 }
 
-.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar > [data-toolbar-slot="send"] > .claudian-input-stop-button {
-  width: var(--claudian-send-size);
-  height: var(--claudian-send-size);
-  min-width: var(--claudian-send-size);
-  flex-basis: var(--claudian-send-size);
+.oh-my-claudian-root .claudian-input-toolbar > [data-toolbar-slot="send"] > .claudian-input-send-button:disabled {
+  background: var(--background-modifier-border);
+  color: var(--text-faint);
+  opacity: 0.65;
 }
 
-.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar > [data-toolbar-slot="send"] > button svg {
+.oh-my-claudian-root .claudian-input-toolbar > [data-toolbar-slot="send"] > .claudian-input-stop-button {
+  width: var(--claudian-send-size, 26px);
+  height: var(--claudian-send-size, 26px);
+  min-width: var(--claudian-send-size, 26px);
+  flex-basis: var(--claudian-send-size, 26px);
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--text-error) 35%, transparent);
+  background: color-mix(in srgb, var(--text-error) 12%, transparent);
+  color: var(--text-error);
+}
+
+.oh-my-claudian-root .claudian-input-toolbar > [data-toolbar-slot="send"] > .claudian-input-stop-button:enabled:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--text-error) 20%, transparent);
+  color: var(--text-error);
+}
+
+.oh-my-claudian-root .claudian-input-toolbar > [data-toolbar-slot="send"] > button svg {
   width: 14px;
   height: 14px;
 }
@@ -797,84 +835,97 @@
 }
 
 .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-permission-mode-trigger {
-  padding: 2px 4px;
+  padding: 2px 5px;
   height: 28px;
-  max-width: min(140px, max(58px, 28cqi));
+  max-width: min(140px, max(58px, 32cqi));
   gap: 3px;
   font-size: 12px;
 }
 
 .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar .claudian-context-actions-trigger {
-  width: 24px;
+  width: 26px;
   height: 26px;
-  flex-basis: 24px;
+  flex-basis: 26px;
   justify-content: center;
   padding: 0;
+  border-radius: 6px;
 }
 
-@container (min-width: 374px) {
-  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar .claudian-context-meter-percent {
-    display: inline;
-  }
-
-  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar .claudian-context-meter:not(.warning) .claudian-context-meter-percent {
-    color: var(--text-muted);
-  }
+.oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar .claudian-context-actions-trigger svg {
+  width: 15px;
+  height: 15px;
 }
 
-@container (max-width: 380px) {
-  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar :is(.claudian-model-btn, .claudian-model-settings-trigger) {
-    padding-inline: 3px;
-    gap: 3px;
-  }
-
-  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-permission-mode-trigger-icon {
-    display: none;
-  }
+.claudian-context-action-divider {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--background-modifier-border);
 }
 
-@container (max-width: 270px) {
-  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-permission-mode-trigger-chevron {
-    display: none;
-  }
+.claudian-context-action-usage {
+  align-items: center;
+  min-height: 36px;
 }
 
-.claudian-context-actions[data-overflow="true"] {
-  order: 1;
-  margin: 0;
+.claudian-context-action-usage-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
 }
 
-.claudian-input-toolbar:has(.claudian-context-meter.warning:not(.claudian-hidden)) > [data-overflow="true"] .claudian-context-actions-trigger {
+.claudian-context-action-usage-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.claudian-context-action-usage-meta {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  font-family: var(--font-monospace);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.claudian-context-action-usage.is-warning .claudian-context-action-usage-meta {
   color: var(--color-orange);
 }
 
-.claudian-context-actions[data-overflow="true"] .claudian-context-actions-menu {
-  inset-inline-start: auto;
-  inset-inline-end: 0;
+.claudian-context-action-usage-track {
+  display: block;
+  width: 100%;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--background-modifier-border);
 }
 
-.claudian-input-toolbar:has(> [data-overflow="true"]) {
-  gap: 0;
+.claudian-context-action-usage-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--oh-my-claudian-brand);
 }
 
-.claudian-input-toolbar:has(> [data-overflow="true"]) :is(.claudian-model-settings-trigger, .claudian-model-chevron) {
+.claudian-context-action-usage.is-warning .claudian-context-action-usage-fill {
+  background: var(--color-orange);
+}
+
+.claudian-input-toolbar:has(.claudian-context-meter.warning:not(.claudian-hidden)) > .claudian-context-actions .claudian-context-actions-trigger {
+  color: var(--color-orange);
+}
+
+.claudian-input-toolbar:has(> [data-overflow="true"]) .claudian-model-settings-trigger {
   display: none;
 }
 
-@container (max-width: 246px) {
-  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar:is(:not(:has(> [data-overflow="true"])), :has(.claudian-input-stop-button--primary)) .claudian-model-btn .claudian-model-provider-icon {
-    display: none;
-  }
-}
-
-.claudian-input-toolbar:has(> [data-overflow="true"]) .claudian-context-meter:not(.claudian-context-meter--open),
-.claudian-input-toolbar:has(> [data-overflow="true"]) .claudian-context-meter-gauge {
-  display: none;
-}
-
-@container (max-width: 210px) {
-  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar .claudian-model-btn .claudian-model-provider-icon {
-    display: none;
+@container (min-width: 380px) {
+  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar .claudian-context-meter.warning .claudian-context-meter-percent {
+    display: inline;
   }
 }
 
@@ -885,26 +936,30 @@
   }
 }
 
+@container (max-width: 379px) {
+  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar .claudian-context-meter:not(.warning):not(.claudian-context-meter--open) {
+    display: none;
+  }
+
+  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar :is(.claudian-model-btn, .claudian-model-settings-trigger) {
+    padding-inline: 4px;
+    gap: 3px;
+  }
+
+  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-permission-mode-trigger-icon {
+    display: none;
+  }
+}
+
 @container (max-width: 310px) {
   .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-model-variant {
     display: none;
   }
 }
 
-@container (max-width: 280px) {
-  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar:has(.claudian-input-stop-button--primary) > [data-toolbar-slot="send"] {
-    gap: 1px;
-  }
-}
-
-@container (max-width: 210px) {
-  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar:has(.claudian-input-stop-button--primary) {
-    --claudian-send-size: 22px;
-    padding-inline: 2px;
-  }
-
-  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar:has(.claudian-input-stop-button--primary) :is(.claudian-model-btn, .claudian-permission-mode-trigger) {
-    font-size: 11px;
-    padding-inline: 1px;
+@container (max-width: 220px) {
+  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-input-toolbar .claudian-model-btn .claudian-model-provider-icon,
+  .oh-my-claudian-root:not(.claudian-zen-surface) .claudian-permission-mode-trigger-chevron {
+    display: none;
   }
 }

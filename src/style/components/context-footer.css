@@ -101,13 +101,13 @@
   position: absolute;
   bottom: calc(100% + 8px);
   inset-inline: 8px;
-  max-width: 300px;
+  max-width: min(240px, calc(100cqi - 16px));
   margin-inline: auto;
   padding: 10px 12px;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 10px;
-  background: var(--background-primary);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 14%);
+  border-radius: 12px;
+  background: var(--background-secondary);
+  box-shadow: var(--shadow-s);
   color: var(--text-normal);
   cursor: default;
   z-index: 200;

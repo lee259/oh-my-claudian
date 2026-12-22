@@ -18,6 +18,7 @@ interface ZenModePanelViewProps {
   expanded: boolean;
   minimized: boolean;
   historyId: string;
+  regionLabelId: string;
   conversationPickerId: string;
   conversationPickerOpen: boolean;
   surface: HTMLElement;
@@ -36,7 +37,7 @@ interface ZenModePanelViewProps {
 /** Owns Zen controls; the slot hosts the existing chat without reconciling its children. */
 export function ZenModePanelView({
   activity, composer, toolsOpen, onToggleTools, backgroundTasks, expanded, minimized,
-  historyId, conversationPickerId, conversationPickerOpen, surface, surfaceId,
+  historyId, regionLabelId, conversationPickerId, conversationPickerOpen, surface, surfaceId,
   disclosureRef, taskRef, resizerRef, gripRef, minimizeRef,
   onToggleHistory, onToggleConversationPicker, onToggleBackgroundTasks, onToggleMinimized,
 }: ZenModePanelViewProps) {
@@ -55,9 +56,11 @@ export function ZenModePanelView({
     : backgroundTasks ? 'list-todo' : 'messages-square';
   return (
     <>
+      <span id={regionLabelId} className="claudian-sr-only">{t('chat.zen.regionLabel')}</span>
+      <span id={`${historyId}-resize-label`} className="claudian-sr-only">{t('chat.timer.resize')}</span>
       <button type="button" ref={resizerRef} className="claudian-zen-resizer" hidden={minimized || !showHistory}
-        role="slider" aria-orientation="vertical" aria-valuemin={80} aria-label={t('chat.timer.resize')}
-        aria-controls={historyId} data-tooltip-position="top" />
+        role="slider" aria-orientation="vertical" aria-valuemin={80} aria-labelledby={`${historyId}-resize-label`}
+        aria-controls={historyId} />
       <div className="claudian-zen-header"
         data-attention={activity.requiresAction}
         data-working={activity.working}
@@ -105,8 +108,6 @@ export function ZenModePanelView({
             type="button"
             aria-controls={backgroundTasks.id}
             aria-expanded={backgroundTasks.expanded}
-            aria-label={taskLabel}
-            data-tooltip-position="left"
             onClick={event => {
               event.stopPropagation();
               onToggleBackgroundTasks(event.currentTarget);

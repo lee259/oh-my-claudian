@@ -34,6 +34,37 @@ export function countActivity(items: readonly ConversationMeta[], activity: Acti
   return counts;
 }
 
+export type BackgroundAttentionKind = 'waiting' | 'failed' | 'running';
+
+export interface BackgroundAttentionSummary {
+  readonly waiting: number;
+  readonly failed: number;
+  readonly running: number;
+  readonly kind: BackgroundAttentionKind | null;
+  readonly count: number;
+}
+
+export function summarizeBackgroundAttention(
+  items: readonly ConversationMeta[],
+  activity: ActivityMap,
+  excludeConversationId?: string | null,
+): BackgroundAttentionSummary {
+  let waiting = 0;
+  let failed = 0;
+  let running = 0;
+  for (const item of items) {
+    if (item.isArchived || item.id === excludeConversationId) continue;
+    const state = currentActivity(item, activity);
+    if (state === 'waiting') waiting++;
+    else if (state === 'failed') failed++;
+    else if (state === 'running') running++;
+  }
+  if (waiting > 0) return { waiting, failed, running, kind: 'waiting', count: waiting };
+  if (failed > 0) return { waiting, failed, running, kind: 'failed', count: failed };
+  if (running > 0) return { waiting, failed, running, kind: 'running', count: running };
+  return { waiting: 0, failed: 0, running: 0, kind: null, count: 0 };
+}
+
 export function recordVisit(state: SessionOrganization, id: string): void {
   state.recent = [id, ...state.recent.filter(other => other !== id)].slice(0, 10);
 }

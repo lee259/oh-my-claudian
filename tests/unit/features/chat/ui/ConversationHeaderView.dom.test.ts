@@ -181,4 +181,35 @@ describe('ConversationHeaderView', () => {
     expect(onToggleDirectory).toHaveBeenCalledTimes(1);
     expect(parentClick).not.toHaveBeenCalled();
   });
+
+  it('renders a background attention badge on the history button for waiting, failed, and running sessions', async () => {
+    await act(() => render(h(ConversationHeaderView, {
+      title: 'Current session',
+      backgroundAttention: { waiting: 2, failed: 0, running: 1, kind: 'waiting', count: 2 },
+    }), container));
+
+    const badge = container.querySelector<HTMLElement>('.claudian-header-attention-badge');
+    expect(badge).not.toBeNull();
+    expect(badge?.dataset.attentionKind).toBe('waiting');
+    expect(badge?.textContent).toBe('2');
+    const historyBtn = badge!.closest<HTMLButtonElement>('button');
+    expect(historyBtn?.getAttribute('aria-label')).toContain('2');
+
+    await act(() => render(h(ConversationHeaderView, {
+      title: '',
+      isHome: true,
+      backgroundAttention: { waiting: 0, failed: 0, running: 2, kind: 'running', count: 2 },
+    }), container));
+
+    const homeBadge = container.querySelector<HTMLElement>('.claudian-header-attention-badge');
+    expect(homeBadge).not.toBeNull();
+    expect(homeBadge?.dataset.attentionKind).toBe('running');
+    expect(homeBadge?.textContent).toBe('');
+
+    await act(() => render(h(ConversationHeaderView, {
+      title: 'Current session',
+      backgroundAttention: { waiting: 0, failed: 0, running: 0, kind: null, count: 0 },
+    }), container));
+    expect(container.querySelector('.claudian-header-attention-badge')).toBeNull();
+  });
 });

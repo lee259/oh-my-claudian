@@ -61,7 +61,12 @@ import type { ImageContextManager } from '../ui/ImageContext';
 import type { AddExternalContextResult, McpServerSelector } from '../ui/InputToolbar';
 import type { InstructionModeManager } from '../ui/InstructionModeManager';
 import type { StatusPanel } from '../ui/StatusPanel';
-import { resolveApprovalSelection } from './approvalSelection';
+import {
+  type ApprovalOptionTone,
+  classifyApprovalOptionTone,
+  classifyApprovalRisk,
+  resolveApprovalSelection,
+} from './approvalSelection';
 import type { BrowserSelectionController } from './BrowserSelectionController';
 import { BuiltInCommandController } from './BuiltInCommandController';
 import type { CanvasSelectionController } from './CanvasSelectionController';
@@ -1996,18 +2001,29 @@ export class InputController {
     const command = typeof approvalInput.command === 'string'
       ? approvalInput.command
       : description;
-    if (hasSuspiciousCommandText(command)) {
+    const isSuspicious = hasSuspiciousCommandText(command);
+    if (isSuspicious) {
       headerEl.createDiv({
         text: t('chat.approval.suspicious'),
         cls: 'claudian-ask-approval-warning',
       });
     }
+    const riskLevel = classifyApprovalRisk(toolName, command, {
+      suspicious: isSuspicious,
+      blockedPath: approvalOptions?.blockedPath,
+      hasAdditionalPermissions: Boolean(approvalOptions?.additionalPermissions),
+    });
 
+    headerEl.createSpan({
+      text: t('chat.approval.details', { tool: toolName }),
+      cls: 'claudian-sr-only',
+      attr: { id: 'claudian-ask-approval-desc-label' },
+    });
     const descriptionEl = headerEl.createDiv({
       text: description,
       cls: 'claudian-ask-approval-desc',
     });
-    descriptionEl.setAttribute('aria-label', t('chat.approval.details', { tool: toolName }));
+    descriptionEl.setAttribute('aria-labelledby', 'claudian-ask-approval-desc-label');
     descriptionEl.setAttribute('role', 'region');
     descriptionEl.setAttribute('tabindex', '0');
     descriptionEl.addEventListener('keydown', (event) => {
@@ -2018,11 +2034,13 @@ export class InputController {
 
     const decisionOptions = approvalOptions?.decisionOptions ?? DEFAULT_APPROVAL_DECISION_OPTIONS;
     const optionDecisionMap = new Map<string, ApprovalDecision>();
+    const optionTones = new Map<string, ApprovalOptionTone>();
     const questionOptions = decisionOptions.map((option, index) => {
       const value = option.value || `approval-option-${index}`;
       if (option.decision) {
         optionDecisionMap.set(value, option.decision);
       }
+      optionTones.set(value, classifyApprovalOptionTone(option.decision, value));
       return {
         label: option.label,
         description: option.description ?? '',
@@ -2046,7 +2064,13 @@ export class InputController {
       signal,
       {
         title: actionPicker ? t('chat.approval.review.pickerTitle') : t('chat.approval.title'),
-        headerEl, showCustomInput: false, immediateSelect: true, timeout: approvalOptions?.timeout,
+        headerEl,
+        showCustomInput: false,
+        immediateSelect: true,
+        compactActions: !actionPicker,
+        riskLevel,
+        optionTones,
+        timeout: approvalOptions?.timeout,
       },
     );
 

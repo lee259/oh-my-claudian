@@ -386,6 +386,7 @@ export class CodexExecutionSession
       config.interactionPort,
       (threadId, turnId) => this.observeNativeTurn(threadId, turnId),
       () => supportsCodexReviewGrants(this.runtimeContext?.initializeResult.userAgent),
+      itemId => this.notificationRouter?.getFileChangeInput(itemId),
     );
   }
 
@@ -941,6 +942,9 @@ export class CodexExecutionSession
       'item/commandExecution/outputDelta',
       'item/fileChange/outputDelta',
       'item/fileChange/patchUpdated',
+      'item/autoApprovalReview/completed',
+      'guardianWarning',
+      'autoApprovalReview/strictReviewRequired',
       'rawResponseItem/completed',
       'rawResponse/completed',
       'event_msg',

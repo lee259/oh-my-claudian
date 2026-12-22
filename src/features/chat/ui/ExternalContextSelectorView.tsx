@@ -69,13 +69,13 @@ export function ExternalContextSelectorView({
         </button>
       )}
       <div
-        aria-label={managerTitle}
+        aria-labelledby="claudian-external-context-heading"
         className="claudian-external-context-dropdown"
         hidden={!managerOpen}
         role="region"
       >
         <div className="claudian-external-context-header">
-          <span className="claudian-external-context-heading">{managerTitle}</span>
+          <span id="claudian-external-context-heading" className="claudian-external-context-heading">{managerTitle}</span>
           <span className="claudian-external-context-description">{managerDescription}</span>
         </div>
         {entries.length === 0 ? (

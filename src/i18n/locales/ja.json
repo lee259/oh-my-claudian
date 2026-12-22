@@ -565,7 +565,12 @@
       "confirm": "{path} の編集を {count} 件取り消し、元の内容に戻しますか？",
       "action": "編集を元に戻す",
       "success": "{path} を復元しました",
-      "conflict": "ファイルまたは会話を確認できません。編集が終わるまで待ち、変更を確認してください。"
+      "conflict": "ファイルまたは会話を確認できません。編集が終わるまで待ち、変更を確認してください。",
+      "undoAllAriaLabel": "編集された {count} 件のファイルをすべて元に戻す",
+      "confirmAll": "{count} 件のファイルの編集を取り消し、元の内容に戻しますか？",
+      "actionAll": "すべて元に戻す",
+      "successAll": "{count} 件のファイルを復元しました",
+      "partialAll": "{total} 件中 {restored} 件のファイルを復元しました。残りのファイルを確認してください。"
     },
     "saveNote": {
       "title": "ノートとして保存",
@@ -628,7 +633,9 @@
       },
       "details": "{tool} の承認詳細",
       "unexpected": "予期しない承認の選択: 「{value}」",
-      "suspicious": "このコマンドには不可視文字または双方向制御文字が含まれます。慎重に確認してください。"
+      "suspicious": "このコマンドには不可視文字または双方向制御文字が含まれます。慎重に確認してください。",
+      "backgroundActionRequired": "「{title}」が確認を待っています。",
+      "switchToTab": "切り替え"
     },
     "timer": {
       "hold": "計時を一時停止",
@@ -785,6 +792,7 @@
       "viewFullOutput": "出力全体を表示（{count} 行）",
       "showOutputPreview": "プレビューを表示",
       "copyCommand": "コマンドをコピー",
+      "copyOutput": "出力をコピー",
       "copyFailed": "クリップボードにコピーできませんでした"
     },
     "toolStatus": {
