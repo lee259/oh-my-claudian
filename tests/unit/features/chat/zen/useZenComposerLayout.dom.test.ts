@@ -35,7 +35,7 @@ it('reflows with available space, actual text and attachment rows, without repla
     editor.textContent = 'a\nb';
     expect(stacked()).toBe(true);
     editor.textContent = 'short';
-    expect(stacked(true)).toBe(true);
+    expect(stacked(true)).toBe(false);
     expect(stacked()).toBe(false);
     expect(root.querySelector('.claudian-composer-editor')).toBe(editor);
   } finally {

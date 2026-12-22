@@ -56,6 +56,19 @@ describe('Oh My Claudian design system invariants', () => {
         /\.claudian-zen-surface-slot:is\(\[data-stacked="true"\], \[data-tools="true"\]\) \.claudian-active-input-slot \.claudian-input-toolbar\s*\{/,
       );
     });
+
+    it('avoids clamping unstacked Zen toolbar width against its own auto grid track and keeps the status group non-shrinking', () => {
+      const unstacked = zenCss.match(
+        /\.claudian-zen-surface-slot\[data-tools="false"\] \.claudian-active-input-slot \.claudian-input-toolbar\s*\{([^}]*)\}/,
+      )?.[1] ?? '';
+      expect(unstacked).not.toMatch(/max-width:\s*calc\(100%\s*-/);
+      expect(zenCss).toMatch(
+        /\.claudian-zen-surface-slot\[data-tools="false"\]\[data-stacked="true"\] \.claudian-active-input-slot \.claudian-input-toolbar\s*\{[^}]*max-width:\s*calc\(100% - 58px\);/,
+      );
+      expect(zenCss).toMatch(
+        /\.claudian-zen \.claudian-input-toolbar-status-group\s*\{[^}]*flex:\s*none;/,
+      );
+    });
   });
 
   describe('composer toolbar anchor invariants', () => {
