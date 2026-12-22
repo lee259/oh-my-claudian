@@ -85,7 +85,8 @@
   word-break: break-word;
 }
 
-.claudian-tool-copy-command {
+.claudian-tool-copy-command,
+.claudian-tool-copy-output {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -103,25 +104,42 @@
   opacity: 0;
 }
 
+.claudian-tool-output-block {
+  position: relative;
+}
+
+.claudian-tool-copy-output {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  z-index: 1;
+}
+
 .claudian-tool-bash-command:hover .claudian-tool-copy-command,
-.claudian-tool-copy-command:focus-visible {
+.claudian-tool-copy-command:focus-visible,
+.claudian-tool-output-block:hover .claudian-tool-copy-output,
+.claudian-tool-copy-output:focus-visible {
   opacity: 1;
 }
 
 .claudian-tool-copy-command:hover,
-.claudian-tool-copy-command:focus-visible {
+.claudian-tool-copy-command:focus-visible,
+.claudian-tool-copy-output:hover,
+.claudian-tool-copy-output:focus-visible {
   border: 0;
   background: transparent;
   box-shadow: none;
   color: var(--text-normal);
 }
 
-.claudian-tool-copy-command.copied {
+.claudian-tool-copy-command.copied,
+.claudian-tool-copy-output.copied {
   opacity: 1;
   color: var(--text-success, var(--text-normal));
 }
 
-.claudian-tool-copy-command svg {
+.claudian-tool-copy-command svg,
+.claudian-tool-copy-output svg {
   width: 14px;
   height: 14px;
 }

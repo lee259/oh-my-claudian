@@ -368,6 +368,8 @@ export function getToolWorkKind(name?: string): ActivityWorkKind {
     TOOL_LS,
     TOOL_WEB_SEARCH,
     'Search',
+    'List',
+    'Find',
   ].includes(name)) return 'research';
   if (name === TOOL_WRITE || name === TOOL_EDIT) return 'edit';
   return 'other';

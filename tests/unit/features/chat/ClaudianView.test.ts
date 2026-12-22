@@ -1443,6 +1443,117 @@ describe('ClaudianView runtime tab initialization', () => {
     expect(view.updateTabBar).toHaveBeenCalledTimes(1);
     expect(view.notifyConversationNavigationChanged).toHaveBeenCalledTimes(1);
   });
+
+  it('shows a clickable Notice when a background tab needs input and dismisses it on switch or clear', async () => {
+    const noticeMock = Notice as unknown as jest.Mock;
+    noticeMock.mockClear();
+    const hideMock = jest.fn();
+    noticeMock.mockImplementation(() => ({ hide: hideMock }));
+    const originalCreateFragment = globalThis.createFragment;
+    const originalCreateEl = globalThis.createEl;
+    const createdButtons: Array<{ text: string; click: () => void }> = [];
+    globalThis.createFragment = (() => {
+      const parts: unknown[] = [];
+      return {
+        append: (...items: unknown[]) => { parts.push(...items); },
+        parts,
+      } as unknown as DocumentFragment;
+    }) as typeof createFragment;
+    globalThis.createEl = ((_tag: string, options?: { text?: string }) => {
+      const listeners = new Map<string, (event: { stopPropagation: () => void }) => void>();
+      const button = {
+        text: options?.text ?? '',
+        addEventListener: (event: string, handler: (e: { stopPropagation: () => void }) => void) => {
+          listeners.set(event, handler);
+        },
+        click: () => listeners.get('click')?.({ stopPropagation: jest.fn() }),
+      };
+      createdButtons.push(button);
+      return button;
+    }) as unknown as typeof createEl;
+
+    try {
+      let tabManagerCallbacks: any;
+      const switchToTab = jest.fn().mockResolvedValue(undefined);
+      let activeTabId = 'tab-active';
+      const tabs = new Map<string, any>([
+        ['tab-active', { id: 'tab-active', title: 'Active chat' }],
+        ['tab-bg', { id: 'tab-bg', title: 'Codex refactor' }],
+      ]);
+      mockTabManagerConstructor.mockReset();
+      mockTabManagerConstructor.mockImplementation((_plugin, _containerEl, _view, callbacks) => {
+        tabManagerCallbacks = callbacks;
+        return {
+          createTab: jest.fn().mockResolvedValue(tabs.get('tab-active')),
+          discardProvisionalTabs: jest.fn().mockResolvedValue(undefined),
+          getActiveTab: jest.fn(() => tabs.get(activeTabId) ?? null),
+          getTab: jest.fn((id: string) => tabs.get(id) ?? null),
+          getAllTabs: jest.fn(() => Array.from(tabs.values())),
+          getTabBarItems: jest.fn(() => Array.from(tabs.values()).map(tab => ({ id: tab.id, title: tab.title }))),
+          switchToTab,
+        };
+      });
+
+      const view = Object.create(ClaudianView.prototype) as any;
+      Object.assign(view, {
+        attachNavRowContentToInputFooter: jest.fn(),
+        buildInputFooter: jest.fn(),
+        buildNavRowContent: jest.fn().mockReturnValue(createMockEl()),
+        containerEl: createMockEl('div'),
+        contentEl: createMockEl('div'),
+        plugin: {
+          app: { vault: { on: jest.fn(), offref: jest.fn() } },
+          settings: { provider: 'claude', tabBarPosition: 'input' },
+          mcpManager: { getServers: jest.fn().mockReturnValue([]) },
+          storage: {
+            getTabManagerState: jest.fn().mockResolvedValue(null),
+          },
+        },
+        syncProviderBrandColor: jest.fn(),
+        notifyConversationNavigationChanged: jest.fn(),
+        refreshConversationRuntimeState: jest.fn(),
+        updateHomeSurfaceState: jest.fn(),
+        updateTabBar: jest.fn(),
+        updateInputLocation: jest.fn(),
+        updateTabBarVisibility: jest.fn(),
+        wireEventHandlers: jest.fn(),
+      });
+
+      await view.onOpenImpl();
+
+      // Active tab action-required and passive review should not pop a background notice.
+      tabManagerCallbacks.onTabAttentionChanged('tab-active', { kind: 'action-required', since: 10 });
+      tabManagerCallbacks.onTabAttentionChanged('tab-bg', { kind: 'review', since: 11 });
+      expect(noticeMock).not.toHaveBeenCalled();
+
+      // Background tab action-required shows one clickable notice (deduplicated by since).
+      tabManagerCallbacks.onTabAttentionChanged('tab-bg', { kind: 'action-required', since: 20 });
+      tabManagerCallbacks.onTabAttentionChanged('tab-bg', { kind: 'action-required', since: 20 });
+      expect(noticeMock).toHaveBeenCalledTimes(1);
+
+      const fragment = noticeMock.mock.calls[0][0] as { parts: unknown[] };
+      expect(String(fragment.parts[0])).toContain('Codex refactor');
+      createdButtons[0]?.click();
+
+      expect(hideMock).toHaveBeenCalledTimes(1);
+      expect(switchToTab).toHaveBeenCalledWith('tab-bg');
+
+      // A new background action-required notice is dismissed when attention clears.
+      tabManagerCallbacks.onTabAttentionChanged('tab-bg', { kind: 'action-required', since: 30 });
+      expect(noticeMock).toHaveBeenCalledTimes(2);
+      tabManagerCallbacks.onTabAttentionChanged('tab-bg', null);
+      expect(hideMock).toHaveBeenCalledTimes(2);
+
+      // Switching directly to the background tab also clears its notice.
+      tabManagerCallbacks.onTabAttentionChanged('tab-bg', { kind: 'action-required', since: 40 });
+      activeTabId = 'tab-bg';
+      tabManagerCallbacks.onTabSwitched();
+      expect(hideMock).toHaveBeenCalledTimes(3);
+    } finally {
+      globalThis.createFragment = originalCreateFragment;
+      globalThis.createEl = originalCreateEl;
+    }
+  });
 });
 
 describe('ClaudianView current tab persistence', () => {

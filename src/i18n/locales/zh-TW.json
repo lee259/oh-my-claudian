@@ -628,7 +628,9 @@
       },
       "details": "{tool} 審批詳情",
       "unexpected": "非預期的審批選項：「{value}」",
-      "suspicious": "此命令包含不可見字元或雙向控制字元，請仔細檢查命令。"
+      "suspicious": "此命令包含不可見字元或雙向控制字元，請仔細檢查命令。",
+      "backgroundActionRequired": "「{title}」正在等待你的確認。",
+      "switchToTab": "切換"
     },
     "timer": {
       "hold": "暫停計時",
@@ -785,6 +787,7 @@
       "viewFullOutput": "查看完整輸出（{count} 行）",
       "showOutputPreview": "顯示預覽",
       "copyCommand": "複製命令",
+      "copyOutput": "複製輸出",
       "copyFailed": "複製到剪貼簿失敗"
     },
     "toolStatus": {

@@ -30,7 +30,7 @@ test('production locales preserve every translation while sharing their keys', a
   compiled.paths = Module._nodeModulePaths(root);
   compiled._compile(output, compiled.filename);
   assert.deepEqual(compiled.exports, files.map(name => JSON.parse(readFileSync(path.join(localeDirectory, name), 'utf8'))));
-  assert.ok(Buffer.byteLength(output) < 235_000, `locale bundle is ${Buffer.byteLength(output)} bytes`);
+  assert.ok(Buffer.byteLength(output) < 240_000, `locale bundle is ${Buffer.byteLength(output)} bytes`);
 });
 
 test('production locales decompress translations only when requested', async () => {

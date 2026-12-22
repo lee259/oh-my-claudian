@@ -71,3 +71,62 @@ it('does not seed a parent as a subagent from its child reply activity', () => {
 
   expect(tracker.turnStarted('parent', 'parent-turn-2')).toBe(false);
 });
+
+it('preserves tool presentation, exitCode, and blocked status on child tool calls', () => {
+  const updates: SubagentInfo[] = [];
+  const tracker = new CodexSubagentTracker(
+    info => updates.push(info),
+    () => new Promise<Thread>(() => undefined),
+    () => '/workspace',
+  );
+  tracker.activity(started, 'parent');
+  tracker.turnStarted('child', 'child-turn');
+  tracker.handleNotification('child', 'child-turn', 'item/completed', {
+    threadId: 'child',
+    turnId: 'child-turn',
+    item: {
+      type: 'commandExecution',
+      id: 'cmd-read',
+      command: 'cat src/main.ts',
+      cwd: '/workspace',
+      processId: 'p1',
+      source: 'shell',
+      status: 'completed',
+      commandActions: [{ type: 'read', command: 'cat src/main.ts', path: '/workspace/src/main.ts' }],
+      aggregatedOutput: 'export {};',
+      exitCode: 0,
+      durationMs: 5,
+    },
+  });
+  tracker.handleNotification('child', 'child-turn', 'item/completed', {
+    threadId: 'child',
+    turnId: 'child-turn',
+    item: {
+      type: 'commandExecution',
+      id: 'cmd-declined',
+      command: 'rm -rf /tmp/x',
+      cwd: '/workspace',
+      processId: 'p2',
+      source: 'shell',
+      status: 'declined',
+      commandActions: [],
+      aggregatedOutput: '',
+      exitCode: 1,
+      durationMs: 2,
+    },
+  });
+
+  expect(updates.at(-1)?.toolCalls).toEqual([
+    expect.objectContaining({
+      id: 'cmd-read',
+      presentation: { name: 'Read', summary: 'src/main.ts' },
+      status: 'completed',
+      exitCode: 0,
+    }),
+    expect.objectContaining({
+      id: 'cmd-declined',
+      status: 'blocked',
+      exitCode: 1,
+    }),
+  ]);
+});

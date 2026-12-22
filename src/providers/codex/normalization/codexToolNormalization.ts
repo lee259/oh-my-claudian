@@ -998,8 +998,9 @@ export function isCodexToolOutputError(output: string): boolean {
 
   const trimmed = output.trim();
 
-  // Detect "Error:" / "error:" prefix
+  // Detect "Error:" / "error:" prefix or Codex Code Mode script failures
   if (/^[Ee]rror:/.test(trimmed)) return true;
+  if (/^Script failed\b/i.test(trimmed) || /^Script error:/im.test(trimmed)) return true;
 
   // Detect JSON { "error": ... } wrapper
   if (trimmed.startsWith('{')) {

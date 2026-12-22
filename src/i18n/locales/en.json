@@ -628,7 +628,9 @@
       },
       "details": "{tool} approval details",
       "unexpected": "Unexpected approval selection: \"{value}\"",
-      "suspicious": "This command contains invisible or bidirectional control characters. Review the command carefully."
+      "suspicious": "This command contains invisible or bidirectional control characters. Review the command carefully.",
+      "backgroundActionRequired": "{title} needs your input.",
+      "switchToTab": "Switch"
     },
     "timer": {
       "hold": "Pause timer",
@@ -785,6 +787,7 @@
       "viewFullOutput": "View full output ({count} lines)",
       "showOutputPreview": "Show preview",
       "copyCommand": "Copy command",
+      "copyOutput": "Copy output",
       "copyFailed": "Failed to copy to clipboard"
     },
     "toolStatus": {

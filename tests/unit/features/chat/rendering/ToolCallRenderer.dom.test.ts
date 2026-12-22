@@ -176,6 +176,36 @@ describe('Tool row disclosures', () => {
     jest.useRealTimers();
   });
 
+  it('copies full command output even when preview is truncated', async () => {
+    jest.useFakeTimers();
+    const writeText = jest.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+
+    const fullOutput = Array.from({ length: 25 }, (_, i) => `line ${i + 1}`).join('\n');
+    const parent = document.createElement('div');
+    const row = renderStoredToolCall(parent, call({
+      name: 'Bash',
+      input: { command: 'pnpm test' },
+      status: 'error',
+      result: fullOutput,
+      exitCode: 1,
+    }), { initiallyExpanded: true });
+
+    const button = row.querySelector<HTMLButtonElement>('.claudian-tool-copy-output');
+    expect(button?.getAttribute('aria-label')).toBe('Copy output');
+    expect(button?.getAttribute('data-tooltip-position')).toBe('top');
+    button?.click();
+    await Promise.resolve();
+    expect(writeText).toHaveBeenCalledWith(fullOutput);
+    expect(button?.getAttribute('aria-label')).toBe('Copied!');
+    expect(button?.classList.contains('copied')).toBe(true);
+
+    jest.advanceTimersByTime(1500);
+    expect(button?.getAttribute('aria-label')).toBe('Copy output');
+    expect(button?.classList.contains('copied')).toBe(false);
+    jest.useRealTimers();
+  });
+
   it('copies a command through the owner window after moving into a popout', async () => {
     const frame = document.createElement('iframe');
     document.body.appendChild(frame);
