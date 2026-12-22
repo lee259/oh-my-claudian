@@ -5832,4 +5832,111 @@ describe('CodexNotificationRouter', () => {
       });
     });
   });
+
+  describe('tool compatibility regressions', () => {
+    it.each([
+      ['waitAgent', 'wait_agent'],
+      ['sendMessage', 'send_message'],
+      ['listAgents', 'list_agents'],
+      ['interruptAgent', 'interrupt_agent'],
+    ] as const)('maps collabAgentToolCall %s to %s and preserves top-level fields and string result', (rawTool, expectedName) => {
+      router.handleNotification('item/started', {
+        item: {
+          type: 'collabAgentToolCall',
+          id: `call_${rawTool}`,
+          tool: rawTool,
+          status: 'inProgress',
+          prompt: 'Check the diff',
+          receiverThreadIds: ['agent-1', 'agent-2'],
+        },
+        threadId: 't1',
+        turnId: 'turn1',
+      });
+      router.handleNotification('item/completed', {
+        item: {
+          type: 'collabAgentToolCall',
+          id: `call_${rawTool}`,
+          tool: rawTool,
+          status: 'completed',
+          result: 'Agent replied cleanly',
+        },
+        threadId: 't1',
+        turnId: 'turn1',
+      });
+
+      expect(chunks).toEqual([
+        {
+          type: 'tool_use',
+          id: `call_${rawTool}`,
+          name: expectedName,
+          input: {
+            message: 'Check the diff',
+            ids: ['agent-1', 'agent-2'],
+          },
+        },
+        {
+          type: 'tool_result',
+          id: `call_${rawTool}`,
+          content: 'Agent replied cleanly',
+          isError: false,
+        },
+      ]);
+    });
+
+    it('attaches command presentation to raw exec_command before canonical correlation', () => {
+      router.beginTurn({ isPlanTurn: false });
+      router.handleNotification('rawResponseItem/completed', {
+        threadId: 't1',
+        turnId: 'turn1',
+        item: {
+          type: 'function_call',
+          name: 'exec_command',
+          call_id: 'call_raw_read',
+          arguments: JSON.stringify({ cmd: 'cat /workspace/src/main.ts', workdir: '/workspace' }),
+        },
+      });
+
+      expect(chunks).toContainEqual({
+        type: 'tool_use',
+        id: 'call_raw_read',
+        name: 'Bash',
+        input: { command: 'cat /workspace/src/main.ts' },
+        presentation: { name: 'Read', summary: 'src/main.ts' },
+      });
+    });
+
+    it('attaches command and MCP presentation on Code Mode exec fallback', () => {
+      router.beginTurn({ isPlanTurn: false });
+      router.handleNotification('rawResponseItem/completed', {
+        threadId: 't1',
+        turnId: 'turn1',
+        item: {
+          type: 'custom_tool_call',
+          name: 'exec',
+          call_id: 'call_exec_multi',
+          input: [
+            'await tools.exec_command({ cmd: "cat /workspace/src/a.ts", workdir: "/workspace" });',
+            'await tools.mcp__github__search_code({ query: "codex" });',
+          ].join('\n'),
+        },
+      });
+      router.handleNotification('turn/completed', {
+        threadId: 't1',
+        turn: { id: 'turn1', items: [], status: 'completed', error: null },
+      });
+
+      expect(chunks).toContainEqual(expect.objectContaining({
+        type: 'tool_use',
+        id: 'call_exec_multi:1',
+        name: 'Bash',
+        presentation: { name: 'Read', summary: 'src/a.ts' },
+      }));
+      expect(chunks).toContainEqual(expect.objectContaining({
+        type: 'tool_use',
+        id: 'call_exec_multi:2',
+        name: 'mcp__github__search_code',
+        presentation: { name: 'github', summary: 'search_code' },
+      }));
+    });
+  });
 });

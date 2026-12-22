@@ -175,12 +175,14 @@ export class CodexSubagentTracker {
     const index = tools.findIndex(tool => tool.id === chunk.id);
     if (chunk.type === 'tool_use') {
       const previous = tools[index];
+      const presentation = chunk.presentation ?? previous?.presentation;
       const tool = {
         ...previous,
         id: chunk.id,
         name: chunk.name,
         input: chunk.input,
         status: previous?.status ?? 'running' as const,
+        ...(presentation ? { presentation } : {}),
         providerPayload: chunk.providerPayload ?? previous?.providerPayload,
       };
       if (index < 0) tools.push(tool);
@@ -192,9 +194,15 @@ export class CodexSubagentTracker {
         result: chunk.type === 'tool_output'
           ? (tools[index].result ?? '') + chunk.content
           : chunk.content,
+        ...(chunk.type === 'tool_output' && chunk.continuesInBackground
+          ? { continuesInBackground: true }
+          : {}),
         ...(chunk.type === 'tool_result'
           ? {
-              status: chunk.isError ? 'error' as const : 'completed' as const,
+              status: chunk.isBlocked
+                ? 'blocked' as const
+                : chunk.isError ? 'error' as const : 'completed' as const,
+              ...(chunk.exitCode !== undefined ? { exitCode: chunk.exitCode } : {}),
             }
           : {}),
       };

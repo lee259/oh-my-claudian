@@ -37,8 +37,20 @@ export function mapCodexThreadTranscript(thread: Thread): ChatMessage[] {
           append({ type: 'thinking', content: chunk.content });
           break;
         case 'tool_use': {
+          const existing = tools.get(chunk.id);
+          if (existing) {
+            existing.name = chunk.name;
+            existing.input = chunk.input;
+            if (chunk.presentation) existing.presentation = chunk.presentation;
+            if (chunk.providerPayload !== undefined) existing.providerPayload = chunk.providerPayload;
+            break;
+          }
           const tool: ToolCallInfo = {
-            id: chunk.id, name: chunk.name, input: chunk.input, status: 'running',
+            id: chunk.id,
+            name: chunk.name,
+            input: chunk.input,
+            status: 'running',
+            ...(chunk.presentation ? { presentation: chunk.presentation } : {}),
             providerPayload: chunk.providerPayload,
           };
           tools.set(chunk.id, tool);
@@ -47,14 +59,18 @@ export function mapCodexThreadTranscript(thread: Thread): ChatMessage[] {
         }
         case 'tool_output': {
           const tool = tools.get(chunk.id);
-          if (tool) tool.result = (tool.result ?? '') + chunk.content;
+          if (tool) {
+            tool.result = (tool.result ?? '') + chunk.content;
+            if (chunk.continuesInBackground) tool.continuesInBackground = true;
+          }
           break;
         }
         case 'tool_result': {
           const tool = tools.get(chunk.id);
           if (!tool) break;
           tool.result = chunk.content;
-          tool.status = chunk.isError ? 'error' : 'completed';
+          tool.status = chunk.isBlocked ? 'blocked' : chunk.isError ? 'error' : 'completed';
+          if (chunk.exitCode !== undefined) tool.exitCode = chunk.exitCode;
           break;
         }
       }

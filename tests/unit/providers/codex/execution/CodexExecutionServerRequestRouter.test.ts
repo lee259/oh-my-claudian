@@ -78,3 +78,57 @@ it('preserves an own prototype-named question key in the native Codex reply', as
   });
   expect(JSON.stringify(reply)).toBe('{"answers":{"__proto__":{"answers":["Yes"]}}}');
 });
+
+describe('file change approval', () => {
+  it('includes file paths, diff stats, reason, and grantRoot from pending fileChange input', async () => {
+    const requestApproval = jest.fn(async (request: { interactionId: string }) => ({
+      decision: 'allow' as const,
+      interactionId: request.interactionId,
+    }));
+    const router = new CodexExecutionServerRequestRouter(
+      'instance',
+      {
+        askUserQuestion: jest.fn(),
+        dismissInteraction: jest.fn(),
+        requestApproval,
+        requestPlanDecision: jest.fn(),
+      },
+      () => true,
+      () => false,
+      itemId => itemId === 'fc-1' ? {
+        changes: [
+          { path: 'src/main.ts', kind: 'update', diff: '@@ -1 +1 @@\n-old\n+new\n+more' },
+          { path: 'src/new.ts', kind: 'add', diff: '@@ -0,0 +1,2 @@\n+a\n+b' },
+        ],
+      } : undefined,
+    );
+    router.setActiveTurn({
+      localTurnId: 'local', nativeThreadId: 'thread', nativeTurnId: 'turn',
+      toolPolicy: { kind: 'provider-default' },
+    });
+
+    const reply = await router.handleServerRequest('req-fc', 'item/fileChange/requestApproval', {
+      threadId: 'thread',
+      turnId: 'turn',
+      itemId: 'fc-1',
+      reason: 'Update source files',
+      grantRoot: '/workspace/src',
+    });
+
+    expect(reply).toEqual({ decision: 'accept' });
+    expect(requestApproval).toHaveBeenCalledWith(expect.objectContaining({
+      toolName: 'apply_patch',
+      decisionReason: 'Update source files',
+      blockedPath: '/workspace/src',
+      description: 'update src/main.ts (+2 -1)\nadd src/new.ts (+2)',
+      input: expect.objectContaining({
+        reason: 'Update source files',
+        grantRoot: '/workspace/src',
+        changes: expect.arrayContaining([
+          expect.objectContaining({ path: 'src/main.ts' }),
+          expect.objectContaining({ path: 'src/new.ts' }),
+        ]),
+      }),
+    }), expect.any(AbortSignal));
+  });
+});

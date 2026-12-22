@@ -195,7 +195,7 @@ function classifyCommand(command: string, cwd: unknown): ClassifiedCommand {
   }
   if (bin === 'ls' || bin === 'tree') {
     const path = args.find(value => !value.startsWith('-'));
-    return path ? { name: 'List', summary: displayPath(path, cwd) } : 'noise';
+    return { name: 'List', summary: path ? displayPath(path, cwd) : '.' };
   }
   return 'opaque';
 }
