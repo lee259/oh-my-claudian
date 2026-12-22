@@ -1,6 +1,8 @@
 import { normalizeSessionOrganization } from '@/core/bootstrap/SessionOrganization';
 import type { ConversationMeta } from '@/core/types';
-import { activityFor, countActivity, groupSessions, moveSession, recordVisit } from '@/features/chat/session-manager/SessionOrganization';
+import {
+  activityFor, countActivity, groupSessions, moveSession, recordVisit, summarizeBackgroundAttention,
+} from '@/features/chat/session-manager/SessionOrganization';
 
 const conversations = ['a', 'b', 'c', 'd'].map((id, i) => ({
   id, title: id, currentNote: ['One/Intro.md', 'Two/Intro.md', 'One/Intro.md', undefined][i],
@@ -35,4 +37,33 @@ it('remembers the last ten distinct visits in viewing order', () => {
   for (let i = 0; i < 15; i++) recordVisit(state, String(i));
   recordVisit(state, '8');
   expect(state.recent).toEqual(['8', '14', '13', '12', '11', '10', '9', '7', '6', '5']);
+});
+
+it('summarizes background attention excluding the active conversation and archived items', () => {
+  const activity = new Map([
+    ['a', activityFor(true, { kind: 'action-required', since: 1 })],
+    ['b', activityFor(true, null)],
+    ['c', activityFor(false, { kind: 'review', outcome: 'error', since: 2 })],
+    ['d', activityFor(true, { kind: 'action-required', since: 3 })],
+  ]);
+
+  expect(summarizeBackgroundAttention(conversations, activity, null)).toEqual({
+    waiting: 1, failed: 1, running: 1, kind: 'waiting', count: 1,
+  });
+  expect(summarizeBackgroundAttention(conversations, activity, 'a')).toEqual({
+    waiting: 0, failed: 1, running: 1, kind: 'failed', count: 1,
+  });
+  expect(summarizeBackgroundAttention(conversations, activity, 'c')).toEqual({
+    waiting: 1, failed: 0, running: 1, kind: 'waiting', count: 1,
+  });
+  expect(summarizeBackgroundAttention(
+    conversations,
+    new Map([['b', activityFor(true, null)]]),
+    'a',
+  )).toEqual({
+    waiting: 0, failed: 0, running: 1, kind: 'running', count: 1,
+  });
+  expect(summarizeBackgroundAttention(conversations, new Map(), 'a')).toEqual({
+    waiting: 0, failed: 0, running: 0, kind: null, count: 0,
+  });
 });
