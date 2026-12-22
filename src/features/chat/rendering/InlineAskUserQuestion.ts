@@ -14,6 +14,9 @@ export interface InlineAskQuestionConfig {
   headerEl?: HTMLElement;
   showCustomInput?: boolean;
   immediateSelect?: boolean;
+  compactActions?: boolean;
+  riskLevel?: 'low' | 'medium' | 'high';
+  optionTones?: ReadonlyMap<string, 'primary' | 'danger' | 'neutral'>;
 }
 
 export class InlineAskUserQuestion {
@@ -24,8 +27,8 @@ export class InlineAskUserQuestion {
   private submitting = false;
   private submissionError = '';
   private signal?: AbortSignal;
-  private config: Required<Omit<InlineAskQuestionConfig, 'headerEl' | 'onSubmit' | 'timeout'>>
-    & Pick<InlineAskQuestionConfig, 'headerEl' | 'onSubmit' | 'timeout'>;
+  private config: Required<Omit<InlineAskQuestionConfig, 'headerEl' | 'onSubmit' | 'timeout' | 'riskLevel' | 'optionTones'>>
+    & Pick<InlineAskQuestionConfig, 'headerEl' | 'onSubmit' | 'timeout' | 'riskLevel' | 'optionTones'>;
 
   private questions: AskUserQuestionItem[] = [];
   private answers = new Map<number, Set<string>>();
@@ -63,12 +66,19 @@ export class InlineAskUserQuestion {
       headerEl: config?.headerEl,
       showCustomInput: config?.showCustomInput ?? true,
       immediateSelect: config?.immediateSelect ?? false,
+      compactActions: config?.compactActions ?? false,
+      riskLevel: config?.riskLevel,
+      optionTones: config?.optionTones,
     };
     this.boundKeyDown = (event) => this.handleKeyDown(event);
   }
 
   render(): void {
     this.rootEl = this.containerEl.createDiv({ cls: 'claudian-ask-question-inline' });
+    if (this.config.riskLevel) {
+      this.rootEl.addClass(`is-risk-${this.config.riskLevel}`);
+      this.rootEl.setAttribute('data-approval-risk', this.config.riskLevel);
+    }
 
     const titleEl = this.rootEl.createDiv({ cls: 'claudian-ask-inline-title' });
     titleEl.setText(this.config.title);
@@ -281,13 +291,19 @@ export class InlineAskUserQuestion {
     });
     if (q.detail) this.contentArea.createDiv({ text: q.detail, cls: 'claudian-ask-item-desc' });
 
-    const listEl = this.contentArea.createDiv({ cls: 'claudian-ask-list' });
+    const useCompactActions = this.config.immediateSelect
+      && this.config.compactActions
+      && q.options.every(option => !option.description);
+    const listEl = this.contentArea.createDiv({
+      cls: useCompactActions ? 'claudian-ask-list is-compact-actions' : 'claudian-ask-list',
+    });
 
     for (let optIdx = 0; optIdx < q.options.length; optIdx++) {
       const option = q.options[optIdx];
       const isFocused = optIdx === this.focusedItemIndex;
       const optionValue = this.getOptionValue(option);
       const isSelected = selected.has(optionValue);
+      const tone = this.config.optionTones?.get(optionValue);
 
       const row = listEl.createEl('button', { cls: 'claudian-ask-item' });
       row.setAttribute('type', 'button');
@@ -295,12 +311,22 @@ export class InlineAskUserQuestion {
       row.setAttribute('aria-label', option.description ? `${option.label}: ${option.description}` : option.label);
       if (isFocused) row.addClass('is-focused');
       if (isSelected) row.addClass('is-selected');
+      if (tone) row.addClass(`is-tone-${tone}`);
 
-      this.renderIndicator(row, isMulti, isSelected);
+      if (!useCompactActions) {
+        this.renderIndicator(row, isMulti, isSelected);
+      }
 
       const labelBlock = row.createSpan({ cls: 'claudian-ask-item-content' });
       const labelRow = labelBlock.createSpan({ cls: 'claudian-ask-label-row' });
       labelRow.createSpan({ text: option.label, cls: 'claudian-ask-item-label' });
+      if (this.config.immediateSelect && optIdx < 9) {
+        labelRow.createEl('kbd', {
+          text: String(optIdx + 1),
+          cls: 'claudian-ask-shortcut',
+          attr: { 'aria-hidden': 'true' },
+        });
+      }
 
       if (option.description) {
         labelBlock.createSpan({ text: option.description, cls: 'claudian-ask-item-desc' });
@@ -632,6 +658,27 @@ export class InlineAskUserQuestion {
       const q = this.questions[this.activeTabIndex];
       const maxIdx = q.options.length - 1;
       if (this.handleNavigationKey(e, maxIdx)) return;
+      if (this.config.compactActions && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.focusedItemIndex = e.key === 'ArrowLeft'
+          ? Math.max(this.focusedItemIndex - 1, 0)
+          : Math.min(this.focusedItemIndex + 1, maxIdx);
+        this.updateFocusIndicator();
+        return;
+      }
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key >= '1' && e.key <= '9') {
+        const index = Number(e.key) - 1;
+        if (index <= maxIdx) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (this.timer?.expired()) return;
+          this.focusedItemIndex = index;
+          this.updateFocusIndicator();
+          this.selectOption(this.activeTabIndex, q.options[index]);
+          return;
+        }
+      }
       if (e.key === 'Enter') {
         e.preventDefault();
         e.stopPropagation();
