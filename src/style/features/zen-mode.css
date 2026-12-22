@@ -441,9 +441,22 @@
 }
 
 .claudian-zen-surface-slot[data-tools="false"] .claudian-active-input-slot .claudian-input-toolbar {
-  max-width: calc(100% - 58px);
   min-height: 32px;
   margin-inline-end: 28px;
+  gap: 0 4px;
+}
+
+.claudian-zen-surface-slot[data-tools="false"][data-stacked="true"] .claudian-active-input-slot .claudian-input-toolbar {
+  max-width: calc(100% - 58px);
+}
+
+.claudian-zen .claudian-input-toolbar-status-group {
+  flex: none;
+  margin: 0;
+}
+
+.claudian-zen .claudian-context-meter {
+  margin-inline-start: 0;
 }
 
 .claudian-zen-surface-slot[data-tools="false"][data-stacked="true"] .claudian-active-input-slot .claudian-input-editor {
