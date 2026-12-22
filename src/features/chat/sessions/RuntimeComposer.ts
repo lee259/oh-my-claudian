@@ -1,7 +1,7 @@
-import type { ComposerDraft } from '@/core/bootstrap/ComposerDraft';
+import type { ComposerDraft, ComposerDraftQuote } from '@/core/bootstrap/ComposerDraft';
 import type { ComposerInputElement } from '@/shared/components/ComposerInput';
 
-/** Owns the unsent text independently of an optional composer input. */
+/** Owns the unsent text and draft context independently of an optional composer input. */
 export class RuntimeComposer {
   private draft: ComposerDraft = { text: '', pickedSkills: [] };
   private initialized = false;
@@ -9,7 +9,14 @@ export class RuntimeComposer {
   private binding: { input: ComposerInputElement; onInput: () => void } | null = null;
 
   get value(): string { return this.snapshot.text; }
-  set value(text: string) { this.snapshot = { text, pickedSkills: [] }; }
+  set value(text: string) {
+    this.snapshot = {
+      text,
+      pickedSkills: [],
+      ...(this.draft.quotedMessages?.length ? { quotedMessages: this.draft.quotedMessages } : {}),
+      ...(this.draft.attachedFiles?.length ? { attachedFiles: this.draft.attachedFiles } : {}),
+    };
+  }
 
   get snapshot(): ComposerDraft {
     if (this.binding) this.capture(this.binding.input);
@@ -23,8 +30,39 @@ export class RuntimeComposer {
     this.notify();
   }
 
+  setQuotedMessages(quotes: readonly ComposerDraftQuote[]): void {
+    const next = quotes.map(quote => ({ ...quote, ...(quote.source ? { source: { ...quote.source } } : {}) }));
+    const current = this.snapshot;
+    this.draft = {
+      text: current.text,
+      pickedSkills: current.pickedSkills,
+      ...(next.length ? { quotedMessages: next } : {}),
+      ...(current.attachedFiles?.length ? { attachedFiles: current.attachedFiles } : {}),
+    };
+    this.initialized = true;
+    this.notify();
+  }
+
+  setAttachedFiles(paths: readonly string[]): void {
+    const next = Array.from(new Set(paths.filter(path => path.trim().length > 0)));
+    const current = this.snapshot;
+    this.draft = {
+      text: current.text,
+      pickedSkills: current.pickedSkills,
+      ...(current.quotedMessages?.length ? { quotedMessages: current.quotedMessages } : {}),
+      ...(next.length ? { attachedFiles: next } : {}),
+    };
+    this.initialized = true;
+    this.notify();
+  }
+
   private capture(input: ComposerInputElement): void {
-    this.draft = { text: input.value, pickedSkills: input.getPickedSkills?.() ?? [] };
+    this.draft = {
+      text: input.value,
+      pickedSkills: input.getPickedSkills?.() ?? [],
+      ...(this.draft.quotedMessages?.length ? { quotedMessages: this.draft.quotedMessages } : {}),
+      ...(this.draft.attachedFiles?.length ? { attachedFiles: this.draft.attachedFiles } : {}),
+    };
   }
 
   private restore(input: ComposerInputElement): void {

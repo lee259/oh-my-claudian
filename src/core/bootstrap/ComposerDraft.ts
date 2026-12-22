@@ -8,9 +8,44 @@ export interface PickedComposerSkill {
   to: number;
 }
 
+export interface ComposerDraftQuoteSource {
+  conversationId: string | null;
+  messageId: string;
+}
+
+export interface ComposerDraftQuote {
+  id: string;
+  text: string;
+  source?: ComposerDraftQuoteSource;
+}
+
+export interface ComposerDraftContext {
+  quotedMessages?: readonly ComposerDraftQuote[];
+  attachedFiles?: readonly string[];
+}
+
 export interface ComposerDraft {
   text: string;
   pickedSkills: readonly PickedComposerSkill[];
+  quotedMessages?: readonly ComposerDraftQuote[];
+  attachedFiles?: readonly string[];
+}
+
+export function isComposerDraftQuote(value: unknown): value is ComposerDraftQuote {
+  if (!value || typeof value !== 'object') return false;
+  const quote = value as Partial<ComposerDraftQuote>;
+  if (typeof quote.id !== 'string' || !quote.id || typeof quote.text !== 'string' || !quote.text) {
+    return false;
+  }
+  if (quote.source !== undefined) {
+    if (!quote.source || typeof quote.source !== 'object') return false;
+    const { conversationId, messageId } = quote.source;
+    if ((conversationId !== null && typeof conversationId !== 'string')
+      || typeof messageId !== 'string' || !messageId) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export function isPickedComposerSkill(value: unknown, text: string): value is PickedComposerSkill {

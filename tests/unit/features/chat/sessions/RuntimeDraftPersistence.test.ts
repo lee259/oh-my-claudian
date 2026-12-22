@@ -149,3 +149,40 @@ it.each(['discard', 'dispose'] as const)('ignores a restore that completes after
   await loading;
   expect(composer.value).toBe('replacement');
 });
+
+it('persists and restores quoted messages and attached files through RuntimeComposer', async () => {
+  const quotes = [{ id: 'q1', text: 'Selected line' }];
+  const attachedFiles = ['notes/Plan.md'];
+  const storage = {
+    readDraft: jest.fn().mockResolvedValue({
+      text: 'Follow up',
+      pickedSkills: [],
+      quotedMessages: quotes,
+      attachedFiles,
+    }),
+    write: jest.fn().mockResolvedValue(undefined),
+  };
+  const composer = new RuntimeComposer();
+  const owner = new RuntimeDraftPersistence(composer, storage as never, { scope: 'conversation', id: 'c1' });
+  await owner.initialize();
+
+  expect(composer.snapshot.quotedMessages).toEqual(quotes);
+  expect(composer.snapshot.attachedFiles).toEqual(attachedFiles);
+
+  composer.setAttachedFiles(['notes/Plan.md', 'notes/Spec.md']);
+  await owner.flush();
+  expect(storage.write).toHaveBeenLastCalledWith(
+    'conversation',
+    'c1',
+    'Follow up',
+    [],
+    'edit',
+    { quotedMessages: quotes, attachedFiles: ['notes/Plan.md', 'notes/Spec.md'] },
+  );
+
+  composer.setQuotedMessages([]);
+  composer.setAttachedFiles([]);
+  composer.value = '';
+  await owner.dispose();
+  expect(storage.write).toHaveBeenLastCalledWith('conversation', 'c1', '', []);
+});

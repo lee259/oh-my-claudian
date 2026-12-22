@@ -52,14 +52,22 @@ export class RuntimeDraftPersistence {
     this.cancelTimer();
     if (this.pending) {
       const identity = this.identity;
-      const { text, pickedSkills } = this.composer.snapshot;
+      const { text, pickedSkills, quotedMessages, attachedFiles } = this.composer.snapshot;
+      const hasContext = Boolean(quotedMessages?.length || attachedFiles?.length);
       const revision = this.revision;
       const removals = this.pendingRemovals.filter(old => old.scope !== identity.scope || old.id !== identity.id);
       this.pendingRemovals = [];
       this.pending = false;
       this.enqueue(async () => {
         try {
-          await this.storage.write(identity.scope, identity.id, text, pickedSkills);
+          if (hasContext) {
+            await this.storage.write(identity.scope, identity.id, text, pickedSkills, 'edit', {
+              ...(quotedMessages?.length ? { quotedMessages } : {}),
+              ...(attachedFiles?.length ? { attachedFiles } : {}),
+            });
+          } else {
+            await this.storage.write(identity.scope, identity.id, text, pickedSkills);
+          }
           for (const old of removals) await this.storage.write(old.scope, old.id, '', [], 'move');
         } catch (error) {
           this.pendingRemovals.push(...removals);

@@ -1,5 +1,12 @@
 import type { VaultFileAdapter } from '../storage/VaultFileAdapter';
-import { type ComposerDraft, isPickedComposerSkill, type PickedComposerSkill } from './ComposerDraft';
+import {
+  type ComposerDraft,
+  type ComposerDraftContext,
+  type ComposerDraftQuote,
+  isComposerDraftQuote,
+  isPickedComposerSkill,
+  type PickedComposerSkill,
+} from './ComposerDraft';
 import { assertValidSessionMetadataId, isValidSessionMetadataId } from './SessionStorage';
 import { CLAUDIAN_STORAGE_PATH } from './storagePaths';
 
@@ -56,17 +63,36 @@ export class ComposerDraftStorage {
     const pickedSkills = 'pickedSkills' in value && Array.isArray(value.pickedSkills)
       ? value.pickedSkills.filter((skill: unknown): skill is PickedComposerSkill => isPickedComposerSkill(skill, text))
       : [];
-    return { text, pickedSkills };
+    const quotedMessages = 'quotedMessages' in value && Array.isArray(value.quotedMessages)
+      ? value.quotedMessages.filter((quote: unknown): quote is ComposerDraftQuote => isComposerDraftQuote(quote))
+      : [];
+    const attachedFiles = 'attachedFiles' in value && Array.isArray(value.attachedFiles)
+      ? value.attachedFiles.filter((file: unknown): file is string => typeof file === 'string' && file.trim().length > 0)
+      : [];
+    return {
+      text,
+      pickedSkills,
+      ...(quotedMessages.length ? { quotedMessages } : {}),
+      ...(attachedFiles.length ? { attachedFiles } : {}),
+    };
   }
 
   async write(
     scope: ComposerDraftScope, id: string, text: string,
     pickedSkills: readonly PickedComposerSkill[] = [],
     reason: 'edit' | 'move' = 'edit',
+    context?: ComposerDraftContext,
   ): Promise<void> {
     const path = this.path(scope, id);
-    const content = text === '' ? null : JSON.stringify({
-      version: 1, text, ...(pickedSkills.length ? { pickedSkills } : {}),
+    const quotedMessages = context?.quotedMessages?.filter(isComposerDraftQuote) ?? [];
+    const attachedFiles = context?.attachedFiles?.filter((file): file is string => typeof file === 'string' && file.trim().length > 0) ?? [];
+    const isEmpty = text === '' && quotedMessages.length === 0 && attachedFiles.length === 0;
+    const content = isEmpty ? null : JSON.stringify({
+      version: 1,
+      text,
+      ...(pickedSkills.length ? { pickedSkills } : {}),
+      ...(quotedMessages.length ? { quotedMessages } : {}),
+      ...(attachedFiles.length ? { attachedFiles } : {}),
     });
     await this.serialize(path, async () => {
       const copies = await this.copies(path);

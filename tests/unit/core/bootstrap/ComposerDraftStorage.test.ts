@@ -149,3 +149,27 @@ it('moves only the edited recovery draft, never deleting an unread original', as
   expect(await open().read('tab', 'one')).toBe('first');
   expect(await open().read('conversation', 'new')).toBe('second');
 });
+
+it('persists and restores quoted messages and attached files even when draft text is empty', async () => {
+  const { files, open } = draftVault();
+  const storage = open();
+  const quotes = [
+    { id: 'q1', text: 'Important note excerpt', source: { conversationId: 'conv-1', messageId: 'm1' } },
+    { id: 'q2', text: 'Note selection' },
+  ];
+  const attachedFiles = ['notes/Brief.md', 'notes/Research.md'];
+
+  await storage.write('conversation', 'conv-1', '', [], 'edit', { quotedMessages: quotes, attachedFiles });
+  expect(files.size).toBe(1);
+
+  const restored = await open().readDraft('conversation', 'conv-1');
+  expect(restored).toEqual({
+    text: '',
+    pickedSkills: [],
+    quotedMessages: quotes,
+    attachedFiles,
+  });
+
+  await open().write('conversation', 'conv-1', '');
+  expect(files.size).toBe(0);
+});
