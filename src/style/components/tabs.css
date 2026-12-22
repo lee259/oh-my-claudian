@@ -333,6 +333,7 @@
 }
 
 .claudian-conversation-header-action {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -344,6 +345,64 @@
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
+}
+
+.claudian-header-attention-badge {
+  position: absolute;
+  top: 3px;
+  inset-inline-end: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1.5px var(--background-primary);
+  pointer-events: none;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.claudian-header-attention-badge:not(:empty) {
+  min-width: 14px;
+  height: 14px;
+  padding-inline: 3px;
+  top: 1px;
+  inset-inline-end: 1px;
+}
+
+.claudian-header-attention-badge.is-waiting {
+  background: var(--claudian-warning, var(--color-orange));
+  color: var(--text-on-accent);
+  animation: claudian-attention-pulse 1.8s ease-in-out infinite;
+}
+
+.claudian-header-attention-badge.is-failed {
+  background: var(--claudian-delete, var(--color-red));
+  color: var(--text-on-accent);
+}
+
+.claudian-header-attention-badge.is-running {
+  background: var(--interactive-accent);
+}
+
+@keyframes claudian-attention-pulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 0.85;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .claudian-header-attention-badge.is-waiting {
+    animation: none;
+  }
 }
 
 .claudian-conversation-header-action:hover,

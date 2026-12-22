@@ -9,7 +9,9 @@ import { t } from '../../../i18n/i18n';
 import { createProviderIconSvg } from '../../../shared/icons';
 import { IconButton } from '../../../shared/ui/IconButton';
 import { ProjectLinks } from '../../../shared/ui/ProjectLinks';
-import { ACTIVITIES, type Activity, activityIcons, activityLabels } from '../session-manager/SessionOrganization';
+import {
+  ACTIVITIES, type Activity, activityIcons, activityLabels, type BackgroundAttentionSummary,
+} from '../session-manager/SessionOrganization';
 import { getFileBasename } from '../utils/activityFilePath';
 import { formatActivity } from '../utils/formatActivity';
 
@@ -61,6 +63,7 @@ export interface WelcomeHomeOptions {
   getConversationActivity?: (item: ConversationMeta) => Activity | undefined;
   hasTimedRequest?: () => boolean;
   getActivityCounts?: (items: ConversationMeta[]) => Record<Activity, number> | undefined;
+  getBackgroundAttention?: (excludeConversationId?: string | null) => BackgroundAttentionSummary | undefined;
   onFilterHistory?: (activity: Activity) => void;
   getActiveNotePath?: () => string | null;
   isConversationRunning?: (conversationId: string) => boolean;

@@ -35,7 +35,9 @@ import { refreshWelcomeContent } from './rendering/WelcomeRenderer';
 import { MentionCacheCoordinator } from './services/MentionCacheCoordinator';
 import { TabStatePersistenceCoordinator } from './services/TabStatePersistenceCoordinator';
 import { HistoryOrganizer } from './session-manager/HistoryOrganizer';
-import { type Activity, activityFor } from './session-manager/SessionOrganization';
+import {
+  type Activity, activityFor, summarizeBackgroundAttention,
+} from './session-manager/SessionOrganization';
 import type { TabAttention } from './state/types';
 import {
   commitProvisionalTab,
@@ -452,6 +454,19 @@ export class ClaudianView extends ItemView {
         runtime.state.requiresAction && runtime.state.interactions.pending.some(request =>
           (request.kind === 'approval' || request.kind === 'question') && request.timeout)),
       getActivityCounts: (items: ConversationMeta[]) => this.organizer?.homeCounts(items),
+      getBackgroundAttention: (excludeConversationId?: string | null) => {
+        const activity = new Map<string, Activity | undefined>();
+        for (const runtime of this.plugin.conversationRuntimes?.getAll() ?? []) {
+          if (runtime.conversationId) {
+            activity.set(runtime.conversationId, activityFor(runtime.isRunning, runtime.state.attention));
+          }
+        }
+        return summarizeBackgroundAttention(
+          this.plugin.getConversationList(),
+          activity,
+          excludeConversationId,
+        );
+      },
       onFilterHistory: (activity: Activity) => {
         if (this.organizer) this.organizer.filter = activity;
         this.toggleHistoryDropdown();
@@ -869,6 +884,7 @@ export class ClaudianView extends ItemView {
         }
       },
     } : undefined);
+    this.updateConversationHeaders();
     this.plugin.zenMode?.refresh();
   }
 

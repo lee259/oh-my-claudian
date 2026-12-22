@@ -199,6 +199,7 @@ function buildTabDOM(
       isRunning: currentConversationId
         ? homeOptions?.isConversationRunning?.(currentConversationId) ?? false
         : undefined,
+      backgroundAttention: homeOptions?.getBackgroundAttention?.(currentConversationId),
     }));
   };
   const setHeaderDirectoryHandler = (handler: (() => void) | null): void => {
