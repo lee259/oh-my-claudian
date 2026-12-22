@@ -343,6 +343,7 @@ export function updateSendButton(tab: TabData): void {
     || tab.ui.imageContextManager?.hasImages() === true;
   const isSteer = isStreaming && tab.state.followUpMode === 'steer';
   const showSend = !isStreaming || (canSend && !isStopping);
+  const showStop = isStreaming && !showSend;
   const steerBlocked = isSteer && !canSteer && canSend && !isStopping;
   sendButtonEl.disabled = !canSend || isStopping;
   if (steerBlocked) sendButtonEl.setAttribute('aria-disabled', 'true');
@@ -355,8 +356,8 @@ export function updateSendButton(tab: TabData): void {
   sendButtonEl.setAttribute('data-tooltip-position', 'top');
   sendButtonEl.removeAttribute('title');
   sendButtonEl.setAttribute('aria-haspopup', isStreaming && supportsSteer ? 'menu' : 'false');
-  stopButtonEl.toggleClass('claudian-hidden', !isStreaming);
-  stopButtonEl.toggleClass('claudian-input-stop-button--primary', isStreaming);
+  stopButtonEl.toggleClass('claudian-hidden', !showStop);
+  stopButtonEl.toggleClass('claudian-input-stop-button--primary', showStop);
   stopButtonEl.disabled = isStopping;
   const stopLabel = t(isStopping ? 'chat.backgroundTasks.stopping' : 'chat.followUp.stop');
   if (isStopping) stopButtonEl.setAttribute('data-stopping-label', stopLabel);

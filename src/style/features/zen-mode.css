@@ -396,7 +396,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .claudian-zen-header[data-working="true"][data-attention="false"] .claudian-zen-status > .claudian-obsidian-icon,
   .claudian-zen.is-minimized .claudian-zen-header[data-working="true"][data-attention="false"] .claudian-zen-minimize > .claudian-obsidian-icon {
-    animation: claudian-spin 1s linear;
+    animation: claudian-spin 1s linear infinite;
   }
 }
 
@@ -420,12 +420,35 @@
 }
 
 .claudian-zen-surface-slot[data-tools="false"] .claudian-composer-linked-note,
-.claudian-zen-surface-slot[data-tools="false"][data-attached="false"] .claudian-active-input-slot .claudian-context-row,
 .claudian-zen-surface-slot[data-tools="false"] .claudian-input-toolbar > :is(.claudian-context-actions, .claudian-input-toolbar-execution-group),
 .claudian-zen-surface-slot[data-tools="false"][data-working="false"] .claudian-input-toolbar > .claudian-input-toolbar-slot:has(.claudian-input-stop-button.claudian-hidden),
 .claudian-zen-surface-slot[data-tools="false"] .claudian-model-chevron,
 .claudian-zen-surface-slot[data-tools="false"] .claudian-context-meter-percent {
   display: none;
+}
+
+.claudian-zen-surface-slot[data-tools="false"] .claudian-active-input-slot .claudian-context-row {
+  max-height: 80px;
+  opacity: 1;
+  overflow: hidden;
+  transition:
+    max-height var(--claudian-motion-fast, 140ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1)),
+    opacity var(--claudian-motion-fast, 120ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1)),
+    padding var(--claudian-motion-fast, 140ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.claudian-zen-surface-slot[data-tools="false"][data-attached="false"] .claudian-active-input-slot .claudian-context-row,
+.claudian-zen:not(:focus-within) .claudian-zen-surface-slot[data-tools="false"] .claudian-active-input-slot .claudian-context-row:not(:has([data-context-slot]:not([data-context-slot$="-selection"]))) {
+  max-height: 0;
+  opacity: 0;
+  padding-block: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .claudian-zen-surface-slot[data-tools="false"] .claudian-active-input-slot .claudian-context-row {
+    transition: none;
+  }
 }
 
 .claudian-zen .claudian-active-input-slot .claudian-input-editor {
@@ -441,9 +464,54 @@
 }
 
 .claudian-zen-surface-slot[data-tools="false"] .claudian-active-input-slot .claudian-input-toolbar {
-  max-width: calc(100% - 58px);
   min-height: 32px;
   margin-inline-end: 28px;
+  gap: 0 4px;
+}
+
+.claudian-zen-surface-slot[data-tools="false"][data-stacked="true"] .claudian-active-input-slot .claudian-input-toolbar {
+  max-width: calc(100% - 58px);
+}
+
+.claudian-zen .claudian-input-toolbar-status-group {
+  flex: none;
+  margin: 0;
+}
+
+.claudian-zen .claudian-context-meter {
+  margin-inline-start: 0;
+}
+
+/* Keep ChangedFiles, FollowUpQueue, and Context chips flat inside the single Zen capsule. */
+.claudian-zen .claudian-changed-files {
+  margin-block-end: 0;
+  padding: 2px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--background-modifier-border) 55%, transparent);
+}
+
+.claudian-zen .claudian-input-queue-row {
+  margin: 0;
+  padding: 4px 10px;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--background-modifier-border) 55%, transparent);
+  border-radius: 0;
+  background: transparent;
+}
+
+.claudian-zen .claudian-active-input-slot .claudian-context-row {
+  padding: 4px 10px 0;
+}
+
+/* Keep inline approval/question cards borderless inside the single Zen capsule. */
+.claudian-zen .claudian-ask-question-inline {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.claudian-zen .claudian-ask-question-inline.is-risk-high {
+  border-inline-start: 3px solid var(--claudian-warning, var(--color-orange));
+  border-radius: 0 0 0 12px;
 }
 
 .claudian-zen-surface-slot[data-tools="false"][data-stacked="true"] .claudian-active-input-slot .claudian-input-editor {
