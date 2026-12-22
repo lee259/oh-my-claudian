@@ -63,6 +63,7 @@ export function createTabInputController(
     clearDiffNotes: () => tab.state.clearDiffNotes(),
     clearQuotedMessages: () => {
       tab.ui.quotedMessages = [];
+      tab.session.composer.setQuotedMessages([]);
       tab.ui.contextTray?.clearItems('message-quotes');
       const input = tab.session.presentation?.dom.inputEl;
       if (input) {

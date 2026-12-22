@@ -179,7 +179,10 @@ function initializeContextManagers(
       getExcludedTags: () => plugin.settings.excludedTags,
       getAutoAttachFocusedNote: () => plugin.settings.autoAttachFocusedNote !== false,
       getExternalContexts: () => tab.ui.externalContextSelector?.getExternalContexts() || [],
-      onUserChipsChanged: onUserModified,
+      onUserChipsChanged: () => {
+        onUserModified?.();
+        tab.session.composer.setAttachedFiles(tab.ui.fileContextManager?.getManualFiles() ?? []);
+      },
       onCurrentNoteChanged: (notePath) => {
         if (!tab.conversationId) return;
         void plugin.updateConversation(tab.conversationId, {
@@ -1070,9 +1073,17 @@ function initializeTabRuntimeControllersImpl(
   tab.controllers.inputController.attachInteractionPresentation();
   if (tab.session.retainedQuotes?.length) {
     tab.ui.quotedMessages = tab.session.retainedQuotes.map(quote => ({ ...quote }));
+  } else if (tab.session.composer.snapshot.quotedMessages?.length) {
+    tab.ui.quotedMessages = tab.session.composer.snapshot.quotedMessages.map(quote => ({
+      ...quote,
+      ...(quote.source ? { source: { ...quote.source } } : {}),
+    }));
   }
-  const updateQuotedMessageContext = (): void => {
+  const updateQuotedMessageContext = (syncDraft = true): void => {
     const quotes = tab.ui.quotedMessages;
+    if (syncDraft) {
+      tab.session.composer.setQuotedMessages(quotes);
+    }
     if (quotes.length === 0) {
       tab.ui.contextTray?.clearItems('message-quotes');
       return;
@@ -1138,8 +1149,37 @@ function initializeTabRuntimeControllersImpl(
     },
   });
   dom.eventCleanups.push(() => messageQuoteController.dispose());
+  const restoreDraftContext = (): void => {
+    const snapshot = tab.session.composer.snapshot;
+    if (tab.ui.quotedMessages.length === 0 && snapshot.quotedMessages?.length) {
+      tab.ui.quotedMessages = snapshot.quotedMessages.map(quote => ({
+        ...quote,
+        ...(quote.source ? { source: { ...quote.source } } : {}),
+      }));
+      updateQuotedMessageContext(false);
+      updateSendButton(tab);
+    }
+    if (snapshot.attachedFiles?.length && tab.ui.fileContextManager) {
+      const existing = new Set(tab.ui.fileContextManager.getManualFiles());
+      const missing = snapshot.attachedFiles.filter(path => !existing.has(path));
+      if (missing.length > 0) {
+        tab.ui.fileContextManager.restoreAttachedVaultFiles(missing);
+      }
+    }
+  };
+  restoreDraftContext();
+  let syncingDraftContext = false;
+  dom.eventCleanups.push(tab.session.composer.subscribe(() => {
+    if (syncingDraftContext) return;
+    syncingDraftContext = true;
+    try {
+      restoreDraftContext();
+    } finally {
+      syncingDraftContext = false;
+    }
+  }));
   if (tab.ui.quotedMessages.length) {
-    updateQuotedMessageContext();
+    updateQuotedMessageContext(false);
     updateSendButton(tab);
   }
 
