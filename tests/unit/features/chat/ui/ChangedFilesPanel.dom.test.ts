@@ -310,4 +310,50 @@ describe('ChangedFilesPanel', () => {
     expect(archiveBtn.textContent).toContain('archive');
     expect(archiveBtn.getAttribute('aria-expanded')).toBe('false');
   });
+
+  it('shows an Undo all button when multiple files are reversible and restores them in one batch', async () => {
+    const messages: ChatMessage[] = [
+      {
+        id: 'a1',
+        role: 'assistant',
+        content: 'Updated two notes',
+        timestamp: 0,
+        toolCalls: [
+          { id: 'e1', name: 'Edit', input: { file_path: 'notes/a.md' }, status: 'completed' },
+          { id: 'e2', name: 'Write', input: { file_path: 'notes/b.md' }, status: 'completed' },
+        ],
+      },
+    ];
+    const receiptA = { path: 'notes/a.md', count: 1 };
+    const receiptB = { path: 'notes/b.md', count: 1 };
+    let receipts = new Map([['notes/a.md', receiptA], ['notes/b.md', receiptB]]);
+    const restoreAll = jest.fn(async (batch) => {
+      receipts = new Map();
+      return batch;
+    });
+    panel = new ChangedFilesPanel({
+      onOpenFile: jest.fn(),
+      undo: {
+        resolve: path => path,
+        lookup: path => receipts.get(path) ?? null,
+        reverted: () => false,
+        restore: jest.fn(async () => false),
+        restoreAll,
+      },
+    });
+    panel.mount(host);
+    panel.update(messages);
+
+    const view = within(host);
+    const undoAllBtn = view.getByRole('button', { name: /Undo all/i });
+    expect((await axe(host)).violations).toEqual([]);
+
+    fireEvent.click(undoAllBtn);
+    fireEvent.click(undoAllBtn);
+    expect(restoreAll).toHaveBeenCalledTimes(1);
+    expect(restoreAll).toHaveBeenCalledWith([receiptB, receiptA]);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(view.queryByRole('button', { name: /Undo all/i })).toBeNull();
+  });
 });

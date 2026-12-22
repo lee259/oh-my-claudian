@@ -1480,7 +1480,9 @@ export class StreamController {
       if (
         fileEditUndo
         && plugin.fileEditVault
-        && (existingToolCall.name === TOOL_EDIT || existingToolCall.name === TOOL_APPLY_PATCH)
+        && (existingToolCall.name === TOOL_EDIT
+          || existingToolCall.name === TOOL_WRITE
+          || existingToolCall.name === TOOL_APPLY_PATCH)
       ) {
         const evidence = existingToolCall.name === TOOL_EDIT && chunk.toolUseResult
           ? ProviderRegistry.getFileEditEvidenceReader(this.getActiveProviderId())?.(existingToolCall.input, chunk.toolUseResult)

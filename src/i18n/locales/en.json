@@ -565,7 +565,12 @@
       "confirm": "Undo {count} edit(s) to {path} and restore the original content?",
       "action": "Undo edits",
       "success": "Restored {path}",
-      "conflict": "Cannot verify the file or conversation. Wait for editing to finish and check for changes."
+      "conflict": "Cannot verify the file or conversation. Wait for editing to finish and check for changes.",
+      "undoAllAriaLabel": "Undo all {count} edited files",
+      "confirmAll": "Undo edits to {count} files and restore their original content?",
+      "actionAll": "Undo all",
+      "successAll": "Restored {count} files",
+      "partialAll": "Restored {restored} of {total} files. Check the remaining files for changes."
     },
     "saveNote": {
       "title": "Save as note",

@@ -1031,6 +1031,25 @@ describe('StreamController - Text Content', () => {
       expect(undo.lookup('a.md', msg.toolCalls![0])).toEqual({ path: 'a.md', count: 1 });
     });
 
+    it('verifies Write live edits through FileEditUndo', async () => {
+      const msg = createTestMessage();
+      const undo = new FileEditUndo();
+      let text = 'old-a';
+      Object.assign(deps, { fileEditUndo: undo });
+      Object.assign(deps.plugin, { fileEditVault: {
+        resolve: (path: string) => path,
+        read: async () => ({ text, version: text }),
+      } });
+
+      await controller.handleStreamChunk({
+        type: 'tool_use', id: 'write-1', name: 'Write',
+        input: { file_path: 'a.md', content: 'new-a' },
+      }, msg);
+      text = 'new-a';
+      await controller.handleStreamChunk({ type: 'tool_result', id: 'write-1', content: 'ok' }, msg);
+      expect(undo.lookup('a.md', msg.toolCalls![0])).toEqual({ path: 'a.md', count: 1 });
+    });
+
     it('invalidates the current presentation after a file tool completes', async () => {
       const msg = createTestMessage();
       const changed = jest.fn();

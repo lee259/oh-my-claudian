@@ -1,7 +1,7 @@
 import {
   type FileEditEvidence, type FileEditSnapshot, type FileEditVault, MAX_EDIT_BYTES,
 } from '@/core/obsidian/FileEditVault';
-import { isEditTool, TOOL_APPLY_PATCH, TOOL_EDIT } from '@/core/tools/toolNames';
+import { isEditTool, TOOL_APPLY_PATCH, TOOL_EDIT, TOOL_WRITE } from '@/core/tools/toolNames';
 import type { ToolCallInfo } from '@/core/types';
 import { type ApplyPatchFileDiff, parseApplyPatchDiffs, parseFileUpdateChangeDiffs } from '@/utils/diff';
 
@@ -22,6 +22,8 @@ interface PendingEdit {
   readonly before: Promise<FileEditSnapshot | null>;
   readonly previous?: VerifiedEdit;
 }
+
+const MAX_TRACKED_FILES = 64;
 
 // Match forwards, never guess the original by replacing occurrences in the edited file.
 function matchesEdit(before: string, after: string, input: ToolCallInfo['input']): boolean {
@@ -45,6 +47,12 @@ function matchesEdit(before: string, after: string, input: ToolCallInfo['input']
     index = all ? before.indexOf(oldText, start) : -1;
   } while (index >= 0);
   return before.slice(start) === after.slice(offset);
+}
+
+function matchesWrite(before: string, after: string, input: ToolCallInfo['input']): boolean {
+  const { content } = input;
+  return typeof content === 'string' && before !== after && after === content
+    && !before.includes('\0') && Buffer.byteLength(before) <= MAX_EDIT_BYTES;
 }
 
 /** Owned by one runtime. No snapshot or write authority is stored in transcript data. */
@@ -79,9 +87,9 @@ export class FileEditUndo {
     const previous = this.files.get(path);
     if (previous?.tool === tool) return;
     this.files.delete(path);
-    if (tool.name !== TOOL_EDIT || tool.status !== 'running' || this.applying.has(path)
-        || (previous && 'before' in previous)) return;
-    if (this.files.size >= 16) this.files.delete(this.files.keys().next().value!);
+    if ((tool.name !== TOOL_EDIT && tool.name !== TOOL_WRITE) || tool.status !== 'running'
+        || this.applying.has(path) || (previous && 'before' in previous)) return;
+    if (this.files.size >= MAX_TRACKED_FILES) this.files.delete(this.files.keys().next().value!);
     this.files.set(path, { tool, previous, before: vault.read(path).catch(() => null) });
   }
 
@@ -97,15 +105,19 @@ export class FileEditUndo {
     const pending = this.files.get(path);
     if (!pending || pending.tool !== tool || !('before' in pending)) return;
     try {
-      if (tool.status !== 'completed' || tool.name !== TOOL_EDIT || evidence === null
+      const supported = tool.name === TOOL_EDIT || tool.name === TOOL_WRITE;
+      if (tool.status !== 'completed' || !supported || evidence === null
           || (evidence && vault.resolve(evidence.path) !== path)) return;
       const observed = await pending.before;
       if (!observed) return;
       const after = await vault.read(path);
       if (pending !== this.files.get(path)) return;
-      const before = evidence?.original ?? observed.text;
+      const before = tool.name === TOOL_EDIT ? (evidence?.original ?? observed.text) : observed.text;
       if (observed.text !== before && observed.text !== after.text) return;
-      if (!matchesEdit(before, after.text, tool.input)) return;
+      const matched = tool.name === TOOL_EDIT
+        ? matchesEdit(before, after.text, tool.input)
+        : matchesWrite(before, after.text, tool.input);
+      if (!matched) return;
       const previous = pending.previous;
       if (previous && previous.after.text !== before) return;
       const original = previous?.original ?? before;
@@ -140,7 +152,7 @@ export class FileEditUndo {
       this.files.delete(path);
       if (tool.status !== 'running' || this.applying.has(path)
           || (previous && 'before' in previous)) continue;
-      if (this.files.size >= 16) this.files.delete(this.files.keys().next().value!);
+      if (this.files.size >= MAX_TRACKED_FILES) this.files.delete(this.files.keys().next().value!);
       this.files.set(path, { tool, previous, before: vault.read(path).catch(() => null) });
     }
   }

@@ -9,6 +9,7 @@ export interface ChangedFileUndo {
   lookup(path: string, tool: ToolCallInfo): FileUndoReceipt | null;
   reverted(tool: ToolCallInfo, path?: string): boolean;
   restore(receipt: FileUndoReceipt): Promise<boolean>;
+  restoreAll?: (receipts: readonly FileUndoReceipt[]) => Promise<readonly FileUndoReceipt[]>;
 }
 
 export interface ChangedFileSummary {
