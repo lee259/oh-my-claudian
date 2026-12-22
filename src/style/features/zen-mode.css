@@ -396,7 +396,7 @@
 @media (prefers-reduced-motion: no-preference) {
   .claudian-zen-header[data-working="true"][data-attention="false"] .claudian-zen-status > .claudian-obsidian-icon,
   .claudian-zen.is-minimized .claudian-zen-header[data-working="true"][data-attention="false"] .claudian-zen-minimize > .claudian-obsidian-icon {
-    animation: claudian-spin 1s linear;
+    animation: claudian-spin 1s linear infinite;
   }
 }
 
@@ -437,7 +437,8 @@
     padding var(--claudian-motion-fast, 140ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
 }
 
-.claudian-zen-surface-slot[data-tools="false"][data-attached="false"] .claudian-active-input-slot .claudian-context-row {
+.claudian-zen-surface-slot[data-tools="false"][data-attached="false"] .claudian-active-input-slot .claudian-context-row,
+.claudian-zen:not(:focus-within) .claudian-zen-surface-slot[data-tools="false"] .claudian-active-input-slot .claudian-context-row:not(:has([data-context-slot]:not([data-context-slot$="-selection"]))) {
   max-height: 0;
   opacity: 0;
   padding-block: 0;
