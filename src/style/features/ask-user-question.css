@@ -574,7 +574,7 @@ button.claudian-ask-action.claudian-ask-action--primary .claudian-ask-item-label
 }
 
 .claudian-ask-approval-desc {
-  max-height: min(26vh, 200px);
+  max-height: min(30vh, 240px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 6px 10px;
