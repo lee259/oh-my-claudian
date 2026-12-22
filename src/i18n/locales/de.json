@@ -628,7 +628,9 @@
       },
       "details": "Genehmigungsdetails für {tool}",
       "unexpected": "Unerwartete Genehmigungsauswahl: „{value}“",
-      "suspicious": "Dieser Befehl enthält unsichtbare oder bidirektionale Steuerzeichen. Sorgfältig prüfen."
+      "suspicious": "Dieser Befehl enthält unsichtbare oder bidirektionale Steuerzeichen. Sorgfältig prüfen.",
+      "backgroundActionRequired": "{title} wartet auf deine Eingabe.",
+      "switchToTab": "Wechseln"
     },
     "timer": {
       "hold": "Timer anhalten",
@@ -785,6 +787,7 @@
       "viewFullOutput": "Vollständige Ausgabe anzeigen ({count} Zeilen)",
       "showOutputPreview": "Vorschau anzeigen",
       "copyCommand": "Befehl kopieren",
+      "copyOutput": "Ausgabe kopieren",
       "copyFailed": "Kopieren in die Zwischenablage fehlgeschlagen"
     },
     "toolStatus": {

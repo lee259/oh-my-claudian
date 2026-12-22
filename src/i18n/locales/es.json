@@ -628,7 +628,9 @@
       },
       "details": "Detalles de aprobación de {tool}",
       "unexpected": "Selección de aprobación inesperada: «{value}»",
-      "suspicious": "Este comando contiene caracteres invisibles o de control bidireccional. Revísalo con cuidado."
+      "suspicious": "Este comando contiene caracteres invisibles o de control bidireccional. Revísalo con cuidado.",
+      "backgroundActionRequired": "{title} necesita tu confirmación.",
+      "switchToTab": "Cambiar"
     },
     "timer": {
       "hold": "Pausar temporizador",
@@ -785,6 +787,7 @@
       "viewFullOutput": "Ver toda la salida ({count} líneas)",
       "showOutputPreview": "Mostrar vista previa",
       "copyCommand": "Copiar comando",
+      "copyOutput": "Copiar salida",
       "copyFailed": "No se pudo copiar al portapapeles"
     },
     "toolStatus": {

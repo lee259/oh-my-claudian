@@ -628,7 +628,9 @@
       },
       "details": "{tool} の承認詳細",
       "unexpected": "予期しない承認の選択: 「{value}」",
-      "suspicious": "このコマンドには不可視文字または双方向制御文字が含まれます。慎重に確認してください。"
+      "suspicious": "このコマンドには不可視文字または双方向制御文字が含まれます。慎重に確認してください。",
+      "backgroundActionRequired": "「{title}」が確認を待っています。",
+      "switchToTab": "切り替え"
     },
     "timer": {
       "hold": "計時を一時停止",
@@ -785,6 +787,7 @@
       "viewFullOutput": "出力全体を表示（{count} 行）",
       "showOutputPreview": "プレビューを表示",
       "copyCommand": "コマンドをコピー",
+      "copyOutput": "出力をコピー",
       "copyFailed": "クリップボードにコピーできませんでした"
     },
     "toolStatus": {

@@ -628,7 +628,9 @@
       },
       "details": "Détails d’autorisation de {tool}",
       "unexpected": "Choix d’autorisation inattendu : « {value} »",
-      "suspicious": "Cette commande contient des caractères invisibles ou de contrôle bidirectionnel. Vérifiez-la attentivement."
+      "suspicious": "Cette commande contient des caractères invisibles ou de contrôle bidirectionnel. Vérifiez-la attentivement.",
+      "backgroundActionRequired": "{title} attend votre confirmation.",
+      "switchToTab": "Basculer"
     },
     "timer": {
       "hold": "Suspendre le délai",
@@ -785,6 +787,7 @@
       "viewFullOutput": "Voir la sortie complète ({count} lignes)",
       "showOutputPreview": "Afficher l’aperçu",
       "copyCommand": "Copier la commande",
+      "copyOutput": "Copier la sortie",
       "copyFailed": "Échec de la copie dans le presse-papiers"
     },
     "toolStatus": {

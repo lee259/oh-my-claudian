@@ -1,5 +1,6 @@
 import { isWriteEditTool, TOOL_APPLY_PATCH, TOOL_NOTEBOOK_EDIT, TOOL_READ } from '../../../core/tools/toolNames';
 import type { ToolCallInfo } from '../../../core/types';
+import { parseApplyPatchDiffs, parseFileUpdateChangeDiffs } from '../../../utils/diff';
 
 /**
  * Extracts a normalized file path from a read/edit tool call,
@@ -15,6 +16,37 @@ export function extractActivityFilePath(toolCall: ToolCallInfo | undefined): str
   if (typeof raw !== 'string') return undefined;
   const trimmed = raw.trim();
   return trimmed ? trimmed.replace(/:\d+(?:-\d+)?$/, '') : undefined;
+}
+
+/**
+ * Extracts all normalized file paths touched by a read/edit tool call.
+ * For multi-file `apply_patch` calls, expands every file in `changes` / `patch`
+ * instead of returning the collapsed presentation summary (`file.md +1`).
+ */
+export function extractActivityFilePaths(toolCall: ToolCallInfo | undefined): string[] {
+  if (!toolCall) return [];
+  if (toolCall.name === TOOL_APPLY_PATCH) {
+    const fromChanges = parseFileUpdateChangeDiffs(toolCall.input?.changes);
+    const diffs = fromChanges.length > 0
+      ? fromChanges
+      : typeof toolCall.input?.patch === 'string'
+        ? parseApplyPatchDiffs(toolCall.input.patch)
+        : [];
+    if (diffs.length > 0) {
+      const seen = new Set<string>();
+      const paths: string[] = [];
+      for (const diff of diffs) {
+        const candidate = (diff.movedTo ?? diff.filePath).trim();
+        if (candidate && !seen.has(candidate)) {
+          seen.add(candidate);
+          paths.push(candidate);
+        }
+      }
+      if (paths.length > 0) return paths;
+    }
+  }
+  const single = extractActivityFilePath(toolCall);
+  return single ? [single] : [];
 }
 
 export function getFileBasename(filePath: string): string {

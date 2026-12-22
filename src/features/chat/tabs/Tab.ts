@@ -351,7 +351,7 @@ function initializeInstructionAndTodo(tab: TabData, plugin: ChatFeatureHost): vo
   const undo: ChangedFileUndo = {
     resolve: path => vault.resolve(path),
     lookup: (path, tool) => tab.session.fileEditUndo.lookup(path, tool),
-    reverted: tool => tab.session.fileEditUndo.reverted(tool),
+    reverted: (tool, path) => tab.session.fileEditUndo.reverted(tool, path),
     restore: async receipt => {
       const session = tab.session;
       const presentation = session.presentation;

@@ -3,6 +3,7 @@ import {
 } from '@/core/obsidian/FileEditVault';
 import { isEditTool, TOOL_APPLY_PATCH, TOOL_EDIT } from '@/core/tools/toolNames';
 import type { ToolCallInfo } from '@/core/types';
+import { type ApplyPatchFileDiff, parseApplyPatchDiffs, parseFileUpdateChangeDiffs } from '@/utils/diff';
 
 export interface FileUndoReceipt {
   readonly path: string;
@@ -51,19 +52,23 @@ export class FileEditUndo {
   private readonly files = new Map<string, PendingEdit | VerifiedEdit>();
   private readonly applying = new Set<string>();
 
-  private restored = new WeakSet<ToolCallInfo>();
+  private restored = new WeakMap<ToolCallInfo, Set<string>>();
 
   clear(): void {
     this.files.clear();
-    this.restored = new WeakSet();
+    this.restored = new WeakMap();
   }
 
-  reverted(tool: ToolCallInfo): boolean { return this.restored.has(tool); }
+  reverted(tool: ToolCallInfo, path?: string): boolean {
+    const paths = this.restored.get(tool);
+    if (!paths) return false;
+    return path === undefined ? paths.size > 0 : paths.has(path);
+  }
 
   begin(vault: FileEditVault, tool: ToolCallInfo): void {
     const name = tool.presentation?.name ?? tool.name;
     if (name === TOOL_APPLY_PATCH || tool.name === TOOL_APPLY_PATCH) {
-      this.clear();
+      this.beginApplyPatch(vault, tool);
       return;
     }
     if (!isEditTool(name) && !isEditTool(tool.name)) return;
@@ -81,6 +86,10 @@ export class FileEditUndo {
   }
 
   async finish(vault: FileEditVault, tool: ToolCallInfo, evidence?: FileEditEvidence | null): Promise<void> {
+    if (tool.name === TOOL_APPLY_PATCH) {
+      await this.finishApplyPatch(vault, tool);
+      return;
+    }
     const raw = tool.input.file_path;
     if (typeof raw !== 'string') return;
     const path = vault.resolve(raw);
@@ -111,6 +120,86 @@ export class FileEditUndo {
     }
   }
 
+  private beginApplyPatch(vault: FileEditVault, tool: ToolCallInfo): void {
+    const targets = extractApplyPatchTargets(tool);
+    if (targets.length === 0) return;
+
+    for (const target of targets) {
+      const path = vault.resolve(target.filePath);
+      const movedPath = target.movedTo ? vault.resolve(target.movedTo) : null;
+      if (movedPath) this.files.delete(movedPath);
+      if (!path) continue;
+
+      if (target.operation !== 'update' || target.movedTo) {
+        this.files.delete(path);
+        continue;
+      }
+
+      const previous = this.files.get(path);
+      if (previous?.tool === tool) continue;
+      this.files.delete(path);
+      if (tool.status !== 'running' || this.applying.has(path)
+          || (previous && 'before' in previous)) continue;
+      if (this.files.size >= 16) this.files.delete(this.files.keys().next().value!);
+      this.files.set(path, { tool, previous, before: vault.read(path).catch(() => null) });
+    }
+  }
+
+  private async finishApplyPatch(vault: FileEditVault, tool: ToolCallInfo): Promise<void> {
+    const targets = extractApplyPatchTargets(tool);
+    if (targets.length === 0) {
+      this.clear();
+      return;
+    }
+
+    for (const target of targets) {
+      const path = vault.resolve(target.filePath);
+      const movedPath = target.movedTo ? vault.resolve(target.movedTo) : null;
+      if (movedPath) this.files.delete(movedPath);
+      if (!path) continue;
+
+      if (target.operation !== 'update' || target.movedTo) {
+        this.files.delete(path);
+        continue;
+      }
+
+      const currentEntry = this.files.get(path);
+      const pending = currentEntry && 'before' in currentEntry && currentEntry.tool === tool
+        ? currentEntry
+        : undefined;
+      // Do not disturb a different tool's in-flight snapshot or an active restore.
+      if (this.applying.has(path) || (currentEntry && 'before' in currentEntry && !pending)) {
+        continue;
+      }
+      const previousVerified = pending
+        ? pending.previous
+        : currentEntry && 'receipt' in currentEntry
+          ? currentEntry
+          : undefined;
+      try {
+        if (tool.status !== 'completed') continue;
+        const observed = pending ? await pending.before : null;
+        const after = await vault.read(path);
+        if (this.files.get(path) !== currentEntry) continue;
+        const before = observed && observed.text !== after.text
+          ? observed.text
+          : reconstructBeforeFromPatchDiff(after.text, target);
+        if (!before || before === after.text) continue;
+        if (previousVerified && previousVerified.after.text !== before) continue;
+        const original = previousVerified?.original ?? before;
+        if (original === after.text) continue;
+        if (!pending && this.files.size >= 16) this.files.delete(this.files.keys().next().value!);
+        this.files.set(path, {
+          receipt: { path, count: (previousVerified?.receipt.count ?? 0) + 1 }, original, after, tool,
+        });
+      } catch {
+        // A missing, moved or inaccessible file only disables undo. The tool already ran.
+      } finally {
+        if (pending && this.files.get(path) === pending) this.files.delete(path);
+      }
+    }
+  }
+
   lookup(path: string, tool: ToolCallInfo): FileUndoReceipt | null {
     const entry = this.files.get(path);
     return entry && 'receipt' in entry && entry.tool === tool && tool.status === 'completed'
@@ -128,11 +217,133 @@ export class FileEditUndo {
     try {
       await vault.restore(path, entry.after, entry.original, current);
       if (this.files.get(path) === entry) {
-        this.restored.add(entry.tool);
+        const revertedPaths = this.restored.get(entry.tool) ?? new Set<string>();
+        revertedPaths.add(path);
+        this.restored.set(entry.tool, revertedPaths);
         this.files.delete(path);
       }
     } finally {
       this.applying.delete(path);
     }
   }
+}
+
+function extractApplyPatchTargets(tool: ToolCallInfo): ApplyPatchFileDiff[] {
+  const fromChanges = parseFileUpdateChangeDiffs(tool.input?.changes);
+  if (fromChanges.length > 0) return fromChanges;
+  return typeof tool.input?.patch === 'string'
+    ? parseApplyPatchDiffs(tool.input.patch)
+    : [];
+}
+
+interface PatchHunk {
+  startNewLineNum?: number;
+  afterLines: string[];
+  beforeLines: string[];
+}
+
+function groupPatchHunks(diff: ApplyPatchFileDiff): PatchHunk[] {
+  const hunks: PatchHunk[] = [];
+  let current: PatchHunk | null = null;
+  let nextNewLine: number | undefined;
+  let nextOldLine: number | undefined;
+
+  for (const line of diff.diffLines) {
+    const newJumped = line.newLineNum !== undefined
+      && nextNewLine !== undefined
+      && line.newLineNum !== nextNewLine;
+    const oldJumped = line.newLineNum === undefined
+      && line.oldLineNum !== undefined
+      && nextOldLine !== undefined
+      && line.oldLineNum !== nextOldLine;
+
+    if (!current || newJumped || oldJumped) {
+      current = { afterLines: [], beforeLines: [] };
+      hunks.push(current);
+      nextNewLine = undefined;
+      nextOldLine = undefined;
+    }
+
+    if (line.type !== 'delete') {
+      if (current.startNewLineNum === undefined && line.newLineNum !== undefined) {
+        current.startNewLineNum = line.newLineNum;
+      }
+      current.afterLines.push(line.text);
+      if (line.newLineNum !== undefined) nextNewLine = line.newLineNum + 1;
+    }
+    if (line.type !== 'insert') {
+      current.beforeLines.push(line.text);
+      if (line.oldLineNum !== undefined) nextOldLine = line.oldLineNum + 1;
+    }
+  }
+
+  return hunks.filter(hunk => hunk.afterLines.length > 0 || hunk.beforeLines.length > 0);
+}
+
+function linesMatchAt(haystack: readonly string[], start: number, needle: readonly string[]): boolean {
+  if (start < 0 || start + needle.length > haystack.length) return false;
+  for (let i = 0; i < needle.length; i += 1) {
+    if (haystack[start + i] !== needle[i]) return false;
+  }
+  return true;
+}
+
+/**
+ * Reconstructs exact pre-patch bytes by reverse-applying verified diff hunks against `afterText`.
+ * Fails closed (returns null) if any hunk context or inserted line does not match verbatim.
+ */
+function reconstructBeforeFromPatchDiff(afterText: string, diff: ApplyPatchFileDiff): string | null {
+  if (afterText.length > MAX_EDIT_BYTES) return null;
+  if (diff.diffLines.length === 0) return null;
+  if (!diff.diffLines.some(line => line.type === 'insert' || line.type === 'delete')) return null;
+
+  const hunks = groupPatchHunks(diff);
+  if (hunks.length === 0) return null;
+
+  const eol = afterText.includes('\r\n') ? '\r\n' : '\n';
+  const hasTrailingNewline = afterText.endsWith('\n');
+  const body = hasTrailingNewline
+    ? afterText.slice(0, afterText.endsWith('\r\n') ? -2 : -1)
+    : afterText;
+  const afterLines = body.length === 0 ? [] : body.split(/\r?\n/);
+
+  const splices: Array<{ start: number; deleteCount: number; beforeLines: string[] }> = [];
+  for (const hunk of hunks) {
+    let matchIndex = -1;
+    if (hunk.startNewLineNum !== undefined) {
+      const candidate = hunk.startNewLineNum - 1;
+      if (linesMatchAt(afterLines, candidate, hunk.afterLines)) {
+        matchIndex = candidate;
+      }
+    }
+    if (matchIndex === -1) {
+      if (hunk.afterLines.length === 0) return null;
+      for (let i = 0; i <= afterLines.length - hunk.afterLines.length; i += 1) {
+        if (!linesMatchAt(afterLines, i, hunk.afterLines)) continue;
+        if (matchIndex !== -1) return null; // Ambiguous match
+        matchIndex = i;
+      }
+      if (matchIndex === -1) return null;
+    }
+    splices.push({
+      start: matchIndex,
+      deleteCount: hunk.afterLines.length,
+      beforeLines: hunk.beforeLines,
+    });
+  }
+
+  splices.sort((a, b) => a.start - b.start);
+  for (let i = 1; i < splices.length; i += 1) {
+    if (splices[i - 1].start + splices[i - 1].deleteCount > splices[i].start) return null;
+  }
+
+  const reconstructedLines = [...afterLines];
+  for (let i = splices.length - 1; i >= 0; i -= 1) {
+    const splice = splices[i];
+    reconstructedLines.splice(splice.start, splice.deleteCount, ...splice.beforeLines);
+  }
+
+  const reconstructed = reconstructedLines.join(eol) + (hasTrailingNewline && reconstructedLines.length > 0 ? eol : '');
+  if (reconstructed === afterText || reconstructed.length > MAX_EDIT_BYTES) return null;
+  return reconstructed;
 }

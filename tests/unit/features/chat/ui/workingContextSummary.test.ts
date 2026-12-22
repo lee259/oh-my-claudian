@@ -54,4 +54,44 @@ describe('collectWorkingContextFiles', () => {
       },
     ]);
   });
+
+  it('expands multi-file apply_patch edits with per-file diff stats', () => {
+    const messages: ChatMessage[] = [
+      assistantMessage('a1', [
+        {
+          id: 'p1',
+          name: 'apply_patch',
+          presentation: { name: 'Edit', summary: 'Morning.md +1' },
+          input: {
+            changes: [
+              { path: 'Morning.md', kind: 'update', diff: '@@ -1 +1,2 @@\n-Coffee\n+Latte\n+Toast' },
+              { path: 'Evening.md', kind: 'update', diff: '@@ -1 +1 @@\n-Tea\n+Cocoa' },
+            ],
+          },
+          status: 'completed',
+        },
+      ]),
+    ];
+
+    expect(collectWorkingContextFiles(messages)).toEqual([
+      {
+        path: 'Evening.md',
+        kind: 'edited',
+        readCount: 0,
+        editCount: 1,
+        added: 1,
+        removed: 1,
+        hasDiffStats: true,
+      },
+      {
+        path: 'Morning.md',
+        kind: 'edited',
+        readCount: 0,
+        editCount: 1,
+        added: 2,
+        removed: 1,
+        hasDiffStats: true,
+      },
+    ]);
+  });
 });
