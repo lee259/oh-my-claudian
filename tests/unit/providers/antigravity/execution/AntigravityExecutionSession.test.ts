@@ -13,6 +13,7 @@ import type {
   ProviderSessionConfig,
   ProviderSessionEvent,
 } from '@/core/execution';
+import * as ProcessProbe from '@/core/process/ProcessProbe';
 import type { ProviderRuntimeHost } from '@/core/providers/ProviderRuntimeHost';
 import type { ACPRequestPermissionRequest } from '@/providers/acp';
 
@@ -143,7 +144,10 @@ function createInteractionPort() {
   } satisfies ProviderInteractionPort;
 }
 
-function createSession(options: AntigravityExecutionSessionOptions = {}) {
+function createSession(
+  options: AntigravityExecutionSessionOptions = {},
+  configOverrides: Partial<ProviderSessionConfig> = {},
+) {
   const host = {
     clientVersion: 'test',
     config: {},
@@ -158,6 +162,7 @@ function createSession(options: AntigravityExecutionSessionOptions = {}) {
     lifecycle: 'persistent',
     nativePersistence: 'enabled',
     vaultWorkingDirectory: '/vault',
+    ...configOverrides,
   } satisfies ProviderSessionConfig;
   return {
     interactionPort,
@@ -777,6 +782,34 @@ describe('AntigravityExecutionSession agy 1.5.10 streaming', () => {
     } finally {
       jest.useRealTimers();
       await session.dispose();
+    }
+  });
+
+  it('cleans up temporary sessions created with disabled-if-supported persistence on dispose', async () => {
+    const probeSpy = jest.spyOn(ProcessProbe, 'runProcessProbe').mockResolvedValue('');
+    try {
+      const { session } = createSession({}, {
+        lifecycle: 'ephemeral',
+        nativePersistence: 'disabled-if-supported',
+      });
+      const run = session.execute(request('Generate title'));
+      const done = collect(run.events);
+      await until(() => mockNativeConnections[0]?.prompts === 1);
+      mockNativeConnections[0].finishPrompt();
+      await done;
+
+      expect(probeSpy).not.toHaveBeenCalled();
+      await session.dispose();
+      expect(probeSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          args: ['conversations', 'clean', '--yes', 'session-1'],
+          command: 'agy',
+          cwd: '/vault',
+        }),
+        5_000,
+      );
+    } finally {
+      probeSpy.mockRestore();
     }
   });
 });

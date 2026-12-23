@@ -98,3 +98,30 @@ it('attaches uploads to the first user message for a repeated step index in a lo
     await fs.rm(root, { recursive: true, force: true });
   }
 });
+
+it('keeps parallel denial batches completed and preserves pre-tool hook notices in results', () => {
+  const messages = parseAntigravityTranscript([
+    { type: 'USER_INPUT', content: '<USER_REQUEST>\nRun both\n</USER_REQUEST>' },
+    {
+      type: 'PLANNER_RESPONSE',
+      tool_calls: [
+        { name: 'write_file', args: { Path: 'a.md' } },
+        { name: 'run_command', args: { CommandLine: 'check' } },
+      ],
+    },
+    { type: 'GENERIC', status: 'ERROR', error: 'permission check failed' },
+    {
+      type: 'GENERIC',
+      status: 'DONE',
+      exit_code: 1,
+      content: 'A pre-tool hook changed the arguments of this tool call before it ran. Changed: CommandLine\n\nblocked output',
+    },
+  ], 'session-1');
+
+  const assistant = messages[1];
+  expect(assistant.isInterrupt).toBeUndefined();
+  expect(assistant.toolCalls?.[1].status).toBe('error');
+  expect(assistant.toolCalls?.[1].result).toBe(
+    'A pre-tool hook changed the arguments of this tool call before it ran. Changed: CommandLine\n\nexit: 1\nblocked output',
+  );
+});

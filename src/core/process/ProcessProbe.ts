@@ -3,7 +3,7 @@ import { ManagedStdioProcess, type ManagedStdioProcessOptions } from './ManagedS
 const NATIVE_PROCESS_PROBE_TIMEOUT_MS = 15_000;
 const MAX_PROCESS_PROBE_OUTPUT_BYTES = 16_384;
 
-/** Runs a bounded, read-only command without sharing a chat process. */
+/** Runs a bounded command without sharing a chat process. */
 export async function runProcessProbe(
   options: ManagedStdioProcessOptions & { signal?: AbortSignal },
   timeoutMs = NATIVE_PROCESS_PROBE_TIMEOUT_MS,
