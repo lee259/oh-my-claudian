@@ -140,17 +140,17 @@
 
 .claudian-tool-output-block {
   position: relative;
-  padding: 6px 10px;
-  max-height: 260px;
-  overflow-y: auto;
-  scrollbar-width: thin;
+  padding: 6px 32px 6px 10px;
+}
+
+.claudian-tool-call-bash .claudian-tool-lines {
+  overflow: visible;
 }
 
 .claudian-tool-copy-output {
-  position: sticky;
-  float: right;
-  top: 0;
-  margin-left: 6px;
+  position: absolute;
+  top: 6px;
+  right: 8px;
   z-index: 1;
 }
 
@@ -331,6 +331,13 @@
   line-height: 1.4;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.claudian-tool-call-bash .claudian-tool-full-output {
+  max-height: 360px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
 }
 
 .claudian-tool-exit {
