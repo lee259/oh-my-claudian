@@ -10,17 +10,19 @@
   height: var(--claudian-agent-split, 55%);
   min-height: min(96px, 100%);
   max-height: 100%;
+  margin: 4px 2px 6px;
   overflow: hidden;
   background: var(--background-primary);
-  border-top: 1px solid var(--background-modifier-border);
-  border-radius: var(--radius-m) var(--radius-m) 0 0;
-  box-shadow: var(--shadow-s);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--background-modifier-box-shadow) 35%, transparent);
 }
 
 .claudian-subagent-transcript.is-full-height {
   position: absolute;
   inset: 0;
   height: 100%;
+  margin: 0;
   border: 0;
   border-radius: 0;
   box-shadow: none;
@@ -70,7 +72,7 @@
   align-items: center;
   gap: 2px;
   flex: none;
-  padding: 0 4px 5px;
+  padding: 0 8px 5px;
   border-bottom: 1px solid var(--background-modifier-border);
 }
 
@@ -285,7 +287,10 @@
 
 .claudian-subagent-transcript-messages .claudian-message-user > .claudian-message-actions {
   inset-block-start: 4px;
+  inset-block-end: auto;
   inset-inline-end: 8px;
+  padding-inline: 4px;
+  border-radius: 6px;
   background: var(--background-secondary);
 }
 

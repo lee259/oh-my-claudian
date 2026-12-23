@@ -127,6 +127,11 @@ export class ZenModeController {
     };
   }
 
+  expandHistory(): void {
+    if (this.disposed) return;
+    this.active?.panel.expandHistory();
+  }
+
   refresh(): void {
     if (this.disposed) return;
     if (this.hidden && (!this.options.isEnabled() || !this.sources.has(this.hidden.source)

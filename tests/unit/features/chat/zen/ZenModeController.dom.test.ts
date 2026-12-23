@@ -570,6 +570,26 @@ it('opens the retained task list after the foreground reply and gives pending in
   f.controller.dispose();
 });
 
+it('expands collapsed Zen history when opening a subagent transcript and stays minimized otherwise', () => {
+  const f = fixture();
+  try {
+    f.sidebar.collapsed = true;
+    f.controller.refresh();
+    const zen = f.center.querySelector('.claudian-zen')!;
+    expect(zen.classList.contains('is-expanded')).toBe(false);
+
+    f.controller.expandHistory();
+    expect(zen.classList.contains('is-expanded')).toBe(true);
+
+    getByRole(f.center, 'button', { name: 'Collapse conversation' }).click();
+    expect(zen.classList.contains('is-expanded')).toBe(false);
+
+    getByRole(f.center, 'button', { name: 'Minimize Zen panel' }).click();
+    f.controller.expandHistory();
+    expect(zen.classList.contains('is-expanded')).toBe(false);
+  } finally { f.controller.dispose(); }
+});
+
 it.each(['focusin', 'pointerdown'])('dismisses Zen history on outside %s but respects its overlays', event => {
   const f = fixture();
   try {

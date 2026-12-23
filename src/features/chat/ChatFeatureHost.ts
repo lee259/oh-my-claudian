@@ -54,7 +54,7 @@ export interface ChatModelSelectionPort {
 
 /** Chat execution, presentation and conversation capabilities. */
 export interface ChatFeatureHost extends FeatureHost {
-  readonly zenMode?: Pick<ZenModeController, 'register' | 'refresh'>;
+  readonly zenMode?: Pick<ZenModeController, 'register' | 'refresh' | 'expandHistory'>;
   readonly chatModelSelection: ChatModelSelectionPort;
   readonly executionPersistence: ChatExecutionPersistence;
   readonly obsidianWorkspace: ObsidianWorkspaceAdapter;
