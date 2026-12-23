@@ -6,7 +6,11 @@ import { t } from '@/i18n/i18n';
 import { getVaultFileByPath } from '@/utils/obsidianCompat';
 import { openIndexedVaultFile } from '@/utils/vaultNavigation';
 
-import { hideSelectionHighlight, showSelectionHighlight } from '../../../shared/components/SelectionHighlight';
+import {
+  selectionMatchesRanges,
+  showRangeHighlight,
+  showSelectionHighlight,
+} from '../../../shared/components/SelectionHighlight';
 import { type EditorSelectionContext, getEditorView } from '../../../utils/editor';
 import type { StoredSelection } from '../state/types';
 import type { ComposerContextTray } from '../ui/ComposerContextTray';
@@ -14,15 +18,20 @@ import { editorSelectionEvents } from './EditorSelectionEvents';
 import { selectionLabel, selectionLineCount } from './NoteSelection';
 
 const INPUT_HANDOFF_GRACE_MS = 1500;
-const HIGHLIGHT_KEY = 'claudian-selection';
-const HIGHLIGHT_ACTIVE_CLASS = 'claudian-selection-highlight-active';
-const highlightOwners = new WeakMap<CustomHighlightRegistry, SelectionController>();
+const SCROLLS = /auto|scroll/;
 
-type CustomHighlightRegistry = {
-  delete: (name: string) => boolean;
-  set: (name: string, highlight: unknown) => void;
-};
-type CustomHighlightConstructor = new (...ranges: Range[]) => unknown;
+/** The element the selected text scrolls with, which a layer painted over that text must belong to. */
+function scrollContainer(node: Node, boundary: HTMLElement): HTMLElement {
+  const win = boundary.ownerDocument?.defaultView ?? (typeof window === 'undefined' ? null : window);
+  if (!win || typeof win.getComputedStyle !== 'function') return boundary;
+  const start = node.nodeType === 1 ? node as HTMLElement : node.parentElement;
+  for (let el = start; el && boundary.contains(el); el = el.parentElement) {
+    const { overflowY } = win.getComputedStyle(el);
+    if (SCROLLS.test(overflowY) && el.scrollHeight > el.clientHeight) return el;
+  }
+  return boundary;
+}
+
 type FocusScopeInput = HTMLElement | HTMLElement[];
 type TrackedSelection = StoredSelection & { editorSource?: Pick<EditorState, 'doc' | 'selection'> };
 
@@ -36,8 +45,7 @@ export class SelectionController {
   private owningLeaf: WorkspaceLeaf | null;
   private storedSelection: TrackedSelection | null = null;
   private inputHandoffGraceUntil: number | null = null;
-  private highlightRegistry: CustomHighlightRegistry | null = null;
-  private highlightGateEl: HTMLElement | null = null;
+  private hideHighlight: (() => void) | null = null;
   private selectionDocument: Document | null = null;
   private unsubscribeEditor: (() => void) | null = null;
   private handoffTimer: number | null = null;
@@ -293,27 +301,14 @@ export class SelectionController {
 
       if (!unchanged) {
         this.clearHighlight();
-        this.storedSelection = { notePath, selectedText, lineCount, domRanges };
+        const highlightHost = domRanges[0] ? scrollContainer(domRanges[0].startContainer, containerEl) : containerEl;
+        this.storedSelection = { notePath, selectedText, lineCount, domRanges, highlightHost };
         this.updateIndicator();
         this.onUserSelectionChanged?.();
       }
     } else {
       this.handleDeselection();
     }
-  }
-
-  private getHighlightRegistry(ownerDocument: Document | null): CustomHighlightRegistry | null {
-    const ownerCss = ownerDocument?.defaultView?.CSS as unknown as { highlights?: CustomHighlightRegistry } | undefined;
-    if (ownerCss) return ownerCss.highlights ?? null;
-    const fallbackCss = typeof CSS === 'undefined' ? null : CSS as unknown as { highlights?: CustomHighlightRegistry };
-    return fallbackCss?.highlights ?? null;
-  }
-
-  private getHighlightConstructor(ownerDocument: Document | null): CustomHighlightConstructor | null {
-    const ownerWindow = ownerDocument?.defaultView as unknown as { Highlight?: CustomHighlightConstructor } | null;
-    const inputWindow = this.inputEl.ownerDocument.defaultView as unknown as { Highlight?: CustomHighlightConstructor } | null;
-    const rendererWindow = typeof window === 'undefined' ? null : window as unknown as { Highlight?: CustomHighlightConstructor };
-    return ownerWindow?.Highlight ?? inputWindow?.Highlight ?? rendererWindow?.Highlight ?? null;
   }
 
   private rangesMatch(a: Range, b: Range): boolean {
@@ -327,16 +322,6 @@ export class SelectionController {
     return left !== undefined
       && left.length === right.length
       && left.every((range, index) => this.rangesMatch(range, right[index]));
-  }
-
-  private selectionMatchesRanges(selection: Selection | null, ranges: Range[]): boolean {
-    if (!selection || selection.rangeCount !== ranges.length) return false;
-    for (let i = 0; i < ranges.length; i++) {
-      if (!this.rangesMatch(selection.getRangeAt(i), ranges[i])) {
-        return false;
-      }
-    }
-    return true;
   }
 
   private cloneDOMRanges(selection: Selection | null): Range[] {
@@ -411,7 +396,8 @@ export class SelectionController {
       return false;
     }
 
-    return this.selectionMatchesRanges(this.getDocumentSelection(this.getFocusScopeOwnerDocument()), ranges);
+    const selection = this.getDocumentSelection(this.getFocusScopeOwnerDocument());
+    return selection !== null && selectionMatchesRanges(selection, ranges);
   }
 
   private clearWhenMarkdownContextIsUnavailable(): void {
@@ -460,58 +446,36 @@ export class SelectionController {
     // Edit mode: prefer native CM6 unfocused selection (.cm-selectionBackground)
     if (sel.editorView && sel.from !== undefined && sel.to !== undefined) {
       if (this.isNativeEditorSelectionVisible(sel)) {
-        // Native is showing — clear any stale mock
-        hideSelectionHighlight(sel.editorView);
+        // Native is showing — clear any stale stand-in
+        this.clearHighlight();
         return;
       }
-      // Native selection not visible (e.g., input has focus) — show mock
-      showSelectionHighlight(sel.editorView, sel.from, sel.to);
+      // Native selection not visible (e.g., input has focus) — show stand-in
+      this.hideHighlight = showSelectionHighlight(sel.editorView, sel.from, sel.to);
       return;
     }
 
     // Preview mode: prefer native DOM selection (::selection)
     if (sel.domRanges?.length) {
       if (this.isNativePreviewSelectionVisible(sel.domRanges)) {
-        // Native is showing — clear any stale mock
-        this.clearPreviewHighlight();
+        // Native is showing — clear any stale stand-in
+        this.clearHighlight();
         return;
       }
-      // Native selection not visible (e.g., input has focus) — show mock
+      // Native selection not visible (e.g., input has focus) — show stand-in
       const validRanges = sel.domRanges.filter(r => r.startContainer.isConnected);
-      const ownerDocument = validRanges[0]?.startContainer.ownerDocument ?? this.inputEl.ownerDocument;
-      const registry = this.getHighlightRegistry(ownerDocument);
-      const HighlightCtor = this.getHighlightConstructor(ownerDocument);
-      if (validRanges.length && HighlightCtor && registry) {
-        this.clearPreviewHighlight();
-        const previousOwner = highlightOwners.get(registry);
-        previousOwner?.clearPreviewHighlight();
-        registry.set(HIGHLIGHT_KEY, new HighlightCtor(...validRanges));
-        this.highlightRegistry = registry;
-        this.highlightGateEl = ownerDocument?.body ?? null;
-        highlightOwners.set(registry, this);
-        this.highlightGateEl?.classList.add(HIGHLIGHT_ACTIVE_CLASS);
+      const host = sel.highlightHost?.isConnected ? sel.highlightHost : null;
+      if (validRanges.length && host) {
+        this.hideHighlight = showRangeHighlight(validRanges, host);
       } else {
-        this.clearPreviewHighlight();
+        this.clearHighlight();
       }
     }
-  }
-
-  private clearPreviewHighlight(): void {
-    const registry = this.highlightRegistry;
-    if (registry && highlightOwners.get(registry) === this) {
-      registry.delete(HIGHLIGHT_KEY);
-      highlightOwners.delete(registry);
-      this.highlightGateEl?.classList.remove(HIGHLIGHT_ACTIVE_CLASS);
-    }
-    this.highlightRegistry = null;
-    this.highlightGateEl = null;
   }
 
   private clearHighlight(): void {
-    if (this.storedSelection?.editorView) {
-      hideSelectionHighlight(this.storedSelection.editorView);
-    }
-    this.clearPreviewHighlight();
+    this.hideHighlight?.();
+    this.hideHighlight = null;
   }
 
   // ============================================

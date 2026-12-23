@@ -83,6 +83,7 @@ export interface StoredSelection {
   to?: number;
   editorView?: EditorView;
   domRanges?: Range[];
+  highlightHost?: HTMLElement;
 }
 
 /** Centralized chat state data. */
