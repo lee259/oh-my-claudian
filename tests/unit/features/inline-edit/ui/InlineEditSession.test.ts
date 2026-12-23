@@ -4,11 +4,11 @@ import { Notice } from 'obsidian';
 
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import { InlineEditSession } from '@/features/inline-edit/ui/InlineEditModal';
+import { showSelectionHighlight } from '@/shared/components/SelectionHighlight';
 import { VaultMentionDataProvider } from '@/shared/mention/VaultMentionDataProvider';
 
 jest.mock('@/shared/components/SelectionHighlight', () => ({
-  hideSelectionHighlight: jest.fn(),
-  showSelectionHighlight: jest.fn(),
+  showSelectionHighlight: jest.fn(() => jest.fn()),
 }));
 
 function createDeferred<T>() {
@@ -79,6 +79,22 @@ function createSession() {
 describe('InlineEditSession', () => {
   afterEach(() => {
     jest.restoreAllMocks();
+  });
+
+  it('clears the stand-in selection highlight when rejected', () => {
+    const hide = jest.fn();
+    (showSelectionHighlight as jest.Mock).mockReturnValueOnce(hide);
+    const { editorView, resolve, session } = createSession();
+    (session as any).selFrom = 0;
+    (session as any).selTo = 5;
+    (session as any).updateSelectionHighlight();
+    expect(showSelectionHighlight).toHaveBeenCalledWith(editorView, 0, 5);
+
+    session.reject();
+
+    expect(hide).toHaveBeenCalledTimes(1);
+    expect(editorView.focus).toHaveBeenCalled();
+    expect(resolve).toHaveBeenCalledWith({ decision: 'reject' });
   });
 
   it('refuses a result when the captured source document changed', () => {

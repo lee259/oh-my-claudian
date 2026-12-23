@@ -13,7 +13,7 @@ import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
 import { ProviderWorkspaceRegistry } from '../../../core/providers/ProviderWorkspaceRegistry';
 import { type InlineEditMode, type InlineEditService, type ProviderId } from '../../../core/providers/types';
 import { OH_MY_CLAUDIAN_ROOT_CLASS } from '../../../core/types/chat';
-import { hideSelectionHighlight, showSelectionHighlight } from '../../../shared/components/SelectionHighlight';
+import { showSelectionHighlight } from '../../../shared/components/SelectionHighlight';
 import { SlashCommandDropdown } from '../../../shared/components/SlashCommandDropdown';
 import { MentionDropdownController } from '../../../shared/mention/MentionDropdownController';
 import { VaultMentionDataProvider } from '../../../shared/mention/VaultMentionDataProvider';
@@ -329,6 +329,7 @@ export class InlineEditSession {
   private cursorContext: CursorContext | null = null;
   private inlineEditService: InlineEditService;
   private escHandler: ((e: KeyboardEvent) => void) | null = null;
+  private hideSelectionHighlight: (() => void) | null = null;
   private selectionListener: ((e: Event) => void) | null = null;
   private isConversing = false;
   private resolvedProviderId: ProviderId;
@@ -446,9 +447,10 @@ export class InlineEditSession {
 
   private updateSelectionHighlight(): void {
     if (this.mode === 'selection' && this.selFrom !== this.selTo) {
-      showSelectionHighlight(this.editorView, this.selFrom, this.selTo);
+      this.hideSelectionHighlight = showSelectionHighlight(this.editorView, this.selFrom, this.selTo);
     } else {
-      hideSelectionHighlight(this.editorView);
+      this.hideSelectionHighlight?.();
+      this.hideSelectionHighlight = null;
     }
   }
 
@@ -805,7 +807,8 @@ export class InlineEditSession {
   private showDiffInPlace() {
     if (this.editedText === null) return;
 
-    hideSelectionHighlight(this.editorView);
+    this.hideSelectionHighlight?.();
+    this.hideSelectionHighlight = null;
 
     const diffOps = computeMarkdownDiff(this.selectedText, this.editedText);
     const previewPos = this.editorView.state.doc.lineAt(this.selFrom).from;
@@ -826,7 +829,8 @@ export class InlineEditSession {
   private showInsertionInPlace() {
     if (this.insertedText === null) return;
 
-    hideSelectionHighlight(this.editorView);
+    this.hideSelectionHighlight?.();
+    this.hideSelectionHighlight = null;
 
     const trimmedText = normalizeInsertionText(this.insertedText);
     this.insertedText = trimmedText;
@@ -901,8 +905,7 @@ export class InlineEditSession {
       return;
     }
     this.settled = true;
-    this.cleanup({ keepSelectionHighlight: true });
-    this.restoreSelectionHighlight();
+    this.cleanup();
     this.focusEditor();
     this.resolve({ decision: 'reject' });
   }
@@ -955,7 +958,7 @@ export class InlineEditSession {
     this.vaultEventRefs = [];
   }
 
-  private cleanup(options?: { keepSelectionHighlight?: boolean }) {
+  private cleanup() {
     this.releaseMentionCacheEvents();
     this.generation += 1;
     this.inlineEditService.cancel();
@@ -979,16 +982,8 @@ export class InlineEditSession {
     this.editorView.dispatch({
       effects: hideInlineEdit.of(null),
     });
-    if (!options?.keepSelectionHighlight) {
-      hideSelectionHighlight(this.editorView);
-    }
-  }
-
-  private restoreSelectionHighlight(): void {
-    if (this.mode !== 'selection' || this.selFrom === this.selTo) {
-      return;
-    }
-    showSelectionHighlight(this.editorView, this.selFrom, this.selTo);
+    this.hideSelectionHighlight?.();
+    this.hideSelectionHighlight = null;
   }
 
   private isSourceUnchanged(): boolean {
