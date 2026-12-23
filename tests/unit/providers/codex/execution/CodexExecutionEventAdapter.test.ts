@@ -50,4 +50,19 @@ describe('CodexExecutionEventAdapter', () => {
       citations,
     });
   });
+
+  it('omits streaming itemId from assistant_message_started so only completed turns supply checkpoints', () => {
+    const scope: ProviderRequestedEventScope = {
+      kind: 'requested',
+      sessionInstanceId: 'session-1',
+      executionId: 'execution-1',
+      turnId: 'turn-1',
+      sequence: 1,
+    };
+
+    expect(adaptCodexStreamChunk({ type: 'assistant_message_start', itemId: 'item-stream-1' }, scope)).toEqual({
+      type: 'assistant_message_started',
+      scope,
+    });
+  });
 });
