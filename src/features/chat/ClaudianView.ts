@@ -370,6 +370,13 @@ export class ClaudianView extends ItemView {
           },
         },
         focusInput: () => this.focusActiveInput(),
+        startNewConversation: () => {
+          void (async () => {
+            await this.tabManager?.createNewConversation({ force: true });
+            this.updateHistoryDropdown();
+            this.focusActiveInput();
+          })().catch(() => new Notice(t('chat.errors.createConversation')));
+        },
         getComposer: () => {
           const tab = this.getActiveTab();
           const toolbar = tab?.dom.sendButtonEl.closest<HTMLElement>('.claudian-input-toolbar');

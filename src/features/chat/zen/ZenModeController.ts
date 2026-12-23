@@ -39,6 +39,7 @@ export interface ZenModeSource {
     toggle(trigger: HTMLButtonElement): void;
   };
   focusInput(): void;
+  startNewConversation?(): void;
   getPreview(): ZenPreview;
 }
 
