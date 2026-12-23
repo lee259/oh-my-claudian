@@ -13,6 +13,8 @@ import { resolveAllowedFileOperationPath } from '@/core/storage/pathAccessPolicy
 import { t } from '@/i18n/i18n';
 import {
   AcpClientConnection,
+  type ACPCreateElicitationRequest,
+  type ACPCreateElicitationResponse,
   AcpInteractionController,
   AcpJsonRpcTransport,
   type AcpPermissionPresentation,
@@ -32,6 +34,7 @@ import type { OmpApprovalMode } from '../runtime/OmpLaunchSpec';
 import { buildOmpLaunchSpec } from '../runtime/OmpLaunchSpec';
 import { resolveOmpRuntimeEnvironment } from '../runtime/OmpRuntimeEnvironment';
 import { getOmpProviderSettings } from '../settings';
+import { OmpElicitationRouter } from './OmpElicitationRouter';
 
 export interface OmpAcpSessionKernelOptions {
   readonly approvalMode: OmpApprovalMode;
@@ -78,6 +81,7 @@ export class DefaultOmpAcpSessionKernel implements OmpAcpSessionKernel {
   private process: AcpSubprocess | null = null;
   private transport: AcpJsonRpcTransport | null = null;
   private interaction: AcpInteractionController | null = null;
+  private elicitation: OmpElicitationRouter | null = null;
   private isolatedSessionDirectory: string | null = null;
   private disposed = false;
 
@@ -171,12 +175,24 @@ export class DefaultOmpAcpSessionKernel implements OmpAcpSessionKernel {
       presentPermission: presentOmpPermission,
       sessionInstanceId: this.options.sessionInstanceId,
     });
+    const supportsElicitation = !this.options.isolateNativeSessions;
+    this.elicitation = supportsElicitation
+      ? new OmpElicitationRouter(
+          this.options.config.interactionPort,
+          this.options.sessionInstanceId,
+          this.options.getActiveTurnId,
+        )
+      : null;
     const connection = new AcpClientConnection({
+      ...(supportsElicitation ? { clientCapabilities: { elicitation: { form: {} } } } : {}),
       clientInfo: {
         name: 'claudian',
         version: this.options.plugin.manifest?.version ?? '0.0.0',
       },
       delegate: {
+        ...(supportsElicitation
+          ? { createElicitation: request => this.createElicitation(request) }
+          : {}),
         fileSystem: {
           readTextFile: request => this.readTextFile(request),
           writeTextFile: request => this.writeTextFile(request),
@@ -239,12 +255,15 @@ export class DefaultOmpAcpSessionKernel implements OmpAcpSessionKernel {
   }
 
   cancel(sessionId: string): void {
+    this.elicitation?.dismissAll('cancelled');
     this.connection?.cancel({ sessionId });
   }
 
   async dispose(): Promise<void> {
     if (this.disposed) return;
     this.disposed = true;
+    this.elicitation?.dismissAll('session-disposed');
+    this.elicitation = null;
     this.interaction?.dispose();
     this.connection?.dispose();
     this.transport?.dispose();
@@ -282,6 +301,11 @@ export class DefaultOmpAcpSessionKernel implements OmpAcpSessionKernel {
   private requestPermission(request: AcpRequestPermissionRequest): Promise<AcpRequestPermissionResponse> {
     return this.interaction?.requestPermission(request)
       ?? Promise.resolve({ outcome: { outcome: 'cancelled' } });
+  }
+
+  private createElicitation(request: ACPCreateElicitationRequest): Promise<ACPCreateElicitationResponse> {
+    return this.elicitation?.handle(request)
+      ?? Promise.resolve({ action: 'cancel' });
   }
 }
 

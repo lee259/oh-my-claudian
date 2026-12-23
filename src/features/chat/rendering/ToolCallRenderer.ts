@@ -596,16 +596,22 @@ function renderLinesExpanded(
   container: HTMLElement,
   result: string,
   maxLines: number,
-  { hoverable = false, stripLineNumberGutters = true, allowFullOutput = false }: {
+  { hoverable = false, stripLineNumberGutters = true, allowFullOutput = false, tail = false }: {
     hoverable?: boolean;
     stripLineNumberGutters?: boolean;
     allowFullOutput?: boolean;
+    tail?: boolean;
   } = {},
 ): void {
-  const displayLines = result.split(/\r?\n/, maxLines);
-  let lineCount = 1;
-  for (let offset = result.indexOf('\n'); offset !== -1; offset = result.indexOf('\n', offset + 1)) lineCount++;
+  const allLines = tail ? result.split(/\r?\n/) : null;
+  let lineCount = allLines ? allLines.length : 1;
+  if (!allLines) {
+    for (let offset = result.indexOf('\n'); offset !== -1; offset = result.indexOf('\n', offset + 1)) lineCount++;
+  }
   const truncated = lineCount > maxLines;
+  const displayLines = allLines
+    ? (truncated ? allLines.slice(-maxLines) : allLines)
+    : result.split(/\r?\n/, maxLines);
 
   const linesEl = container.createDiv({ cls: 'claudian-tool-lines' });
   for (const line of displayLines) {
@@ -1052,6 +1058,11 @@ function setGenericToolHeaderRight(statusEl: HTMLElement, toolCall: ToolCallInfo
     setApplyPatchHeaderRight(statusEl, toolCall);
     return;
   }
+  if (toolCall.name === TOOL_BASH && toolCall.status === 'error'
+    && toolCall.exitCode !== undefined && toolCall.exitCode !== 0) {
+    setToolStatus(statusEl, toolCall.status, t('chat.tools.exitCode', { code: toolCall.exitCode }));
+    return;
+  }
 
   setToolStatus(statusEl, toolCall.status);
 }
@@ -1410,25 +1421,35 @@ function renderBashContent(
   exitCode?: number,
 ): void {
   const command = (input.command as string) || '';
-  if (command) {
+  const cwd = (typeof input.cwd === 'string' && input.cwd.trim())
+    || (typeof input.workdir === 'string' && input.workdir.trim())
+    || '';
+  if (command || cwd) {
     const cmdEl = container.createDiv({ cls: 'claudian-tool-bash-command' });
-    cmdEl.createSpan({ cls: 'claudian-tool-bash-command-text', text: `$ ${command}` });
-    createToolCopyButton(cmdEl, 'claudian-tool-copy-command', command, t('chat.tools.copyCommand'));
+    const bodyEl = cmdEl.createDiv({ cls: 'claudian-tool-bash-command-body' });
+    if (cwd) {
+      bodyEl.createDiv({ cls: 'claudian-tool-bash-cwd', text: cwd });
+    }
+    if (command) {
+      bodyEl.createSpan({ cls: 'claudian-tool-bash-command-text', text: `$ ${command}` });
+      createToolCopyButton(cmdEl, 'claudian-tool-copy-command', command, t('chat.tools.copyCommand'));
+    }
   }
   if (initialText) {
     contentFallback(container, initialText);
   } else if (result) {
     const outputEl = container.createDiv({ cls: 'claudian-tool-output-block' });
     createToolCopyButton(outputEl, 'claudian-tool-copy-output', result, t('chat.tools.copyOutput'));
-    renderLinesExpanded(outputEl, result, 20, { allowFullOutput: true });
+    renderLinesExpanded(outputEl, result, 20, { allowFullOutput: true, tail: true });
   } else if (!hasResultImages) {
     container.createDiv({ cls: 'claudian-tool-empty', text: t('chat.tools.noResult') });
   }
   if (exitCode !== undefined) {
-    container.createDiv({
+    const exitEl = container.createDiv({
       cls: 'claudian-tool-exit',
       text: exitCode === 0 ? t('chat.tools.exitSuccess') : t('chat.tools.exitCode', { code: exitCode }),
     });
+    if (exitCode !== 0) exitEl.addClass('claudian-tool-exit--error');
   }
 }
 
@@ -1590,7 +1611,7 @@ export function updateToolCallResult(
     return;
   }
 
-  const content = toolEl.querySelector('.claudian-tool-content') as HTMLElement;
+  const content = toolEl.querySelector<HTMLElement>('.claudian-tool-content');
   if (content) {
     content.empty();
     renderExpandedContent(
@@ -1602,6 +1623,14 @@ export function updateToolCallResult(
       toolCall.resultImages,
       toolCall.exitCode,
     );
+    const failedBash = toolCall.name === TOOL_BASH
+      && (toolCall.status === 'error' || (toolCall.exitCode !== undefined && toolCall.exitCode !== 0));
+    if (failedBash && !toolEl.hasClass('expanded') && canExpandToolCall(toolCall) && header) {
+      toolEl.addClass('expanded');
+      content.removeClass('claudian-hidden');
+      toolCall.isExpanded = true;
+      syncToolDisclosure(toolEl, header, content, toolCall);
+    }
   }
 }
 
