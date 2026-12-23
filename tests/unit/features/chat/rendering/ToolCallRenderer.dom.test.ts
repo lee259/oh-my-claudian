@@ -64,6 +64,55 @@ describe('Tool row disclosures', () => {
     jest.useRealTimers();
   });
 
+  it('ticks live elapsed duration for running bash commands and settles on completion', () => {
+    jest.useFakeTimers();
+    jest.setSystemTime(100000);
+    const parent = document.createElement('div');
+    document.body.appendChild(parent);
+    const tools = new Map<string, HTMLElement>();
+    const tool = call({ name: 'Bash', input: { command: 'pnpm test' }, startedAt: Date.now() });
+    const element = renderToolCall(parent, tool, tools);
+    const duration = element.querySelector<HTMLElement>('.claudian-tool-duration')!;
+    expect(duration.classList.contains('claudian-tool-duration--live')).toBe(true);
+    expect(duration.textContent).toBe('');
+
+    jest.advanceTimersByTime(3000);
+    expect(duration.textContent).toBe('3s');
+
+    tool.status = 'completed';
+    tool.completedAt = Date.now();
+    updateToolCallResult(tool.id, tool, tools);
+    expect(duration.classList.contains('claudian-tool-duration--live')).toBe(false);
+    expect(duration.textContent).toBe('3s');
+    jest.advanceTimersByTime(2000);
+    expect(duration.textContent).toBe('3s');
+    parent.remove();
+    jest.useRealTimers();
+  });
+
+  it('auto-expands live failed bash commands, shows exit code in header, and renders cwd', () => {
+    const parent = document.createElement('div');
+    const calls = new Map<string, HTMLElement>();
+    const tool = call({
+      name: 'Bash',
+      input: { command: 'pnpm test', cwd: 'packages/app' },
+      status: 'running',
+    });
+    const row = renderToolCall(parent, tool, calls);
+    expect(row.classList.contains('expanded')).toBe(false);
+
+    tool.status = 'error';
+    tool.exitCode = 2;
+    tool.result = 'Test suite failed';
+    updateToolCallResult(tool.id, tool, calls);
+
+    expect(row.classList.contains('expanded')).toBe(true);
+    expect(row.querySelector('.claudian-tool-header')?.getAttribute('aria-expanded')).toBe('true');
+    expect(row.querySelector('.claudian-tool-status')?.textContent).toContain('Exit code 2');
+    expect(row.querySelector('.claudian-tool-bash-cwd')?.textContent).toBe('packages/app');
+    expect(row.querySelector('.claudian-tool-exit')?.classList.contains('claudian-tool-exit--error')).toBe(true);
+  });
+
   it('shows the provider exit code footer for command rows', () => {
     const parent = document.createElement('div');
     const failed = renderStoredToolCall(parent, call({
@@ -121,7 +170,10 @@ describe('Tool row disclosures', () => {
     expect(entry.getAttribute('aria-expanded')).toBe('false');
     expect(entry.getAttribute('aria-controls')).toBe(full.id);
     expect(preview.querySelectorAll('.claudian-tool-line')).toHaveLength(20);
-    expect(content.textContent).not.toContain('final error detail');
+    // Tail-first preview keeps the final error detail visible and trims leading lines.
+    expect(content.textContent).toContain('final error detail');
+    expect(content.textContent).not.toContain('line 1\n');
+    expect(Array.from(preview.querySelectorAll('.claudian-tool-line')).map(el => el.textContent)).not.toContain('line 1');
 
     entry.click();
     expect(getByRole(content, 'button', { name: 'Show preview' })).toBe(entry);
@@ -135,7 +187,7 @@ describe('Tool row disclosures', () => {
     entry.click();
     expect(entry.getAttribute('aria-expanded')).toBe('false');
     expect(preview.classList.contains('claudian-hidden')).toBe(false);
-    expect(content.textContent).not.toContain('final error detail');
+    expect(content.textContent).toContain('final error detail');
     expect(preview.querySelectorAll('.claudian-tool-line')).toHaveLength(20);
   });
 

@@ -144,6 +144,7 @@ export type ProviderToolOutputEvent = ProviderEventBase<
   ProviderToolIdentity & {
     readonly content: string;
     readonly continuesInBackground?: boolean;
+    readonly replace?: boolean;
     readonly isError?: boolean;
     readonly toolUseResult?: SDKToolUseResult;
     readonly providerPayload?: ToolProviderPayload;

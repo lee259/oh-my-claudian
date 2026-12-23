@@ -970,7 +970,9 @@ export class StreamController {
     }
 
     if (chunk.continuesInBackground) existingToolCall.continuesInBackground = true;
-    existingToolCall.result = (existingToolCall.result ?? '') + chunk.content;
+    existingToolCall.result = chunk.replace
+      ? chunk.content
+      : (existingToolCall.result ?? '') + chunk.content;
     this.scheduleToolOutputRender(chunk.id, existingToolCall);
   }
 
@@ -2692,7 +2694,8 @@ export function providerOutputEventToStreamChunk(
         };
     case 'tool_output':
       return { content: event.content, id: event.toolCallId, type: 'tool_output',
-        ...(event.continuesInBackground ? { continuesInBackground: true } : {}) };
+        ...(event.continuesInBackground ? { continuesInBackground: true } : {}),
+        ...(event.replace ? { replace: true } : {}) };
     case 'tool_completed':
       return event.toolScope.kind === 'subagent'
         ? {
