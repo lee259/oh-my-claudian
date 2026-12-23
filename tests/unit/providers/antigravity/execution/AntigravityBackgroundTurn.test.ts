@@ -208,4 +208,49 @@ describe('AntigravityBackgroundTurn', () => {
     expect(onCompletionDropped).toHaveBeenCalledTimes(1);
     expect(onCompletionDropped).toHaveBeenCalledWith('open-tools');
   });
+
+  it('settles quickly after a denied call even when a parallel sibling finishes afterward', () => {
+    const notify = jest.fn();
+    const onSettled = jest.fn();
+    const turn = new AntigravityBackgroundTurn({
+      notify,
+      onSettled,
+      providerSessionId: 'session-1',
+      sessionInstanceId: 'instance-1',
+    });
+
+    turn.handleUpdate({
+      name: 'write_file',
+      rawInput: { Path: 'a.md' },
+      sessionUpdate: 'tool_call',
+      status: 'pending',
+      title: 'Write a.md',
+      toolCallId: 'denied-call',
+    });
+    turn.handleUpdate({
+      name: 'read_file',
+      rawInput: { Path: 'b.md' },
+      sessionUpdate: 'tool_call',
+      status: 'in_progress',
+      title: 'Read b.md',
+      toolCallId: 'sibling-call',
+    });
+    turn.toolDenied('denied-call');
+
+    turn.handleUpdate({
+      sessionUpdate: 'tool_call_update',
+      status: 'failed',
+      toolCallId: 'denied-call',
+    });
+    turn.handleUpdate({
+      sessionUpdate: 'tool_call_update',
+      status: 'completed',
+      toolCallId: 'sibling-call',
+    });
+
+    jest.advanceTimersByTime(999);
+    expect(onSettled).not.toHaveBeenCalled();
+    jest.advanceTimersByTime(1);
+    expect(onSettled).toHaveBeenCalledTimes(1);
+  });
 });

@@ -15,6 +15,7 @@ import {
   normalizeAntigravityToolInput,
   normalizeAntigravityToolName,
   normalizeAntigravityToolResult,
+  readAntigravityHookNotice,
   stripAntigravityResultHeader,
 } from '../normalization/antigravityToolNormalization';
 import type { AntigravityInheritedHistory } from '../types';
@@ -26,6 +27,7 @@ interface TranscriptStep {
   content?: string;
   created_at?: string;
   error?: string;
+  exit_code?: number;
   media?: Array<{ mime_type?: string; uri?: string }>;
   source?: string;
   status?: string;
@@ -419,8 +421,9 @@ function parseSteps(
         break;
     }
     const current = turn as TurnBuilder | null;
-    // A denial cancels the rest of its batch. Its cancelled siblings are tool outcomes.
-    const deniedSibling = step.type === 'GENERIC' && step.status === 'CANCELED' && isPermissionDenial(current?.lastStep);
+    // A denial ends the reply and cancels what is left of its batch. The batch runs in parallel, so its other results,
+    // canceled or finished, can be recorded on either side of the denial.
+    const deniedSibling = step.type === 'GENERIC' && isPermissionDenial(current?.lastStep);
     if (current && (step.type === 'PLANNER_RESPONSE' || step.type === 'GENERIC') && !deniedSibling) {
       current.lastStep = step;
     }
@@ -438,8 +441,9 @@ function completeTool(pending: PendingTool, step: TranscriptStep): void {
   const { call, rawName } = pending;
   const text = (step.status === 'ERROR' ? step.error ?? step.content : step.content) ?? '';
   const body = stripAntigravityResultHeader(text).replace(BACKGROUND_INSTRUCTIONS_PATTERN, '');
-  const result = normalizeAntigravityToolResult(rawName, body, { output: body });
-  if (result.content) call.result = result.content;
+  const result = normalizeAntigravityToolResult(rawName, body, { exit_code: step.exit_code, output: body });
+  const content = [readAntigravityHookNotice(text), result.content].filter(Boolean).join('\n\n');
+  if (content) call.result = content;
   if (rawName === 'ask_question') {
     const answers = decodeQuestionAnswers(pending.rawInput, body);
     if (answers) call.resolvedAnswers = answers;

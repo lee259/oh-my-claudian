@@ -22,6 +22,7 @@ import {
   type ACPSessionConfigOption,
   type ACPSessionModelState,
   type ACPSessionNotification,
+  type AcpSubprocessLaunchSpec,
   buildACPUsageInfo,
   mapACPApprovalDecision,
   normalizeACPAvailableCommands,
@@ -86,6 +87,7 @@ import {
 } from '../permissionModes';
 import { ANTIGRAVITY_INLINE_EDIT_TOOLS, prepareAntigravityAgentFile } from '../runtime/AntigravityAgentFiles';
 import { resolveAntigravityLaunchSpec } from '../runtime/AntigravityExecutionContext';
+import { deleteAntigravitySession } from '../runtime/AntigravitySessionCleanup';
 import { parseAntigravityProviderState } from '../types';
 import { ANTIGRAVITY_REPLY_OUTPUT_KINDS, AntigravityBackgroundTurn } from './AntigravityBackgroundTurn';
 import {
@@ -225,6 +227,11 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
     await owner.native.shutdown();
   });
   private providerSessionId: string | undefined;
+  /**
+   * Native sessions this session created and must not leave behind, by id, each with the launch spec whose store
+   * holds it: settings can change before disposal. Null when agy keeps them.
+   */
+  private readonly discardedSessions: Map<string, AcpSubprocessLaunchSpec> | null;
   private readonly interactionController: ACPInteractionController;
   private readonly questionRouter: AntigravityQuestionRouter;
   private readonly obsidianWorkspaceToolSession: ObsidianWorkspaceToolSession;
@@ -237,6 +244,9 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
   ) {
     const providerState = parseAntigravityProviderState(config.resumeSeed?.providerState);
     this.providerSessionId = config.resumeSeed?.providerSessionId ?? providerState.forkSessionId;
+    this.discardedSessions = config.nativePersistence === 'disabled-if-supported'
+      || (config.nativePersistence === 'provider-default' && config.lifecycle === 'ephemeral')
+      ? new Map() : null;
     this.state = new SessionSnapshotState({
       providerId: this.providerId,
       providerState: { ...providerState },
@@ -438,6 +448,7 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
         this.questionRouter.dismissAll('session-disposed');
         this.state.clearListeners();
         this.#updateSnapshot('disposed');
+        await Promise.all([...this.discardedSessions ?? []].map(([sessionId, launch]) => deleteAntigravitySession(launch, sessionId)));
       }
     })();
     return this.disposalFlight;
@@ -722,6 +733,7 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
     const request = { cwd: owner.native.launch.cwd, mcpServers };
     const created = this.providerSessionId ? undefined : await owner.native.newSession(request);
     if (created) {
+      this.discardedSessions?.set(created.sessionId, owner.native.launch);
       // Publish the recoverable locator before MCP readiness, including when cancellation won the race.
       this.#captureSessionId(created.sessionId);
       this.#setNativeConversationContextEstablished(false);

@@ -11,6 +11,8 @@ import {
   normalizeAntigravityToolName,
   normalizeAntigravityToolResult,
   presentAntigravityUpdate,
+  readAntigravityHookNotice,
+  stripAntigravityResultHeader,
 } from '@/providers/antigravity/normalization/antigravityToolNormalization';
 
 describe('normalizeAntigravityToolName', () => {
@@ -139,5 +141,32 @@ describe('presentAntigravityUpdate', () => {
       name: 'Allow once',
       optionId: 'once',
     })).toBeUndefined();
+  });
+});
+
+describe('hook-rewritten tool results', () => {
+  it('reads and strips pre-tool hook notices while preserving command exit codes', () => {
+    const raw = [
+      'Created At: 2026-12-23T00:00:00Z',
+      'A pre-tool hook changed the arguments of this tool call before it ran. Changed: CommandLine',
+      '',
+      'Duration: 1s',
+      'Command exited with code 2.',
+      'Command output:',
+      'boom',
+    ].join('\n');
+
+    expect(readAntigravityHookNotice(raw)).toBe(
+      'A pre-tool hook changed the arguments of this tool call before it ran. Changed: CommandLine',
+    );
+    expect(stripAntigravityResultHeader(raw)).toBe('Duration: 1s\nCommand exited with code 2.\nCommand output:\nboom');
+    expect(normalizeAntigravityToolResult('run_command', raw, { output: raw })).toEqual({
+      content: 'exit: 2\nboom',
+      isError: true,
+    });
+    expect(normalizeAntigravityToolResult('run_command', 'rewritten by post-tool hook', { exit_code: 3 })).toEqual({
+      content: 'exit: 3\nrewritten by post-tool hook',
+      isError: true,
+    });
   });
 });

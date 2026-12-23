@@ -1,11 +1,14 @@
 import type { ProviderCapabilities } from '../../core/providers/types';
 
-/** agy 1.5.23+ can fork a whole session. Only native checkpoint sessions support conversation rewind. */
+/**
+ * agy stores every session, so Claudian deletes temporary ones it does not keep. agy 1.5.23+ can fork a whole session;
+ * only native checkpoint sessions support conversation rewind.
+ */
 export const ANTIGRAVITY_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> = Object.freeze({
   providerId: 'antigravity',
   supportsResponseThroughput: false,
   supportsNativeHistory: true,
-  supportsEphemeralSessions: false,
+  supportsEphemeralSessions: true,
   supportsRewind: false,
   supportsFork: true,
   forkMode: 'full-session',
