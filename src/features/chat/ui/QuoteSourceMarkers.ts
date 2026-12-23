@@ -29,7 +29,7 @@ export class QuoteSourceMarkers {
     private readonly onPinClick: (quoteId: string, pinEl: HTMLElement) => void,
   ) {
     this.layerEl = messagesEl.createDiv({ cls: 'claudian-quote-markers' });
-    const win = messagesEl.ownerDocument.defaultView;
+    const win = messagesEl.ownerDocument?.defaultView;
     if (win?.ResizeObserver) {
       this.resizeObserver = new win.ResizeObserver(() => this.positionPins());
       this.resizeObserver.observe(messagesEl);

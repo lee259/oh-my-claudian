@@ -32,9 +32,9 @@ export class ComposerQuotesPanel {
   ) {
     this.containerEl = inputWrapper.createDiv({ cls: 'claudian-composer-quotes' });
     this.containerEl.hidden = true;
-    if (beforeEl && beforeEl.parentElement === inputWrapper) {
+    if (beforeEl && beforeEl.parentElement === inputWrapper && typeof inputWrapper.insertBefore === 'function') {
       inputWrapper.insertBefore(this.containerEl, beforeEl);
-    } else {
+    } else if (typeof inputWrapper.prepend === 'function') {
       inputWrapper.prepend(this.containerEl);
     }
 
