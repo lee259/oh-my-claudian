@@ -1022,6 +1022,9 @@ export default class ClaudianPlugin extends Plugin {
     providerId?: ProviderId;
     sessionId?: string;
     selectedModel?: string;
+    selectedReasoning?: string;
+    selectedPermissionMode?: string;
+    selectedServiceTier?: string;
     currentNote?: string;
     origin?: ConversationOrigin;
   }): Promise<Conversation> {

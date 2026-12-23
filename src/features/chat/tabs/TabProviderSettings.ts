@@ -9,7 +9,11 @@ import {
 } from '../../../core/providers/conversationModel';
 import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
 import type { ProviderCapabilities, ProviderChatUIConfig, ProviderUIOption } from '../../../core/providers/types';
-import { type ClaudianSettings, type Conversation } from '../../../core/types';
+import {
+  type ClaudianSettings,
+  type Conversation,
+  type ConversationSelections,
+} from '../../../core/types';
 import { getTabProviderId } from './providerResolution';
 import { resolveTabReasoningSettings } from './TabReasoningSettings';
 import type { TabData, TabProviderContext } from './types';
@@ -74,6 +78,7 @@ export function getTabSettingsSnapshot(
   plugin: ChatFeatureHost,
 ): TabProviderSettings {
   const providerId = getTabProviderId(tab, plugin);
+  const conversation = getTabConversation(tab, plugin);
   const settings = getProviderSettingsSnapshotWithModel(
     plugin.settings,
     providerId,
@@ -82,19 +87,54 @@ export function getTabSettingsSnapshot(
   if (!tab.conversationId && tab.session.explicitDraftModel && tab.draftModel) settings.model = tab.draftModel;
   const uiConfig = getTabChatUIConfig(tab, plugin);
   const permissionSelection = tab.session.permissionSelections.get(providerId)
-    ?? uiConfig.resolvePermissionModeOption?.(settings) ?? uiConfig.resolvePermissionMode?.(settings) ?? settings.permissionMode;
+    ?? conversation?.selectedPermissionMode
+    ?? uiConfig.resolvePermissionModeOption?.(settings)
+    ?? uiConfig.resolvePermissionMode?.(settings)
+    ?? settings.permissionMode;
   tab.session.permissionSelections.set(providerId, permissionSelection);
   if (uiConfig.applyPermissionMode) {
     uiConfig.applyPermissionMode(permissionSelection, settings);
   } else if (permissionSelection === 'plan' || permissionSelection === 'normal' || permissionSelection === 'yolo') {
     settings.permissionMode = permissionSelection;
   }
+  const serviceTierSelection = tab.session.serviceTierSelections?.get(providerId)
+    ?? conversation?.selectedServiceTier
+    ?? settings.serviceTier;
+  if (serviceTierSelection !== undefined) {
+    tab.session.serviceTierSelections?.set(providerId, serviceTierSelection);
+    settings.serviceTier = serviceTierSelection;
+  }
   return resolveTabReasoningSettings(
     settings,
     providerId,
     tab.session.reasoningSelections,
-    getTabChatUIConfig(tab, plugin),
+    uiConfig,
+    conversation?.selectedReasoning,
   );
+}
+
+/** Captures the active per-session control selections for persisting on conversation creation or fork. */
+export function getTabConversationSelections(
+  tab: TabData,
+  plugin: ChatFeatureHost,
+): ConversationSelections {
+  const providerId = getTabProviderId(tab, plugin);
+  const snapshot = getTabSettingsSnapshot(tab, plugin);
+  const uiConfig = getTabChatUIConfig(tab, plugin);
+  const hasReasoning = uiConfig.getReasoningOptions(snapshot.model, snapshot).length > 0;
+  const selectedReasoning = hasReasoning
+    ? (uiConfig.isAdaptiveReasoningModel(snapshot.model, snapshot) ? snapshot.effortLevel : snapshot.thinkingBudget)
+    : undefined;
+  const selectedPermissionMode = tab.session.permissionSelections.get(providerId)
+    ?? uiConfig.resolvePermissionModeOption?.(snapshot)
+    ?? uiConfig.resolvePermissionMode?.(snapshot)
+    ?? snapshot.permissionMode;
+  const selectedServiceTier = tab.session.serviceTierSelections?.get(providerId) ?? snapshot.serviceTier;
+  return {
+    ...(selectedReasoning !== undefined ? { selectedReasoning } : {}),
+    ...(typeof selectedPermissionMode === 'string' && selectedPermissionMode ? { selectedPermissionMode } : {}),
+    ...(typeof selectedServiceTier === 'string' && selectedServiceTier ? { selectedServiceTier } : {}),
+  };
 }
 
 export function getWritableTabSettingsSnapshot(

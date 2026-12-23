@@ -108,6 +108,9 @@ export class ConversationMetadata {
       lastActivityAt: conversation.lastActivityAt,
       sessionId: conversation.sessionId,
       selectedModel: conversation.selectedModel,
+      ...(conversation.selectedReasoning !== undefined ? { selectedReasoning: conversation.selectedReasoning } : {}),
+      ...(conversation.selectedPermissionMode !== undefined ? { selectedPermissionMode: conversation.selectedPermissionMode } : {}),
+      ...(conversation.selectedServiceTier !== undefined ? { selectedServiceTier: conversation.selectedServiceTier } : {}),
       turnModels: historyService.needsConversationHistoryHydration?.(conversation, { projectionOnly: true })
         ? conversation.turnModels
         : this.isHydrated(conversation.id) || conversation.messages.some(message => message.modelName)

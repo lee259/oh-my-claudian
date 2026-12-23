@@ -598,8 +598,16 @@ function initializeInputToolbar(
       ) as TabProviderSettings;
 
       if (tab.conversationId) {
+        const hasReasoning = uiConfig.getReasoningOptions(normalizedModel, providerSettings).length > 0;
+        const nextReasoning = hasReasoning
+          ? (tab.session.reasoningSelections.get(`${boundProvider}:${normalizedModel}`)
+            ?? (uiConfig.isAdaptiveReasoningModel(normalizedModel, providerSettings)
+              ? providerSettings.effortLevel
+              : providerSettings.thinkingBudget))
+          : undefined;
         await plugin.updateConversation(tab.conversationId, {
           selectedModel: normalizedModel,
+          selectedReasoning: nextReasoning,
         });
       }
       onUserModified?.();
@@ -635,6 +643,9 @@ function initializeInputToolbar(
         getTabChatUIConfig(tab, plugin).applyReasoningSelection?.(model, budget, settings);
       }, model);
       tab.session.reasoningSelections.set(`${providerId}:${model}`, budget);
+      if (tab.conversationId) {
+        await plugin.updateConversation(tab.conversationId, { selectedReasoning: budget });
+      }
       onUserModified?.();
     },
     onEffortLevelChange: async (effort: string) => {
@@ -645,6 +656,9 @@ function initializeInputToolbar(
         getTabChatUIConfig(tab, plugin).applyReasoningSelection?.(model, effort, settings);
       }, model);
       tab.session.reasoningSelections.set(`${providerId}:${model}`, effort);
+      if (tab.conversationId) {
+        await plugin.updateConversation(tab.conversationId, { selectedReasoning: effort });
+      }
       onUserModified?.();
     },
     onServiceTierChange: async (serviceTier: string) => {
@@ -652,6 +666,7 @@ function initializeInputToolbar(
       onUserModified?.();
     },
     onPermissionModeChange: async (mode: string) => {
+      const providerId = getTabProviderId(tab, plugin);
       await updateTabProviderSettings(tab, plugin, (settings) => {
         const uiConfig = getTabChatUIConfig(tab, plugin);
         if (uiConfig.applyPermissionMode) {
@@ -660,6 +675,10 @@ function initializeInputToolbar(
           settings.permissionMode = mode;
         }
       });
+      const resolvedMode = tab.session.permissionSelections.get(providerId) ?? mode;
+      if (tab.conversationId) {
+        await plugin.updateConversation(tab.conversationId, { selectedPermissionMode: resolvedMode });
+      }
       tab.ui.permissionToggle?.updateDisplay();
       onUserModified?.();
     },

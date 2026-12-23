@@ -295,6 +295,9 @@ export class SessionStorage implements SessionMetadataReader {
       updatedAt: _updatedAt,
       lastResponseAt: _lastResponseAt,
       selectedModel: rawSelectedModel,
+      selectedReasoning: rawSelectedReasoning,
+      selectedPermissionMode: rawSelectedPermissionMode,
+      selectedServiceTier: rawSelectedServiceTier,
       modelRecoverySource: rawModelRecoverySource,
       task: rawTask,
       turnModels: rawTurnModels,
@@ -304,6 +307,15 @@ export class SessionStorage implements SessionMetadataReader {
     } = rawMetadata;
     const selectedModel = typeof rawSelectedModel === 'string'
       ? rawSelectedModel
+      : undefined;
+    const selectedReasoning = typeof rawSelectedReasoning === 'string'
+      ? rawSelectedReasoning
+      : undefined;
+    const selectedPermissionMode = typeof rawSelectedPermissionMode === 'string'
+      ? rawSelectedPermissionMode
+      : undefined;
+    const selectedServiceTier = typeof rawSelectedServiceTier === 'string'
+      ? rawSelectedServiceTier
       : undefined;
     const modelRecoverySource = this.parseModelRecoverySource(rawModelRecoverySource);
     const task = this.parseConversationTask(rawTask);
@@ -315,6 +327,9 @@ export class SessionStorage implements SessionMetadataReader {
     const metadata = {
       ...metadataFields,
       ...(selectedModel !== undefined ? { selectedModel } : {}),
+      ...(selectedReasoning !== undefined ? { selectedReasoning } : {}),
+      ...(selectedPermissionMode !== undefined ? { selectedPermissionMode } : {}),
+      ...(selectedServiceTier !== undefined ? { selectedServiceTier } : {}),
       ...(modelRecoverySource ? { modelRecoverySource } : {}),
       ...(task ? { task } : {}),
       ...(turnModels ? { turnModels } : {}),

@@ -191,7 +191,16 @@ export interface ConversationOrigin {
   sourceConversationId?: string;
 }
 
-export interface Conversation {
+/** Per-conversation choices. Missing values follow current defaults until saved. */
+export interface ConversationSelections {
+  /** Reasoning effort or thinking budget for the conversation's selected model. */
+  selectedReasoning?: string;
+  selectedPermissionMode?: string;
+  /** Service tier preference for this conversation. */
+  selectedServiceTier?: string;
+}
+
+export interface Conversation extends ConversationSelections {
   id: string;
   providerId: ProviderId;
   title: string;
@@ -232,7 +241,9 @@ export interface Conversation {
 }
 
 export const CONVERSATION_UPDATE_FIELDS = [
-  'title', 'lastActivityAt', 'sessionId', 'selectedModel', 'providerState', 'task',
+  'title', 'lastActivityAt', 'sessionId', 'selectedModel',
+  'selectedReasoning', 'selectedPermissionMode', 'selectedServiceTier',
+  'providerState', 'task',
   'messages', 'currentNote', 'externalContextPaths', 'usage', 'titleGenerationStatus',
   'enabledMcpServers', 'resumeAtMessageId',
 ] as const satisfies readonly (keyof Conversation)[];
@@ -276,7 +287,7 @@ export interface ConversationMeta {
  * Session metadata overlay for provider-native storage.
  * The provider handles message storage; this stores UI-only state.
  */
-export interface SessionMetadata {
+export interface SessionMetadata extends ConversationSelections {
   id: string;
   providerId?: ProviderId;
   title: string;

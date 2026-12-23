@@ -8,6 +8,7 @@ import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
 import { formatDiffNote } from '../../../utils/diffNotes';
 import { InputController } from '../controllers/InputController';
 import { getTabProviderId } from './providerResolution';
+import { getTabConversationSelections } from './TabProviderSettings';
 import type { TabData } from './types';
 
 class DraftModelError extends Error {}
@@ -88,6 +89,7 @@ export function createTabInputController(
     getExecutionCoordinator: () => tab.executionCoordinator,
     getSubagentManager: () => services.subagentManager,
     getTabProviderId: () => getTabProviderId(tab, plugin),
+    getConversationSelections: () => getTabConversationSelections(tab, plugin),
     turnOwner: tab.session,
     ensureExecutionInitialized: options.ensureExecutionInitialized,
     openConversation: options.openConversation,

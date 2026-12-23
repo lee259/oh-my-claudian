@@ -6,6 +6,7 @@ import { getVaultPath } from '../../../utils/path';
 import { ConversationController } from '../controllers/ConversationController';
 import type { WelcomeHomeOptions } from '../rendering/WelcomeRenderer';
 import { getTabProviderId } from './providerResolution';
+import { getTabConversationSelections } from './TabProviderSettings';
 import type { TabData } from './types';
 
 export interface TabConversationControllerOptions {
@@ -100,6 +101,7 @@ export function createTabConversationController(
       },
       getWelcomeHomeOptions: options.getWelcomeHomeOptions,
       getSelectedModel: options.getSelectedModel,
+      getConversationSelections: () => getTabConversationSelections(tab, plugin),
       getInitialUsage: (providerId: ProviderId, model: string) => ProviderRegistry
         .getChatUIConfig(providerId)
         .getInitialUsage?.(model, plugin.settings) ?? null,

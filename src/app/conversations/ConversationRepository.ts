@@ -294,6 +294,9 @@ export class ConversationRepository {
     providerId?: ProviderId;
     sessionId?: string;
     selectedModel?: string;
+    selectedReasoning?: string;
+    selectedPermissionMode?: string;
+    selectedServiceTier?: string;
     currentNote?: string;
     origin?: ConversationOrigin;
   }): Promise<Conversation> {
@@ -320,6 +323,9 @@ export class ConversationRepository {
       lastActivityAt: Date.now(),
       sessionId: sessionId ?? null,
       selectedModel,
+      ...(options?.selectedReasoning !== undefined ? { selectedReasoning: options.selectedReasoning } : {}),
+      ...(options?.selectedPermissionMode !== undefined ? { selectedPermissionMode: options.selectedPermissionMode } : {}),
+      ...(options?.selectedServiceTier !== undefined ? { selectedServiceTier: options.selectedServiceTier } : {}),
       messages: [],
       currentNote: options?.currentNote,
     };

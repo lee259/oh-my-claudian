@@ -84,6 +84,25 @@ describe('SessionStorage read boundary', () => {
     expect(adapter.delete).not.toHaveBeenCalled();
   });
 
+  it('preserves string per-session control selections and drops malformed values', async () => {
+    const adapter = createAdapter();
+    const storage = new SessionStorage(adapter);
+    adapter.exists.mockImplementation(async (path) => path.endsWith('.meta.json'));
+    adapter.read.mockResolvedValue(JSON.stringify({
+      ...createMetadata('controls'),
+      selectedReasoning: 'low',
+      selectedPermissionMode: 'yolo',
+      selectedServiceTier: 123,
+    }));
+
+    const result = await storage.load('controls');
+    expect(result?.metadata).toMatchObject({
+      selectedReasoning: 'low',
+      selectedPermissionMode: 'yolo',
+    });
+    expect(result?.metadata).not.toHaveProperty('selectedServiceTier');
+  });
+
   it('decodes XML-escaped current-note paths and requests a metadata migration', async () => {
     const adapter = createAdapter();
     const storage = new SessionStorage(adapter);
