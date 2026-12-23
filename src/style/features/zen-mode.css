@@ -257,10 +257,38 @@
 
 .claudian-zen:not(.has-history, .is-minimized) .claudian-zen-minimize {
   position: absolute;
-  inset-inline-end: calc(50% - 60px);
-  bottom: -6px;
-  height: 22px;
+  top: -12px;
+  inset-inline-end: 15px;
+  z-index: 2;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--background-modifier-border);
+  background-color: var(--background-secondary);
+  background-image: linear-gradient(var(--background-primary), var(--background-primary));
+  box-shadow: var(--shadow-s);
   opacity: 0;
+  transition: opacity var(--claudian-motion-fast, 140ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.claudian-zen:not(.has-history, .is-minimized) .claudian-zen-minimize:is(:hover, :focus-visible, :active) {
+  border: 1px solid var(--background-modifier-border-hover);
+  background-color: var(--background-secondary);
+  background-image: linear-gradient(var(--background-primary), var(--background-primary));
+  box-shadow: var(--shadow-s);
+  color: var(--text-normal);
+}
+
+.claudian-zen:not(.has-history, .is-minimized) .claudian-zen-minimize svg {
+  width: 13px;
+  height: 13px;
+  flex: 0 0 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .claudian-zen:not(.has-history, .is-minimized) .claudian-zen-minimize {
+    transition: none;
+  }
 }
 
 .claudian-zen-grip-line {
