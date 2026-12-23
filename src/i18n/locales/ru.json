@@ -510,7 +510,12 @@
     "quote": {
       "jumpToSource": "Перейти к исходному сообщению",
       "sourceUnavailable": "Исходное сообщение больше недоступно",
-      "buttonLabel": "Цитировать"
+      "buttonLabel": "Цитировать",
+      "commentLabel": "Комментарий",
+      "commentPlaceholder": "Добавить комментарий…",
+      "addComment": "Добавить комментарий",
+      "editComment": "Изменить комментарий",
+      "submitComment": "Добавить цитату с комментарием"
     },
     "pi": {
       "compacting": "Pi сжимает контекст разговора.",

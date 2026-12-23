@@ -75,6 +75,10 @@ export async function detachTabPresentation(tab: TabData): Promise<void> {
     ui.changedFilesPanel?.destroy();
     ui.changedFilesPanel = null;
   });
+  cleanup.register('tab quotes panel', () => {
+    ui.quotesPanel?.dispose();
+    ui.quotesPanel = null;
+  });
   cleanup.register('tab prompt suggestion', () => {
     ui.promptSuggestion?.destroy();
     ui.promptSuggestion = null;

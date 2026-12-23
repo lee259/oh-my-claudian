@@ -38,7 +38,8 @@
 
 .claudian-composer-editor .cm-scroller {
   max-height: var(--claudian-textarea-max-height, none);
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   font-family: inherit;
   line-height: inherit;
 }

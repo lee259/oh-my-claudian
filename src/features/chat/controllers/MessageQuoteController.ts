@@ -11,7 +11,15 @@ const EDGE_PADDING_PX = 8;
 export interface MessageQuoteControllerOptions {
   messagesEl: HTMLElement;
   label: string;
-  onQuote: (text: string, sourceMessageId?: string) => void;
+  onQuote: (text: string, sourceMessageId?: string, comment?: string, range?: Range) => string | void;
+  comment?: {
+    placeholder: string;
+    saveLabel: string;
+    cancelLabel: string;
+    deleteLabel: string;
+    onUpdate: (quoteId: string, comment: string | undefined) => void;
+    onDelete?: (quoteId: string) => void;
+  };
   saveSelection?: { label: string; onSave: (text: string) => void };
 }
 
@@ -22,6 +30,13 @@ export function formatSelectionQuote(text: string): string {
     .split('\n')
     .map(line => (line ? `> ${line}` : '>'))
     .join('\n');
+}
+
+/** Formats a quoted passage with an optional user comment underneath. */
+export function formatQuotedMessage(quote: { text: string; comment?: string }): string {
+  const formatted = formatSelectionQuote(quote.text);
+  const comment = quote.comment?.trim();
+  return comment ? `${formatted}\n\n${comment}` : formatted;
 }
 
 /** Appends a quote block to the composer and leaves the caret below it. */
@@ -49,8 +64,13 @@ export class MessageQuoteController {
   readonly #messagesEl: HTMLElement;
   readonly #label: string;
   readonly #onQuote: MessageQuoteControllerOptions['onQuote'];
+  readonly #comment: MessageQuoteControllerOptions['comment'];
   readonly #saveSelection: MessageQuoteControllerOptions['saveSelection'];
   #menuEl: HTMLElement | null = null;
+  #actionsEl: HTMLElement | null = null;
+  #commentFormEl: HTMLElement | null = null;
+  #commentInputEl: HTMLTextAreaElement | null = null;
+  #pendingCommentQuoteId: string | null = null;
   #disposed = false;
 
   readonly #onCopy = (event: ClipboardEvent): void => {
@@ -62,25 +82,39 @@ export class MessageQuoteController {
     event.clipboardData.setData('text/plain', text);
     event.preventDefault();
   };
-  readonly #onMouseUp = (): void => this.#showForCurrentSelection();
+  readonly #onMouseUp = (): void => {
+    if (this.#pendingCommentQuoteId) return;
+    this.#showForCurrentSelection();
+  };
   readonly #onSelectionChange = (): void => {
+    if (this.#pendingCommentQuoteId) return;
     if (this.#menuEl && !this.#menuEl.hidden) this.#showForCurrentSelection();
   };
-  readonly #onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape') this.#hide();
+  readonly #onPointerDown = (event: Event): void => {
+    if (!this.#pendingCommentQuoteId || !this.#menuEl) return;
+    if (event.target instanceof Node && this.#menuEl.contains(event.target)) return;
+    this.#hide();
   };
-  readonly #onScroll = (): void => this.#hide();
+  readonly #onKeyDown = (event: KeyboardEvent): void => {
+    if (event.key === 'Escape' && !event.isComposing) this.#hide();
+  };
+  readonly #onScroll = (event?: Event): void => {
+    if (event?.target instanceof Node && this.#menuEl?.contains(event.target)) return;
+    this.#hide();
+  };
 
   constructor(options: MessageQuoteControllerOptions) {
     this.#messagesEl = options.messagesEl;
     this.#label = options.label;
     this.#onQuote = options.onQuote;
+    this.#comment = options.comment;
     this.#saveSelection = options.saveSelection;
 
     const doc = this.#messagesEl.ownerDocument;
     this.#messagesEl.addEventListener('copy', this.#onCopy);
     this.#messagesEl.addEventListener('mouseup', this.#onMouseUp);
     this.#messagesEl.addEventListener('scroll', this.#onScroll, { passive: true });
+    doc.addEventListener('pointerdown', this.#onPointerDown, true);
     doc.addEventListener('selectionchange', this.#onSelectionChange);
     doc.addEventListener('keydown', this.#onKeyDown);
     doc.defaultView?.addEventListener('resize', this.#onScroll);
@@ -94,12 +128,25 @@ export class MessageQuoteController {
     this.#messagesEl.removeEventListener('copy', this.#onCopy);
     this.#messagesEl.removeEventListener('mouseup', this.#onMouseUp);
     this.#messagesEl.removeEventListener('scroll', this.#onScroll);
+    doc.removeEventListener('pointerdown', this.#onPointerDown, true);
     doc.removeEventListener('selectionchange', this.#onSelectionChange);
     doc.removeEventListener('keydown', this.#onKeyDown);
     doc.defaultView?.removeEventListener('resize', this.#onScroll);
     doc.defaultView?.removeEventListener('scroll', this.#onScroll, true);
+    this.#pendingCommentQuoteId = null;
     this.#menuEl?.remove();
     this.#menuEl = null;
+    this.#actionsEl = null;
+    this.#commentFormEl = null;
+    this.#commentInputEl = null;
+  }
+
+  /** Opens the optional comment card anchored above a quote pin badge. */
+  openCommentCard(quoteId: string, anchorEl: HTMLElement, currentComment = ''): void {
+    const hostEl = this.#messagesEl.parentElement;
+    if (!hostEl || !this.#comment) return;
+    const menu = this.#ensureMenu(hostEl);
+    this.#openCommentForm(menu, hostEl, quoteId, currentComment, anchorEl);
   }
 
   #showForCurrentSelection(): void {
@@ -140,34 +187,145 @@ export class MessageQuoteController {
     this.#menuEl?.remove();
     const menu = hostEl.createDiv({
       cls: 'claudian-message-selection-actions',
-      attr: { role: 'group', 'aria-label': [this.#label, this.#saveSelection?.label].filter(Boolean).join(' / ') },
+      attr: { role: 'group' },
     });
-    this.#addAction(menu, this.#label, 'quote', 'claudian-message-quote-btn', (text, range) => {
+    const actionsEl = menu.createDiv({ cls: 'claudian-message-selection-buttons' });
+    this.#addAction(actionsEl, this.#label, 'quote', 'claudian-message-quote-btn', (text, range) => {
       const sourceMessageId = this.#closestMessageContent(range.startContainer)
         ?.closest<HTMLElement>(MESSAGE_SELECTOR)?.dataset.messageId;
-      if (sourceMessageId) this.#onQuote(text, sourceMessageId);
-      else this.#onQuote(text);
-    }, 'text');
+      const clonedRange = typeof range.cloneRange === 'function' ? range.cloneRange() : undefined;
+      const quoteId = sourceMessageId
+        ? this.#onQuote(text, sourceMessageId, undefined, clonedRange)
+        : this.#onQuote(text, undefined, undefined, clonedRange);
+      if (this.#comment && typeof quoteId === 'string' && quoteId) {
+        this.#openCommentForm(menu, hostEl, quoteId);
+      } else {
+        this.#hide();
+      }
+    }, 'text', false);
+    if (this.#comment) {
+      const formEl = menu.createDiv({ cls: 'claudian-message-selection-comment-form' });
+      formEl.hidden = true;
+      const inputEl = formEl.createEl('textarea', {
+        cls: 'claudian-message-selection-comment-input',
+        attr: { rows: '2', placeholder: this.#comment.placeholder },
+      });
+      const footerEl = formEl.createDiv({ cls: 'claudian-message-selection-comment-footer' });
+      const deleteBtn = footerEl.createEl('button', {
+        cls: 'claudian-message-selection-comment-delete',
+        attr: { type: 'button', 'aria-label': this.#comment.deleteLabel, 'data-tooltip-position': 'top' },
+      });
+      setIcon(deleteBtn.createSpan({ attr: { 'aria-hidden': 'true' } }), 'trash-2');
+      const rightActions = footerEl.createDiv({ cls: 'claudian-message-selection-comment-actions' });
+      const cancelBtn = rightActions.createEl('button', {
+        cls: 'claudian-message-selection-comment-cancel',
+        text: this.#comment.cancelLabel,
+        attr: { type: 'button' },
+      });
+      const saveBtn = rightActions.createEl('button', {
+        cls: 'claudian-message-selection-comment-save',
+        text: this.#comment.saveLabel,
+        attr: { type: 'button' },
+      });
+      const submit = () => this.#submitComment();
+      inputEl.addEventListener('keydown', (event: KeyboardEvent) => {
+        if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+          event.preventDefault();
+          event.stopPropagation();
+          submit();
+        } else if (event.key === 'Escape' && !event.isComposing) {
+          event.preventDefault();
+          event.stopPropagation();
+          this.#hide();
+        }
+      });
+      deleteBtn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const quoteId = this.#pendingCommentQuoteId;
+        this.#hide();
+        if (quoteId) this.#comment?.onDelete?.(quoteId);
+      });
+      cancelBtn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        this.#hide();
+      });
+      saveBtn.addEventListener('click', (event) => {
+        event.stopPropagation();
+        submit();
+      });
+      this.#commentFormEl = formEl;
+      this.#commentInputEl = inputEl;
+    }
     if (this.#saveSelection) {
       const { label, onSave } = this.#saveSelection;
-      this.#addAction(menu, label, 'file-plus-2', 'claudian-message-save-selection-btn', text => onSave(text), 'markdown');
+      this.#addAction(actionsEl, label, 'file-plus-2', 'claudian-message-save-selection-btn', text => onSave(text), 'markdown');
     }
+    this.#actionsEl = actionsEl;
     this.#menuEl = menu;
     return menu;
   }
 
-  #addAction(menu: HTMLElement, label: string, icon: string, cls: string, action: (text: string, range: Range) => void, format: 'text' | 'markdown'): void {
+  #addAction(
+    menu: HTMLElement,
+    label: string,
+    icon: string,
+    cls: string,
+    action: (text: string, range: Range) => void,
+    format: 'text' | 'markdown',
+    hideAfter = true,
+  ): void {
     const button = menu.createEl('button', {
       cls: `claudian-message-selection-action ${cls}`,
-      attr: { type: 'button', 'aria-label': label, 'data-tooltip-position': 'bottom' },
+      attr: { type: 'button' },
     });
-    setIcon(button.createSpan({ attr: { 'aria-hidden': 'true' } }), icon);
+    setIcon(button.createSpan({ cls: 'claudian-message-selection-action-icon', attr: { 'aria-hidden': 'true' } }), icon);
+    button.createSpan({ cls: 'claudian-message-selection-action-label', text: label });
     // Preserve the browser selection until the click handler reads it.
     button.addEventListener('mousedown', event => event.preventDefault());
     button.addEventListener('click', (event) => {
       event.stopPropagation();
-      this.#act(action, format);
+      this.#act(action, format, hideAfter);
     });
+  }
+
+  #openCommentForm(
+    menu: HTMLElement,
+    hostEl: HTMLElement,
+    quoteId: string,
+    currentComment = '',
+    anchorEl?: HTMLElement,
+  ): void {
+    if (!this.#actionsEl || !this.#commentFormEl || !this.#commentInputEl) return;
+    this.#pendingCommentQuoteId = quoteId;
+    this.#actionsEl.hidden = true;
+    this.#commentFormEl.hidden = false;
+    menu.classList.add('is-commenting');
+    menu.hidden = false;
+    this.#commentInputEl.value = currentComment;
+    const hostRect = hostEl.getBoundingClientRect();
+    let top = Number.parseFloat(menu.style.getPropertyValue('--claudian-quote-btn-top')) || EDGE_PADDING_PX;
+    let left = Number.parseFloat(menu.style.getPropertyValue('--claudian-quote-btn-left')) || EDGE_PADDING_PX;
+    if (anchorEl) {
+      const anchorRect = anchorEl.getBoundingClientRect();
+      top = anchorRect.top - hostRect.top - menu.offsetHeight - BUTTON_GAP_PX;
+      if (top < EDGE_PADDING_PX) {
+        top = anchorRect.bottom - hostRect.top + BUTTON_GAP_PX;
+      }
+      left = anchorRect.left - hostRect.left - menu.offsetWidth / 2 + anchorRect.width / 2;
+    }
+    const maxLeft = Math.max(EDGE_PADDING_PX, hostRect.width - menu.offsetWidth - EDGE_PADDING_PX);
+    const maxTop = Math.max(EDGE_PADDING_PX, hostRect.height - menu.offsetHeight - EDGE_PADDING_PX);
+    menu.style.setProperty('--claudian-quote-btn-left', `${Math.round(Math.min(Math.max(left, EDGE_PADDING_PX), maxLeft))}px`);
+    menu.style.setProperty('--claudian-quote-btn-top', `${Math.round(Math.min(Math.max(top, EDGE_PADDING_PX), maxTop))}px`);
+    this.#commentInputEl.focus();
+  }
+
+  #submitComment(): void {
+    const quoteId = this.#pendingCommentQuoteId;
+    if (!quoteId) return;
+    const comment = this.#commentInputEl?.value.trim() || undefined;
+    this.#hide();
+    this.#comment?.onUpdate(quoteId, comment);
   }
 
   #position(button: HTMLElement, hostEl: HTMLElement, range: Range): boolean {
@@ -193,14 +351,14 @@ export class MessageQuoteController {
     return true;
   }
 
-  #act(action: (text: string, range: Range) => void, format: 'text' | 'markdown'): void {
+  #act(action: (text: string, range: Range) => void, format: 'text' | 'markdown', hideAfter = true): void {
     const selection = this.#messagesEl.ownerDocument.getSelection();
     const range = this.#getMessageSelectionRange();
     const text = range
       ? format === 'markdown' ? this.#selectionMarkdown(range) : selectedMathText(range) ?? selection?.toString() ?? ''
       : '';
     selection?.removeAllRanges();
-    this.#hide();
+    if (hideAfter) this.#hide();
     if (text && range) action(text, range);
   }
 
@@ -240,6 +398,13 @@ export class MessageQuoteController {
   }
 
   #hide(): void {
-    if (this.#menuEl) this.#menuEl.hidden = true;
+    this.#pendingCommentQuoteId = null;
+    if (this.#actionsEl) this.#actionsEl.hidden = false;
+    if (this.#commentFormEl) this.#commentFormEl.hidden = true;
+    if (this.#commentInputEl) this.#commentInputEl.value = '';
+    if (this.#menuEl) {
+      this.#menuEl.classList.remove('is-commenting');
+      this.#menuEl.hidden = true;
+    }
   }
 }

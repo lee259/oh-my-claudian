@@ -510,7 +510,12 @@
     "quote": {
       "jumpToSource": "引用元に移動",
       "sourceUnavailable": "引用元のメッセージは利用できなくなりました",
-      "buttonLabel": "引用"
+      "buttonLabel": "引用",
+      "commentLabel": "コメント",
+      "commentPlaceholder": "コメントを追加…",
+      "addComment": "コメントを追加",
+      "editComment": "コメントを編集",
+      "submitComment": "コメント付きで引用"
     },
     "pi": {
       "compacting": "Pi が会話コンテキストを圧縮しています。",

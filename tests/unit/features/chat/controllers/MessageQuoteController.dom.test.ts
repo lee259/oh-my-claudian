@@ -4,6 +4,7 @@ import { htmlToMarkdown } from 'obsidian';
 
 import {
   appendQuoteToComposer,
+  formatQuotedMessage,
   formatSelectionQuote,
   MessageQuoteController,
 } from '@/features/chat/controllers/MessageQuoteController';
@@ -111,14 +112,14 @@ describe('MessageQuoteController', () => {
 
     const button = hostEl.querySelector<HTMLButtonElement>('.claudian-message-quote-btn');
     expect(button).not.toBeNull();
-    expect(button?.textContent).toBe('');
+    expect(button?.textContent).toBe('Quote');
     expect(button?.hidden).toBe(false);
-    expect(button?.getAttribute('aria-label')).toBe('Quote');
-    expect(button?.getAttribute('data-tooltip-position')).toBe('bottom');
+    expect(button?.getAttribute('aria-label')).toBeNull();
+    expect(button?.getAttribute('data-tooltip-position')).toBeNull();
 
     button?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
     button?.click();
-    expect(onQuote).toHaveBeenCalledWith('selected text', 'source-reply');
+    expect(onQuote).toHaveBeenCalledWith('selected text', 'source-reply', undefined, expect.any(Range));
   });
 
   it('does not offer quoting for a selection outside message content', () => {
@@ -146,9 +147,10 @@ describe('MessageQuoteController', () => {
     const save = hostEl.querySelector<HTMLButtonElement>('.claudian-message-save-selection-btn')!;
     expect(save).not.toBeNull();
     expect(save.parentElement).toBe(quote.parentElement);
-    expect(save.textContent).toBe('');
-    expect(save.getAttribute('aria-label')).toBe('Save to note');
-    expect(save.getAttribute('data-tooltip-position')).toBe('bottom');
+    expect(quote.textContent).toBe('Quote');
+    expect(save.textContent).toBe('Save to note');
+    expect(save.getAttribute('aria-label')).toBeNull();
+    expect(save.getAttribute('data-tooltip-position')).toBeNull();
     save.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
     save.click();
     expect(onSave).toHaveBeenCalledWith('Keep this part.');
@@ -199,7 +201,7 @@ describe('MessageQuoteController', () => {
 
     hostEl.querySelector<HTMLButtonElement>('.claudian-message-quote-btn')!.click();
 
-    expect(onQuote).toHaveBeenCalledWith('selected');
+    expect(onQuote).toHaveBeenCalledWith('selected', undefined, undefined, expect.any(Range));
     expect(htmlToMarkdown).not.toHaveBeenCalled();
   });
 
@@ -288,6 +290,61 @@ describe('MessageQuoteController', () => {
     messagesEl.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
     expect(hostEl.querySelector<HTMLElement>('.claudian-message-selection-actions')?.hidden).toBe(true);
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('formats a quoted passage with an optional comment', () => {
+    expect(formatQuotedMessage({ text: 'Line 1\nLine 2' })).toBe('> Line 1\n> Line 2');
+    expect(formatQuotedMessage({ text: 'Line 1', comment: '  Make this clearer  ' })).toBe('> Line 1\n\nMake this clearer');
+  });
+
+  it('quotes immediately on click and offers a Codex-style optional comment card with save, cancel, and delete', () => {
+    controller.dispose();
+    const onUpdate = jest.fn();
+    const onDelete = jest.fn();
+    let seq = 0;
+    onQuote.mockImplementation(() => `quote-${++seq}`);
+    controller = new MessageQuoteController({
+      messagesEl,
+      label: 'Quote',
+      comment: {
+        placeholder: 'Add a comment…',
+        saveLabel: 'Save',
+        cancelLabel: 'Cancel',
+        deleteLabel: 'Delete',
+        onUpdate,
+        onDelete,
+      },
+      onQuote,
+    });
+    select('Selected answer');
+    expect(hostEl.querySelector('.claudian-message-comment-btn')).toBeNull();
+    hostEl.querySelector<HTMLButtonElement>('.claudian-message-quote-btn')!.click();
+
+    expect(onQuote).toHaveBeenCalledWith('Selected answer', undefined, undefined, expect.any(Range));
+    const input = hostEl.querySelector<HTMLTextAreaElement>('.claudian-message-selection-comment-input')!;
+    expect(input).not.toBeNull();
+    input.dispatchEvent(new Event('scroll', { bubbles: false }));
+    expect(hostEl.querySelector<HTMLElement>('.claudian-message-selection-actions')?.hidden).toBe(false);
+    input.value = 'Use a simpler example';
+    hostEl.querySelector<HTMLButtonElement>('.claudian-message-selection-comment-save')!.click();
+
+    expect(onUpdate).toHaveBeenCalledWith('quote-1', 'Use a simpler example');
+    expect(hostEl.querySelector<HTMLElement>('.claudian-message-selection-actions')?.hidden).toBe(true);
+
+    onQuote.mockClear();
+    onUpdate.mockClear();
+    select('Plain quote');
+    hostEl.querySelector<HTMLButtonElement>('.claudian-message-quote-btn')!.click();
+    expect(onQuote).toHaveBeenCalledWith('Plain quote', undefined, undefined, expect.any(Range));
+    hostEl.querySelector<HTMLButtonElement>('.claudian-message-selection-comment-cancel')!.click();
+    expect(onUpdate).not.toHaveBeenCalled();
+    expect(hostEl.querySelector<HTMLElement>('.claudian-message-selection-actions')?.hidden).toBe(true);
+
+    const pin = document.createElement('button');
+    messagesEl.appendChild(pin);
+    controller.openCommentCard('quote-2', pin, 'Existing');
+    hostEl.querySelector<HTMLButtonElement>('.claudian-message-selection-comment-delete')!.click();
+    expect(onDelete).toHaveBeenCalledWith('quote-2');
   });
 
   it('hides on Escape and removes its listeners and button when disposed', () => {

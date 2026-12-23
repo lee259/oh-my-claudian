@@ -16,6 +16,7 @@ export interface ComposerDraftQuoteSource {
 export interface ComposerDraftQuote {
   id: string;
   text: string;
+  comment?: string;
   source?: ComposerDraftQuoteSource;
 }
 
@@ -35,6 +36,9 @@ export function isComposerDraftQuote(value: unknown): value is ComposerDraftQuot
   if (!value || typeof value !== 'object') return false;
   const quote = value as Partial<ComposerDraftQuote>;
   if (typeof quote.id !== 'string' || !quote.id || typeof quote.text !== 'string' || !quote.text) {
+    return false;
+  }
+  if (quote.comment !== undefined && typeof quote.comment !== 'string') {
     return false;
   }
   if (quote.source !== undefined) {

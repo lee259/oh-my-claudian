@@ -411,7 +411,15 @@ export class MessageRenderer {
   private renderQuotedMessageContext(msgEl: HTMLElement, quote: string): void {
     if (!quote) return;
     const quoteEl = msgEl.createDiv({ cls: 'claudian-message-quote-context' });
-    void this.renderContent(quoteEl, quote);
+    const iconEl = quoteEl.createSpan({ cls: 'claudian-message-quote-icon', attr: { 'aria-hidden': 'true' } });
+    setIcon(iconEl, 'corner-down-right');
+    const bodyEl = quoteEl.createDiv({ cls: 'claudian-message-quote-body' });
+    void this.renderContent(bodyEl, quote);
+    quoteEl.addEventListener('click', () => {
+      if (quoteEl.hasClass('is-expanded') || bodyEl.scrollHeight > bodyEl.clientHeight + 2) {
+        quoteEl.classList.toggle('is-expanded');
+      }
+    });
   }
 
   private renderInputContext(msgEl: HTMLElement, msg: ChatMessage): void {
@@ -525,11 +533,11 @@ export class MessageRenderer {
 
     if (msg.role === 'user' && msg.images?.length) this.renderMessageImages(msgEl, msg.images);
     if (msg.role === 'user') this.renderInputContext(msgEl, msg);
-    if (userPresentation?.quote) this.renderQuotedMessageContext(msgEl, userPresentation.quote);
 
     const contentEl = msgEl.createDiv({ cls: 'claudian-message-content', attr: { dir: 'auto' } });
 
     if (msg.role === 'user') {
+      if (userPresentation?.quote) this.renderQuotedMessageContext(contentEl, userPresentation.quote);
       const textToShow = userPresentation?.body ?? '';
       if (textToShow) {
         this.renderUserMessageBody(contentEl, textToShow);
@@ -574,8 +582,7 @@ export class MessageRenderer {
     contentEl.empty();
 
     const presentation = this.getUserMessagePresentation(msg);
-    msgEl.querySelector('.claudian-message-quote-context')?.remove();
-    if (presentation.quote) this.renderQuotedMessageContext(msgEl, presentation.quote);
+    if (presentation.quote) this.renderQuotedMessageContext(contentEl, presentation.quote);
     const textToShow = presentation.body;
     this.renderUserMessageBody(contentEl, textToShow);
     this.applyUserTocTitle(msgEl, msg, textToShow || presentation.quote);
@@ -841,11 +848,11 @@ export class MessageRenderer {
 
     if (msg.role === 'user' && msg.images?.length) this.renderMessageImages(msgEl, msg.images);
     if (msg.role === 'user') this.renderInputContext(msgEl, msg);
-    if (userPresentation?.quote) this.renderQuotedMessageContext(msgEl, userPresentation.quote);
 
     const contentEl = msgEl.createDiv({ cls: 'claudian-message-content', attr: { dir: 'auto' } });
 
     if (msg.role === 'user') {
+      if (userPresentation?.quote) this.renderQuotedMessageContext(contentEl, userPresentation.quote);
       const textToShow = userPresentation?.body ?? '';
       if (textToShow) {
         this.renderUserMessageBody(contentEl, textToShow);

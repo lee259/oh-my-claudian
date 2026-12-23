@@ -510,7 +510,12 @@
     "quote": {
       "jumpToSource": "원본 메시지로 이동",
       "sourceUnavailable": "원본 메시지를 더 이상 볼 수 없습니다",
-      "buttonLabel": "인용"
+      "buttonLabel": "인용",
+      "commentLabel": "코멘트",
+      "commentPlaceholder": "코멘트 추가…",
+      "addComment": "코멘트 추가",
+      "editComment": "코멘트 편집",
+      "submitComment": "코멘트와 함께 인용"
     },
     "pi": {
       "compacting": "Pi가 대화 컨텍스트를 압축하고 있습니다.",

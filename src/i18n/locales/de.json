@@ -510,7 +510,12 @@
     "quote": {
       "jumpToSource": "Zur Quellnachricht",
       "sourceUnavailable": "Die Quellnachricht ist nicht mehr verfügbar",
-      "buttonLabel": "Zitieren"
+      "buttonLabel": "Zitieren",
+      "commentLabel": "Kommentar",
+      "commentPlaceholder": "Kommentar hinzufügen…",
+      "addComment": "Kommentar hinzufügen",
+      "editComment": "Kommentar bearbeiten",
+      "submitComment": "Zitat mit Kommentar hinzufügen"
     },
     "pi": {
       "compacting": "Pi komprimiert den Gesprächskontext.",

@@ -32,6 +32,7 @@ export interface ChatTurnRequest {
 export interface QuotedMessage {
   id: string;
   text: string;
+  comment?: string;
   source?: { conversationId: string | null; messageId: string };
 }
 

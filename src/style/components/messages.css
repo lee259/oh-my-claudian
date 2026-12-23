@@ -9,6 +9,7 @@
 }
 
 .claudian-messages {
+  position: relative;
   flex: 1;
   overflow-y: auto;
   overflow-anchor: none;
@@ -63,17 +64,205 @@
   left: var(--claudian-quote-btn-left, 8px);
   display: flex;
   align-items: center;
-  gap: 2px;
   max-width: calc(100% - 16px);
-  padding: 2px;
+  padding: 3px;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 7px;
-  background: var(--background-primary);
-  box-shadow: 0 1px 4px var(--background-modifier-box-shadow);
+  border-radius: 999px;
+  background: var(--background-secondary);
+  box-shadow: var(--shadow-s);
 }
 
-.claudian-message-selection-actions[hidden] {
+.claudian-message-selection-actions.is-commenting {
+  border-radius: 14px;
+  padding: 10px 12px 8px;
+}
+
+.claudian-message-selection-actions[hidden],
+.claudian-message-selection-buttons[hidden],
+.claudian-message-selection-comment-form[hidden] {
   display: none;
+}
+
+.claudian-message-selection-buttons {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.claudian-message-selection-comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(280px, calc(100cqi - 32px));
+}
+
+textarea.claudian-message-selection-comment-input,
+textarea.claudian-message-selection-comment-input:hover,
+textarea.claudian-message-selection-comment-input:focus {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  max-height: 96px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  line-height: 1.45;
+  resize: none;
+  overflow-y: auto;
+  outline: none;
+}
+
+textarea.claudian-message-selection-comment-input::placeholder {
+  color: var(--text-muted);
+}
+
+.claudian-message-selection-comment-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.claudian-message-selection-comment-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+button.claudian-message-selection-comment-delete,
+button.claudian-message-selection-comment-delete:hover,
+button.claudian-message-selection-comment-delete:focus-visible,
+button.claudian-message-selection-comment-delete:active,
+button.claudian-message-selection-comment-delete:disabled {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  min-width: 0;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+button.claudian-message-selection-comment-delete:hover {
+  color: var(--text-error);
+}
+
+button.claudian-message-selection-comment-delete svg {
+  width: 14px;
+  height: 14px;
+  color: currentColor;
+}
+
+button.claudian-message-selection-comment-cancel,
+button.claudian-message-selection-comment-cancel:hover,
+button.claudian-message-selection-comment-cancel:focus-visible,
+button.claudian-message-selection-comment-cancel:active {
+  appearance: none;
+  height: 26px;
+  min-height: 0;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+button.claudian-message-selection-comment-cancel:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+button.claudian-message-selection-comment-save,
+button.claudian-message-selection-comment-save:hover,
+button.claudian-message-selection-comment-save:focus-visible,
+button.claudian-message-selection-comment-save:active {
+  appearance: none;
+  height: 26px;
+  min-height: 0;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--oh-my-claudian-brand, var(--interactive-accent));
+  box-shadow: none;
+  color: var(--text-on-accent);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+button.claudian-message-selection-comment-save:hover {
+  opacity: 0.9;
+}
+
+/* Native CSS Custom Highlight for quoted passages — crisp per-glyph fill with no ragged boxes. */
+.oh-my-claudian-root ::highlight(claudian-quoted-source),
+::highlight(claudian-quoted-source) {
+  background-color: color-mix(in srgb, var(--oh-my-claudian-brand, var(--interactive-accent)) 22%, transparent);
+}
+
+/* Codex-style numbered quote pins anchored on quoted passages in the transcript. */
+.claudian-quote-markers {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+
+button.claudian-quote-pin,
+button.claudian-quote-pin:hover,
+button.claudian-quote-pin:focus-visible,
+button.claudian-quote-pin:active {
+  appearance: none;
+  position: absolute;
+  left: var(--claudian-quote-pin-left, 0px);
+  top: var(--claudian-quote-pin-top, 0px);
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  min-width: 0;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border: 1.5px solid var(--background-primary);
+  border-radius: 50% 50% 50% 4px;
+  background: var(--oh-my-claudian-brand, var(--interactive-accent));
+  box-shadow: var(--shadow-s);
+  color: var(--text-on-accent);
+  font-family: var(--font-interface);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  transition: transform var(--claudian-motion-fast, 120ms) ease;
+}
+
+button.claudian-quote-pin:hover {
+  transform: scale(1.1);
+}
+
+button.claudian-quote-pin:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
 }
 
 button.claudian-message-selection-action,
@@ -81,23 +270,31 @@ button.claudian-message-selection-action:hover,
 button.claudian-message-selection-action:focus-visible,
 button.claudian-message-selection-action:active,
 button.claudian-message-selection-action:disabled {
+  appearance: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
+  gap: 5px;
+  height: 26px;
+  min-width: 0;
+  padding: 0 9px;
   border: 0;
-  border-radius: 4px;
+  border-radius: 999px;
   background: transparent;
   box-shadow: none;
   color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
   cursor: pointer;
 }
 
 button.claudian-message-selection-action:hover,
 button.claudian-message-selection-action:focus-visible,
 button.claudian-message-selection-action:active {
+  background: var(--background-modifier-hover);
   color: var(--text-normal);
 }
 
@@ -107,14 +304,22 @@ button.claudian-message-selection-action:focus-visible {
 }
 
 button.claudian-message-selection-action:disabled {
+  background: transparent;
   color: var(--text-faint);
   cursor: default;
 }
 
+.claudian-message-selection-action-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
 button.claudian-message-selection-action svg {
   display: block;
-  width: 16px;
-  height: 16px;
+  width: 13px;
+  height: 13px;
   color: currentColor;
 }
 
@@ -743,18 +948,61 @@ button.claudian-message-input-context-file:focus-visible,
 }
 
 .claudian-message-quote-context {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
   box-sizing: border-box;
-  align-self: flex-end;
-  max-width: 100%;
-  margin-block-end: 6px;
-  padding: 8px 12px;
-  border-inline-start: 3px solid var(--interactive-accent);
+  width: 100%;
+  margin-block-end: 8px;
+  padding: 6px 9px 6px 14px;
+  border: 0;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--background-secondary) 88%, var(--interactive-accent) 12%);
+  background: color-mix(in srgb, var(--background-primary) 55%, transparent);
   color: var(--text-muted);
-  font-size: var(--font-ui-small);
-  line-height: 1.4;
+  font-size: var(--font-ui-smaller);
+  line-height: 1.45;
   overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.claudian-message-quote-context::before {
+  content: "";
+  position: absolute;
+  inset-block: 7px;
+  inset-inline-start: 6px;
+  width: 2px;
+  border-radius: 2px;
+  background: rgba(var(--oh-my-claudian-brand-rgb), 0.55);
+}
+
+.claudian-message-quote-context:last-child {
+  margin-block-end: 0;
+}
+
+.claudian-message-quote-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-faint);
+}
+
+.claudian-message-quote-icon svg {
+  width: 12px;
+  height: 12px;
+}
+
+.claudian-message-quote-body {
+  min-width: 0;
+  flex: 1 1 auto;
+  max-block-size: 4.5em;
+  overflow: hidden;
+}
+
+.claudian-message-quote-context.is-expanded .claudian-message-quote-body {
+  max-block-size: none;
 }
 
 .claudian-message-quote-context blockquote {
