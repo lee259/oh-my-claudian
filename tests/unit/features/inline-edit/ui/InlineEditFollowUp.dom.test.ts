@@ -5,7 +5,7 @@ import { waitFor } from '@testing-library/dom';
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import { InlineEditSession } from '@/features/inline-edit/ui/InlineEditModal';
 
-jest.mock('@/shared/components/SelectionHighlight', () => ({ hideSelectionHighlight: jest.fn(), showSelectionHighlight: jest.fn() }));
+jest.mock('@/shared/components/SelectionHighlight', () => ({ showSelectionHighlight: jest.fn(() => jest.fn()) }));
 jest.mock('@/shared/mention/MentionDropdownController', () => ({ MentionDropdownController: jest.fn().mockImplementation(() => ({ handleKeydown: () => false, handleInputChange: jest.fn(), destroy: jest.fn() })) }));
 jest.mock('@/shared/components/SlashCommandDropdown', () => ({ SlashCommandDropdown: jest.fn().mockImplementation(() => ({ handleKeydown: () => false, destroy: jest.fn() })) }));
 

@@ -1,81 +1,156 @@
-/**
- * SelectionHighlight - Shared CM6 selection highlight for chat and inline edit
- *
- * Provides a reusable mechanism to highlight selected text in the editor
- * when focus moves elsewhere (e.g., to an input field).
- */
+import { StateEffect, StateField } from '@codemirror/state';
+import type { ViewUpdate } from '@codemirror/view';
+import { EditorView, ViewPlugin } from '@codemirror/view';
 
-import { RangeSetBuilder, StateEffect, StateField } from '@codemirror/state';
-import type { DecorationSet } from '@codemirror/view';
-import { Decoration, EditorView } from '@codemirror/view';
+import { SelectionPainter } from '@/shared/components/SelectionPainter';
 
-export interface SelectionHighlighter {
-  show: (editorView: EditorView, from: number, to: number) => void;
-  hide: (editorView: EditorView) => void;
-}
+/** While the native selection still covers the same text, hide it so the tint is not painted twice. */
+const NATIVE_HIDDEN_CLASS = 'claudian-selection-native-hidden';
 
-function createSelectionHighlighter(): SelectionHighlighter {
-  const showHighlight = StateEffect.define<{ from: number; to: number }>();
-  const hideHighlight = StateEffect.define<null>();
-  const fallbackInstalledEditors = new WeakSet<EditorView>();
+interface TextRange { from: number; to: number }
 
-  const selectionHighlightField = StateField.define<DecorationSet>({
-    create: () => Decoration.none,
-    update: (deco, tr) => {
-      for (const e of tr.effects) {
-        if (e.is(showHighlight)) {
-          const builder = new RangeSetBuilder<Decoration>();
-          builder.add(e.value.from, e.value.to, Decoration.mark({
-            class: 'claudian-selection-highlight',
-          }));
-          return builder.finish();
-        } else if (e.is(hideHighlight)) {
-          return Decoration.none;
-        }
-      }
-      return deco.map(tr.changes);
-    },
-    provide: (f) => EditorView.decorations.from(f),
-  });
+const setHighlight = StateEffect.define<TextRange | null>();
+const highlightPainter = ViewPlugin.fromClass(class {
+  painter: SelectionPainter | null = null;
 
-  function isFieldInstalled(editorView: EditorView): boolean {
-    if (typeof editorView.state.field !== 'function') {
-      return fallbackInstalledEditors.has(editorView);
-    }
-    return editorView.state.field(selectionHighlightField, false) !== undefined;
+  constructor(readonly view: EditorView) {
+    this.schedule();
   }
 
-  function show(editorView: EditorView, from: number, to: number): void {
-    if (!isFieldInstalled(editorView)) {
-      editorView.dispatch({
-        effects: StateEffect.appendConfig.of(selectionHighlightField),
-      });
-      if (typeof editorView.state.field !== 'function') {
-        fallbackInstalledEditors.add(editorView);
-      }
-    }
-    editorView.dispatch({
-      effects: showHighlight.of({ from, to }),
+  // CodeMirror redraws a line's text for decoration changes it does not report as geometry changes,
+  // so every update of a highlighted editor measures again.
+  update({ state }: ViewUpdate): void {
+    if (state.field(highlightField)) this.schedule();
+    else this.destroy();
+  }
+
+  destroy(): void {
+    this.painter?.destroy();
+    this.painter = null;
+  }
+
+  schedule(): void {
+    this.view.requestMeasure({
+      key: this,
+      read: (view): (() => void) | null => {
+        const highlight = view.state.field(highlightField, false);
+        if (!highlight) return null;
+        if (!this.painter?.isInWindow) this.destroy();
+        this.painter ??= new SelectionPainter(view.scrollDOM, () => this.schedule());
+        return this.painter.measure([renderedRange(view, highlight)]);
+      },
+      write: draw => {
+        if (this.painter) draw?.();
+      },
     });
   }
+});
 
-  function hide(editorView: EditorView): void {
-    if (isFieldInstalled(editorView)) {
-      editorView.dispatch({
-        effects: hideHighlight.of(null),
-      });
+const highlightField = StateField.define<TextRange | null>({
+  create: () => null,
+  update(range, transaction) {
+    for (const effect of transaction.effects) {
+      if (effect.is(setHighlight)) return effect.value;
     }
+    if (!range || !transaction.docChanged) return range;
+    const from = transaction.changes.mapPos(range.from, 1);
+    const to = transaction.changes.mapPos(range.to, -1);
+    return from < to ? { from, to } : null;
+  },
+  provide: field => [
+    EditorView.contentAttributes.compute([field, 'selection'], (state): Record<string, string> => {
+      const range = state.field(field);
+      const { main } = state.selection;
+      return range && main.from === range.from && main.to === range.to ? { class: NATIVE_HIDDEN_CLASS } : {};
+    }),
+    highlightPainter,
+  ],
+});
+
+/** Positions CodeMirror has not rendered resolve to the edge of the text that exists in the DOM. */
+function renderedRange(view: EditorView, { from, to }: TextRange): Range {
+  const range = view.dom.ownerDocument.createRange();
+  const start = view.domAtPos(from);
+  const end = view.domAtPos(to);
+  range.setStart(start.node, start.offset);
+  range.setEnd(end.node, end.offset);
+  return range;
+}
+
+/**
+ * The latest highlight in each editor or host. Several chats and an inline edit can highlight the same
+ * text, so showing one takes over, and only its owner can remove it.
+ */
+const shown = new WeakMap<HTMLElement, { ranges?: Range[]; hide: () => void }>();
+const fallbackInstalledEditors = new WeakSet<EditorView>();
+
+/** Highlights a range of an editor and returns its removal. */
+export function showSelectionHighlight(editorView: EditorView, from: number, to: number): () => void {
+  const hasFieldApi = typeof editorView.state?.field === 'function';
+  // Obsidian can replace the state (and its extensions) while reusing the same view.
+  const current = hasFieldApi ? editorView.state.field(highlightField, false) : undefined;
+  const installed = hasFieldApi ? current !== undefined : fallbackInstalledEditors.has(editorView);
+  if (!hasFieldApi || current?.from !== from || current.to !== to) {
+    const show = setHighlight.of({ from, to });
+    editorView.dispatch({
+      effects: installed ? show : [StateEffect.appendConfig.of(highlightField), show],
+    });
+    if (!hasFieldApi) fallbackInstalledEditors.add(editorView);
   }
-
-  return { show, hide };
+  const hide = () => {
+    if (shown.get(editorView.dom)?.hide !== hide) return;
+    shown.delete(editorView.dom);
+    const hasHighlight = hasFieldApi
+      ? editorView.state.field(highlightField, false) !== undefined
+      : fallbackInstalledEditors.has(editorView);
+    if (hasHighlight) editorView.dispatch({ effects: setHighlight.of(null) });
+  };
+  shown.set(editorView.dom, { hide });
+  return hide;
 }
 
-const defaultHighlighter = createSelectionHighlighter();
+/** Highlights ranges in rendered text outside an editor until removed or until that text leaves the window. */
+export function showRangeHighlight(ranges: Range[], host: HTMLElement): () => void {
+  const current = shown.get(host);
+  if (current?.ranges === ranges) return current.hide;
+  current?.hide();
+  const doc = host.ownerDocument;
+  const win = doc.defaultView ?? window;
+  let frame: number | null = null;
+  const painter = new SelectionPainter(host, () => {
+    hideNative();
+    frame ??= win.requestAnimationFrame(() => {
+      frame = null;
+      paint();
+    });
+  });
 
-export function showSelectionHighlight(editorView: EditorView, from: number, to: number): void {
-  defaultHighlighter.show(editorView, from, to);
+  const paint = () => {
+    // Removing the text collapses its ranges into whatever remains around it.
+    if (painter.isInWindow && ranges.some(range => !range.collapsed)) painter.measure(ranges)();
+    else hide();
+  };
+  const hideNative = () => {
+    const native = doc.getSelection();
+    host.classList.toggle(NATIVE_HIDDEN_CLASS, native !== null && selectionMatchesRanges(native, ranges));
+  };
+  const hide = () => {
+    if (shown.get(host)?.hide !== hide) return;
+    shown.delete(host);
+    if (frame !== null) win.cancelAnimationFrame(frame);
+    host.classList.remove(NATIVE_HIDDEN_CLASS);
+    painter.destroy();
+  };
+  shown.set(host, { ranges, hide });
+  hideNative();
+  paint();
+  return hide;
 }
 
-export function hideSelectionHighlight(editorView: EditorView): void {
-  defaultHighlighter.hide(editorView);
+export function selectionMatchesRanges(selection: Selection, ranges: Range[]): boolean {
+  return selection.rangeCount === ranges.length && ranges.every((range, index) => {
+    const other = selection.getRangeAt(index);
+    return other.startContainer === range.startContainer && other.startOffset === range.startOffset
+      && other.endContainer === range.endContainer && other.endOffset === range.endOffset;
+  });
 }

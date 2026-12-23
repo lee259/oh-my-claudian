@@ -3,7 +3,8 @@ jest.mock('@/shared/components/SelectableDropdown', () => ({
 }));
 
 jest.mock('@/shared/components/SelectionHighlight', () => ({
-  hideSelectionHighlight: jest.fn(),
+  selectionMatchesRanges: jest.fn(),
+  showRangeHighlight: jest.fn(),
   showSelectionHighlight: jest.fn(),
 }));
 
@@ -25,7 +26,11 @@ jest.mock('@/shared/modals/InstructionConfirmModal', () => ({
 }));
 
 import { SelectableDropdown } from '@/shared/components/SelectableDropdown';
-import { hideSelectionHighlight, showSelectionHighlight } from '@/shared/components/SelectionHighlight';
+import {
+  selectionMatchesRanges,
+  showRangeHighlight,
+  showSelectionHighlight,
+} from '@/shared/components/SelectionHighlight';
 import { SlashCommandDropdown } from '@/shared/components/SlashCommandDropdown';
 import { CHECK_ICON_SVG, MCP_ICON_SVG } from '@/shared/icons';
 import { MentionDropdownController } from '@/shared/mention/MentionDropdownController';
@@ -35,7 +40,8 @@ describe('shared index', () => {
   it('re-exports runtime symbols', () => {
     expect(SelectableDropdown).toBeDefined();
     expect(showSelectionHighlight).toBeDefined();
-    expect(hideSelectionHighlight).toBeDefined();
+    expect(showRangeHighlight).toBeDefined();
+    expect(selectionMatchesRanges).toBeDefined();
     expect(SlashCommandDropdown).toBeDefined();
     expect(MentionDropdownController).toBeDefined();
     expect(InstructionModal).toBeDefined();

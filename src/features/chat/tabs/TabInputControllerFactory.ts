@@ -115,20 +115,19 @@ export function createTabInputController(
       }
       // Providers without a CLI lifecycle adapter have no installation snapshot. Their execution
       // session reports CLI failures instead, so readiness must not require one here.
-      const installation = ProviderRegistry.getCliLifecycleAdapter(tab.providerId)
-        ? await plugin.providerHost.cliLifecycle?.check(tab.providerId, { includeLatestVersion: false })
-        : null;
+      const installationPromise = ProviderRegistry.getCliLifecycleAdapter(tab.providerId)
+        ? plugin.providerHost.cliLifecycle?.check(tab.providerId, { includeLatestVersion: false })
+        : Promise.resolve(null);
+      const diagnosticsPromise = ProviderRegistry.collectDiagnostics(tab.providerId, {
+        settings: plugin.settings,
+        resolveCliPath: () => plugin.providerHost.getResolvedProviderCliPath(tab.providerId),
+      }).catch(() => 'error' as const);
+      const [installation, diagnostics] = await Promise.all([installationPromise, diagnosticsPromise]);
       if (installation?.operation?.status === 'running') return new Error('Wait for this provider’s CLI operation to finish.');
       if (installation?.status === 'missing' || installation?.status === 'broken') {
         return new Error(installation.error ?? 'Provider CLI not found.');
       }
-      let diagnostics;
-      try {
-        diagnostics = await ProviderRegistry.collectDiagnostics(tab.providerId, {
-          settings: plugin.settings,
-          resolveCliPath: () => plugin.providerHost.getResolvedProviderCliPath(tab.providerId),
-        });
-      } catch {
+      if (diagnostics === 'error') {
         return new Error('Provider CLI not found.');
       }
       if (diagnostics?.readiness?.status === 'disabled') {
