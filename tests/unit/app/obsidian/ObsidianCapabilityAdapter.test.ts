@@ -43,6 +43,14 @@ describe('ObsidianCapabilityAdapter', () => {
     expect(app.fileManager.trashFile).toHaveBeenCalledWith(file);
   });
 
+  it('rejects when Obsidian fails to trash the file', async () => {
+    const { app } = createApp();
+    (app.fileManager.trashFile as jest.Mock).mockResolvedValueOnce(false);
+    const adapter = new ObsidianCapabilityAdapter(app);
+
+    await expect(adapter.trash('Notes/Plan.md')).rejects.toThrow('Failed to trash Obsidian file: Notes/Plan.md');
+  });
+
   it('rejects absolute and parent-traversal paths', async () => {
     const { app } = createApp();
     const adapter = new ObsidianCapabilityAdapter(app);

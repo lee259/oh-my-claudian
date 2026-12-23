@@ -131,10 +131,12 @@
   box-shadow: none;
   cursor: pointer;
 
-  /* Obsidian offsets and re-shadows its native range thumb; pin it to the track. */
+  /* Obsidian offsets, scales, and re-shadows its native range thumb; pin it to the track. */
   transition: none;
   --slider-thumb-y: 0;
   --slider-thumb-y-active: 0;
+  --slider-thumb-scale-active: 1;
+  --slider-thumb-background-active: transparent;
   --slider-thumb-opacity-active: 1;
   --slider-thumb-shadow-active: none;
   --slider-thumb-shadow-focus: none;
@@ -148,9 +150,10 @@
 }
 
 .claudian-model-slider input.claudian-model-slider-input::-webkit-slider-thumb,
-.claudian-model-slider input.claudian-model-slider-input:is(:hover, :active)::-webkit-slider-thumb {
+.claudian-model-slider input.claudian-model-slider-input:is(:hover, :active, :focus)::-webkit-slider-thumb {
   appearance: none;
   transition: none;
+  transform: none;
   width: var(--claudian-model-slider-thumb-width);
   height: var(--claudian-model-slider-thumb-width);
   top: 0;
