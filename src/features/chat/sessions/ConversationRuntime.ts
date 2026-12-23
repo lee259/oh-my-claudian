@@ -65,6 +65,7 @@ export class ConversationRuntime {
   readonly reasoningReturnPoints = new Map<string, string>();
   readonly reasoningSelections = new Map<string, string>();
   readonly permissionSelections = new Map<ProviderId, string>();
+  readonly serviceTierSelections = new Map<ProviderId, string>();
   private stopping: Promise<void> | null = null;
   private activeTurnValue: Promise<void> | null = null;
   private backgroundWork: Promise<void> = Promise.resolve();

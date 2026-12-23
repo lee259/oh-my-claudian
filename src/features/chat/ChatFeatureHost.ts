@@ -73,6 +73,9 @@ export interface ChatFeatureHost extends FeatureHost {
     providerId?: ProviderId;
     sessionId?: string;
     selectedModel?: string;
+    selectedReasoning?: string;
+    selectedPermissionMode?: string;
+    selectedServiceTier?: string;
     currentNote?: string;
   }): Promise<Conversation>;
   switchConversation(id: string): Promise<Conversation | null>;

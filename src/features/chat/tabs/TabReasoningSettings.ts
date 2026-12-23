@@ -11,6 +11,7 @@ export function resolveTabReasoningSettings<T extends TabReasoningSettingsSnapsh
   providerId: ProviderId,
   selections: Map<string, string>,
   uiConfig: ProviderChatUIConfig,
+  savedSelection?: string,
 ): T {
   const key = `${providerId}:${settings.model}`;
   const adaptive = uiConfig.isAdaptiveReasoningModel(settings.model, settings);
@@ -18,7 +19,7 @@ export function resolveTabReasoningSettings<T extends TabReasoningSettingsSnapsh
   if (options.length === 0) return settings;
 
   const persistedSelection = adaptive ? settings.effortLevel : settings.thinkingBudget;
-  const selected = selections.get(key) ?? persistedSelection;
+  const selected = selections.get(key) ?? savedSelection ?? persistedSelection;
   const reasoning = options.some(option => option.value === selected)
     ? selected
     : uiConfig.getDefaultReasoningValue(settings.model, settings);

@@ -42,4 +42,25 @@ describe('resolveTabReasoningSettings', () => {
     expect(resolved.thinkingBudget).toBe('high');
     expect(selections.get('pi:pi/model')).toBe('high');
   });
+
+  it('prefers persisted conversation reasoning over changed global defaults', () => {
+    const selections = new Map<string, string>();
+    const settings = { model: 'claude/opus', effortLevel: 'high', thinkingBudget: 'medium' };
+    const config = createUiConfig(['low', 'medium', 'high'], 'high', true);
+
+    const resolved = resolveTabReasoningSettings(settings, 'claude', selections, config, 'low');
+
+    expect(resolved.effortLevel).toBe('low');
+    expect(selections.get('claude:claude/opus')).toBe('low');
+  });
+
+  it('falls back to the model default when persisted conversation reasoning is unsupported', () => {
+    const selections = new Map<string, string>();
+    const settings = { model: 'claude/opus', effortLevel: 'medium', thinkingBudget: 'medium' };
+    const config = createUiConfig(['low', 'high'], 'high', true);
+
+    const resolved = resolveTabReasoningSettings(settings, 'claude', selections, config, 'invalid');
+
+    expect(resolved.effortLevel).toBe('high');
+  });
 });

@@ -24,6 +24,7 @@ import {
   type ApprovalDecision,
   type AskUserAnswers,
   type ChatMessage,
+  type ConversationSelections,
   type ExitPlanModeDecision,
   type ExitPlanModePresentationOptions,
   type StreamChunk,
@@ -179,6 +180,7 @@ export interface InputControllerDeps {
   getSubagentManager: () => SubagentManager;
   /** Authoritative tab/conversation provider, independent of runtime lifecycle. */
   getTabProviderId?: () => ProviderId;
+  getConversationSelections?: () => ConversationSelections;
   /** Returns true if ready. */
   ensureExecutionInitialized?: () => Promise<boolean>;
   openConversation?: (conversationId: string) => Promise<void>;
@@ -1861,11 +1863,13 @@ export class InputController {
 
     if (!state.currentConversationId) {
       const selectedModel = this.getAuxiliaryModel() ?? undefined;
+      const selections = this.deps.getConversationSelections?.();
       const currentNote = this.deps.getFileContextManager()?.getCurrentNotePath()
         ?? undefined;
       const conversation = await plugin.createConversation({
         providerId: this.getActiveProviderId(),
         ...(selectedModel ? { selectedModel } : {}),
+        ...(selections ?? {}),
         ...(currentNote ? { currentNote } : {}),
       });
       state.currentConversationId = conversation.id;

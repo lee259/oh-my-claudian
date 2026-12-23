@@ -10,6 +10,7 @@ export {
   type ConversationMeta,
   type ConversationModelRecoverySource,
   type ConversationOrigin,
+  type ConversationSelections,
   type ConversationTask,
   type ConversationTaskStatus,
   type ConversationTurnModel,

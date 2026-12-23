@@ -1173,12 +1173,30 @@ export class TabManager implements TabManagerInterface {
     sourceCoordinator: TabData['executionCoordinator'],
     sourceConversationId: string | null,
   ): Promise<string> {
+    const sourceConversation = sourceConversationId
+      ? this.plugin.getConversationSync(sourceConversationId)
+      : null;
+    const sourceTab = context.sourceTabId ? this.getTab(context.sourceTabId) : this.getActiveTab();
+    const providerId = context.providerId ?? sourceTab?.providerId;
+    const model = context.sourceSelectedModel ?? sourceConversation?.selectedModel;
+    const selectedReasoning = (providerId && model
+      ? sourceTab?.session.reasoningSelections?.get(`${providerId}:${model}`)
+      : undefined) ?? sourceConversation?.selectedReasoning;
+    const selectedPermissionMode = (providerId
+      ? sourceTab?.session.permissionSelections?.get(providerId)
+      : undefined) ?? sourceConversation?.selectedPermissionMode;
+    const selectedServiceTier = (providerId
+      ? sourceTab?.session.serviceTierSelections?.get(providerId)
+      : undefined) ?? sourceConversation?.selectedServiceTier;
     const conversation = await this.plugin.createConversation({
       providerId: context.providerId,
       ...(sourceConversationId
         ? { origin: { kind: 'fork' as const, sourceConversationId } }
         : {}),
       ...(context.sourceSelectedModel ? { selectedModel: context.sourceSelectedModel } : {}),
+      ...(selectedReasoning !== undefined ? { selectedReasoning } : {}),
+      ...(selectedPermissionMode !== undefined ? { selectedPermissionMode } : {}),
+      ...(selectedServiceTier !== undefined ? { selectedServiceTier } : {}),
       ...(context.currentNote ? { currentNote: context.currentNote } : {}),
     });
 

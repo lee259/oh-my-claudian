@@ -106,9 +106,14 @@ export async function updateTabServiceTier(
   plugin: ChatFeatureHost,
   serviceTier: string,
 ): Promise<void> {
+  const providerId = getTabProviderId(tab, plugin);
   await updateTabProviderSettings(tab, plugin, (settings) => {
     settings.serviceTier = serviceTier;
   });
+  tab.session.serviceTierSelections?.set(providerId, serviceTier);
+  if (tab.conversationId) {
+    await plugin.updateConversation(tab.conversationId, { selectedServiceTier: serviceTier });
+  }
   tab.ui.serviceTierToggle?.updateDisplay();
 }
 
@@ -408,6 +413,11 @@ export async function updatePlanModeUI(
       tab.state.prePlanPermissionMode ??= previousSelection;
     }
     tab.session.permissionSelections.set(providerId, committedSelection);
+    if (tab.conversationId !== null) {
+      await plugin.updateConversation(tab.conversationId, {
+        selectedPermissionMode: committedSelection,
+      });
+    }
     if (options.syncExecution && tab.conversationId !== null) {
       try {
         await tab.executionCoordinator?.setMode(getTabPermissionMode(tab, plugin));
@@ -426,6 +436,9 @@ export async function updatePlanModeUI(
           );
         });
         tab.session.permissionSelections.set(providerId, previousSelection);
+        await plugin.updateConversation(tab.conversationId, {
+          selectedPermissionMode: previousSelection,
+        });
         throw error;
       }
     }

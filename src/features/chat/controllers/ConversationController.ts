@@ -15,6 +15,7 @@ import type {
   ChatMessage,
   Conversation,
   ConversationMeta,
+  ConversationSelections,
   ProviderId,
   UsageInfo,
 } from '../../../core/types';
@@ -123,6 +124,7 @@ export interface ConversationControllerDeps {
   getWelcomeProviderSummary?: () => WelcomeProviderSummary;
   getWelcomeHomeOptions?: () => WelcomeHomeOptions | undefined;
   getSelectedModel?: () => string | null;
+  getConversationSelections?: () => ConversationSelections;
   getInitialUsage?: (providerId: ProviderId, model: string) => UsageInfo | null;
   ensureExecutionForConversation?: (conversation: Conversation | null) => Promise<void>;
   dismissPendingInlinePrompts?: () => void;
@@ -1048,9 +1050,11 @@ export class ConversationController {
     // New conversations always use SDK-native storage.
     if (!state.currentConversationId && state.messages.length > 0) {
       const selectedModel = this.deps.getSelectedModel?.() ?? undefined;
+      const selections = this.deps.getConversationSelections?.();
       const conversation = await plugin.createConversation({
         providerId: this.deps.getProviderId?.(),
         ...(selectedModel ? { selectedModel } : {}),
+        ...(selections ?? {}),
         ...(currentNote ? { currentNote } : {}),
       });
       state.currentConversationId = conversation.id;
