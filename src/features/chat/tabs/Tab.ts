@@ -132,7 +132,7 @@ export function createTab(options: TabCreateOptions): TabData {
 
 function syncDiffNoteLineMarkers(tab: TabData): void {
   const messagesEl = tab.dom?.messagesEl as Element | undefined;
-  if (!messagesEl || typeof messagesEl.querySelectorAll !== 'function') return;
+  if (!messagesEl || typeof (messagesEl as { querySelectorAll?: unknown }).querySelectorAll !== 'function') return;
   const notes = tab.state.diffNotes;
   const containers = messagesEl.querySelectorAll<HTMLElement>('[data-diff-file]');
   for (const container of containers) {
