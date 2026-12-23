@@ -448,4 +448,33 @@ describe('ModelSelectorView browsing', () => {
   it('keeps model browsing and favorite actions accessible', async () => {
     expect((await axe(container)).violations).toEqual([]);
   });
+
+  it('scrolls the selected model into view on open and hides redundant bound heading when search is shown', async () => {
+    const boundModels = Array.from({ length: 8 }, (_, index) => ({
+      value: `model-${index}`,
+      label: `Model ${index}`,
+      providerId: 'claude' as const,
+      group: 'Claude',
+    }));
+    const scrollIntoView = jest.fn();
+    props = {
+      ...props,
+      providerBound: true,
+      models: boundModels,
+      currentModel: 'model-0',
+      currentProviderId: 'claude',
+      displayModelLabel: 'Model 0',
+    };
+    await act(() => render(h(ModelSelectorView, props), container));
+    const selectedRow = container.querySelector<HTMLElement>('.claudian-model-row.selected')!;
+    selectedRow.scrollIntoView = scrollIntoView;
+
+    // Close and reopen to verify scrollIntoView runs when opening the list.
+    await click('.claudian-model-btn');
+    await click('.claudian-model-btn');
+
+    expect(container.querySelector('.claudian-model-search')).not.toBeNull();
+    expect(container.querySelector('.claudian-model-bound-heading')).toBeNull();
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+  });
 });

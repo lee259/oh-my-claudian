@@ -187,10 +187,21 @@ export function ModelSelectorView({
   }, [currentModel, currentProviderId]);
 
   useEffect(() => {
-    if (open && optionsRef.current && !optionsRef.current.contains(optionsRef.current.ownerDocument.activeElement)) {
-      optionsRef.current.scrollTop = 0;
+    if (!open || !browsing || !optionsRef.current) return;
+    const listEl = optionsRef.current;
+    if (normalizedQuery) {
+      if (!listEl.contains(listEl.ownerDocument.activeElement)) {
+        listEl.scrollTop = 0;
+      }
+      return;
     }
-  }, [open, activeFilter, normalizedQuery]);
+    const selectedRow = listEl.querySelector<HTMLElement>('.claudian-model-row.selected');
+    if (selectedRow && typeof selectedRow.scrollIntoView === 'function') {
+      selectedRow.scrollIntoView({ block: 'nearest' });
+    } else if (!listEl.contains(listEl.ownerDocument.activeElement)) {
+      listEl.scrollTop = 0;
+    }
+  }, [open, browsing, activeFilter, normalizedQuery]);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -426,7 +437,7 @@ export function ModelSelectorView({
             </div>
           </nav>}
           <div className="claudian-model-browser-main">
-            {providerBound && browsing && <div className="claudian-model-bound-heading">{t('chat.modelPicker.model')}</div>}
+            {providerBound && browsing && !showSearch && <div className="claudian-model-bound-heading">{t('chat.modelPicker.model')}</div>}
             {showSearch && <div hidden={!browsing} className="claudian-model-search">
               <ObsidianIcon icon="search" />
               <input
