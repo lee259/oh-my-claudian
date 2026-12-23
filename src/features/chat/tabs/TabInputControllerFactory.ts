@@ -59,12 +59,14 @@ export function createTabInputController(
     conversationController: controllers.conversationController!,
     composer: tab.session.composer,
     getInputEl: () => tab.session.presentation?.dom.inputEl ?? null,
+    getQuotedMessages: () => tab.ui.quotedMessages,
     getQuotedMessageTexts: () => tab.ui.quotedMessages.map(quote => quote.text),
     getDiffNoteTexts: () => tab.state.diffNotes.map(formatDiffNote),
     clearDiffNotes: () => tab.state.clearDiffNotes(),
     clearQuotedMessages: () => {
       tab.ui.quotedMessages = [];
       tab.session.composer.setQuotedMessages([]);
+      tab.ui.quotesPanel?.setQuotes([]);
       tab.ui.contextTray?.clearItems('message-quotes');
       const input = tab.session.presentation?.dom.inputEl;
       if (input) {

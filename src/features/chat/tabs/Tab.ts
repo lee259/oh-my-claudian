@@ -38,12 +38,14 @@ import { BangBashModeManager as BangBashModeManagerClass } from '../ui/BangBashM
 import { ChangedFilesPanel } from '../ui/ChangedFilesPanel';
 import { type ChangedFileUndo,collectChangedFiles } from '../ui/changedFilesSummary';
 import { ComposerContextTray } from '../ui/ComposerContextTray';
+import { ComposerQuotesPanel } from '../ui/ComposerQuotesPanel';
 import { FileContextManager } from '../ui/FileContext';
 import { ImageContextManager } from '../ui/ImageContext';
 import { createInputToolbar } from '../ui/InputToolbar';
 import { InstructionModeManager as InstructionModeManagerClass } from '../ui/InstructionModeManager';
 import { NavigationSidebar } from '../ui/NavigationSidebar';
 import { PromptSuggestionController } from '../ui/PromptSuggestionController';
+import { QuoteSourceMarkers } from '../ui/QuoteSourceMarkers';
 import { StatusPanel } from '../ui/StatusPanel';
 import { installTextareaSizing } from '../ui/textareaSizing';
 import { collectWorkingContextFiles } from '../ui/workingContextSummary';
@@ -1098,53 +1100,70 @@ function initializeTabRuntimeControllersImpl(
       ...(quote.source ? { source: { ...quote.source } } : {}),
     }));
   }
+  const quoteRanges = new Map<string, Range>();
+  let messageQuoteController: MessageQuoteController | null = null;
+  const quoteMarkers = new QuoteSourceMarkers(dom.messagesEl, (quoteId, pinEl) => {
+    const current = tab.ui.quotedMessages.find(item => item.id === quoteId);
+    messageQuoteController?.openCommentCard(quoteId, pinEl, current?.comment ?? '');
+  });
+  const syncQuoteHighlights = (): void => {
+    const activeIds = new Set(tab.ui.quotedMessages.map(item => item.id));
+    for (const id of quoteRanges.keys()) {
+      if (!activeIds.has(id)) quoteRanges.delete(id);
+    }
+    const entries = tab.ui.quotedMessages.flatMap((quote, idx) => {
+      const range = quoteRanges.get(quote.id);
+      return range ? [{ id: quote.id, index: idx + 1, range }] : [];
+    });
+    quoteMarkers.update(entries);
+  };
+  dom.eventCleanups.push(() => {
+    quoteMarkers.dispose();
+    quoteRanges.clear();
+  });
+
   const updateQuotedMessageContext = (syncDraft = true): void => {
     const quotes = tab.ui.quotedMessages;
     if (syncDraft) {
       tab.session.composer.setQuotedMessages(quotes);
     }
-    if (quotes.length === 0) {
-      tab.ui.contextTray?.clearItems('message-quotes');
-      return;
-    }
-    tab.ui.contextTray?.setItems('message-quotes', quotes.map(quote => {
-      const preview = quote.text.trim().replace(/\s+/g, ' ');
-      const source = quote.source;
-      return {
-        id: quote.id,
-        kind: 'selection' as const,
-        label: preview.length > 48 ? `${preview.slice(0, 47)}…` : preview,
-        icon: 'quote',
-        title: quote.text,
-        ariaLabel: t('chat.quote.buttonLabel'),
-        removeLabel: t('common.remove'),
-        preview: {
-          heading: `${t('chat.quote.buttonLabel')}:`,
-          content: quote.text,
-          sourceAction: source && tab.ui.navigationSidebar ? {
-            label: t('chat.quote.jumpToSource'),
-            onOpen: () => {
-              const message = source.conversationId === tab.state.currentConversationId
-                ? tab.renderer?.revealMessage(source.messageId) : null;
-              if (message) tab.ui.navigationSidebar?.jumpToMessage(message);
-              else new Notice(t('chat.quote.sourceUnavailable'));
-            },
-          } : undefined,
-          deleteLabel: t('common.delete'),
-          onDelete: () => {
-            tab.ui.quotedMessages = tab.ui.quotedMessages.filter(item => item.id !== quote.id);
-            updateQuotedMessageContext();
-            updateSendButton(tab);
-          },
-        },
-        onRemove: () => {
-          tab.ui.quotedMessages = tab.ui.quotedMessages.filter(item => item.id !== quote.id);
-          updateQuotedMessageContext();
-          updateSendButton(tab);
-        },
-      };
-    }));
+    tab.ui.quotesPanel?.setQuotes(quotes);
+    syncQuoteHighlights();
   };
+
+  const updateQuoteComment = (id: string, comment: string | undefined): void => {
+    tab.ui.quotedMessages = tab.ui.quotedMessages.map(item => (
+      item.id === id
+        ? (comment ? { ...item, comment } : { id: item.id, text: item.text, ...(item.source ? { source: item.source } : {}) })
+        : item
+    ));
+    updateQuotedMessageContext();
+    updateSendButton(tab);
+  };
+
+  const removeQuote = (id: string): void => {
+    tab.ui.quotedMessages = tab.ui.quotedMessages.filter(item => item.id !== id);
+    updateQuotedMessageContext();
+    updateSendButton(tab);
+  };
+
+  tab.ui.quotesPanel = new ComposerQuotesPanel(
+    dom.inputWrapper,
+    dom.inputWrapper.querySelector<HTMLElement>('.claudian-input-editor'),
+    dom.inputEl,
+    {
+      onUpdateComment: updateQuoteComment,
+      onRemove: removeQuote,
+      onJumpToSource: (quote) => {
+        const source = quote.source;
+        if (!source || !tab.ui.navigationSidebar) return;
+        const message = source.conversationId === tab.state.currentConversationId
+          ? tab.renderer?.revealMessage(source.messageId) : null;
+        if (message) tab.ui.navigationSidebar.jumpToMessage(message);
+        else new Notice(t('chat.quote.sourceUnavailable'));
+      },
+    },
+  );
 
   tab.ui.quoteNoteSelection = text => {
     commitProvisionalTab(tab);
@@ -1154,20 +1173,41 @@ function initializeTabRuntimeControllersImpl(
     updateSendButton(tab);
   };
 
-  const messageQuoteController = new MessageQuoteController({
+  messageQuoteController = new MessageQuoteController({
     messagesEl: dom.messagesEl,
     label: t('chat.quote.buttonLabel'),
+    comment: {
+      placeholder: t('chat.quote.commentPlaceholder'),
+      saveLabel: t('common.save'),
+      cancelLabel: t('common.cancel'),
+      deleteLabel: t('common.delete'),
+      onUpdate: (quoteId, comment) => {
+        updateQuoteComment(quoteId, comment);
+        dom.inputEl.focus();
+      },
+      onDelete: (quoteId) => {
+        removeQuote(quoteId);
+        dom.inputEl.focus();
+      },
+    },
     saveSelection: { label: t('chat.saveNote.selectionLabel'), onSave: text => replyNotes.open(text) },
-    onQuote: (text, sourceMessageId) => {
+    onQuote: (text, sourceMessageId, comment, range) => {
       commitProvisionalTab(tab);
       const quoteId = `message-quote-${generateMessageId()}`;
       const source = sourceMessageId ? { conversationId: tab.state.currentConversationId, messageId: sourceMessageId } : undefined;
-      tab.ui.quotedMessages.push({ id: quoteId, text, source });
+      if (range) quoteRanges.set(quoteId, range);
+      tab.ui.quotedMessages.push({
+        id: quoteId,
+        text,
+        ...(comment ? { comment } : {}),
+        ...(source ? { source } : {}),
+      });
       updateQuotedMessageContext();
       updateSendButton(tab);
+      return quoteId;
     },
   });
-  dom.eventCleanups.push(() => messageQuoteController.dispose());
+  dom.eventCleanups.push(() => messageQuoteController?.dispose());
   const restoreDraftContext = (): void => {
     const snapshot = tab.session.composer.snapshot;
     if (tab.ui.quotedMessages.length === 0 && snapshot.quotedMessages?.length) {
@@ -1193,6 +1233,7 @@ function initializeTabRuntimeControllersImpl(
     syncingDraftContext = true;
     try {
       restoreDraftContext();
+      syncQuoteHighlights();
     } finally {
       syncingDraftContext = false;
     }

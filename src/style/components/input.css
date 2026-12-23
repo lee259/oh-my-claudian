@@ -107,6 +107,300 @@
   --claudian-input-wrapper-box-shadow: none;
 }
 
+/* Compact quote pills sit inside the composer wrapper above the text editor. */
+.claudian-composer-quotes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 0;
+}
+
+.claudian-composer-quotes[hidden] {
+  display: none;
+}
+
+.claudian-composer-quote {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  max-width: min(176px, 100%);
+  height: 26px;
+  padding: 0 5px 0 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 8px;
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  box-sizing: border-box;
+  user-select: none;
+}
+
+.claudian-composer-quote:hover {
+  border-color: var(--background-modifier-border-hover);
+  background: var(--background-modifier-hover);
+}
+
+button.claudian-composer-quote-pill,
+button.claudian-composer-quote-pill:hover,
+button.claudian-composer-quote-pill:focus-visible,
+button.claudian-composer-quote-pill:active,
+button.claudian-composer-quote-pill:disabled {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  font-weight: 500;
+  line-height: 1;
+  text-align: start;
+  cursor: pointer;
+}
+
+button.claudian-composer-quote-pill:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+
+.claudian-composer-quote-index {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--oh-my-claudian-brand, var(--interactive-accent));
+  color: var(--text-on-accent);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.claudian-composer-quote-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.claudian-composer-quote-comment-badge {
+  flex: 0 1 auto;
+  max-width: 110px;
+  padding: 1px 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--background-primary) 75%, transparent);
+  color: var(--text-normal);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.claudian-composer-quote-popover {
+  position: absolute;
+  z-index: 120;
+  bottom: var(--claudian-quote-popover-bottom, calc(100% + 8px));
+  inset-inline-start: var(--claudian-quote-popover-left, 0px);
+  width: max-content;
+  min-width: 140px;
+  max-width: min(340px, calc(100% - 8px));
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 10px;
+  background: var(--background-secondary);
+  box-shadow: var(--shadow-s);
+  color: var(--text-normal);
+  font-weight: 400;
+}
+
+.claudian-composer-quote-popover[hidden] {
+  display: none;
+}
+
+.claudian-composer-quote-popover-text {
+  max-height: 180px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  line-height: 1.5;
+}
+
+.claudian-composer-quote-popover-footer {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 60%, transparent);
+}
+
+.claudian-composer-quote-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+button.claudian-composer-quote-action,
+button.claudian-composer-quote-action:hover,
+button.claudian-composer-quote-action:focus-visible,
+button.claudian-composer-quote-action:active,
+button.claudian-composer-quote-action:disabled {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  min-width: 0;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.claudian-composer-quote > button.claudian-composer-quote-action--remove {
+  width: 18px;
+  height: 18px;
+  color: var(--text-muted);
+}
+
+.claudian-composer-quote > button.claudian-composer-quote-action--remove:hover {
+  color: var(--text-error);
+}
+
+button.claudian-composer-quote-action:hover,
+button.claudian-composer-quote-action:focus-visible,
+button.claudian-composer-quote-action:active {
+  color: var(--text-normal);
+}
+
+button.claudian-composer-quote-action:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+button.claudian-composer-quote-action:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+button.claudian-composer-quote-action svg {
+  width: 12px;
+  height: 12px;
+  color: currentColor;
+}
+
+button.claudian-composer-quote-comment,
+button.claudian-composer-quote-comment:hover,
+button.claudian-composer-quote-comment:focus-visible,
+button.claudian-composer-quote-comment:active,
+button.claudian-composer-quote-comment:disabled {
+  appearance: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 5px;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: auto;
+  min-height: 0;
+  padding: 2px 0 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.4;
+  text-align: start;
+  cursor: pointer;
+}
+
+button.claudian-composer-quote-comment:hover {
+  color: var(--text-normal);
+}
+
+button.claudian-composer-quote-comment:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+
+.claudian-composer-quote-comment-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  margin-top: 2px;
+  color: var(--text-faint);
+}
+
+.claudian-composer-quote-comment-icon svg {
+  width: 12px;
+  height: 12px;
+}
+
+.claudian-composer-quote-comment-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.claudian-composer-quote-comment-editor {
+  display: flex;
+  align-items: center;
+  margin-top: 8px;
+}
+
+input.claudian-composer-quote-comment-input,
+input.claudian-composer-quote-comment-input:hover,
+input.claudian-composer-quote-comment-input:focus {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 26px;
+  min-height: 0;
+  padding: 2px 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 6px;
+  background: var(--background-primary);
+  box-shadow: none;
+  color: var(--text-normal);
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  outline: none;
+}
+
+input.claudian-composer-quote-comment-input:focus {
+  border-color: var(--interactive-accent);
+}
+
+input.claudian-composer-quote-comment-input::placeholder {
+  color: var(--text-muted);
+}
+
 /* Nav row (tab badges start, action icons end) - above input wrapper */
 .claudian-input-nav-row {
   display: flex;

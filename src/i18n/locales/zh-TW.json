@@ -510,7 +510,12 @@
     "quote": {
       "jumpToSource": "跳回原文",
       "sourceUnavailable": "原始訊息已無法使用",
-      "buttonLabel": "引用"
+      "buttonLabel": "引用",
+      "commentLabel": "評論",
+      "commentPlaceholder": "新增評論…",
+      "addComment": "新增評論",
+      "editComment": "編輯評論",
+      "submitComment": "新增附評論的引用"
     },
     "pi": {
       "compacting": "Pi 正在壓縮對話上下文。",

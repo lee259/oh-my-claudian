@@ -27,6 +27,7 @@ import type { QuotedMessage, TabAttention, TabReviewOutcome } from '../state/typ
 import type { BangBashModeManager } from '../ui/BangBashModeManager';
 import type { ChangedFilesPanel } from '../ui/ChangedFilesPanel';
 import type { ComposerContextTray } from '../ui/ComposerContextTray';
+import type { ComposerQuotesPanel } from '../ui/ComposerQuotesPanel';
 import type { FileContextManager } from '../ui/FileContext';
 import type { ImageContextManager } from '../ui/ImageContext';
 import type {
@@ -148,6 +149,7 @@ export interface TabServices {
  */
 export interface TabUIComponents {
   contextTray: ComposerContextTray | null;
+  quotesPanel: ComposerQuotesPanel | null;
   quotedMessages: QuotedMessage[];
   quoteNoteSelection?: (text: string) => void;
   scopePreview: ScopePreview | null;

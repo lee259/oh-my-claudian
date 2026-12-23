@@ -27,7 +27,7 @@ export interface RuntimePresentation {
 
 export function createEmptyPresentationUI(): TabUIComponents {
   return {
-    contextTray: null, quotedMessages: [], scopePreview: null,
+    contextTray: null, quotesPanel: null, quotedMessages: [], scopePreview: null,
     fileContextManager: null, imageContextManager: null,
     modelSelector: null, modeSelector: null, thinkingBudgetSelector: null,
     externalContextSelector: null, mcpServerSelector: null, permissionToggle: null,

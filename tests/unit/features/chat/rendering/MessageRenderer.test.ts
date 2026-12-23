@@ -2704,9 +2704,9 @@ describe('MessageRenderer', () => {
 
     const message = (messagesEl as MockElement).children
       .find((element: MockElement) => element.hasClass('claudian-message-user'));
-    const quote = message?.children.find((element: MockElement) => element.hasClass('claudian-message-quote-context'));
     const content = message?.children.find((element: MockElement) => element.hasClass('claudian-message-content'));
-    expect(quote?.textContent).toBe('Selected passage\nsecond line');
+    const quote = content?.children.find((element: MockElement) => element.hasClass('claudian-message-quote-context'));
+    expect(quote?.querySelector('.claudian-message-quote-body')?.textContent).toBe('Selected passage\nsecond line');
     expect(content?.querySelector('.claudian-text-block')?.textContent).toBe('What does this mean?');
   });
 

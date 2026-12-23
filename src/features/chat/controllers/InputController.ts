@@ -78,7 +78,7 @@ import { DeferredReviewableSettlement } from './DeferredReviewableSettlement';
 import { generateConversationTitle } from './generateConversationTitle';
 import { InputContainerVisibility } from './InputContainerVisibility';
 import { InstructionSubmissionController } from './InstructionSubmissionController';
-import { formatSelectionQuote } from './MessageQuoteController';
+import { formatQuotedMessage, formatSelectionQuote } from './MessageQuoteController';
 import {
   type PendingProviderUserMessage,
   PendingSteerRegistry,
@@ -154,6 +154,7 @@ export interface InputControllerDeps {
   conversationController: ConversationController;
   composer?: RuntimeComposer;
   getInputEl: () => ComposerInputElement | null;
+  getQuotedMessages?: () => ReadonlyArray<{ text: string; comment?: string }>;
   getQuotedMessageTexts?: () => string[];
   clearQuotedMessages?: () => void;
   /** Formatted diff review notes waiting to ride with the next message. */
@@ -605,8 +606,12 @@ export class InputController {
     const shouldUseInput = contentOverride === undefined;
     const composerDraft = shouldUseInput ? this.readComposerDraft(inputEl) : null;
     const rawContent = (contentOverride ?? composerDraft?.text ?? inputEl.value).trim();
-    const quotedMessageTexts = shouldUseInput ? this.deps.getQuotedMessageTexts?.() ?? [] : [];
-    const formattedQuotes = quotedMessageTexts.map(formatSelectionQuote).join('\n\n');
+    const quotedMessages = shouldUseInput ? this.deps.getQuotedMessages?.() : undefined;
+    const quotedMessageTexts = shouldUseInput && !quotedMessages ? this.deps.getQuotedMessageTexts?.() ?? [] : [];
+    const hasQuotedMessages = (quotedMessages?.length ?? quotedMessageTexts.length) > 0;
+    const formattedQuotes = quotedMessages
+      ? quotedMessages.map(formatQuotedMessage).join('\n\n')
+      : quotedMessageTexts.map(formatSelectionQuote).join('\n\n');
     const diffNoteTexts = shouldUseInput ? this.deps.getDiffNoteTexts?.() ?? [] : [];
     const contextPrefix = [diffNoteTexts.join('\n\n'), formattedQuotes]
       .filter(Boolean)
@@ -665,7 +670,7 @@ export class InputController {
     // Snapshot follow-ups immediately; provider readiness is checked when they execute.
     if (state.isStreaming || isFollowUp) {
       const itemId = this.queueStreamingMessage(content, imageOverride, hasImages, shouldUseInput, options, followsStop);
-      if (shouldUseInput && quotedMessageTexts.length > 0) this.deps.clearQuotedMessages?.();
+      if (shouldUseInput && hasQuotedMessages) this.deps.clearQuotedMessages?.();
       if (shouldUseInput && diffNoteTexts.length > 0) this.deps.clearDiffNotes?.();
       if (this.deps.flushFollowUps && !await this.flushQueuedInput()) return;
       if (options?.deliveryMode === 'steer') await this.steerQueuedMessage(itemId);
@@ -702,7 +707,7 @@ export class InputController {
     } finally {
       this.preparingTurn = false;
     }
-    if (shouldUseInput && quotedMessageTexts.length > 0) this.deps.clearQuotedMessages?.();
+    if (shouldUseInput && hasQuotedMessages) this.deps.clearQuotedMessages?.();
     if (shouldUseInput && diffNoteTexts.length > 0) this.deps.clearDiffNotes?.();
 
     // Slash commands are passed directly to SDK for handling

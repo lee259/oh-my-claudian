@@ -510,7 +510,12 @@
     "quote": {
       "jumpToSource": "跳回原文",
       "sourceUnavailable": "原消息已不可用",
-      "buttonLabel": "引用"
+      "buttonLabel": "引用",
+      "commentLabel": "评论",
+      "commentPlaceholder": "添加评论…",
+      "addComment": "添加评论",
+      "editComment": "编辑评论",
+      "submitComment": "添加带评论的引用"
     },
     "pi": {
       "compacting": "Pi 正在压缩对话上下文。",

@@ -510,7 +510,12 @@
     "quote": {
       "jumpToSource": "Ir para a mensagem original",
       "sourceUnavailable": "A mensagem original não está mais disponível",
-      "buttonLabel": "Citar"
+      "buttonLabel": "Citar",
+      "commentLabel": "Comentar",
+      "commentPlaceholder": "Adicionar comentário…",
+      "addComment": "Adicionar comentário",
+      "editComment": "Editar comentário",
+      "submitComment": "Adicionar citação com comentário"
     },
     "pi": {
       "compacting": "O Pi está compactando o contexto da conversa.",

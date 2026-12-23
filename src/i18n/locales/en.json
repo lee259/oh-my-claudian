@@ -510,7 +510,12 @@
     "quote": {
       "jumpToSource": "Jump to source",
       "sourceUnavailable": "The source message is no longer available",
-      "buttonLabel": "Quote"
+      "buttonLabel": "Quote",
+      "commentLabel": "Comment",
+      "commentPlaceholder": "Add a comment…",
+      "addComment": "Add comment",
+      "editComment": "Edit comment",
+      "submitComment": "Add quoted comment"
     },
     "pi": {
       "compacting": "Pi is compacting the conversation context.",
