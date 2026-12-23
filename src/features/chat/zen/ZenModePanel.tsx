@@ -123,6 +123,11 @@ export class ZenModePanel {
     return true;
   }
 
+  expandHistory(): void {
+    if (this.destroyed || this.minimized || this.expanded) return;
+    this.setExpanded(true);
+  }
+
   private setExpanded(expanded: boolean): void {
     this.newChatDrag?.cancel();
     if (!expanded && this.expanded) {

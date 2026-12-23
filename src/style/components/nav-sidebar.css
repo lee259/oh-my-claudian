@@ -37,7 +37,7 @@
     background: color-mix(in srgb, var(--background-primary) 88%, transparent);
 }
 
-.claudian-messages-wrapper:has(> .claudian-nav-sidebar.visible) .claudian-message-user {
+.claudian-messages-wrapper:has(> .claudian-nav-sidebar.visible) > .claudian-messages .claudian-message-user {
     padding-inline-end: 26px;
 }
 

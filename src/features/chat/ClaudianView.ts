@@ -758,6 +758,7 @@ export class ClaudianView extends ItemView {
           if (disclosure && !disclosure.expanded) control?.toggle();
         };
         if (task.subagentTranscript) {
+          this.plugin.zenMode?.expandHistory();
           void controller?.openSubagentTranscript(
             { ...task.subagentTranscript, description: task.description },
             () => source.getBackgroundTasks().some(current => current.id === task.id),
@@ -767,6 +768,7 @@ export class ClaudianView extends ItemView {
         }
         const transcript = tab.executionCoordinator.openBackgroundTaskTranscript(task.id);
         if (transcript) {
+          this.plugin.zenMode?.expandHistory();
           void controller?.openBackgroundTaskTranscript(task.description, transcript.read, transcript.isRunning, returnToTasks, task.id);
         }
       },
@@ -887,6 +889,7 @@ export class ClaudianView extends ItemView {
       messages: () => tab.state.getPersistedMessages?.() ?? tab.state.messages ?? [],
       open: entry => {
         if (this.tabManager?.getActiveTab() === tab) {
+          this.plugin.zenMode?.expandHistory();
           void tab.controllers.conversationController?.openFinishedSubagent(entry);
         }
       },
