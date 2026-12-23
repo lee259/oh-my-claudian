@@ -141,10 +141,10 @@ export function ZenModePanelView({
           aria-controls={surfaceId}
           aria-expanded={!minimized}
           aria-label={minimized && restoreStatus ? `${toggleLabel}, ${restoreStatus}` : toggleLabel}
-          data-tooltip-position={minimized ? 'top' : 'left'}
+          data-tooltip-position="top"
           onClick={onToggleMinimized}
         >
-          <ObsidianIcon icon={minimized ? toggleIcon : 'minus'} />
+          <ObsidianIcon icon={minimized ? toggleIcon : 'minimize-2'} />
         </button>
       </div>
       <ZenSurfaceSlot surface={surface} surfaceId={surfaceId} minimized={minimized}
