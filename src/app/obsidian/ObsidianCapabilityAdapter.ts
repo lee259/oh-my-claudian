@@ -41,7 +41,11 @@ export class ObsidianCapabilityAdapter implements ObsidianWorkspaceAdapter {
   }
 
   async trash(path: string): Promise<void> {
-    await this.app.fileManager.trashFile(this.getFile(path));
+    const file = this.getFile(path);
+    const trashed: unknown = await this.app.fileManager.trashFile(file);
+    if (trashed === false) {
+      throw new Error(`Failed to trash Obsidian file: ${file.path}`);
+    }
   }
 
   async backlinks(path: string): Promise<string[]> {
