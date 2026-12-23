@@ -209,4 +209,24 @@ describe('ProviderCliLifecycleService', () => {
     service.dispose();
   });
 
+  it('returns an expired ready readiness snapshot immediately while revalidating in the background', async () => {
+    let clock = 0;
+    let releaseProbe!: (result: ManagedCommandResult) => void;
+    const { service, run } = harness({ now: () => clock });
+    const first = await service.check('test', { includeLatestVersion: false });
+    expect(first.status).toBe('ready');
+    expect(run).toHaveBeenCalledTimes(1);
+
+    clock = 30_001;
+    run.mockImplementationOnce(() => new Promise(resolve => { releaseProbe = resolve; }));
+    const second = await service.check('test', { includeLatestVersion: false });
+    expect(second).toEqual(first);
+    expect(run).toHaveBeenCalledTimes(2);
+
+    releaseProbe({ exitCode: 0, stdout: 'agent 1.2.0' });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(service.getSnapshot('test')?.version).toBe('1.2.0');
+    service.dispose();
+  });
+
 });

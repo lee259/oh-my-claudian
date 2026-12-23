@@ -502,6 +502,24 @@ button.claudian-message-selection-action svg {
   align-self: flex-end;
   margin-block-end: 0;
   max-width: min(80%, 48ch);
+  animation: claudian-message-enter var(--claudian-motion-fast, 150ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1)) both;
+}
+
+@keyframes claudian-message-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .claudian-message-user {
+    animation: none;
+  }
 }
 
 .claudian-message-user > .claudian-message-content {

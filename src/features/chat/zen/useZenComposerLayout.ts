@@ -16,10 +16,11 @@ function needsOwnRow(editor: HTMLElement, available: number): boolean {
   return rect.width > available || rect.height > lineHeight * 1.5;
 }
 
-export function shouldStackComposer({ editor, wrapper, toolbar, attached }: ZenComposer): boolean {
+export function shouldStackComposer({ editor, wrapper, toolbar }: ZenComposer): boolean {
   // Reserve the history and actions buttons plus the editor's horizontal padding.
+  // Attached context chips sit in their own top row without forcing the editor and toolbar to split.
   const available = wrapper.clientWidth - toolbar.offsetWidth - 76;
-  return attached || available < 88 || needsOwnRow(editor, available);
+  return available < 88 || needsOwnRow(editor, available);
 }
 
 export function useZenComposerLayout(surface: HTMLElement, composer: ZenComposer | undefined, toolsOpen: boolean) {
@@ -47,7 +48,7 @@ export function useZenComposerLayout(surface: HTMLElement, composer: ZenComposer
     // Programmatic draft restoration can replace a line without dispatching input.
     const changes = new win.MutationObserver(schedule);
     changes.observe(editor, { childList: true, characterData: true, subtree: true });
-    schedule();
+    measure();
     return () => {
       changes.disconnect();
       observer?.disconnect();

@@ -2180,7 +2180,7 @@ describe('Tab provider execution ownership', () => {
     expect(tab.dom.stopButtonEl.getAttribute('aria-label')).toBe('Stop');
   });
 
-  it('keeps Stop available alongside a follow-up draft while streaming', () => {
+  it('switches the single action slot between Send and Stop while streaming', () => {
     const tab = createTab({ plugin: createPlugin(), containerEl: createMockEl() as any });
     tab.state.isStreaming = true;
     tab.dom.inputEl.value = '21';
@@ -2190,7 +2190,7 @@ describe('Tab provider execution ownership', () => {
     expect(tab.dom.sendButtonEl.classList.contains('claudian-hidden')).toBe(false);
     expect(tab.dom.sendButtonEl.getAttribute('title')).toBeNull();
     expect(tab.dom.sendButtonEl.getAttribute('data-tooltip-position')).toBe('top');
-    expect(tab.dom.stopButtonEl.classList.contains('claudian-hidden')).toBe(false);
+    expect(tab.dom.stopButtonEl.classList.contains('claudian-hidden')).toBe(true);
     expect(tab.dom.inputContainerEl.querySelector('.claudian-follow-up-mode')).toBeNull();
     tab.dom.inputEl.value = '';
     updateSendButton(tab);
@@ -2232,7 +2232,7 @@ describe('Tab provider execution ownership', () => {
     updateSendButton(tab);
 
     expect(tab.dom.sendButtonEl.classList.contains('claudian-hidden')).toBe(false);
-    expect(tab.dom.stopButtonEl.classList.contains('claudian-hidden')).toBe(false);
+    expect(tab.dom.stopButtonEl.classList.contains('claudian-hidden')).toBe(true);
     tab.dom.inputEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     expect(cancelStreaming).toHaveBeenCalledWith({ withdrawUnansweredPrompt: true });
     expect(tab.dom.inputEl.value).toBe('Keep this draft');
