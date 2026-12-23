@@ -7,6 +7,7 @@ import { createPreactRoot, type PreactRoot } from '@/shared/ui/PreactRoot';
 import { ZenHistoryResize } from './ZenHistoryResize';
 import type { ZenModeControllerOptions, ZenModeSource } from './ZenModeController';
 import { ZenModePanelView } from './ZenModePanelView';
+import { ZenNewChatDrag } from './ZenNewChatDrag';
 import { ZenPanelDock } from './ZenPanelDock';
 
 let sequence = 0;
@@ -30,6 +31,7 @@ export class ZenModePanel {
   private attention = false;
   private readonly resize: ZenHistoryResize;
   private readonly dock: ZenPanelDock;
+  private readonly newChatDrag: ZenNewChatDrag;
   private pushedScope = false;
   private expanded = false;
   private minimized = false;
@@ -71,9 +73,30 @@ export class ZenModePanel {
       position => options.savePosition(position), () => source.getComposer?.()?.toolbar);
     this.resize = new ZenHistoryResize(host, this.root, this.resizer.current!,
       historyEl, options.getHeight(), height => options.saveHeight(height), () => this.dock.refresh());
+    this.newChatDrag = new ZenNewChatDrag(
+      {
+        rootEl: this.root,
+        lineEl: this.disclosure.current!,
+        getPreviewText: () => this.disclosure.current?.querySelector('.claudian-zen-preview')?.textContent
+          ?? this.source.getPreview().text
+          ?? this.source.getPreview().title
+          ?? '',
+        getComposerFrame: () => this.source.surface.querySelector<HTMLElement>('.claudian-input-footer'),
+      },
+      {
+        keymap: options.app.keymap ?? null,
+        parentScope: this.keyScope,
+        canDrag: () => {
+          if (this.minimized || this.expanded || typeof this.source.startNewConversation !== 'function') return false;
+          const preview = this.source.getPreview();
+          return preview.hasMessages && !preview.requiresAction;
+        },
+        onDrop: () => this.source.startNewConversation?.(),
+      },
+    );
     // Obsidian handles scoped shortcuts before the DOM listener. Preserve the parent's Stop shortcut otherwise.
     this.keyScope.register([], 'Escape', event => {
-      if (!event.isComposing && this.resize.cancel()) return false;
+      if (!event.isComposing && (this.newChatDrag.cancel() || this.resize.cancel())) return false;
     });
     this.setExpanded(history.expanded);
     this.refresh();
@@ -101,6 +124,7 @@ export class ZenModePanel {
   }
 
   private setExpanded(expanded: boolean): void {
+    this.newChatDrag?.cancel();
     if (!expanded && this.expanded) {
       this.resize.cancel();
       this.captureScroll();
@@ -209,6 +233,7 @@ export class ZenModePanel {
 
   private onToggleMinimized = (): void => {
     if (!this.minimized) {
+      this.newChatDrag.cancel();
       this.resize.cancel();
       this.source.conversationPicker.close();
       if (this.expanded) this.captureScroll();
@@ -259,6 +284,7 @@ export class ZenModePanel {
     origin.replaceWith(this.source.surface);
     this.destroyed = true;
     this.observer.disconnect();
+    this.newChatDrag.destroy();
     this.resize.destroy();
     this.dock.destroy();
     this.view.unmount();
