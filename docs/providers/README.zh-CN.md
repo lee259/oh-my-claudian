@@ -8,7 +8,7 @@
 
 ## Claude Code
 
-参考 [Claude Code 快速开始](https://code.claude.com/docs/en/quickstart)，运行 `claude` 登录或检查 API 配置。模型名称可能来自你配置的后端。如果订阅账号只在终端可用，请检查[环境变量中的凭证冲突](../../README.zh-CN.md#常见问题)。
+参考 [Claude Code 快速开始](https://code.claude.com/docs/en/quickstart)，运行 `claude` 登录或检查 API 配置。模型名称可能来自你配置的后端。如果订阅账号只在终端可用，请检查[环境变量中的凭证冲突](../troubleshooting.md#claude-authentication-fails-while-the-cli-subscription-works)。
 
 ## Codex
 
