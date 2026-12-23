@@ -1,5 +1,5 @@
 .claudian-background-tasks {
-  margin-block-end: 4px;
+  margin-block-end: 2px;
   min-width: 0;
 }
 
@@ -14,14 +14,14 @@ button.claudian-background-tasks-open,
 button.claudian-background-tasks-stop {
   appearance: none;
   height: auto;
-  min-height: 28px;
-  padding: 2px 8px;
+  min-height: 22px;
+  padding: 1px 6px;
   border: 0;
   border-radius: 6px;
   background: transparent;
   box-shadow: none;
   color: var(--text-muted);
-  font-size: var(--font-ui-small);
+  font-size: var(--font-ui-smaller);
   cursor: pointer;
 }
 

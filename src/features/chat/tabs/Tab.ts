@@ -23,10 +23,9 @@ import {
   scheduleAnimationFrame,
   type ScheduledAnimationFrame,
 } from '../../../utils/animationFrame';
-import { formatDiffNote } from '../../../utils/diffNotes';
 import { getEnhancedPath } from '../../../utils/env';
 import { openVaultFile } from '../../../utils/obsidianCompat';
-import { getVaultPath } from '../../../utils/path';
+import { getVaultPath, normalizePathForVault } from '../../../utils/path';
 import {
   MessageQuoteController,
 } from '../controllers/MessageQuoteController';
@@ -131,34 +130,49 @@ export function createTab(options: TabCreateOptions): TabData {
   return tab;
 }
 
+function syncDiffNoteLineMarkers(tab: TabData): void {
+  const messagesEl = tab.dom?.messagesEl as Element | undefined;
+  if (!messagesEl || typeof messagesEl.querySelectorAll !== 'function') return;
+  const notes = tab.state.diffNotes;
+  const containers = messagesEl.querySelectorAll<HTMLElement>('[data-diff-file]');
+  for (const container of containers) {
+    const filePath = container.dataset.diffFile;
+    const matching = filePath ? notes.filter(note => note.filePath === filePath) : [];
+    for (const lineEl of (container as Element).querySelectorAll<HTMLElement>('[data-diff-line]')) {
+      const lineNum = Number.parseInt(lineEl.dataset.diffLine ?? '', 10);
+      const hasNote = Number.isFinite(lineNum) && matching.some(note => (
+        lineNum >= (note.startLine ?? note.line) && lineNum <= note.line
+      ));
+      lineEl.classList.toggle('claudian-diff-line--has-note', hasNote);
+    }
+  }
+}
+
 function updateDiffNoteContext(tab: TabData): void {
   const notes = tab.state.diffNotes;
-  if (notes.length === 0) {
-    tab.ui.contextTray?.clearItems('diff-notes');
-    return;
-  }
-  tab.ui.contextTray?.setItems('diff-notes', notes.map(note => {
-    const fileName = note.filePath.split('/').pop() || note.filePath;
-    const location = note.startLine !== undefined && note.startLine !== note.line
-      ? `${fileName}:${note.startLine}-${note.line}`
-      : `${fileName}:${note.line}`;
+  tab.ui.contextTray?.clearItems('diff-notes');
+  tab.ui.quotesPanel?.setDiffNotes(notes);
+  syncDiffNoteLineMarkers(tab);
+  updateSendButton(tab);
+}
+
+function parseNoteSelectionQuote(raw: string): { text: string; noteSource?: { path: string; line?: number } } {
+  const firstNewline = raw.indexOf('\n');
+  if (firstNewline <= 0) return { text: raw };
+  const header = raw.slice(0, firstNewline).trim();
+  const body = raw.slice(firstNewline + 1);
+  if (!body.trim()) return { text: raw };
+  const lineMatch = header.match(/^(.*?)\s*·\s*L(\d+)(?:[–-]\d+)?$/);
+  if (lineMatch && lineMatch[1].trim()) {
     return {
-      id: note.id,
-      kind: 'selection' as const,
-      label: location,
-      icon: 'message-square-plus',
-      title: formatDiffNote(note),
-      ariaLabel: t('chat.diffNotes.itemLabel', { location }),
-      removeLabel: t('common.remove'),
-      preview: {
-        heading: `${t('chat.diffNotes.heading')}:`,
-        content: note.body,
-        deleteLabel: t('common.delete'),
-        onDelete: () => tab.state.removeDiffNote(note.id),
-      },
-      onRemove: () => tab.state.removeDiffNote(note.id),
+      text: body,
+      noteSource: { path: lineMatch[1].trim(), line: Number.parseInt(lineMatch[2], 10) },
     };
-  }));
+  }
+  if (/\.md$/i.test(header)) {
+    return { text: body, noteSource: { path: header } };
+  }
+  return { text: raw };
 }
 
 function initializeContextManagers(
@@ -1155,6 +1169,13 @@ function initializeTabRuntimeControllersImpl(
       onUpdateComment: updateQuoteComment,
       onRemove: removeQuote,
       onJumpToSource: (quote) => {
+        if (quote.noteSource) {
+          void openVaultFile(plugin.app, {
+            path: quote.noteSource.path,
+            ...(quote.noteSource.line ? { lineStart: quote.noteSource.line } : {}),
+          });
+          return;
+        }
         const source = quote.source;
         if (!source || !tab.ui.navigationSidebar) return;
         const message = source.conversationId === tab.state.currentConversationId
@@ -1162,13 +1183,36 @@ function initializeTabRuntimeControllersImpl(
         if (message) tab.ui.navigationSidebar.jumpToMessage(message);
         else new Notice(t('chat.quote.sourceUnavailable'));
       },
+      onUpdateDiffNote: (note, body) => {
+        tab.state.addDiffNote({ ...note, body });
+      },
+      onRemoveDiffNote: (id) => {
+        tab.state.removeDiffNote(id);
+      },
+      onJumpToDiffNote: (note) => {
+        const vaultPath = getVaultPath(plugin.app);
+        const targetPath = vaultPath ? normalizePathForVault(note.filePath, vaultPath) : note.filePath;
+        void openVaultFile(plugin.app, {
+          path: targetPath || note.filePath,
+          lineStart: note.startLine ?? note.line,
+        });
+      },
     },
   );
+  if (tab.state.diffNotes.length > 0) {
+    tab.ui.quotesPanel.setDiffNotes(tab.state.diffNotes);
+    syncDiffNoteLineMarkers(tab);
+  }
 
-  tab.ui.quoteNoteSelection = text => {
+  tab.ui.quoteNoteSelection = rawText => {
     commitProvisionalTab(tab);
     tab.controllers.selectionController?.clear();
-    tab.ui.quotedMessages.push({ id: `note-quote-${generateMessageId()}`, text });
+    const { text, noteSource } = parseNoteSelectionQuote(rawText);
+    tab.ui.quotedMessages.push({
+      id: `note-quote-${generateMessageId()}`,
+      text,
+      ...(noteSource ? { noteSource } : {}),
+    });
     updateQuotedMessageContext();
     updateSendButton(tab);
   };

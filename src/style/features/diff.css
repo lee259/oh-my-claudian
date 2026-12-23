@@ -282,6 +282,11 @@
   box-shadow: inset 2px 0 0 var(--text-accent);
 }
 
+.claudian-diff-line--has-note {
+  box-shadow: inset 3px 0 0 var(--oh-my-claudian-brand, var(--interactive-accent));
+  background: color-mix(in srgb, var(--oh-my-claudian-brand, var(--interactive-accent)) 14%, transparent);
+}
+
 .claudian-diff-note-actions {
   display: flex;
   justify-content: flex-end;

@@ -13,11 +13,17 @@ export interface ComposerDraftQuoteSource {
   messageId: string;
 }
 
+export interface ComposerDraftNoteSource {
+  path: string;
+  line?: number;
+}
+
 export interface ComposerDraftQuote {
   id: string;
   text: string;
   comment?: string;
   source?: ComposerDraftQuoteSource;
+  noteSource?: ComposerDraftNoteSource;
 }
 
 export interface ComposerDraftContext {
@@ -46,6 +52,13 @@ export function isComposerDraftQuote(value: unknown): value is ComposerDraftQuot
     const { conversationId, messageId } = quote.source;
     if ((conversationId !== null && typeof conversationId !== 'string')
       || typeof messageId !== 'string' || !messageId) {
+      return false;
+    }
+  }
+  if (quote.noteSource !== undefined) {
+    if (!quote.noteSource || typeof quote.noteSource !== 'object') return false;
+    const { path, line } = quote.noteSource;
+    if (typeof path !== 'string' || !path || (line !== undefined && typeof line !== 'number')) {
       return false;
     }
   }

@@ -723,6 +723,22 @@
   scrollbar-width: thin;
 }
 
+/* In Zen mode the history drawer is already compact; subagent details fill it instead of splitting it in half. */
+.claudian-zen .claudian-subagent-transcript {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.claudian-zen .claudian-subagent-transcript > .claudian-agent-resizer,
+.claudian-zen .claudian-subagent-transcript .claudian-agent-expand {
+  display: none;
+}
+
 /* Dragging the preview line lifts it as a card; ZenNewChatDrag places the card at the pointer. */
 .claudian-zen button.claudian-zen-disclosure {
   touch-action: none;

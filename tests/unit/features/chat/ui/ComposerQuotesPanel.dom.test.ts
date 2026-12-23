@@ -11,6 +11,9 @@ describe('ComposerQuotesPanel', () => {
   let onUpdateComment: jest.Mock;
   let onRemove: jest.Mock;
   let onJumpToSource: jest.Mock;
+  let onUpdateDiffNote: jest.Mock;
+  let onRemoveDiffNote: jest.Mock;
+  let onJumpToDiffNote: jest.Mock;
   let panel: ComposerQuotesPanel;
 
   beforeEach(() => {
@@ -26,10 +29,16 @@ describe('ComposerQuotesPanel', () => {
     onUpdateComment = jest.fn();
     onRemove = jest.fn();
     onJumpToSource = jest.fn();
+    onUpdateDiffNote = jest.fn();
+    onRemoveDiffNote = jest.fn();
+    onJumpToDiffNote = jest.fn();
     panel = new ComposerQuotesPanel(wrapper, editor, inputEl, {
       onUpdateComment,
       onRemove,
       onJumpToSource,
+      onUpdateDiffNote,
+      onRemoveDiffNote,
+      onJumpToDiffNote,
     });
   });
 
@@ -94,5 +103,39 @@ describe('ComposerQuotesPanel', () => {
     editInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(onUpdateComment).toHaveBeenCalledTimes(1);
     expect(panel.popover.hidden).toBe(true);
+  });
+
+  it('renders diff notes alongside quotes and supports editing, jumping, and removing them', () => {
+    const note = {
+      id: 'diff-1',
+      filePath: 'src/app/Foo.ts',
+      startLine: 10,
+      line: 14,
+      side: 'new' as const,
+      body: 'Extract helper',
+    };
+    panel.setDiffNotes([note]);
+
+    const pill = panel.element.querySelector('.claudian-composer-quote--diff-note')!;
+    expect(pill).not.toBeNull();
+    expect(pill.querySelector('.claudian-composer-quote-text')?.textContent).toBe('Foo.ts:10-14');
+    expect(pill.querySelector('.claudian-composer-quote-comment-badge')?.textContent).toBe('Extract helper');
+
+    pill.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+    expect(panel.popover.hidden).toBe(false);
+    expect(panel.popover.querySelector('.claudian-composer-quote-popover-meta')?.textContent).toBe('Foo.ts:10-14');
+    expect(panel.popover.querySelector('.claudian-composer-quote-popover-text')?.textContent).toBe('Extract helper');
+
+    panel.popover.querySelector<HTMLButtonElement>('[aria-label="Jump to source"]')!.click();
+    expect(onJumpToDiffNote).toHaveBeenCalledWith(note);
+
+    pill.querySelector<HTMLButtonElement>('.claudian-composer-quote-pill')!.click();
+    const input = panel.popover.querySelector<HTMLInputElement>('.claudian-composer-quote-comment-input')!;
+    input.value = 'Rename helper';
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(onUpdateDiffNote).toHaveBeenCalledWith(note, 'Rename helper');
+
+    pill.querySelector<HTMLButtonElement>('.claudian-composer-quote-action--remove')!.click();
+    expect(onRemoveDiffNote).toHaveBeenCalledWith('diff-1');
   });
 });

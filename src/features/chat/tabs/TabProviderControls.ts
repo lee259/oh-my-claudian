@@ -345,6 +345,7 @@ export function updateSendButton(tab: TabData): void {
   if (!supportsSteer) tab.state.followUpMode = 'queue';
   const canSteer = tab.controllers.inputController?.canSteerFollowUp?.() ?? supportsSteer;
   const canSend = inputEl.value.trim().length > 0 || tab.ui.quotedMessages.length > 0
+    || tab.state.diffNotes.length > 0
     || tab.ui.imageContextManager?.hasImages() === true;
   const isSteer = isStreaming && tab.state.followUpMode === 'steer';
   const showSend = !isStreaming || (canSend && !isStopping);
