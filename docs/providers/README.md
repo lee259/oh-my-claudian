@@ -8,7 +8,7 @@ If the CLI works in a terminal but the plugin cannot find it, enter the absolute
 
 ## Claude Code
 
-Follow the [Claude Code quick start](https://code.claude.com/docs/en/quickstart). Run `claude` to sign in or verify your API configuration. Model names can come from the configured backend. If a subscription works only in the terminal, check [conflicting environment credentials](../../README.md#claude-authentication-fails-while-the-cli-subscription-works).
+Follow the [Claude Code quick start](https://code.claude.com/docs/en/quickstart). Run `claude` to sign in or verify your API configuration. Model names can come from the configured backend. If a subscription works only in the terminal, check [conflicting environment credentials](../troubleshooting.md#claude-authentication-fails-while-the-cli-subscription-works).
 
 ## Codex
 
