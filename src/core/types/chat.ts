@@ -352,7 +352,7 @@ export type StreamChunk =
       outcomeUnknown?: boolean;
       toolUseResult?: SDKToolUseResult;
     }
-  | { type: 'tool_output'; id: string; content: string; continuesInBackground?: boolean }
+  | { type: 'tool_output'; id: string; content: string; continuesInBackground?: boolean; replace?: boolean }
   | {
       type: 'error';
       content: string;

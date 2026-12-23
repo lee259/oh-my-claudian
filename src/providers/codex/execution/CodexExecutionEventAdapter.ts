@@ -47,6 +47,7 @@ export function adaptCodexStreamChunk(
         toolScope: { kind: 'main' },
         content: chunk.content,
         ...(chunk.continuesInBackground ? { continuesInBackground: true } : {}),
+        ...(chunk.replace ? { replace: true } : {}),
       };
     case 'tool_result':
       return {
