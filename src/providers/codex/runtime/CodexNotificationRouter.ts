@@ -166,6 +166,8 @@ export class CodexNotificationRouter {
   private pendingWrappedWaitCallsByCallId = new Map<string, PendingWrappedWaitCall>();
   private canonicalCommandOutputByItemId = new Map<string, string>();
   private pendingCanonicalToolOutputByItemId = new Map<string, string[]>();
+  private pendingMcpProgressByItemId = new Map<string, string>();
+  private lastMcpProgressByItemId = new Map<string, string>();
   private canonicalPrefilledRawCommandCallIds = new Set<string>();
   // Raw tool calls and canonical command items describe the same work with unrelated IDs.
   // A uniquely correlated command keeps whichever projection started first as the visible row.
@@ -296,6 +298,8 @@ export class CodexNotificationRouter {
     this.pendingWrappedWaitCallsByCallId.clear();
     this.canonicalCommandOutputByItemId.clear();
     this.pendingCanonicalToolOutputByItemId.clear();
+    this.pendingMcpProgressByItemId.clear();
+    this.lastMcpProgressByItemId.clear();
     this.canonicalPrefilledRawCommandCallIds.clear();
     this.unmatchedRawCommands.length = 0;
     this.unmatchedCanonicalCommands.length = 0;
@@ -341,6 +345,8 @@ export class CodexNotificationRouter {
     this.pendingWrappedWaitCallsByCallId.clear();
     this.canonicalCommandOutputByItemId.clear();
     this.pendingCanonicalToolOutputByItemId.clear();
+    this.pendingMcpProgressByItemId.clear();
+    this.lastMcpProgressByItemId.clear();
     this.canonicalPrefilledRawCommandCallIds.clear();
     this.unmatchedRawCommands.length = 0;
     this.unmatchedCanonicalCommands.length = 0;
@@ -381,6 +387,9 @@ export class CodexNotificationRouter {
         break;
       case 'item/fileChange/outputDelta':
         this.onOutputDelta(params as { itemId: string; delta: string }, false);
+        break;
+      case 'item/mcpToolCall/progress':
+        this.onMcpToolCallProgress(params as { itemId?: unknown; message?: unknown });
         break;
       case 'item/fileChange/patchUpdated':
         this.onFileChangePatchUpdated(params as FileChangePatchUpdatedNotification);
@@ -1864,6 +1873,8 @@ export class CodexNotificationRouter {
   }
 
   private emitToolResultFromMcp(item: McpToolCallItem): void {
+    this.pendingMcpProgressByItemId.delete(item.id);
+    this.lastMcpProgressByItemId.delete(item.id);
     const state = normalizeCodexMcpToolState(item.status, item.result, item.error);
     this.emit({
       type: 'tool_result',
@@ -2095,7 +2106,44 @@ export class CodexNotificationRouter {
     });
   }
 
+  private onMcpToolCallProgress(params: { itemId?: unknown; message?: unknown }): void {
+    const itemId = typeof params?.itemId === 'string' ? params.itemId : '';
+    const message = typeof params?.message === 'string' ? params.message.trim() : '';
+    if (!itemId || !message || this.completedCanonicalToolItemIds.has(itemId)) {
+      return;
+    }
+    if (this.lastMcpProgressByItemId.get(itemId) === message) {
+      return;
+    }
+    const lifecycleStarted = this.startedCanonicalToolItemIds.has(itemId)
+      || this.rawStartedCallIds.has(itemId);
+    if (!lifecycleStarted) {
+      this.pendingMcpProgressByItemId.set(itemId, message);
+      return;
+    }
+    this.lastMcpProgressByItemId.set(itemId, message);
+    this.emit({
+      type: 'tool_output',
+      id: itemId,
+      content: message,
+      replace: true,
+    });
+  }
+
   private flushPendingCanonicalToolOutput(itemId: string): void {
+    const pendingProgress = this.pendingMcpProgressByItemId.get(itemId);
+    if (pendingProgress !== undefined) {
+      this.pendingMcpProgressByItemId.delete(itemId);
+      if (this.lastMcpProgressByItemId.get(itemId) !== pendingProgress) {
+        this.lastMcpProgressByItemId.set(itemId, pendingProgress);
+        this.emit({
+          type: 'tool_output',
+          id: itemId,
+          content: pendingProgress,
+          replace: true,
+        });
+      }
+    }
     const pendingOutput = this.pendingCanonicalToolOutputByItemId.get(itemId);
     if (!pendingOutput) {
       return;

@@ -60,7 +60,7 @@ export function mapCodexThreadTranscript(thread: Thread): ChatMessage[] {
         case 'tool_output': {
           const tool = tools.get(chunk.id);
           if (tool) {
-            tool.result = (tool.result ?? '') + chunk.content;
+            tool.result = chunk.replace ? chunk.content : (tool.result ?? '') + chunk.content;
             if (chunk.continuesInBackground) tool.continuesInBackground = true;
           }
           break;

@@ -192,7 +192,7 @@ export class CodexSubagentTracker {
       tools[index] = {
         ...tools[index],
         result: chunk.type === 'tool_output'
-          ? (tools[index].result ?? '') + chunk.content
+          ? (chunk.replace ? chunk.content : (tools[index].result ?? '') + chunk.content)
           : chunk.content,
         ...(chunk.type === 'tool_output' && chunk.continuesInBackground
           ? { continuesInBackground: true }

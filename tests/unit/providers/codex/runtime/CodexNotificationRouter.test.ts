@@ -5940,5 +5940,137 @@ describe('CodexNotificationRouter', () => {
         presentation: { name: 'github', summary: 'search_code' },
       }));
     });
+
+    it('updates an active MCP tool call card in place on item/mcpToolCall/progress and clears on completion', () => {
+      router.beginTurn({ isPlanTurn: false });
+
+      router.handleNotification('item/started', {
+        threadId: 't1',
+        turnId: 'turn1',
+        item: {
+          type: 'mcpToolCall',
+          id: 'mcp-task-1',
+          server: 'docs',
+          tool: 'reindex',
+          arguments: { scope: 'all' },
+          status: 'inProgress',
+        },
+      });
+      router.handleNotification('item/mcpToolCall/progress', {
+        threadId: 't1',
+        turnId: 'turn1',
+        itemId: 'mcp-task-1',
+        message: 'Scanning 10/40 files',
+      });
+      // Duplicate consecutive progress is ignored.
+      router.handleNotification('item/mcpToolCall/progress', {
+        threadId: 't1',
+        turnId: 'turn1',
+        itemId: 'mcp-task-1',
+        message: 'Scanning 10/40 files',
+      });
+      router.handleNotification('item/mcpToolCall/progress', {
+        threadId: 't1',
+        turnId: 'turn1',
+        itemId: 'mcp-task-1',
+        message: 'Scanning 40/40 files',
+      });
+      router.handleNotification('item/completed', {
+        threadId: 't1',
+        turnId: 'turn1',
+        item: {
+          type: 'mcpToolCall',
+          id: 'mcp-task-1',
+          server: 'docs',
+          tool: 'reindex',
+          arguments: { scope: 'all' },
+          status: 'completed',
+          result: { content: [{ type: 'text', text: 'Indexed 40 files.' }] },
+          error: null,
+        },
+      });
+      // Late progress after completion is ignored.
+      router.handleNotification('item/mcpToolCall/progress', {
+        threadId: 't1',
+        turnId: 'turn1',
+        itemId: 'mcp-task-1',
+        message: 'Late stale progress',
+      });
+
+      expect(chunks).toEqual([
+        {
+          type: 'tool_use',
+          id: 'mcp-task-1',
+          name: 'mcp__docs__reindex',
+          input: { scope: 'all' },
+          presentation: { name: 'docs', summary: 'reindex' },
+        },
+        {
+          type: 'tool_output',
+          id: 'mcp-task-1',
+          content: 'Scanning 10/40 files',
+          replace: true,
+        },
+        {
+          type: 'tool_output',
+          id: 'mcp-task-1',
+          content: 'Scanning 40/40 files',
+          replace: true,
+        },
+        {
+          type: 'tool_result',
+          id: 'mcp-task-1',
+          content: 'Indexed 40 files.',
+          isError: false,
+        },
+      ]);
+    });
+
+    it('buffers the latest MCP progress received before item/started and flushes it once started', () => {
+      router.beginTurn({ isPlanTurn: false });
+
+      router.handleNotification('item/mcpToolCall/progress', {
+        threadId: 't1',
+        turnId: 'turn1',
+        itemId: 'mcp-task-2',
+        message: 'Step 1',
+      });
+      router.handleNotification('item/mcpToolCall/progress', {
+        threadId: 't1',
+        turnId: 'turn1',
+        itemId: 'mcp-task-2',
+        message: 'Step 2',
+      });
+      expect(chunks).toEqual([]);
+
+      router.handleNotification('item/started', {
+        threadId: 't1',
+        turnId: 'turn1',
+        item: {
+          type: 'mcpToolCall',
+          id: 'mcp-task-2',
+          server: 'docs',
+          tool: 'reindex',
+          arguments: {},
+          status: 'inProgress',
+        },
+      });
+
+      expect(chunks).toEqual([
+        {
+          type: 'tool_use',
+          id: 'mcp-task-2',
+          name: 'mcp__docs__reindex',
+          input: {},
+          presentation: { name: 'docs', summary: 'reindex' },
+        },
+        {
+          type: 'tool_output',
+          id: 'mcp-task-2',
+          content: 'Step 2',
+          replace: true,
+        },
+      ]);
+    });
   });
 });
