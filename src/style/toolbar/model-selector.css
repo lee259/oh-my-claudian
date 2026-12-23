@@ -143,8 +143,23 @@
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
-  padding: 6px;
+  padding: 5px 6px;
   overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb-bg) transparent;
+}
+
+.claudian-model-options::-webkit-scrollbar {
+  width: 5px;
+}
+
+.claudian-model-options::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.claudian-model-options::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--scrollbar-thumb-bg);
 }
 
 .claudian-model-menu-footer {
@@ -214,15 +229,15 @@
   width: 100%;
   height: auto;
   min-width: 0;
-  min-height: 36px;
-  padding: 7px 10px;
+  min-height: 30px;
+  padding: 5px 8px;
   border: 0;
-  border-radius: 5px;
+  border-radius: 6px;
   background: transparent;
   box-shadow: none;
   color: var(--text-normal);
   font: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
   text-align: start;
   white-space: normal;
   cursor: pointer;
@@ -358,17 +373,18 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
-  padding: 8px 10px;
-  border: 0;
-  border-bottom: 1px solid var(--background-modifier-border);
-  background: transparent;
+  margin: 6px 6px 2px;
+  padding: 0 8px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 7px;
+  background: var(--background-modifier-form-field);
   color: var(--text-muted);
 }
 
 .claudian-model-search:focus-within {
-  border-bottom-color: var(--interactive-accent);
+  border-color: var(--interactive-accent);
 }
 
 .claudian-model-search > .claudian-obsidian-icon {
@@ -377,8 +393,8 @@
 }
 
 .claudian-model-search svg {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
 }
 
 .claudian-model-search input[type='search'],
@@ -395,7 +411,7 @@
   box-shadow: none;
   color: var(--text-normal);
   font: inherit;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 
 .claudian-model-search input::placeholder {
@@ -414,7 +430,7 @@
 }
 
 .claudian-model-row + .claudian-model-row {
-  margin-top: 2px;
+  margin-top: 1px;
 }
 
 .claudian-model-row .claudian-model-option {
@@ -634,15 +650,15 @@ button.claudian-model-settings-name:disabled {
 
 .claudian-model-bound-heading {
   flex: none;
-  padding: 10px 14px 3px;
+  padding: 8px 12px 2px;
   color: var(--text-muted);
   font-size: var(--font-ui-smaller);
   font-weight: var(--font-semibold);
 }
 
 .claudian-model-dropdown[data-bound="true"] .claudian-model-option {
-  min-height: 32px;
-  padding: 6px 8px;
+  min-height: 28px;
+  padding: 4px 8px;
 }
 
 .claudian-model-browser-main > button.claudian-model-bound-settings,
@@ -651,11 +667,14 @@ button.claudian-model-settings-name:disabled {
   align-items: center;
   gap: 6px;
   flex: none;
+  width: 100%;
   min-width: 0;
   min-height: 32px;
-  padding: 5px 8px;
-  margin: 0 6px 6px;
+  padding: 6px 12px;
+  margin: 0;
   border: 0;
+  border-top: 1px solid var(--background-modifier-border);
+  border-radius: 0;
   background: transparent;
   box-shadow: none;
   color: var(--text-muted);
