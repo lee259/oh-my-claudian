@@ -34,6 +34,7 @@ export interface QuotedMessage {
   text: string;
   comment?: string;
   source?: { conversationId: string | null; messageId: string };
+  noteSource?: { path: string; line?: number };
 }
 
 /** Queued message waiting to be sent after current streaming completes. */

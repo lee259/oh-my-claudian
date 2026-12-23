@@ -97,6 +97,7 @@ export class ConversationRuntime {
       onTodosChanged: value => this.emit('onTodosChanged', value),
       onAttentionChanged: value => this.emit('onAttentionChanged', value),
       onAutoScrollChanged: value => this.emit('onAutoScrollChanged', value),
+      onDiffNotesChanged: value => this.emit('onDiffNotesChanged', value),
     };
   }
 

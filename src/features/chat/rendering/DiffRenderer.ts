@@ -262,6 +262,7 @@ function addNoteAffordance(
   target: DiffNoteTarget,
   draftRef: DiffNoteDraftRef,
 ): void {
+  containerEl.dataset.diffFile = target.filePath;
   lineEl.addClass('claudian-diff-line--commentable');
   lineEl.dataset.diffLine = String(lineNumber);
   const addButton = lineEl.createEl('button', {
