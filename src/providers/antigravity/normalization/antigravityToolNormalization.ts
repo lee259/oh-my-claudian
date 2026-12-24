@@ -1,4 +1,5 @@
 import { OBSIDIAN_WORKSPACE_MCP_TOOL_NAME } from '@/core/obsidian/ObsidianWorkspaceTool';
+import type { ProviderSubagentLifecycleAdapter } from '@/core/providers/types';
 import {
   TOOL_ASK_USER_QUESTION,
   TOOL_BASH,
@@ -27,6 +28,50 @@ import {
   type ACPResolvedToolRawName,
   ACPToolStreamAdapter,
 } from '@/providers/acp';
+
+/**
+ * Exposes live Antigravity `invoke_subagent` calls to the shared subagent strip
+ * and transcript panel while preserving full history-loaded subagent records.
+ */
+export const antigravitySubagentAdapter: ProviderSubagentLifecycleAdapter = {
+  protocol: 'lifecycle',
+  isHiddenTool: () => false,
+  isToolCallFullyOwned: () => false,
+  isSpawnTool: name => name === TOOL_SPAWN_AGENT,
+  isWaitTool: () => false,
+  isCloseTool: () => false,
+  resolveSpawnToolIds: () => [],
+  extractSpawnResult: () => ({}),
+  extractWaitResult: () => ({ statuses: {}, timedOut: false }),
+  buildSubagentInfo: call => {
+    if (call.subagent && call.subagent.status !== 'running') {
+      return call.subagent;
+    }
+    const description =
+      (typeof call.input.target === 'string' && call.input.target.trim())
+      || (typeof call.input.Role === 'string' && call.input.Role.trim())
+      || 'Subagent';
+    const prompt =
+      (typeof call.input.message === 'string' && call.input.message)
+      || (typeof call.input.Prompt === 'string' && call.input.Prompt)
+      || undefined;
+    const status = call.status === 'error' || call.status === 'blocked'
+      ? 'error'
+      : call.status === 'running'
+        ? 'running'
+        : 'completed';
+    return {
+      id: call.id,
+      description,
+      prompt,
+      status,
+      result: call.result || undefined,
+      mode: 'async',
+      isExpanded: false,
+      toolCalls: call.subagent?.toolCalls ?? [],
+    };
+  },
+};
 
 /** Tool names as agy reports them over ACP (its internal names such as `view_file` never appear). */
 const ANTIGRAVITY_TOOL_NAME_MAP: Readonly<Record<string, string>> = {
