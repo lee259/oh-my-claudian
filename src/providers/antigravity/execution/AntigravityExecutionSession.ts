@@ -1253,6 +1253,7 @@ function buildPromptBlocks(
   if (context?.browserSelection) text = appendBrowserContext(text, context.browserSelection);
   if (context?.canvasSelection) text = appendCanvasContext(text, context.canvasSelection);
   if (context?.contextFiles?.length) text = appendContextFiles(text, [...context.contextFiles]);
+  if (context?.externalContextPaths?.length) text = appendContextFiles(text, [...context.externalContextPaths]);
   if (replayConversationHistory && request.conversationHistory?.length) {
     const history = [...request.conversationHistory] as ChatMessage[];
     const compiled = compileHistoryContext(history, DEFAULT_HISTORY_REPLAY_BUDGET);

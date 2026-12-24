@@ -812,4 +812,26 @@ describe('AntigravityExecutionSession agy 1.5.10 streaming', () => {
       probeSpy.mockRestore();
     }
   });
+
+  it('includes external context folder paths in the prompt context', async () => {
+    const { session } = createSession();
+    try {
+      const run = session.execute({
+        ...request('这里'),
+        context: {
+          externalContextPaths: ['/Users/lee/Desktop/project/gameRecallRechargeGift'],
+        },
+      });
+      const done = collect(run.events);
+      await until(() => mockNativeConnections[0]?.prompts === 1);
+      const sentBlocks = mockNativeConnections[0].lastPrompt as Array<{ type: string; text?: string }>;
+      expect(sentBlocks[0]?.text).toContain('这里');
+      expect(sentBlocks[0]?.text).toContain('<context_files>');
+      expect(sentBlocks[0]?.text).toContain('/Users/lee/Desktop/project/gameRecallRechargeGift');
+      mockNativeConnections[0].finishPrompt();
+      await done;
+    } finally {
+      await session.dispose();
+    }
+  });
 });

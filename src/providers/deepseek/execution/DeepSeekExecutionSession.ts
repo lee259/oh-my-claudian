@@ -1179,6 +1179,7 @@ function encodeInput(input: ProviderExecutionRequest): unknown[] {
   if (linked) text = linked.content === undefined ? appendCurrentNote(text, linked.path) : appendCurrentNoteContent(text, linked.path, linked.content);
   text = appendSelectionContexts(text, input.context);
   if (input.context?.contextFiles?.length) text = appendContextFiles(text, [...input.context.contextFiles]);
+  if (input.context?.externalContextPaths?.length) text = appendContextFiles(text, [...input.context.externalContextPaths]);
   return [{ type: 'text', text }, ...input.input.flatMap(block => block.type === 'image' ? [{ type: 'image', mediaType: block.image.mediaType, data: block.image.data, name: block.image.name }] : [])];
 }
 
