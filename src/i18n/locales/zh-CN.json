@@ -835,6 +835,10 @@
       "numbered": "图片 {count}",
       "attachment": "图片附件：{name}",
       "previewNamed": "预览 {name}"
+    },
+    "notifications": {
+      "replyReady": "回复已完成",
+      "needsInput": "需要你的确认或回复"
     }
   },
   "settings": {
@@ -1970,6 +1974,10 @@
     "chatFontScale": {
       "name": "聊天文字大小",
       "desc": "相对于笔记字号缩放聊天文字。"
+    },
+    "enableUnfocusedNotifications": {
+      "name": "后台任务提醒",
+      "desc": "当 Obsidian 处于后台时，长回复完成或需要审批/回答时播放轻提示音并发送桌面通知。"
     }
   },
   "inlineEdit": {

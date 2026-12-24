@@ -174,6 +174,7 @@ export interface ClaudianSettings {
 
   // UI preferences
   enableZenMode?: boolean;
+  enableUnfocusedNotifications?: boolean;
   zenHistoryHeight?: number | null;
   accessibleColors?: boolean;
   zenModePosition?: { x: number; y: number } | null;

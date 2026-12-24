@@ -755,6 +755,12 @@ export class ClaudianSettingTab extends PluginSettingTab {
           value: this.plugin.settings.enableZenMode !== false,
         },
         {
+          id: 'enable-unfocused-notifications',
+          name: t('settings.enableUnfocusedNotifications.name'),
+          description: t('settings.enableUnfocusedNotifications.desc'),
+          value: this.plugin.settings.enableUnfocusedNotifications === true,
+        },
+        {
           id: 'defer-math-rendering',
           name: t('settings.deferMathRenderingDuringStreaming.name'),
           description: t('settings.deferMathRenderingDuringStreaming.desc'),
@@ -775,6 +781,16 @@ export class ClaudianSettingTab extends PluginSettingTab {
           case 'enable-zen-mode':
             await this.plugin.mutateSettings(settings => { settings.enableZenMode = value; });
             return;
+          case 'enable-unfocused-notifications': {
+            await this.plugin.mutateSettings(settings => { settings.enableUnfocusedNotifications = value; });
+            if (value) {
+              const win = this.containerEl.ownerDocument.defaultView as (Window & { Notification?: typeof Notification }) | null;
+              if (typeof win?.Notification === 'function' && win.Notification.permission === 'default') {
+                void win.Notification.requestPermission?.();
+              }
+            }
+            return;
+          }
           case 'defer-math-rendering':
             await this.plugin.mutateSettings((settings) => {
               settings.deferMathRenderingDuringStreaming = value;
