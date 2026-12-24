@@ -1120,8 +1120,7 @@ export class InputController {
       && messagesEl.scrollHeight > messagesEl.clientHeight
       && messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight > 40,
     );
-    state.autoScrollEnabled = autoScrollSettingEnabled
-      && (state.autoScrollEnabled || !isScrolledUp);
+    state.autoScrollEnabled = autoScrollSettingEnabled && !isScrolledUp;
     const streamGeneration = state.bumpStreamGeneration();
     this.deps.getWelcomeEl()?.addClass('claudian-hidden');
     fileContextManager?.startSession();

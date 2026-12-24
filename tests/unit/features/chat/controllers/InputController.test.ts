@@ -2996,7 +2996,9 @@ describe('InputController coordinator execution', () => {
     const fixture = createFixture({
       getMessagesEl: () => messagesEl,
     });
-    fixture.state.autoScrollEnabled = false;
+    // Even if autoScrollEnabled was still true (e.g. promptScroll stopped at an earlier turn),
+    // sending while scrolled up must not yank the viewport.
+    fixture.state.autoScrollEnabled = true;
     fixture.input.value = 'Follow up while reading earlier messages';
 
     await fixture.controller.sendMessage();

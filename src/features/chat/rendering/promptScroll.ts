@@ -54,26 +54,8 @@ export function observeReply(viewport: HTMLElement, reply: HTMLElement): void {
   target.resize?.observe(reply);
 }
 
-function prefersReducedMotion(viewport: HTMLElement): boolean {
-  return viewport.ownerDocument?.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
-}
-
-function setViewportScrollTop(viewport: HTMLElement, top: number, smooth: boolean): void {
-  if (
-    smooth
-    && typeof viewport.scrollTo === 'function'
-    && !prefersReducedMotion(viewport)
-    && Math.abs(viewport.scrollTop - top) > 2
-  ) {
-    viewport.scrollTo({ top, behavior: 'smooth' });
-    return;
-  }
-  viewport.scrollTop = top;
-}
-
 /** Only automatic movement is bounded. Explicit history and navigation jumps remain unrestricted. */
-export function followTranscript(viewport: HTMLElement, options?: { smooth?: boolean }): void {
-  const smooth = options?.smooth === true;
+export function followTranscript(viewport: HTMLElement): void {
   const header = inspectedWork.get(viewport);
   if (header) {
     if (viewport.contains(header)) return;
@@ -81,7 +63,7 @@ export function followTranscript(viewport: HTMLElement, options?: { smooth?: boo
   }
   const target = targets.get(viewport);
   if (!target) {
-    setViewportScrollTop(viewport, viewport.scrollHeight, smooth);
+    viewport.scrollTop = viewport.scrollHeight;
     return;
   }
   const start = target.start;
@@ -92,7 +74,7 @@ export function followTranscript(viewport: HTMLElement, options?: { smooth?: boo
   }
 
   if (target.continuous) {
-    setViewportScrollTop(viewport, viewport.scrollHeight, smooth);
+    viewport.scrollTop = viewport.scrollHeight;
     return;
   }
 
@@ -118,8 +100,8 @@ export function followTranscript(viewport: HTMLElement, options?: { smooth?: boo
     target.stopped = true;
     target.resize?.disconnect();
     target.resize = undefined;
-    setViewportScrollTop(viewport, Math.max(viewport.scrollTop, limit), smooth);
+    viewport.scrollTop = Math.max(viewport.scrollTop, limit);
   } else {
-    setViewportScrollTop(viewport, bottom, smooth);
+    viewport.scrollTop = bottom;
   }
 }
