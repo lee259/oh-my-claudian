@@ -46,24 +46,35 @@ function mount(scrollable: boolean, withPrompts = true) {
   return { parentEl, messagesEl, sidebar, view: within(parentEl) };
 }
 
-it('exposes named native navigation buttons and an accessible directory disclosure', async () => {
-  const { parentEl, messagesEl, view } = mount(true);
+it('shows the jump-to-bottom pill only when scrolled away and supports live working/attention states', async () => {
+  const { parentEl, messagesEl, sidebar, view } = mount(true);
+  const nav = parentEl.querySelector<HTMLElement>('.claudian-nav-sidebar')!;
+  const jumpBtn = view.getByRole('button', { name: 'Scroll to bottom' });
 
-  for (const name of [
-    'Scroll to top',
-    'Previous message',
-    'Conversation directory',
-    'Next message',
-    'Scroll to bottom',
-  ]) {
-    expect(view.getByRole('button', { name }).getAttribute('type')).toBe('button');
-  }
+  expect(nav.classList.contains('visible')).toBe(true);
+  expect(nav.getAttribute('data-live-status')).toBe('idle');
+  expect(jumpBtn.getAttribute('type')).toBe('button');
+  expect(parentEl.querySelector<HTMLElement>('.claudian-nav-jump-label')?.hidden).toBe(true);
 
-  const directory = view.getByRole('button', { name: 'Conversation directory' });
-  expect(directory.getAttribute('aria-expanded')).toBe('false');
-  fireEvent.click(directory);
-  expect(directory.getAttribute('aria-expanded')).toBe('true');
+  sidebar.setLiveStatus({ working: true, requiresAction: false });
+  expect(nav.getAttribute('data-live-status')).toBe('working');
+  expect(parentEl.querySelector<HTMLElement>('.claudian-nav-jump-label')?.hidden).toBe(false);
+  expect(parentEl.querySelector<HTMLElement>('.claudian-nav-jump-label')?.textContent).toBe('Working…');
 
+  sidebar.setLiveStatus({ working: true, requiresAction: true });
+  expect(nav.getAttribute('data-live-status')).toBe('attention');
+  expect(parentEl.querySelector<HTMLElement>('.claudian-nav-jump-label')?.textContent).toBe('Needs your input');
+
+  expect((await axe(parentEl)).violations).toEqual([]);
+
+  fireEvent.click(jumpBtn);
+  expect(messagesEl.scrollTo).toHaveBeenCalledWith({ top: 2000, behavior: 'instant' });
+});
+
+it('exposes an accessible conversation directory popover via toggleDirectory', async () => {
+  const { parentEl, messagesEl, sidebar, view } = mount(true);
+
+  sidebar.toggleDirectory();
   const entry = view.getByRole('button', { name: '2. Second question' });
   expect(entry.getAttribute('type')).toBe('button');
   expect((await axe(parentEl)).violations).toEqual([]);
@@ -71,7 +82,6 @@ it('exposes named native navigation buttons and an accessible directory disclosu
   fireEvent.click(entry);
   expect(messagesEl.scrollTo).toHaveBeenCalled();
   expect(view.queryByRole('button', { name: '2. Second question' })).toBeNull();
-  expect(directory.getAttribute('aria-expanded')).toBe('false');
 });
 
 it('checks visibility on message resize without reacting to nested reply mutations', async () => {
@@ -109,7 +119,7 @@ it('checks visibility on message resize without reacting to nested reply mutatio
     await new Promise<void>(resolve => { window.requestAnimationFrame(() => resolve()); });
     expect(parentEl.querySelector('.claudian-nav-sidebar')?.classList.contains('visible')).toBe(true);
 
-    fireEvent.click(view.getByRole('button', { name: 'Conversation directory' }));
+    sidebar.toggleDirectory();
     firstPrompt.setAttribute('data-toc-title', 'Updated question');
     await Promise.resolve();
     expect(view.getByRole('button', { name: '1. Updated question' })).toBeTruthy();
@@ -126,21 +136,20 @@ it('checks visibility on message resize without reacting to nested reply mutatio
   }
 });
 
-it('removes hidden navigation from the accessibility tree and tab order', () => {
+it('removes hidden jump button from the accessibility tree and tab order', () => {
   const { view } = mount(false);
 
   expect(view.queryAllByRole('button')).toEqual([]);
-  expect(view.getAllByRole('button', { hidden: true })).toHaveLength(5);
+  expect(view.getAllByRole('button', { hidden: true })).toHaveLength(1);
 });
 
-it('uses localized labels for navigation controls and the empty directory', () => {
+it('uses localized labels for the jump button and empty directory', () => {
   const previousLocale = getLocale();
   setLocale('zh-CN');
   try {
-    const { parentEl, view } = mount(true, false);
-    expect(view.getByRole('button', { name: '滚动到顶部' })).toBeTruthy();
-    const directory = view.getByRole('button', { name: '对话目录' });
-    fireEvent.click(directory);
+    const { parentEl, sidebar, view } = mount(true, false);
+    expect(view.getByRole('button', { name: '滚动到底部' })).toBeTruthy();
+    sidebar.toggleDirectory();
     expect(parentEl.textContent).toContain('此对话中暂无用户提示词');
   } finally {
     setLocale(previousLocale);
@@ -156,7 +165,7 @@ describe('Conversation directory keyboard interaction', () => {
     const host = { scope: new Scope(), keymap: { pushScope, popScope } } as unknown as Pick<App, 'scope' | 'keymap'>;
     const navigation = new NavigationSidebar(parent, messages, undefined, host);
     try {
-      parent.querySelector<HTMLButtonElement>('.claudian-nav-btn-toc')!.click();
+      navigation.toggleDirectory();
       expect(pushScope).toHaveBeenCalledTimes(1);
       const scope = pushScope.mock.calls[0][0];
       const registration = (scope.register as jest.Mock).mock.calls.find((args) => args[1] === 'Escape');
@@ -170,7 +179,7 @@ describe('Conversation directory keyboard interaction', () => {
     } finally { navigation.destroy(); parent.remove(); }
   });
 
-  it('focuses entries, dismisses on Escape, and restores focus after selecting a prompt', () => {
+  it('focuses entries, dismisses on Escape, and closes after selecting a prompt', () => {
     const parent = document.body.createDiv();
     const messages = parent.createDiv();
     messages.createDiv({ cls: 'claudian-message-user', attr: { 'data-toc-title': 'First prompt' } });
@@ -178,21 +187,18 @@ describe('Conversation directory keyboard interaction', () => {
     messages.scrollTo = jest.fn();
     const onIntent = jest.fn();
     const navigation = new NavigationSidebar(parent, messages, onIntent);
-    const trigger = parent.querySelector<HTMLButtonElement>('.claudian-nav-btn-toc')!;
     try {
-      trigger.click();
+      navigation.toggleDirectory();
       let entries = parent.querySelectorAll<HTMLButtonElement>('.claudian-nav-toc-item');
       expect(document.activeElement).toBe(entries[0]);
       entries[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
       expect(document.activeElement).toBe(entries[1]);
       entries[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
       expect(parent.querySelector('.claudian-nav-toc-popover')).toBeNull();
-      expect(document.activeElement).toBe(trigger);
-      trigger.click();
+      navigation.toggleDirectory();
       entries = parent.querySelectorAll<HTMLButtonElement>('.claudian-nav-toc-item');
       entries[1].click();
       expect(parent.querySelector('.claudian-nav-toc-popover')).toBeNull();
-      expect(document.activeElement).toBe(trigger);
       expect(onIntent).toHaveBeenLastCalledWith('away');
     } finally {
       navigation.destroy();
@@ -202,13 +208,12 @@ describe('Conversation directory keyboard interaction', () => {
 });
 
 it('navigates a long directory in live DOM order without enumerating every row on each key', async () => {
-  const { parentEl, messagesEl, view } = mount(true);
+  const { parentEl, messagesEl, sidebar } = mount(true);
   for (let i = 0; i < 498; i++) {
     messagesEl.createDiv({ cls: 'claudian-message-user', attr: { 'data-toc-title': 'Question ' + i } });
   }
   await Promise.resolve();
-  const trigger = view.getByRole('button', { name: 'Conversation directory' });
-  fireEvent.click(trigger);
+  sidebar.toggleDirectory();
   const popup = parentEl.querySelector<HTMLElement>('.claudian-nav-toc-popover')!;
   const rows = popup.querySelectorAll<HTMLButtonElement>('.claudian-nav-toc-item');
   expect(rows).toHaveLength(500);
@@ -226,21 +231,18 @@ it('navigates a long directory in live DOM order without enumerating every row o
     expect(document.activeElement).toBe(rows[0]);
     expect(press('Tab')).toBe(true);
     expect(fireEvent.keyDown(rows[0], { key: 'ArrowDown', isComposing: true })).toBe(true);
-    trigger.focus();
-    expect(press('ArrowDown')).toBe(true);
-    expect(document.activeElement).toBe(trigger);
   } finally {
     scan.mockRestore();
   }
 });
 
 it('keeps a scrolled directory on the same prompt through title changes and inserts', async () => {
-  const { parentEl, messagesEl, view } = mount(true);
+  const { parentEl, messagesEl, sidebar } = mount(true);
   for (let i = 0; i < 98; i++) {
     messagesEl.createDiv({ cls: 'claudian-message-user', attr: { 'data-toc-title': 'Question ' + i } });
   }
   await Promise.resolve();
-  fireEvent.click(view.getByRole('button', { name: 'Conversation directory' }));
+  sidebar.toggleDirectory();
   const list = parentEl.querySelector<HTMLElement>('.claudian-nav-toc-list')!;
   const items = Array.from(list.querySelectorAll<HTMLButtonElement>('button'));
   items[65].focus();
@@ -282,27 +284,5 @@ it('highlights new output below the reading position until the reader reaches th
   messagesEl.scrollTop = 30;
   await update();
   expect(button.classList.contains('claudian-nav-new-content')).toBe(false);
-});
-
-it('raises the capsule during scrolling, unread output, and open directory, then recedes when idle', async () => {
-  jest.useFakeTimers();
-  try {
-    const { parentEl, messagesEl, view } = mount(true);
-    const nav = parentEl.querySelector<HTMLElement>('.claudian-nav-sidebar')!;
-    expect(nav.classList.contains('claudian-nav-sidebar--active')).toBe(false);
-
-    fireEvent.scroll(messagesEl);
-    expect(nav.classList.contains('claudian-nav-sidebar--active')).toBe(true);
-
-    jest.advanceTimersByTime(1000);
-    expect(nav.classList.contains('claudian-nav-sidebar--active')).toBe(false);
-
-    const directory = view.getByRole('button', { name: 'Conversation directory' });
-    fireEvent.click(directory);
-    expect(nav.classList.contains('claudian-nav-sidebar--toc-open')).toBe(true);
-    fireEvent.click(directory);
-    expect(nav.classList.contains('claudian-nav-sidebar--toc-open')).toBe(false);
-  } finally {
-    jest.useRealTimers();
-  }
+  expect(parentEl.querySelector('.claudian-nav-sidebar')?.classList.contains('visible')).toBe(false);
 });

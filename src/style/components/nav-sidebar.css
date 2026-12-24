@@ -1,116 +1,137 @@
-/* Navigation Sidebar — quiet borderless vertical rail */
+/* Floating bottom-centered Jump-to-Bottom & Live Status pill */
 .claudian-nav-sidebar {
     position: absolute;
-    right: 4px;
-    top: 50%;
-    transform: translateY(-50%);
+    left: 50%;
+    bottom: 12px;
+    transform: translateX(-50%) translateY(6px);
     display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 2px;
-    border-radius: 8px;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
+    align-items: center;
+    justify-content: center;
     z-index: 100;
     opacity: 0;
     pointer-events: none;
     visibility: hidden;
-    transition: opacity var(--claudian-motion-standard, 180ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1)), visibility var(--claudian-motion-standard, 180ms);
+    transition:
+        opacity var(--claudian-motion-standard, 180ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1)),
+        transform var(--claudian-motion-standard, 180ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1)),
+        visibility var(--claudian-motion-standard, 180ms);
 }
 
 .claudian-nav-sidebar.visible {
-    opacity: 0.16;
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
     pointer-events: auto;
     visibility: visible;
 }
 
-.claudian-nav-sidebar.visible.claudian-nav-sidebar--active,
-.claudian-nav-sidebar.visible.claudian-nav-sidebar--unread {
-    opacity: 0.85;
-}
-
-.claudian-nav-sidebar.visible:hover,
-.claudian-nav-sidebar.visible:focus-within,
-.claudian-nav-sidebar.visible.claudian-nav-sidebar--toc-open {
-    opacity: 1;
-    background: color-mix(in srgb, var(--background-primary) 88%, transparent);
-}
-
-.claudian-messages-wrapper:has(> .claudian-nav-sidebar.visible) > .claudian-messages .claudian-message-user {
-    padding-inline-end: 26px;
-}
-
-@media (hover: none) {
-    .claudian-nav-sidebar.visible {
-        opacity: 0.65;
-    }
-}
-
-.claudian-nav-sidebar button.claudian-nav-btn,
-.claudian-nav-sidebar button.claudian-nav-btn:focus,
-.claudian-nav-sidebar button.claudian-nav-btn:active,
-.claudian-nav-sidebar button.claudian-nav-btn:disabled {
+.claudian-nav-sidebar button.claudian-nav-jump-btn,
+.claudian-nav-sidebar button.claudian-nav-jump-btn:focus,
+.claudian-nav-sidebar button.claudian-nav-jump-btn:active,
+.claudian-nav-sidebar button.claudian-nav-jump-btn:disabled {
     appearance: none;
-    width: 26px;
-    height: 26px;
-    padding: 0;
-    border-radius: 999px;
-    background: transparent;
-    border: 0;
-    color: var(--text-muted);
-    display: flex;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 6px;
+    min-width: 30px;
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid var(--background-modifier-border);
+    border-radius: 999px;
+    background: var(--background-secondary);
+    box-shadow: var(--shadow-s);
+    color: var(--text-muted);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    white-space: nowrap;
     cursor: pointer;
-    box-shadow: none;
-    transition: background-color var(--claudian-motion-standard, 180ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1)), color var(--claudian-motion-standard, 180ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
+    transition:
+        background-color var(--claudian-motion-standard, 180ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1)),
+        color var(--claudian-motion-standard, 180ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1)),
+        border-color var(--claudian-motion-standard, 180ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
 }
 
-.claudian-nav-sidebar button.claudian-nav-btn--surface,
-.claudian-nav-sidebar button.claudian-nav-btn--surface:focus,
-.claudian-nav-sidebar button.claudian-nav-btn--surface:active,
-.claudian-nav-sidebar button.claudian-nav-btn--surface:disabled {
-    background: transparent;
-    border: 0;
-    box-shadow: none;
+.claudian-nav-sidebar[data-live-status="idle"] button.claudian-nav-jump-btn {
+    width: 30px;
+    padding: 0;
 }
 
-.claudian-nav-sidebar button.claudian-nav-btn.claudian-nav-new-content {
-    color: var(--text-accent);
+.claudian-nav-sidebar[data-live-status="working"] button.claudian-nav-jump-btn,
+.claudian-nav-sidebar[data-live-status="attention"] button.claudian-nav-jump-btn {
+    padding: 0 11px;
+    color: var(--text-normal);
 }
 
-.claudian-nav-sidebar button.claudian-nav-btn:hover {
+.claudian-nav-sidebar button.claudian-nav-jump-btn.claudian-nav-new-content {
+    color: var(--oh-my-claudian-brand, var(--interactive-accent));
+    border-color: rgba(var(--oh-my-claudian-brand-rgb, 128, 128, 128), 0.45);
+}
+
+.claudian-nav-sidebar button.claudian-nav-jump-btn:hover {
     background: var(--background-modifier-hover);
     color: var(--text-normal);
 }
 
-.claudian-nav-sidebar button.claudian-nav-btn:focus-visible {
+.claudian-nav-sidebar button.claudian-nav-jump-btn:focus-visible {
     outline: 2px solid var(--interactive-accent);
-    outline-offset: -1px;
+    outline-offset: 2px;
 }
 
-.claudian-nav-btn svg {
-    width: 15px;
-    height: 15px;
+.claudian-nav-jump-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    flex: 0 0 auto;
+    background: var(--oh-my-claudian-brand, var(--interactive-accent));
 }
 
+.claudian-nav-sidebar[data-live-status="working"] .claudian-nav-jump-dot {
+    animation: claudian-nav-jump-pulse 1.4s ease-in-out infinite;
+}
+
+.claudian-nav-sidebar[data-live-status="attention"] .claudian-nav-jump-dot {
+    background: var(--color-orange);
+}
+
+.claudian-nav-jump-dot[hidden],
+.claudian-nav-jump-label[hidden] {
+    display: none;
+}
+
+.claudian-nav-jump-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.claudian-nav-jump-icon svg {
+    width: 14px;
+    height: 14px;
+}
+
+@keyframes claudian-nav-jump-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.35; }
+}
+
+/* Conversation directory popover (opened from header directory button) */
 .claudian-nav-toc-popover {
     position: absolute;
-    right: 40px;
-    top: 50%;
-    transform: translateY(-50%);
-    width: min(260px, calc(100% - 56px));
-    max-height: min(420px, calc(100% - 32px));
+    right: 10px;
+    top: 8px;
+    width: min(260px, calc(100% - 20px));
+    max-height: min(420px, calc(100% - 24px));
     z-index: 101;
     display: flex;
     flex-direction: column;
     padding: 8px;
     border: 1px solid var(--background-modifier-border);
-    border-radius: 8px;
+    border-radius: 10px;
     overflow: hidden;
-    background: var(--background-primary);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+    background: var(--background-secondary);
+    box-shadow: var(--shadow-s);
 }
 
 .claudian-nav-toc-title {
@@ -118,62 +139,51 @@
     color: var(--text-muted);
     font-size: var(--font-ui-smaller);
     font-weight: 600;
+    border-bottom: 1px solid var(--background-modifier-border);
 }
 
 .claudian-nav-toc-list {
-    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 2px;
-    min-height: 0;
+    margin-top: 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
-.claudian-nav-toc-popover button.claudian-nav-toc-item,
-.claudian-nav-toc-popover button.claudian-nav-toc-item:active {
+.claudian-nav-toc-item,
+.claudian-nav-toc-item:hover,
+.claudian-nav-toc-item:focus,
+.claudian-nav-toc-item:active {
     appearance: none;
-    display: block;
-    flex-shrink: 0;
-    box-sizing: border-box;
     width: 100%;
-    height: auto;
-    min-height: calc(1.35em + 12px);
-    max-width: 100%;
     padding: 6px 8px;
     border: 0;
     border-radius: 6px;
     background: transparent;
     box-shadow: none;
     color: var(--text-normal);
-    font-size: var(--font-ui-small);
-    font-weight: inherit;
+    font-size: var(--font-ui-smaller);
     line-height: 1.35;
-    text-align: start;
-    cursor: pointer;
+    text-align: left;
+    white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    white-space: nowrap;
+    cursor: pointer;
 }
 
-.claudian-nav-toc-popover button.claudian-nav-toc-item:hover,
-.claudian-nav-toc-popover button.claudian-nav-toc-item:focus {
-    background: var(--background-secondary);
-    box-shadow: none;
-    outline: none;
+.claudian-nav-toc-item:hover,
+.claudian-nav-toc-item:focus-visible {
+    background: var(--background-modifier-hover);
 }
 
-.claudian-nav-toc-popover button.claudian-nav-toc-item:focus-visible {
+.claudian-nav-toc-item:focus-visible {
     outline: 2px solid var(--interactive-accent);
     outline-offset: -2px;
 }
 
 .claudian-nav-toc-empty {
-    padding: 8px;
+    padding: 10px 8px;
     color: var(--text-muted);
-    font-size: var(--font-ui-small);
-    line-height: 1.35;
-}
-
-.claudian-nav-btn-top,
-.claudian-nav-btn-bottom {
-    margin: 0;
+    font-size: var(--font-ui-smaller);
 }
