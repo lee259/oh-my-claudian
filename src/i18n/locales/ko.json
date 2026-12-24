@@ -835,6 +835,10 @@
       "numbered": "이미지 {count}",
       "attachment": "첨부 이미지: {name}",
       "previewNamed": "{name} 미리 보기"
+    },
+    "notifications": {
+      "replyReady": "응답이 완료되었습니다",
+      "needsInput": "확인 또는 입력이 필요합니다"
     }
   },
   "settings": {
@@ -1970,6 +1974,10 @@
     "chatFontScale": {
       "name": "채팅 글자 크기",
       "desc": "노트 글자 크기에 대한 채팅 글자 배율입니다."
+    },
+    "enableUnfocusedNotifications": {
+      "name": "백그라운드 알림",
+      "desc": "Obsidian이 백그라운드에 있을 때 긴 응답이 완료되거나 승인·입력이 필요하면 가벼운 알림음과 데스크톱 알림을 표시합니다."
     }
   },
   "inlineEdit": {

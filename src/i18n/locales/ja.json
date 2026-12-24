@@ -835,6 +835,10 @@
       "numbered": "画像 {count}",
       "attachment": "添付画像: {name}",
       "previewNamed": "{name} をプレビュー"
+    },
+    "notifications": {
+      "replyReady": "応答が完了しました",
+      "needsInput": "確認または入力が必要です"
     }
   },
   "settings": {
@@ -1970,6 +1974,10 @@
     "chatFontScale": {
       "name": "チャットの文字サイズ",
       "desc": "ノートの文字サイズに対するチャット文字の倍率です。"
+    },
+    "enableUnfocusedNotifications": {
+      "name": "バックグラウンド通知",
+      "desc": "Obsidian が非アクティブのときに、長い応答の完了や承認・入力待ちを控えめなチャイムとデスクトップ通知で知らせます。"
     }
   },
   "inlineEdit": {

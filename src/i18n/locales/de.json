@@ -835,6 +835,10 @@
       "numbered": "Bild {count}",
       "attachment": "Bildanhang: {name}",
       "previewNamed": "{name} in Vorschau anzeigen"
+    },
+    "notifications": {
+      "replyReady": "Antwort bereit",
+      "needsInput": "Eingabe erforderlich"
     }
   },
   "settings": {
@@ -1970,6 +1974,10 @@
     "chatFontScale": {
       "name": "Chat-Textgröße",
       "desc": "Skaliert den Chat-Text relativ zur Notizschriftgröße."
+    },
+    "enableUnfocusedNotifications": {
+      "name": "Benachrichtigen im Hintergrund",
+      "desc": "Spielt einen dezenten Ton ab und zeigt eine Desktop-Benachrichtigung, wenn eine längere Antwort fertig ist oder Eingabe benötigt, während Obsidian im Hintergrund ist."
     }
   },
   "inlineEdit": {

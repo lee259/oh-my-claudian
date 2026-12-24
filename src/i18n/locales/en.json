@@ -835,6 +835,10 @@
       "numbered": "Image {count}",
       "attachment": "Image attachment: {name}",
       "previewNamed": "Preview {name}"
+    },
+    "notifications": {
+      "replyReady": "Reply ready",
+      "needsInput": "Needs your input"
     }
   },
   "settings": {
@@ -1970,6 +1974,10 @@
     "chatFontScale": {
       "name": "Chat text size",
       "desc": "Scale chat text relative to the note font size."
+    },
+    "enableUnfocusedNotifications": {
+      "name": "Notify when unfocused",
+      "desc": "Play a subtle chime and show a desktop notification when a long reply finishes or needs your input while Obsidian is in the background."
     }
   },
   "inlineEdit": {

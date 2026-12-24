@@ -33,6 +33,7 @@ import { ReplyNoteController } from '../controllers/ReplyNoteController';
 import { SIDE_CHAT_COMMANDS } from '../controllers/sideChatCommand';
 import { clearPromptScroll } from '../rendering/promptScroll';
 import { BangBashService } from '../services/BangBashService';
+import { notifyUnfocusedTurnEvent } from '../services/TurnNotificationService';
 import { BangBashModeManager as BangBashModeManagerClass } from '../ui/BangBashModeManager';
 import { ChangedFilesPanel } from '../ui/ChangedFilesPanel';
 import { type ChangedFileUndo,collectChangedFiles } from '../ui/changedFilesSummary';
@@ -855,6 +856,9 @@ export function initializeTabUI(
     }
   });
 
+  let wasStreaming = state.isStreaming;
+  let wasRequiringAction = state.requiresAction;
+  let activeTurnStartedAt: number | null = state.isStreaming ? state.responseStartTime : null;
   const syncNavLiveStatus = () => {
     tab.ui.navigationSidebar?.setLiveStatus({
       working: state.isStreaming,
@@ -867,8 +871,33 @@ export function initializeTabUI(
     onStreamingStateChanged: () => {
       scheduleSyncConversationArtifacts();
       syncNavLiveStatus();
+      if (state.isStreaming) {
+        activeTurnStartedAt = state.responseStartTime ?? performance.now();
+      } else if (wasStreaming) {
+        const durationMs = activeTurnStartedAt !== null ? Math.max(0, performance.now() - activeTurnStartedAt) : undefined;
+        activeTurnStartedAt = null;
+        notifyUnfocusedTurnEvent({
+          enabled: plugin.settings.enableUnfocusedNotifications === true,
+          kind: 'completed',
+          conversationTitle: getTabTitle(tab, plugin),
+          durationMs,
+          ownerDocument: dom.messagesEl.ownerDocument,
+        });
+      }
+      wasStreaming = state.isStreaming;
     },
-    onAttentionChanged: syncNavLiveStatus,
+    onAttentionChanged: () => {
+      syncNavLiveStatus();
+      if (state.requiresAction && !wasRequiringAction) {
+        notifyUnfocusedTurnEvent({
+          enabled: plugin.settings.enableUnfocusedNotifications === true,
+          kind: 'attention',
+          conversationTitle: getTabTitle(tab, plugin),
+          ownerDocument: dom.messagesEl.ownerDocument,
+        });
+      }
+      wasRequiringAction = state.requiresAction;
+    },
     onUsageChanged: (usage) => {
       tab.ui.contextUsageMeter?.update(usage);
     },

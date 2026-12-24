@@ -835,6 +835,10 @@
       "numbered": "Imagen {count}",
       "attachment": "Imagen adjunta: {name}",
       "previewNamed": "Vista previa de {name}"
+    },
+    "notifications": {
+      "replyReady": "Respuesta lista",
+      "needsInput": "Necesita tu intervención"
     }
   },
   "settings": {
@@ -1970,6 +1974,10 @@
     "chatFontScale": {
       "name": "Tamaño del texto del chat",
       "desc": "Escala el texto del chat respecto al tamaño de la nota."
+    },
+    "enableUnfocusedNotifications": {
+      "name": "Notificar en segundo plano",
+      "desc": "Reproduce un tono sutil y muestra una notificación de escritorio cuando una respuesta larga termina o necesita tu intervención mientras Obsidian está en segundo plano."
     }
   },
   "inlineEdit": {
