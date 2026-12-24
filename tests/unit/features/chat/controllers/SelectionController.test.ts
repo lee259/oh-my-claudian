@@ -805,6 +805,7 @@ describe('SelectionController', () => {
         createMockDOMSelection('', null),
       );
       selectionChanged();
+      jest.advanceTimersByTime(120);
 
       expect(hideRangeHighlight).toHaveBeenCalledTimes(1);
     });
@@ -921,6 +922,40 @@ describe('SelectionController', () => {
       });
       expect(showSelectionHighlight).not.toHaveBeenCalled();
     });
+  });
+
+  it('coalesces rapid drag selection updates into a single read after debounce and flushes on demand', () => {
+    let selected = '';
+    editor.getSelection.mockImplementation(() => selected);
+    editorView.state = { doc: { id: 1 }, selection: { id: 1 } };
+
+    controller.start();
+    editor.getSelection.mockClear();
+
+    for (let i = 1; i <= 10; i++) {
+      selected = `drag-${i}`;
+      editorView.state = { doc: { id: 1 }, selection: { id: i + 1 } };
+      editorSelectionEvents.notify({ view: editorView, selectionSet: true, docChanged: false } as any);
+      jest.runAllTicks();
+    }
+
+    // No synchronous reads during drag burst
+    expect(editor.getSelection).not.toHaveBeenCalled();
+
+    // Debounce fires once with the final selection
+    jest.advanceTimersByTime(120);
+    expect(editor.getSelection).toHaveBeenCalledTimes(1);
+    expect(controller.getContext()?.selectedText).toBe('drag-10');
+
+    // Immediate flush when getContext() is called mid-debounce
+    editor.getSelection.mockClear();
+    selected = 'final-flush';
+    editorView.state = { doc: { id: 1 }, selection: { id: 99 } };
+    editorSelectionEvents.notify({ view: editorView, selectionSet: true, docChanged: false } as any);
+    jest.runAllTicks();
+    expect(editor.getSelection).not.toHaveBeenCalled();
+    expect(controller.getContext()?.selectedText).toBe('final-flush');
+    expect(editor.getSelection).toHaveBeenCalledTimes(1);
   });
 
 });
