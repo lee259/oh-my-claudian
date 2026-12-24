@@ -578,7 +578,6 @@ input.claudian-composer-quote-comment-input::placeholder {
   margin-inline: -0.2em;
   border-radius: var(--radius-s);
   background: var(--background-modifier-hover);
-  -webkit-box-decoration-break: clone;
   color: var(--text-normal);
   line-height: inherit;
 }

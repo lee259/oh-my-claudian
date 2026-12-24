@@ -70,7 +70,6 @@
   color: var(--code-normal, var(--text-normal));
   padding: 0.1em 0.35em;
   border-radius: 4px;
-  -webkit-box-decoration-break: clone;
 }
 
 /* Code actions occupy their own row above the scrollable code surface. */
