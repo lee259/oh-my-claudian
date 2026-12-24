@@ -1,45 +1,6 @@
 name: Platform regression
 
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/platform-regression.yml'
-      - '.github/actions/setup-project/**'
-      - '.node-version'
-      - 'pnpm-lock.yaml'
-      - 'scripts/run-native-tests.mjs'
-      - 'scripts/nativeTestSelection*.mjs'
-      - 'src/app/obsidian/**'
-      - 'src/core/obsidian/**'
-      - 'scripts/run-jest.js'
-      - 'scripts/run-tests.js'
-      - 'scripts/testSelection.mjs'
-      - 'jest.config.js'
-      - 'src/core/process/**'
-      - 'src/core/storage/**'
-      - 'src/core/bootstrap/**'
-      - 'src/core/providers/cli/**'
-      - 'src/app/providers/ProviderCliLifecycleService.ts'
-      - 'src/providers/**/runtime/**'
-      - 'src/providers/**/execution/*Kernel.ts'
-      - 'src/providers/acp/**'
-      - 'src/utils/*ath*.ts'
-      - 'src/utils/env.ts'
-      - 'tests/**/*.native.test.ts*'
-      - 'tests/**/*.windows.test.ts*'
-      - 'tests/**/*.posix.test.ts*'
-      - 'tests/**/app/obsidian/**'
-      - 'tests/**/app/diagnostics/**'
-      - 'tests/**/core/**'
-      - 'tests/**/providers/**'
-      - 'tests/**/utils/**'
-      - 'tests/**/*History.test.ts*'
-      - 'tests/**/InlineExitPlanMode.test.ts*'
-      - 'tests/**/BangBashService.test.ts*'
-      - 'tests/**/SubagentManager.test.ts*'
-      - 'tests/**/coexistence.test.ts*'
-      - 'tests/integration/build/**'
-      - 'tests/integration/main.test.ts'
   workflow_dispatch:
   schedule:
     - cron: '17 2 * * 1'
@@ -48,18 +9,7 @@ permissions:
   contents: read
 
 jobs:
-  macos-native:
-    if: github.event_name == 'pull_request'
-    runs-on: macos-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup-project
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run test:native
-
   shuffle:
-    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -74,7 +24,6 @@ jobs:
           done
 
   regression:
-    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:

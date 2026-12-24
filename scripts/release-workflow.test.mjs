@@ -76,24 +76,20 @@ test('staging rejects modified, missing or unexpected files', { skip: process.pl
   assert.equal(stage(root => writeFileSync(path.join(root, 'extra'), '')), 1);
 });
 
-test('native PR checks share a suite and scheduled and manual runs retain the complete matrix', () => {
+test('PR native checks run on Windows while scheduled and manual runs retain the complete matrix', () => {
   const platform = workflow('platform-regression');
-  assert.ok(platform.on.pull_request.paths.includes('src/core/process/**'));
+  assert.ok(!Object.hasOwn(platform.on, 'pull_request'));
   assert.ok(Object.hasOwn(platform.on, 'workflow_dispatch') && platform.on.schedule.length);
+  assert.equal(platform.jobs['macos-native'], undefined);
   const full = platform.jobs.regression;
-  assert.equal(full.if, "github.event_name != 'pull_request'");
   assert.deepEqual(full.strategy.matrix.os, ['windows-latest', 'macos-latest']);
   assert.equal(full.strategy['fail-fast'], false);
   for (const command of ['test ', 'typecheck', 'check:open-handles', 'build', 'check:performance']) {
     assert.ok(full.steps.some(step => step.run?.startsWith('pnpm run ' + command)));
   }
-  const mac = platform.jobs['macos-native'];
-  assert.equal(mac.if, "github.event_name == 'pull_request'");
-  assert.equal(mac['runs-on'], 'macos-latest');
-  for (const job of [mac, ci.jobs['windows-provider-runtime']]) {
-    assert.equal(job['timeout-minutes'], 15);
-    assert.ok(job.steps.some(step => step.run === 'pnpm run test:native'));
-  }
+  const win = ci.jobs['windows-provider-runtime'];
+  assert.equal(win['timeout-minutes'], 15);
+  assert.ok(win.steps.some(step => step.run === 'pnpm run test:native'));
 });
 
 test('release and CI actions use immutable external references', () => {
