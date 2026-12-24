@@ -65,9 +65,8 @@
     color: var(--text-normal);
 }
 
-.claudian-nav-sidebar button.claudian-nav-jump-btn.claudian-nav-new-content {
-    color: var(--oh-my-claudian-brand, var(--interactive-accent));
-    border-color: rgba(var(--oh-my-claudian-brand-rgb, 128, 128, 128), 0.45);
+.claudian-nav-sidebar[data-live-status="idle"] button.claudian-nav-jump-btn.claudian-nav-new-content {
+    color: var(--text-normal);
 }
 
 .claudian-nav-sidebar button.claudian-nav-jump-btn:hover {
