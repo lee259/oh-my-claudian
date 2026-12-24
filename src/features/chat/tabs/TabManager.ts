@@ -43,9 +43,7 @@ import {
   wireTabInputEvents,
 } from './Tab';
 import { activateTabContent } from './TabActivationCoordinator';
-import { generateMessageId } from './TabBackgroundTurns';
 import { resolveTabCloseFollowUp } from './TabCloseCoordinator';
-import { updateSendButton } from './TabProviderControls';
 import { createConversationRuntime } from './TabRuntimeFactory';
 import { TabSwitchCoordinator } from './TabSwitchCoordinator';
 import {
@@ -1034,23 +1032,6 @@ export class TabManager implements TabManagerInterface {
         tab.session.permissionSelections.set(tab.providerId, permission);
         tab.state.prePlanPermissionMode = prePlanPermission;
         tab.ui.permissionToggle?.updateDisplay();
-      }
-      if (context.sideQuote?.text) {
-        const quote = {
-          id: `message-quote-${generateMessageId()}`,
-          text: context.sideQuote.text,
-          ...(context.sideQuote.sourceMessageId
-            ? { source: { conversationId: tab.state.currentConversationId, messageId: context.sideQuote.sourceMessageId } }
-            : {}),
-        };
-        tab.ui.quotedMessages.push(quote);
-        tab.ui.quotesPanel?.setQuotes(tab.ui.quotedMessages);
-        tab.session.composer.setQuotedMessages(tab.ui.quotedMessages.map(item => ({
-          ...item,
-          ...(item.source ? { source: { ...item.source } } : {}),
-        })));
-        updateSendButton(tab);
-        tab.dom.inputEl.focus();
       }
       if (context.sideQuestion) this.sendSideQuestion(tab, context.sideQuestion);
       return true;

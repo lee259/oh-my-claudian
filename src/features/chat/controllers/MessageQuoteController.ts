@@ -20,11 +20,6 @@ export interface MessageQuoteControllerOptions {
     onUpdate: (quoteId: string, comment: string | undefined) => void;
     onDelete?: (quoteId: string) => void;
   };
-  sideChat?: {
-    label: string;
-    isAvailable: () => boolean;
-    onSideChat: (text: string, sourceMessageId?: string) => void;
-  };
   saveSelection?: { label: string; onSave: (text: string) => void };
 }
 
@@ -70,11 +65,9 @@ export class MessageQuoteController {
   readonly #label: string;
   readonly #onQuote: MessageQuoteControllerOptions['onQuote'];
   readonly #comment: MessageQuoteControllerOptions['comment'];
-  readonly #sideChat: MessageQuoteControllerOptions['sideChat'];
   readonly #saveSelection: MessageQuoteControllerOptions['saveSelection'];
   #menuEl: HTMLElement | null = null;
   #actionsEl: HTMLElement | null = null;
-  #sideChatBtnEl: HTMLButtonElement | null = null;
   #commentFormEl: HTMLElement | null = null;
   #commentInputEl: HTMLTextAreaElement | null = null;
   #pendingCommentQuoteId: string | null = null;
@@ -115,7 +108,6 @@ export class MessageQuoteController {
     this.#label = options.label;
     this.#onQuote = options.onQuote;
     this.#comment = options.comment;
-    this.#sideChat = options.sideChat;
     this.#saveSelection = options.saveSelection;
 
     const doc = this.#messagesEl.ownerDocument;
@@ -145,7 +137,6 @@ export class MessageQuoteController {
     this.#menuEl?.remove();
     this.#menuEl = null;
     this.#actionsEl = null;
-    this.#sideChatBtnEl = null;
     this.#commentFormEl = null;
     this.#commentInputEl = null;
   }
@@ -167,9 +158,6 @@ export class MessageQuoteController {
     }
 
     const menu = this.#ensureMenu(hostEl);
-    if (this.#sideChatBtnEl && this.#sideChat) {
-      this.#sideChatBtnEl.hidden = !this.#sideChat.isAvailable();
-    }
     menu.hidden = false;
     if (!this.#position(menu, hostEl, range)) {
       this.#hide();
@@ -268,14 +256,6 @@ export class MessageQuoteController {
       this.#commentFormEl = formEl;
       this.#commentInputEl = inputEl;
     }
-    if (this.#sideChat) {
-      const { label, onSideChat } = this.#sideChat;
-      this.#sideChatBtnEl = this.#addAction(actionsEl, label, 'git-branch', 'claudian-message-side-chat-btn', (text, range) => {
-        const sourceMessageId = this.#closestMessageContent(range.startContainer)
-          ?.closest<HTMLElement>(MESSAGE_SELECTOR)?.dataset.messageId;
-        onSideChat(text, sourceMessageId);
-      }, 'text');
-    }
     if (this.#saveSelection) {
       const { label, onSave } = this.#saveSelection;
       this.#addAction(actionsEl, label, 'file-plus-2', 'claudian-message-save-selection-btn', text => onSave(text), 'markdown');
@@ -293,7 +273,7 @@ export class MessageQuoteController {
     action: (text: string, range: Range) => void,
     format: 'text' | 'markdown',
     hideAfter = true,
-  ): HTMLButtonElement {
+  ): void {
     const button = menu.createEl('button', {
       cls: `claudian-message-selection-action ${cls}`,
       attr: { type: 'button' },
@@ -306,7 +286,6 @@ export class MessageQuoteController {
       event.stopPropagation();
       this.#act(action, format, hideAfter);
     });
-    return button;
   }
 
   #openCommentForm(

@@ -59,7 +59,6 @@ import {
   showPreHandoffDiagnostic,
 } from './TabExecution';
 import {
-  canOpenSideChat,
   type ForkContext,
   getSideChatCheckpoint,
   handleForkAll,
@@ -1233,15 +1232,6 @@ function initializeTabRuntimeControllersImpl(
       onDelete: (quoteId) => {
         removeQuote(quoteId);
         dom.inputEl.focus();
-      },
-    },
-    sideChat: {
-      label: t('chat.quote.sideChatLabel'),
-      isAvailable: () => canOpenSideChat(tab, plugin),
-      onSideChat: (text, sourceMessageId) => {
-        void openSideChat(tab, plugin, '', { text, sourceMessageId }).catch(error => {
-          new Notice(t('chat.fork.failed', { error: error instanceof Error ? error.message : String(error) }));
-        });
       },
     },
     saveSelection: { label: t('chat.saveNote.selectionLabel'), onSave: text => replyNotes.open(text) },

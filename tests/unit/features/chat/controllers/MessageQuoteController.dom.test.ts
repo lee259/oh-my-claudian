@@ -359,34 +359,4 @@ describe('MessageQuoteController', () => {
     select('another selection');
     expect(hostEl.querySelector('.claudian-message-quote-btn')).toBeNull();
   });
-
-  it('toggles the Side chat action by availability and forwards the selected passage and message id', () => {
-    controller.dispose();
-    let available = false;
-    const onSideChat = jest.fn();
-    controller = new MessageQuoteController({
-      messagesEl,
-      label: 'Quote',
-      onQuote,
-      sideChat: {
-        label: 'Side chat',
-        isAvailable: () => available,
-        onSideChat,
-      },
-    });
-    contentEl.closest<HTMLElement>('.claudian-message')!.dataset.messageId = 'msg-42';
-
-    select('Fork this passage');
-    const sideBtn = hostEl.querySelector<HTMLButtonElement>('.claudian-message-side-chat-btn')!;
-    expect(sideBtn).not.toBeNull();
-    expect(sideBtn.hidden).toBe(true);
-
-    available = true;
-    select('Fork this passage');
-    expect(sideBtn.hidden).toBe(false);
-    sideBtn.click();
-
-    expect(onSideChat).toHaveBeenCalledWith('Fork this passage', 'msg-42');
-    expect(hostEl.querySelector<HTMLElement>('.claudian-message-selection-actions')?.hidden).toBe(true);
-  });
 });
