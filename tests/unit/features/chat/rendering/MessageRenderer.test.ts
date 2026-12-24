@@ -4461,6 +4461,34 @@ describe('MessageRenderer', () => {
       expect(folderChip?.textContent).toContain('gameRecallRechargeGift');
     });
 
+    it('reconstructs editor selection quotes and external folder chips from stored prompt XML after reload', () => {
+      const container = createMockEl();
+      const { renderer } = createRenderer(container);
+      renderer.renderStoredMessage({
+        id: 'reloaded-user-quote',
+        role: 'user',
+        content: [
+          'Explain this section',
+          '',
+          '<editor_selection path="Notes/Guide.md" lines="12-14">',
+          '<![CDATA[Quoted note text]]>',
+          '</editor_selection>',
+          '',
+          '<context_files>',
+          '<context_file path="/Users/lee/Desktop/project/gameRecallRechargeGift" />',
+          '</context_files>',
+        ].join('\n'),
+        timestamp: 1,
+      });
+      const selectionCard = container.querySelector('.claudian-message-input-context-selection');
+      expect(selectionCard).toBeTruthy();
+      expect(selectionCard?.querySelector('.claudian-message-input-context-file-name')?.textContent).toBe('Guide.md:12');
+      expect(selectionCard?.querySelector('.claudian-message-input-context-text')?.textContent).toBe('Quoted note text');
+      const folderChip = container.querySelector('.claudian-message-input-context-folder');
+      expect(folderChip).toBeTruthy();
+      expect(folderChip?.querySelector('.claudian-message-input-context-file-name')?.textContent).toBe('gameRecallRechargeGift');
+    });
+
     it('resolves stored tool blocks with linear id reads and preserves first-match ordering', () => {
       const { renderer } = createRenderer();
       let reads = 0;

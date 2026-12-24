@@ -33,7 +33,7 @@ import {
 import type { ChatMessage, CitationGroup, ContentBlock, ImageAttachment, ToolCallInfo } from '../../../core/types';
 import { createTurnStats } from '../../../core/types';
 import { getLocale, t } from '../../../i18n/i18n';
-import { extractUserDisplayContent } from '../../../utils/context';
+import { extractUserDisplayContent, parseExecutionInputContextFromPrompt } from '../../../utils/context';
 import { formatDurationMmSs } from '../../../utils/date';
 import type { DiffNote } from '../../../utils/diffNotes';
 import { registerFileLinkHandler } from '../../../utils/fileLink';
@@ -429,7 +429,19 @@ export class MessageRenderer {
   }
 
   private renderInputContext(msgEl: HTMLElement, msg: ChatMessage): void {
-    const context = msg.executionInput?.context;
+    const parsedFallback = parseExecutionInputContextFromPrompt(msg.content);
+    const ledgerContext = msg.executionInput?.context;
+    const context = ledgerContext
+      ? {
+        ...parsedFallback,
+        ...ledgerContext,
+        ...(ledgerContext.externalContextPaths?.length
+          ? { externalContextPaths: ledgerContext.externalContextPaths }
+          : parsedFallback?.externalContextPaths?.length
+            ? { externalContextPaths: parsedFallback.externalContextPaths }
+            : {}),
+      }
+      : parsedFallback;
     if (!context) return;
     const editor = context.editorSelection?.mode === 'selection' && context.editorSelection.selectedText
       ? context.editorSelection : undefined;

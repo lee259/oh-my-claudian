@@ -49,3 +49,13 @@ export function formatPromptXmlCdata(value: string): string {
   const normalized = normalizePromptXmlCharacters(value);
   return `<![CDATA[${normalized.replace(/]]>/g, ']]]]><![CDATA[>')}]]>`;
 }
+
+export function decodePromptXmlCdata(value: string): string {
+  const trimmed = value.trim();
+  if (!trimmed.startsWith('<![CDATA[') || !trimmed.endsWith(']]>')) {
+    return trimmed;
+  }
+  return trimmed
+    .slice('<![CDATA['.length, -']]>'.length)
+    .replace(/]]]]><!\[CDATA\[>/g, ']]>');
+}
