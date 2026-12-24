@@ -451,6 +451,9 @@ export function buildOmpPrompt(request: ProviderExecutionRequest): AcpContentBlo
   if (!isSlashCommand && request.context?.contextFiles?.length) {
     text = appendContextFiles(text, [...request.context.contextFiles]);
   }
+  if (!isSlashCommand && request.context?.externalContextPaths?.length) {
+    text = appendContextFiles(text, [...request.context.externalContextPaths]);
+  }
   const blocks: AcpContentBlock[] = [{ type: 'text', text }];
   for (const block of request.input) {
     if (block.type === 'image' && block.image.data) {

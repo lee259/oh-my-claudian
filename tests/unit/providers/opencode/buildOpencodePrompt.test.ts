@@ -29,15 +29,15 @@ describe('buildOpencodePromptText', () => {
     expect(prompt).toContain('<browser_selection source="browser:https://example.com" title="Example" url="https://example.com">');
   });
 
-  it('does not auto-attach external context folders to the OpenCode prompt', () => {
+  it('includes external context folders in the OpenCode prompt', () => {
     const prompt = buildOpencodePromptText({
       externalContextPaths: ['/tmp/project'],
       text: 'Summarize this',
     });
 
     expect(prompt).toContain('Summarize this');
-    expect(prompt).not.toContain('<context_files>');
-    expect(prompt).not.toContain('/tmp/project');
+    expect(prompt).toContain('<context_files>');
+    expect(prompt).toContain('<context_file path="/tmp/project" />');
   });
 
   it('includes attached file chips in the OpenCode prompt', () => {

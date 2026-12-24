@@ -1361,6 +1361,7 @@ function buildPromptBlocks(
     currentNotePath: currentNote?.path,
     editorSelection: request.context?.editorSelection,
     contextFiles: request.context?.contextFiles ? [...request.context.contextFiles] : undefined,
+    externalContextPaths: request.context?.externalContextPaths ? [...request.context.externalContextPaths] : undefined,
     images,
     text,
   }, conversationHistory, compiledHistory?.text);

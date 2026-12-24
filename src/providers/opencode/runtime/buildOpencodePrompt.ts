@@ -82,6 +82,9 @@ function composeOpencodePromptText(
   if (request.contextFiles?.length) {
     prompt = appendContextFiles(prompt, request.contextFiles);
   }
+  if (request.externalContextPaths?.length) {
+    prompt = appendContextFiles(prompt, request.externalContextPaths);
+  }
 
   if (conversationHistory.length === 0) {
     return { text: prompt, userText: { start: 0, end: request.text.length } };

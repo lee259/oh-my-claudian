@@ -2266,6 +2266,9 @@ export class CodexExecutionSession
     if (context?.contextFiles?.length) {
       prompt = appendContextFiles(prompt, [...context.contextFiles]);
     }
+    if (context?.externalContextPaths?.length) {
+      prompt = appendContextFiles(prompt, [...context.externalContextPaths]);
+    }
 
     const history = request.conversationHistory;
     if (!history?.length) return prompt;
