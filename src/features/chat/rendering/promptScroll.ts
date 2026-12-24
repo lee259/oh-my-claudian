@@ -54,8 +54,26 @@ export function observeReply(viewport: HTMLElement, reply: HTMLElement): void {
   target.resize?.observe(reply);
 }
 
+function prefersReducedMotion(viewport: HTMLElement): boolean {
+  return viewport.ownerDocument?.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+}
+
+function setViewportScrollTop(viewport: HTMLElement, top: number, smooth: boolean): void {
+  if (
+    smooth
+    && typeof viewport.scrollTo === 'function'
+    && !prefersReducedMotion(viewport)
+    && Math.abs(viewport.scrollTop - top) > 2
+  ) {
+    viewport.scrollTo({ top, behavior: 'smooth' });
+    return;
+  }
+  viewport.scrollTop = top;
+}
+
 /** Only automatic movement is bounded. Explicit history and navigation jumps remain unrestricted. */
-export function followTranscript(viewport: HTMLElement): void {
+export function followTranscript(viewport: HTMLElement, options?: { smooth?: boolean }): void {
+  const smooth = options?.smooth === true;
   const header = inspectedWork.get(viewport);
   if (header) {
     if (viewport.contains(header)) return;
@@ -63,7 +81,7 @@ export function followTranscript(viewport: HTMLElement): void {
   }
   const target = targets.get(viewport);
   if (!target) {
-    viewport.scrollTop = viewport.scrollHeight;
+    setViewportScrollTop(viewport, viewport.scrollHeight, smooth);
     return;
   }
   const start = target.start;
@@ -74,7 +92,7 @@ export function followTranscript(viewport: HTMLElement): void {
   }
 
   if (target.continuous) {
-    viewport.scrollTop = viewport.scrollHeight;
+    setViewportScrollTop(viewport, viewport.scrollHeight, smooth);
     return;
   }
 
@@ -100,8 +118,8 @@ export function followTranscript(viewport: HTMLElement): void {
     target.stopped = true;
     target.resize?.disconnect();
     target.resize = undefined;
-    viewport.scrollTop = Math.max(viewport.scrollTop, limit);
+    setViewportScrollTop(viewport, Math.max(viewport.scrollTop, limit), smooth);
   } else {
-    viewport.scrollTop = bottom;
+    setViewportScrollTop(viewport, bottom, smooth);
   }
 }
