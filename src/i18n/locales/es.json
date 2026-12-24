@@ -511,6 +511,7 @@
       "jumpToSource": "Ir al mensaje original",
       "sourceUnavailable": "El mensaje original ya no está disponible",
       "buttonLabel": "Citar",
+      "sideChatLabel": "Chat lateral",
       "commentLabel": "Comentar",
       "commentPlaceholder": "Añadir comentario…",
       "addComment": "Añadir comentario",

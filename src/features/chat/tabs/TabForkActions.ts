@@ -29,6 +29,8 @@ export interface ForkContext {
   currentNote?: string;
   /** Present for side chats, including when the child has no initial question. */
   sideQuestion?: string;
+  /** Optional quoted passage pre-attached to a newly opened side chat composer. */
+  sideQuote?: { text: string; sourceMessageId?: string };
 }
 
 function deepCloneMessages(messages: ChatMessage[]): ChatMessage[] {
@@ -131,7 +133,16 @@ export function getSideChatCheckpoint(tab: TabData, plugin: ChatFeatureHost): { 
   return null;
 }
 
-export async function openSideChat(tab: TabData, plugin: ChatFeatureHost, question: string): Promise<boolean> {
+export function canOpenSideChat(tab: TabData, plugin: ChatFeatureHost): boolean {
+  return Boolean(getSideChatCheckpoint(tab, plugin) && tab.session.presentation?.hooks?.forkRequest);
+}
+
+export async function openSideChat(
+  tab: TabData,
+  plugin: ChatFeatureHost,
+  question: string,
+  sideQuote?: { text: string; sourceMessageId?: string },
+): Promise<boolean> {
   const checkpoint = getSideChatCheckpoint(tab, plugin);
   const fork = tab.session.presentation?.hooks?.forkRequest;
   if (!checkpoint || !fork) return false;
@@ -147,6 +158,7 @@ export async function openSideChat(tab: TabData, plugin: ChatFeatureHost, questi
     resumeAt: checkpoint.id,
     forkAtUserMessage: messages.filter(isCanonicalUserMessage).length,
     sideQuestion: question,
+    ...(sideQuote ? { sideQuote } : {}),
   }) === true;
 }
 
