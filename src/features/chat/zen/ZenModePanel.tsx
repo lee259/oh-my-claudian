@@ -158,9 +158,11 @@ export class ZenModePanel {
       this.lastHeader = '';
     }
     if (activity.requiresAction || this.minimized) this.toolsOpen = false;
+    const canStartNewConversation = typeof this.source.startNewConversation === 'function';
     const header = JSON.stringify([
       composer?.attached, this.toolsOpen, activity, backgroundTasks, pickerOpen,
-      this.minimized, this.expanded, t('chat.zen.switchConversation'),
+      this.minimized, this.expanded, canStartNewConversation,
+      t('chat.zen.switchConversation'),
     ]);
     if (header === this.lastHeader) return;
     this.lastHeader = header;
@@ -191,12 +193,15 @@ export class ZenModePanel {
         onToggleConversationPicker={this.onToggleConversationPicker}
         onToggleBackgroundTasks={this.onToggleBackgroundTasks}
         onToggleMinimized={this.onToggleMinimized}
+        onNewConversation={canStartNewConversation ? this.onNewConversation : undefined}
       />
     );
     if (restoreFocus) this.source.focusInput();
   }
 
   private onToggleHistory = (): void => { this.toggleHistory(); };
+
+  private onNewConversation = (): void => { this.source.startNewConversation?.(); };
 
   private onOutsideInteraction = (event: Event): void => {
     if (event.target instanceof Element) this.dismissOutside(event.target);

@@ -120,7 +120,7 @@
   gap: 3px;
 }
 
-.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-tools, .claudian-zen-disclosure, .claudian-zen-minimize),
+.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-tools, .claudian-zen-disclosure, .claudian-zen-new-chat, .claudian-zen-minimize),
 .claudian-zen > .claudian-zen-grip {
   display: flex;
   align-items: center;
@@ -140,7 +140,7 @@
   cursor: pointer;
 }
 
-.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-tools, .claudian-zen-disclosure, .claudian-zen-minimize):is(:hover, :focus-visible, :active),
+.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-tools, .claudian-zen-disclosure, .claudian-zen-new-chat, .claudian-zen-minimize):is(:hover, :focus-visible, :active),
 .claudian-zen > .claudian-zen-grip:is(:hover, :focus-visible, :active) {
   border: 0;
   background: transparent;
@@ -148,13 +148,13 @@
   color: var(--text-normal);
 }
 
-.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-tools, .claudian-zen-disclosure, .claudian-zen-minimize):focus-visible,
+.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-tools, .claudian-zen-disclosure, .claudian-zen-new-chat, .claudian-zen-minimize):focus-visible,
 .claudian-zen > .claudian-zen-grip:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: -3px;
 }
 
-.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-tools, .claudian-zen-disclosure, .claudian-zen-minimize):disabled,
+.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-tools, .claudian-zen-disclosure, .claudian-zen-new-chat, .claudian-zen-minimize):disabled,
 .claudian-zen > .claudian-zen-grip:disabled {
   border: 0;
   background: transparent;
@@ -163,7 +163,7 @@
   cursor: default;
 }
 
-.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-tools, .claudian-zen-disclosure, .claudian-zen-minimize) svg,
+.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-tools, .claudian-zen-disclosure, .claudian-zen-new-chat, .claudian-zen-minimize) svg,
 .claudian-zen > .claudian-zen-grip svg {
   width: 16px;
   height: 16px;
@@ -171,7 +171,7 @@
   color: currentColor;
 }
 
-.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-tools, .claudian-zen-minimize) {
+.claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-tools, .claudian-zen-new-chat, .claudian-zen-minimize) {
   flex: none;
   justify-content: center;
   width: 28px;
