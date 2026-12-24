@@ -563,7 +563,7 @@ export class MessageRenderer {
     } else if (!msg.isAutomaticResponse) {
       observeReply(this.messagesEl, msgEl);
     }
-    if (this.canAutoFollow()) followTranscript(this.messagesEl, { smooth: msg.role === 'user' });
+    if (this.canAutoFollow()) followTranscript(this.messagesEl);
     return msgEl;
   }
 
