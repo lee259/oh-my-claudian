@@ -134,11 +134,9 @@ export class MentionDropdownController {
     if (externalContexts.length === 0) return;
 
     window.setTimeout(() => {
-      try {
-        externalContextScanner.scanPaths(externalContexts);
-      } catch {
+      void externalContextScanner.preScanPaths(externalContexts).catch(() => {
         // Pre-scan is best-effort, ignore failures
-      }
+      });
     }, 0);
   }
 

@@ -271,12 +271,18 @@ export class MessageRenderer {
     }
 
     this.contentRemovalObserver = new Observer(records => {
+      let hasRemovedElement = false;
       for (const record of records) {
         for (const node of record.removedNodes) {
-          if (node.nodeType !== 1) continue;
-          const removed = node as HTMLElement;
-          this.cleanupRemovedElements(removed, container);
+          if (node.nodeType === 1) {
+            hasRemovedElement = true;
+            break;
+          }
         }
+        if (hasRemovedElement) break;
+      }
+      if (hasRemovedElement) {
+        this.cleanupRemovedElements(container);
       }
     });
     this.contentRemovalObserver.observe(container, { childList: true, subtree: true });
@@ -521,7 +527,7 @@ export class MessageRenderer {
     }
 
     const msgEl = this.messagesEl.createDiv({
-      cls: `claudian-message claudian-message-${msg.role}`,
+      cls: `claudian-message claudian-message-${msg.role}${msg.role === 'user' ? ' claudian-message-entering' : ''}`,
       attr: {
         'data-message-id': msg.id,
         'data-role': msg.role,
@@ -557,7 +563,7 @@ export class MessageRenderer {
     } else if (!msg.isAutomaticResponse) {
       observeReply(this.messagesEl, msgEl);
     }
-    if (this.canAutoFollow()) followTranscript(this.messagesEl);
+    if (this.canAutoFollow()) followTranscript(this.messagesEl, { smooth: msg.role === 'user' });
     return msgEl;
   }
 
@@ -3063,25 +3069,19 @@ export class MessageRenderer {
     }
   }
 
-  private cleanupRemovedElements(
-    removed: HTMLElement,
-    observedRoot: HTMLElement,
-  ): void {
+  private cleanupRemovedElements(observedRoot: HTMLElement): void {
     for (const viewport of this.activityViewports) {
       if (!observedRoot.contains(viewport.element)) {
         viewport.dispose();
         this.activityViewports.delete(viewport);
       }
     }
-    const removedElements = [removed, ...removed.querySelectorAll<HTMLElement>('*')];
-    for (const el of removedElements) {
-      if (observedRoot.contains(el)) continue;
-      const messageId = el.dataset.messageId;
-      if (messageId && this.liveMessageEls.get(messageId) === el) {
+    for (const [messageId, el] of this.liveMessageEls) {
+      if (!observedRoot.contains(el)) {
         this.liveMessageEls.delete(messageId);
       }
-      this.markdown.releaseRemoved(el);
     }
+    this.markdown.releaseContentRendersOutside(observedRoot);
   }
 
   // ============================================

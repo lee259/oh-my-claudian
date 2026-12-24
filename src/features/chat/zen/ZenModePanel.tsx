@@ -66,7 +66,7 @@ export class ZenModePanel {
     this.root.ownerDocument.addEventListener('focusin', this.onOutsideInteraction, true);
     this.root.ownerDocument.defaultView?.addEventListener('blur', this.onWindowBlur);
     this.root.addEventListener('focusout', this.onFocusOut);
-    this.observer = new MutationObserver(() => this.refresh());
+    this.observer = new MutationObserver(() => this.scheduleRefresh());
     this.observer.observe(source.surface, { childList: true, characterData: true, subtree: true });
     this.observer.observe(source.conversationPicker.element, { attributes: true, attributeFilter: ['class'] });
     this.dock = new ZenPanelDock(host, this.root, this.grip.current!, options.getPosition(),
@@ -102,6 +102,21 @@ export class ZenModePanel {
     this.refresh();
   }
 
+  private refreshFrame: number | null = null;
+
+  private scheduleRefresh(): void {
+    if (this.destroyed || this.refreshFrame !== null) return;
+    const win = this.root.ownerDocument.defaultView;
+    if (typeof win?.requestAnimationFrame !== 'function') {
+      this.refresh();
+      return;
+    }
+    this.refreshFrame = win.requestAnimationFrame(() => {
+      this.refreshFrame = null;
+      this.refresh();
+    });
+  }
+
   refresh(): void {
     if (this.destroyed) return;
     const activity = this.source.getPreview();
@@ -113,7 +128,7 @@ export class ZenModePanel {
     }
     this.attention = activity.requiresAction;
     if (activity.requiresAction && !this.minimized && !this.expanded) this.setExpanded(true);
-    else this.render();
+    else this.render(activity);
   }
 
   toggleHistory(checking = false): boolean {
@@ -144,8 +159,8 @@ export class ZenModePanel {
     this.dock?.refresh();
   }
 
-  private render(): void {
-    const activity = this.source.getPreview();
+  private render(cachedActivity?: ReturnType<ZenModeSource['getPreview']>): void {
+    const activity = cachedActivity ?? this.source.getPreview();
     const backgroundTasks = !activity.working && !activity.requiresAction
       ? this.source.backgroundTasks?.getDisclosure() ?? null
       : null;
@@ -293,6 +308,10 @@ export class ZenModePanel {
     if (this.expanded && !this.minimized) this.captureScroll();
     origin.replaceWith(this.source.surface);
     this.destroyed = true;
+    if (this.refreshFrame !== null) {
+      this.root.ownerDocument.defaultView?.cancelAnimationFrame?.(this.refreshFrame);
+      this.refreshFrame = null;
+    }
     this.observer.disconnect();
     this.newChatDrag.destroy();
     this.resize.destroy();

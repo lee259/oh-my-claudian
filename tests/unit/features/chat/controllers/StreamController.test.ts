@@ -5260,5 +5260,29 @@ describe('StreamController - Text Content', () => {
 
       expect(msg.toolCalls![0].status).toBe('blocked');
     });
+
+    it('skips full-transcript syncStreamingActivity on incremental tool_output chunks for already-rendered tools', async () => {
+      const msg = createTestMessage();
+      msg.toolCalls = [{
+        id: 'bash-stream-1',
+        name: 'Bash',
+        input: { command: 'pnpm test' },
+        status: 'running',
+      }];
+      const syncSpy = jest.fn();
+      deps.renderer.syncStreamingActivity = syncSpy;
+
+      await controller.handleStreamChunk(
+        { type: 'tool_output', id: 'bash-stream-1', content: 'line 1\n' },
+        msg,
+      );
+      await controller.handleStreamChunk(
+        { type: 'tool_output', id: 'bash-stream-1', content: 'line 2\n' },
+        msg,
+      );
+
+      expect(syncSpy).not.toHaveBeenCalled();
+      expect(msg.toolCalls![0].result).toBe('line 1\nline 2\n');
+    });
   });
 });

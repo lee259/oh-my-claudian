@@ -6,6 +6,24 @@
   padding: 4px 0;
   text-align: start;
   overflow-wrap: anywhere;
+  animation: claudian-thinking-enter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes claudian-thinking-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .claudian-thinking {
+    animation: none;
+  }
 }
 
 .claudian-thinking-block {

@@ -68,10 +68,14 @@ export class ZenHistoryResize {
   }
 
   private render(): void {
-    if (this.height === null) this.root.style.removeProperty('--claudian-zen-history-height');
-    else this.root.style.setProperty('--claudian-zen-history-height', this.clamp(this.height) + 'px');
-    this.handle.setAttribute('aria-valuemax', String(this.maximum()));
-    this.handle.setAttribute('aria-valuenow', String(this.current()));
+    // Read layout dimensions before mutating styles to avoid forced synchronous reflows.
+    const max = this.maximum();
+    const clamped = this.height === null ? null : Math.min(max, Math.max(80, Math.round(this.height)));
+    const valueNow = clamped ?? this.current();
+    if (clamped === null) this.root.style.removeProperty('--claudian-zen-history-height');
+    else this.root.style.setProperty('--claudian-zen-history-height', clamped + 'px');
+    this.handle.setAttribute('aria-valuemax', String(max));
+    this.handle.setAttribute('aria-valuenow', String(valueNow));
     this.place();
   }
 
