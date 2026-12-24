@@ -166,7 +166,7 @@ it('refreshes streamed preview text from the existing presentation without anoth
   f.controller.refresh();
   text = 'Reading the next note';
   f.source.surface.appendChild(document.createTextNode('streamed output'));
-  await Promise.resolve();
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
   expect(f.center.querySelector('.claudian-zen-preview')?.textContent).toBe('Reading the next note');
   f.controller.dispose();
 });
@@ -315,7 +315,7 @@ it('updates the restore button when a running turn needs input while minimized',
 
   activity = { ...activity, text: 'Approval needed', requiresAction: true };
   f.source.surface.appendChild(document.createTextNode('new activity'));
-  await Promise.resolve();
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
   const restore = getByRole(f.center, 'button', { name: 'Restore Zen panel, Needs your input' });
   expect(f.input.closest('[hidden]')).not.toBeNull();
   restore.click();
@@ -431,7 +431,7 @@ it('opens the conversation picker independently of the transcript and switches t
     expect(transcriptButton.getAttribute('aria-expanded')).toBe('false');
 
     choice.click();
-    await Promise.resolve();
+    await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     expect(titleButton.getAttribute('aria-label')).toContain('Review checklist');
     expect(titleButton.getAttribute('aria-expanded')).toBe('false');
 

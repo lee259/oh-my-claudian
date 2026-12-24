@@ -6,6 +6,7 @@ export class ZenPanelDock {
   private observer: ResizeObserver | null = null;
   private drag: { id: number; x: number; y: number; left: number; top: number; before: ZenPosition | null } | null = null;
   private minimized = false;
+  private refreshFrame: number | null = null;
 
   constructor(
     private readonly host: HTMLElement,
@@ -21,7 +22,7 @@ export class ZenPanelDock {
     grip.addEventListener('dblclick', this.onHome);
     const Resize = host.ownerDocument.defaultView?.ResizeObserver;
     if (Resize) {
-      this.observer = new Resize(() => this.refresh());
+      this.observer = new Resize(() => this.scheduleRefresh());
       this.observer.observe(host);
       this.observer.observe(root);
     }
@@ -29,10 +30,25 @@ export class ZenPanelDock {
     this.refresh();
   }
 
+  private scheduleRefresh(): void {
+    if (this.minimized || this.refreshFrame !== null) return;
+    const win = this.host.ownerDocument.defaultView;
+    if (typeof win?.requestAnimationFrame !== 'function') {
+      this.refresh();
+      return;
+    }
+    this.refreshFrame = win.requestAnimationFrame(() => {
+      this.refreshFrame = null;
+      this.refresh();
+    });
+  }
+
   private geometry() {
     const host = this.host.getBoundingClientRect();
     const panel = this.root.getBoundingClientRect();
     return {
+      host,
+      panel,
       width: host.width, height: host.height,
       homeX: Math.max(8, (host.width - panel.width) / 2),
       homeY: Math.max(8, host.height - panel.height - 40),
@@ -43,25 +59,44 @@ export class ZenPanelDock {
 
   refresh(): void {
     if (this.minimized) return;
+    // Batch all layout reads before mutating styles or classes to avoid forced reflows.
     const g = this.geometry();
+    const toolbar = this.getToolbar?.()?.getBoundingClientRect();
+    const header = this.root.querySelector('.claudian-zen-header')?.getBoundingClientRect();
+
     const left = Math.max(8, Math.min(g.maxX, g.homeX + (this.position?.x ?? 0) * g.width));
     const top = Math.max(8, Math.min(g.maxY, g.homeY + (this.position?.y ?? 0) * g.height));
+    const targetRootTop = g.host.top + top;
+    const deltaTop = Number.isFinite(g.panel.top) ? targetRootTop - g.panel.top : 0;
+
     Object.assign(this.root.style, { left: `${left}px`, top: `${top}px`, bottom: 'auto', transform: 'none' });
-    const host = this.host.getBoundingClientRect();
-    const toolbar = this.getToolbar?.()?.getBoundingClientRect();
-    const anchor = toolbar?.width && toolbar.height ? toolbar : this.root.getBoundingClientRect();
-    const above = anchor.top - host.top;
-    const below = host.bottom - anchor.bottom;
+
+    const resolvedToolbar = toolbar && (!Number.isFinite(toolbar.top) || !Number.isFinite(toolbar.bottom))
+      ? this.getToolbar?.()?.getBoundingClientRect()
+      : toolbar;
+    const toolbarDelta = resolvedToolbar === toolbar ? deltaTop : 0;
+    const anchorTop = resolvedToolbar?.width && resolvedToolbar.height ? resolvedToolbar.top + toolbarDelta : targetRootTop;
+    const anchorBottom = resolvedToolbar?.width && resolvedToolbar.height ? resolvedToolbar.bottom + toolbarDelta : targetRootTop + g.panel.height;
+    const above = anchorTop - g.host.top;
+    const below = g.host.bottom - anchorBottom;
+
     this.root.classList.toggle('opens-below', below > above);
     this.root.style.setProperty('--claudian-zen-menu-height', `${Math.max(0, Math.max(above, below) - 16)}px`);
 
-    const header = this.root.querySelector('.claudian-zen-header')?.getBoundingClientRect();
     if (header) {
-      const pickerAbove = header.top - host.top;
-      const pickerBelow = host.bottom - header.bottom;
-      this.root.classList.toggle('picker-opens-below', pickerBelow > pickerAbove);
-      this.root.style.setProperty('--claudian-zen-header-height', `${header.height}px`);
-      this.root.style.setProperty('--claudian-zen-picker-height', `${Math.max(0, Math.max(pickerAbove, pickerBelow) - 16)}px`);
+      const resolvedHeader = (!Number.isFinite(header.top) || !Number.isFinite(header.bottom))
+        ? this.root.querySelector('.claudian-zen-header')?.getBoundingClientRect()
+        : header;
+      if (resolvedHeader) {
+        const headerDelta = resolvedHeader === header ? deltaTop : 0;
+        const headerTop = resolvedHeader.top + headerDelta;
+        const headerBottom = resolvedHeader.bottom + headerDelta;
+        const pickerAbove = headerTop - g.host.top;
+        const pickerBelow = g.host.bottom - headerBottom;
+        this.root.classList.toggle('picker-opens-below', pickerBelow > pickerAbove);
+        this.root.style.setProperty('--claudian-zen-header-height', `${resolvedHeader.height}px`);
+        this.root.style.setProperty('--claudian-zen-picker-height', `${Math.max(0, Math.max(pickerAbove, pickerBelow) - 16)}px`);
+      }
     }
   }
 
@@ -92,7 +127,7 @@ export class ZenPanelDock {
     if (persist) this.save(this.position);
   }
 
-  private onResize = (): void => this.refresh();
+  private onResize = (): void => this.scheduleRefresh();
   private onHome = (): void => {
     this.position = null;
     this.refresh();
@@ -156,6 +191,10 @@ export class ZenPanelDock {
 
   destroy(): void {
     this.endDrag();
+    if (this.refreshFrame !== null) {
+      this.host.ownerDocument.defaultView?.cancelAnimationFrame?.(this.refreshFrame);
+      this.refreshFrame = null;
+    }
     this.observer?.disconnect();
     this.host.ownerDocument.defaultView?.removeEventListener('resize', this.onResize);
     this.grip.removeEventListener('pointerdown', this.onPointerDown);

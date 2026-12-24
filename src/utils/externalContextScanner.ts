@@ -48,6 +48,7 @@ const SKIP_DIRECTORIES = new Set([
 
 class ExternalContextScanner {
   private cache = new Map<string, ScanCache>();
+  private pendingScans = new Map<string, Promise<ExternalContextFile[]>>();
 
   scanPaths(externalContextPaths: string[]): ExternalContextFile[] {
     const allFiles: ExternalContextFile[] = [];
@@ -57,8 +58,11 @@ class ExternalContextScanner {
       const expandedPath = normalizePathForFilesystem(contextPath);
 
       const cached = this.cache.get(expandedPath);
-      if (cached && now - cached.timestamp < CACHE_TTL_MS) {
+      if (cached) {
         allFiles.push(...cached.files);
+        if (now - cached.timestamp >= CACHE_TTL_MS) {
+          void this.refreshPathAsync(expandedPath).catch(() => undefined);
+        }
         continue;
       }
 
@@ -68,6 +72,83 @@ class ExternalContextScanner {
     }
 
     return allFiles;
+  }
+
+  async preScanPaths(externalContextPaths: string[]): Promise<void> {
+    const now = Date.now();
+    await Promise.all(externalContextPaths.map(async contextPath => {
+      const expandedPath = normalizePathForFilesystem(contextPath);
+      const cached = this.cache.get(expandedPath);
+      if (cached && now - cached.timestamp < CACHE_TTL_MS) return;
+      await this.refreshPathAsync(expandedPath);
+    }));
+  }
+
+  private refreshPathAsync(expandedPath: string): Promise<ExternalContextFile[]> {
+    const existing = this.pendingScans.get(expandedPath);
+    if (existing) return existing;
+
+    const work = this.scanDirectoryAsync(expandedPath, expandedPath, 0)
+      .then(files => {
+        this.cache.set(expandedPath, { files, timestamp: Date.now() });
+        return files;
+      })
+      .finally(() => {
+        if (this.pendingScans.get(expandedPath) === work) {
+          this.pendingScans.delete(expandedPath);
+        }
+      });
+    this.pendingScans.set(expandedPath, work);
+    return work;
+  }
+
+  private async scanDirectoryAsync(
+    dir: string,
+    contextRoot: string,
+    depth: number,
+  ): Promise<ExternalContextFile[]> {
+    if (depth > MAX_DEPTH) return [];
+
+    const files: ExternalContextFile[] = [];
+
+    try {
+      const stat = await fs.promises.stat(dir);
+      if (!stat.isDirectory()) return [];
+
+      const entries = await fs.promises.readdir(dir, { withFileTypes: true });
+
+      for (const entry of entries) {
+        if (entry.name.startsWith('.')) continue;
+        if (SKIP_DIRECTORIES.has(entry.name)) continue;
+        if (entry.isSymbolicLink()) continue;
+
+        const fullPath = path.join(dir, entry.name);
+
+        if (entry.isDirectory()) {
+          const subFiles = await this.scanDirectoryAsync(fullPath, contextRoot, depth + 1);
+          files.push(...subFiles);
+        } else if (entry.isFile()) {
+          try {
+            const fileStat = await fs.promises.stat(fullPath);
+            files.push({
+              path: fullPath,
+              name: entry.name,
+              relativePath: path.relative(contextRoot, fullPath),
+              contextRoot,
+              mtime: fileStat.mtimeMs,
+            });
+          } catch {
+            // Inaccessible file
+          }
+        }
+
+        if (files.length >= MAX_FILES_PER_PATH) break;
+      }
+    } catch {
+      // Inaccessible directory
+    }
+
+    return files;
   }
 
   private scanDirectory(

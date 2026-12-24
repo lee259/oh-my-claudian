@@ -372,6 +372,7 @@ export class StreamController {
     // Token growth keeps the same activity structure; sync only at block and work transitions.
     let syncStreamingActivity = chunk.type !== 'thinking'
       && chunk.type !== 'text'
+      && chunk.type !== 'tool_output'
       && chunk.type !== 'usage';
     state.response.messageId = msg.id;
 
@@ -469,7 +470,7 @@ export class StreamController {
         break;
 
       case 'tool_output':
-        this.handleToolOutput(chunk, msg);
+        syncStreamingActivity ||= this.handleToolOutput(chunk, msg);
         break;
 
       case 'notice':
@@ -957,16 +958,17 @@ export class StreamController {
   private handleToolOutput(
     chunk: Extract<StreamChunk, { type: 'tool_output' }>,
     msg: ChatMessage,
-  ): void {
+  ): boolean {
     const { state } = this.deps;
 
-    if (state.pendingTools.has(chunk.id)) {
+    const revealedPendingTool = state.pendingTools.has(chunk.id);
+    if (revealedPendingTool) {
       this.renderPendingTool(chunk.id);
     }
 
     const existingToolCall = msg.toolCalls?.find(tc => tc.id === chunk.id);
     if (!existingToolCall) {
-      return;
+      return revealedPendingTool;
     }
 
     if (chunk.continuesInBackground) existingToolCall.continuesInBackground = true;
@@ -974,6 +976,7 @@ export class StreamController {
       ? chunk.content
       : (existingToolCall.result ?? '') + chunk.content;
     this.scheduleToolOutputRender(chunk.id, existingToolCall);
+    return revealedPendingTool;
   }
 
   // ============================================
