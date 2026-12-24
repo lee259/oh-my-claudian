@@ -883,6 +883,47 @@ describe('Tab provider execution ownership', () => {
     globalThis.ResizeObserver = originalResizeObserver;
   });
 
+  it('starts the floating jump pill timer from the current turn even if responseStartTime is stale', () => {
+    const originalResizeObserver = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({
+      disconnect: jest.fn(),
+      observe: jest.fn(),
+      unobserve: jest.fn(),
+    })) as unknown as typeof ResizeObserver;
+    const nowSpy = jest.spyOn(performance, 'now').mockReturnValue(200_000);
+
+    try {
+      const plugin = createPlugin();
+      const tab = createTab({
+        plugin,
+        containerEl: document.createElement('div') as any,
+      });
+      initializeTabUI(tab, plugin);
+
+      const setLiveStatusSpy = jest.spyOn(tab.ui.navigationSidebar!, 'setLiveStatus');
+      // Simulate a stale timestamp left over from a previous turn before InputController resets responseStartTime.
+      tab.state.responseStartTime = 86_000;
+      tab.state.isStreaming = true;
+
+      expect(setLiveStatusSpy).toHaveBeenLastCalledWith({
+        working: true,
+        requiresAction: false,
+        startedAt: 200_000,
+      });
+
+      nowSpy.mockReturnValue(205_000);
+      tab.state.isStreaming = false;
+      expect(setLiveStatusSpy).toHaveBeenLastCalledWith({
+        working: false,
+        requiresAction: false,
+        startedAt: null,
+      });
+    } finally {
+      nowSpy.mockRestore();
+      globalThis.ResizeObserver = originalResizeObserver;
+    }
+  });
+
   it('keeps a browsed conversation provisional after hydration', async () => {
     const originalResizeObserver = globalThis.ResizeObserver;
     globalThis.ResizeObserver = jest.fn().mockImplementation(() => ({

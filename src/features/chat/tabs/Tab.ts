@@ -858,22 +858,21 @@ export function initializeTabUI(
 
   let wasStreaming = state.isStreaming;
   let wasRequiringAction = state.requiresAction;
-  let activeTurnStartedAt: number | null = state.isStreaming ? state.responseStartTime : null;
+  let activeTurnStartedAt: number | null = state.isStreaming ? (state.responseStartTime ?? performance.now()) : null;
   const syncNavLiveStatus = () => {
     tab.ui.navigationSidebar?.setLiveStatus({
       working: state.isStreaming,
       requiresAction: state.requiresAction,
-      startedAt: state.isStreaming ? state.responseStartTime : null,
+      startedAt: state.isStreaming ? activeTurnStartedAt : null,
     });
   };
   dom.eventCleanups.push(tab.session.bindPresentationCallbacks('widgets', {
     onMessagesChanged: scheduleSyncConversationArtifacts,
     onStreamingStateChanged: () => {
       scheduleSyncConversationArtifacts();
-      syncNavLiveStatus();
-      if (state.isStreaming) {
-        activeTurnStartedAt = state.responseStartTime ?? performance.now();
-      } else if (wasStreaming) {
+      if (state.isStreaming && !wasStreaming) {
+        activeTurnStartedAt = performance.now();
+      } else if (!state.isStreaming && wasStreaming) {
         const durationMs = activeTurnStartedAt !== null ? Math.max(0, performance.now() - activeTurnStartedAt) : undefined;
         activeTurnStartedAt = null;
         notifyUnfocusedTurnEvent({
@@ -885,6 +884,7 @@ export function initializeTabUI(
         });
       }
       wasStreaming = state.isStreaming;
+      syncNavLiveStatus();
     },
     onAttentionChanged: () => {
       syncNavLiveStatus();
