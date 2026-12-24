@@ -511,6 +511,7 @@
       "jumpToSource": "跳回原文",
       "sourceUnavailable": "原消息已不可用",
       "buttonLabel": "引用",
+      "sideChatLabel": "分支追问",
       "commentLabel": "评论",
       "commentPlaceholder": "添加评论…",
       "addComment": "添加评论",
