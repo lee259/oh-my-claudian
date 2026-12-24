@@ -22,22 +22,18 @@ test('discovers new native suites on both platforms without selecting unrelated 
   assert.deepEqual(selectNativeTests(candidates), files.sort());
 });
 
-test('native file and process tests run in the shared suite and trigger macOS PR checks', () => {
+test('native file and process tests run in the shared suite', () => {
   const all = globSync('tests/{unit,integration}/**/*.test.{ts,tsx}', { cwd: root }).map(file => file.replaceAll('\\', '/'));
   const selected = nativeTestInventory(root);
   assert.ok(selected.includes('tests/unit/app/obsidian/VaultFileEdits.test.ts'));
   const direct = all.filter(file =>
     /\b(?:mkdtemp|symlink|link|spawn|execFile)(?:Sync)?\s*\(/.test(readFileSync(path.join(root, file), 'utf8')));
   assert.deepEqual(direct.filter(file => !selected.includes(file)), [], 'Uncovered filesystem or process suites');
-  const triggers = workflow.on.pull_request.paths;
-  const missing = [...selected, 'src/app/obsidian/VaultFileEdits.ts', 'src/core/obsidian/FileEditVault.ts',
-    'scripts/nativeTestSelection.mjs'].filter(file => !triggers.some(pattern => path.matchesGlob(file, pattern)));
-  assert.deepEqual(missing, [], 'Missing macOS trigger paths');
 });
 
 test('manual and scheduled checks exercise full shuffled Jest with a reproducible seed', () => {
   const job = workflow.jobs.shuffle;
-  assert.equal(job.if, "github.event_name != 'pull_request'");
+  assert.ok(!Object.hasOwn(workflow.on, 'pull_request'));
   assert.ok(job.steps.some(step => step.run?.includes('pnpm run test:shuffle') && step.run.includes('--seed=')));
   const pkg = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'));
   assert.match(pkg.scripts['test:shuffle'], /run-jest\.js --randomize --showSeed/);
