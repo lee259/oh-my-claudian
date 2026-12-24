@@ -115,7 +115,8 @@
 
 .claudian-composer-path-missing {
   color: var(--link-unresolved-color, var(--text-muted));
-  text-decoration: underline dashed;
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
   text-underline-offset: 3px;
 }
 

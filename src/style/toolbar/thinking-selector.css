@@ -208,7 +208,7 @@ button.claudian-model-effort-toggle:disabled {
 }
 
 .claudian-model-dropdown[data-view="controls"] .claudian-model-slider-heading {
-  display: contents;
+  display: none;
 }
 
 .claudian-model-dropdown[data-view="controls"] .claudian-model-slider-label,

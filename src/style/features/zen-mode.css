@@ -46,7 +46,12 @@
 
 /* Keep the retained chat in the overlay's flex layout across Preact updates. */
 .claudian-zen-surface-slot {
-  display: contents;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: visible;
 }
 
 .claudian-zen .claudian-chat-panel {

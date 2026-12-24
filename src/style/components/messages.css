@@ -1087,7 +1087,7 @@ button.claudian-message-input-context-file:focus-visible,
 }
 
 .claudian-streaming-markdown-part {
-  display: contents;
+  display: block;
 }
 
 .claudian-text-block--plain-streaming {
