@@ -118,6 +118,12 @@
     50% { opacity: 0.35; }
 }
 
+@media (prefers-reduced-motion: reduce) {
+    .claudian-nav-sidebar[data-live-status="working"] .claudian-nav-jump-dot {
+        animation: none;
+    }
+}
+
 /* Conversation directory popover (opened from header directory button) */
 .claudian-nav-toc-popover {
     position: absolute;

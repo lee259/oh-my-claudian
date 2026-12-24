@@ -115,15 +115,36 @@ export class SelectionPainter {
     return this.#host.contains(range.startContainer) || this.#host.contains(range.endContainer);
   }
 
+  #scrollFrame: number | null = null;
+  #pendingScrollTarget: Node | null = null;
+
   readonly #onScroll = (event: Event): void => {
     const scroller = event.target as Node;
+    if (!scroller) return;
+    if (scroller !== this.#host && !this.#host.contains(scroller) && !scroller.contains(this.#host)) return;
+    this.#pendingScrollTarget = scroller;
+    if (this.#scrollFrame !== null) return;
+    if (typeof this.#window.requestAnimationFrame !== 'function') {
+      this.#flushScroll();
+      return;
+    }
+    this.#scrollFrame = this.#window.requestAnimationFrame(() => {
+      this.#scrollFrame = null;
+      this.#flushScroll();
+    });
+  };
+
+  #flushScroll(): void {
+    const scroller = this.#pendingScrollTarget;
+    this.#pendingScrollTarget = null;
+    if (!scroller) return;
     if (scroller !== this.#host && this.#host.contains(scroller)) this.#onChange();
     else if (scroller.contains(this.#host)) {
       // The layer scrolls with the host only when the host is positioned.
       const isAnchored = scroller !== this.#host || this.#layer.offsetParent === this.#host;
       if (!isAnchored || Math.abs(contentTop(this.#host) - this.#painted.position) > this.#painted.reach) this.#onChange();
     }
-  };
+  }
 
   /** Whether the host is still in the window this painter was made for, as each window has its own highlights. */
   get isInWindow(): boolean {
@@ -153,6 +174,11 @@ export class SelectionPainter {
   }
 
   destroy(): void {
+    if (this.#scrollFrame !== null) {
+      this.#window.cancelAnimationFrame?.(this.#scrollFrame);
+      this.#scrollFrame = null;
+    }
+    this.#pendingScrollTarget = null;
     this.#resize?.disconnect();
     this.#mutations?.disconnect();
     this.#document.removeEventListener('scroll', this.#onScroll, true);
