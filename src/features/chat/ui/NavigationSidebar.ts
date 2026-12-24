@@ -11,17 +11,22 @@ import { formatConversationDirectoryTitle } from '../utils/conversationDirectory
 
 export type NavigationScrollIntent = 'away' | 'bottom';
 
+export interface NavigationLiveStatus {
+  readonly working: boolean;
+  readonly requiresAction: boolean;
+}
+
+const SHOW_JUMP_THRESHOLD_PX = 48;
+
 /**
- * Floating sidebar for navigating chat history.
- * Provides quick access to top/bottom and previous/next user messages.
+ * Floating bottom-centered jump-to-bottom + live runtime status pill,
+ * plus conversation directory popover (triggered from the header) and message jump helpers.
  */
 export class NavigationSidebar {
   private container: HTMLElement;
-  private topBtn: HTMLButtonElement;
-  private prevBtn: HTMLButtonElement;
-  private tocBtn: HTMLButtonElement;
-  private nextBtn: HTMLButtonElement;
   private bottomBtn: HTMLButtonElement;
+  private statusDotEl: HTMLSpanElement;
+  private statusLabelEl: HTMLSpanElement;
   private tocPopover: HTMLElement | null = null;
   private readonly directoryItems = new Map<HTMLElement, HTMLButtonElement>();
   private scrollHandler: () => void = () => {};
@@ -30,8 +35,8 @@ export class NavigationSidebar {
   private titleObserver: MutationObserver | null = null;
   private contentResizeObserver: ResizeObserver | null = null;
   private pendingVisibilityFrame: ScheduledAnimationFrame | null = null;
-  private scrollIdleTimer: ReturnType<typeof setTimeout> | null = null;
   private lastLayout?: { height: number; below: number; unread: boolean };
+  private liveStatus: 'idle' | 'working' | 'attention' = 'idle';
   private isVisible: boolean | null = null;
   private directoryScope: Scope | null = null;
   private readonly directoryKeyDown = (event: KeyboardEvent): void => {
@@ -40,7 +45,7 @@ export class NavigationSidebar {
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
-      this.closeDirectory(true);
+      this.closeDirectory();
       return;
     }
     const active = this.tocPopover.ownerDocument.activeElement;
@@ -69,61 +74,44 @@ export class NavigationSidebar {
     private readonly app?: Pick<App, 'keymap' | 'scope'>,
     private readonly revealAllMessages?: () => HTMLElement | null,
   ) {
-    this.container = this.parentEl.createDiv({ cls: 'claudian-nav-sidebar' });
+    this.container = this.parentEl.createDiv({
+      cls: 'claudian-nav-sidebar',
+      attr: { 'data-live-status': 'idle' },
+    });
 
-    // Create buttons
-    this.topBtn = this.createButton('claudian-nav-btn-top', 'chevrons-up', t('chat.navigation.scrollToTop'));
-    this.prevBtn = this.createButton('claudian-nav-btn-prev', 'chevron-up', t('chat.navigation.previousMessage'));
-    this.tocBtn = this.createButton('claudian-nav-btn-toc', 'list-tree', t('chat.navigation.directory'));
-    this.tocBtn.setAttribute('aria-expanded', 'false');
-    this.nextBtn = this.createButton('claudian-nav-btn-next', 'chevron-down', t('chat.navigation.nextMessage'));
-    this.bottomBtn = this.createButton('claudian-nav-btn-bottom', 'chevrons-down', t('chat.navigation.scrollToBottom'));
+    this.bottomBtn = this.container.createEl('button', {
+      cls: 'claudian-nav-jump-btn claudian-nav-btn-bottom',
+      attr: { type: 'button', 'aria-label': t('chat.navigation.scrollToBottom') },
+    });
+    this.statusDotEl = this.bottomBtn.createSpan({
+      cls: 'claudian-nav-jump-dot',
+      attr: { 'aria-hidden': 'true' },
+    });
+    this.statusDotEl.hidden = true;
+    this.statusLabelEl = this.bottomBtn.createSpan({
+      cls: 'claudian-nav-jump-label',
+    });
+    this.statusLabelEl.hidden = true;
+    const iconEl = this.bottomBtn.createSpan({
+      cls: 'claudian-nav-jump-icon',
+      attr: { 'aria-hidden': 'true' },
+    });
+    setIcon(iconEl, 'arrow-down');
 
     this.setupEventListeners();
     this.applyVisibility();
   }
 
-  private createButton(cls: string, icon: string, label: string): HTMLButtonElement {
-    const btn = this.container.createEl('button', {
-      cls: `claudian-nav-btn claudian-nav-btn--surface ${cls}`,
-      attr: { type: 'button', 'aria-label': label },
-    });
-    setIcon(btn, icon);
-    return btn;
-  }
-
   private setupEventListeners(): void {
     this.parentEl.addEventListener('keydown', this.directoryKeyDown, true);
-    // Scroll handling to toggle visibility and temporarily surface the capsule
     this.scrollHandler = () => {
-      this.markScrollActivity();
       this.updateVisibility();
     };
     this.messagesEl.addEventListener('scroll', this.scrollHandler, { passive: true });
 
-    // Button clicks
-    this.topBtn.addEventListener('click', () => {
-      this.onScrollIntent?.('away');
-      this.revealAllMessages?.();
-      this.scrollToPosition(0);
-    });
-
     this.bottomBtn.addEventListener('click', () => {
       this.onScrollIntent?.('bottom');
       this.scrollToPosition(this.messagesEl.scrollHeight);
-    });
-
-    this.prevBtn.addEventListener('click', () => {
-      const intent = this.scrollToMessage('prev');
-      this.onScrollIntent?.(intent);
-    });
-    this.nextBtn.addEventListener('click', () => {
-      const intent = this.scrollToMessage('next');
-      this.onScrollIntent?.(intent);
-    });
-    this.tocBtn.addEventListener('click', (event) => {
-      event.stopPropagation();
-      this.toggleDirectory();
     });
 
     this.outsideClickHandler = (event: MouseEvent) => {
@@ -194,9 +182,32 @@ export class NavigationSidebar {
     }
   }
 
+  /** Updates live turn status shown on the floating pill when scrolled away from bottom. */
+  setLiveStatus(status: NavigationLiveStatus): void {
+    const next: 'idle' | 'working' | 'attention' = status.requiresAction
+      ? 'attention'
+      : status.working
+        ? 'working'
+        : 'idle';
+    if (this.liveStatus === next) return;
+    this.liveStatus = next;
+    this.container.setAttribute('data-live-status', next);
+    const labelText = next === 'attention'
+      ? t('chat.zen.actionRequired')
+      : next === 'working'
+        ? t('chat.zen.working')
+        : '';
+    this.statusLabelEl.textContent = labelText;
+    this.statusDotEl.hidden = next === 'idle';
+    this.statusLabelEl.hidden = next === 'idle';
+    const scrollLabel = t('chat.navigation.scrollToBottom');
+    this.bottomBtn.setAttribute('aria-label', labelText ? `${labelText} · ${scrollLabel}` : scrollLabel);
+    this.updateVisibility();
+  }
+
   /**
-   * Updates visibility of the sidebar based on scroll state.
-   * Visible if content overflows.
+   * Updates visibility of the floating jump pill based on scroll position.
+   * Shown only when scrolled up away from the bottom.
    */
   updateVisibility(): void {
     if (this.pendingVisibilityFrame !== null) return;
@@ -217,11 +228,10 @@ export class NavigationSidebar {
     this.lastLayout = { height: scrollHeight, below, unread };
     this.bottomBtn.classList.toggle('claudian-nav-new-content', unread);
     this.container.classList.toggle('claudian-nav-sidebar--unread', unread);
-    const isScrollable = unread || scrollHeight > clientHeight + 50;
-    this.tocBtn.classList.remove('claudian-hidden');
-    if (this.isVisible === isScrollable) return;
-    this.isVisible = isScrollable;
-    this.container.classList.toggle('visible', isScrollable);
+    const shouldShow = unread || below > SHOW_JUMP_THRESHOLD_PX;
+    if (this.isVisible === shouldShow) return;
+    this.isVisible = shouldShow;
+    this.container.classList.toggle('visible', shouldShow);
   }
 
   private getDirectoryEntries(): Array<{ el: HTMLElement; title: string }> {
@@ -276,7 +286,7 @@ export class NavigationSidebar {
 
   toggleDirectory(): void {
     if (this.tocPopover) {
-      this.closeDirectory(true);
+      this.closeDirectory();
       return;
     }
     this.openDirectory();
@@ -287,7 +297,6 @@ export class NavigationSidebar {
     const entries = this.getDirectoryEntries();
     this.closeDirectory();
     this.container.classList.add('claudian-nav-sidebar--toc-open');
-    this.tocBtn.setAttribute('aria-expanded', 'true');
     this.tocPopover = this.parentEl.createDiv({ cls: 'claudian-nav-toc-popover' });
     if (this.app?.keymap) {
       const scope = new Scope(this.app.scope);
@@ -330,7 +339,7 @@ export class NavigationSidebar {
         button.addEventListener('click', () => {
           this.onScrollIntent?.('away');
           this.scrollToElement(el);
-          this.closeDirectory(true);
+          this.closeDirectory();
         });
         this.directoryItems.set(el, button);
       }
@@ -353,13 +362,13 @@ export class NavigationSidebar {
     this.updateDirectoryItems(list, entries);
     if (focusedIndex >= 0 && active !== this.parentEl.ownerDocument.activeElement) {
       const target = list.contains(active) ? active as HTMLButtonElement
-        : this.directoryItems.get(entries[Math.min(focusedIndex, entries.length - 1)]?.el) ?? this.tocBtn;
-      target.focus({ preventScroll: true });
+        : this.directoryItems.get(entries[Math.min(focusedIndex, entries.length - 1)]?.el);
+      target?.focus({ preventScroll: true });
     }
     list.scrollTop = top;
   }
 
-  private closeDirectory(restoreFocus = false): void {
+  private closeDirectory(): void {
     if (this.directoryScope) {
       this.app?.keymap.popScope(this.directoryScope);
       this.directoryScope = null;
@@ -368,8 +377,6 @@ export class NavigationSidebar {
     this.tocPopover = null;
     this.directoryItems.clear();
     this.container.classList.remove('claudian-nav-sidebar--toc-open');
-    this.tocBtn?.setAttribute('aria-expanded', 'false');
-    if (restoreFocus) this.tocBtn.focus?.({ preventScroll: true });
   }
 
   jumpToMessage(message: HTMLElement): void {
@@ -390,72 +397,8 @@ export class NavigationSidebar {
     this.messagesEl.scrollTo({ top, behavior: distant ? 'instant' : 'smooth' });
   }
 
-  /**
-   * Scrolls to previous or next user message, skipping assistant messages.
-   */
-  private scrollToMessage(direction: 'prev' | 'next'): NavigationScrollIntent {
-    const messages = Array.from(this.messagesEl.querySelectorAll<HTMLElement>('.claudian-message-user'));
-
-    if (messages.length === 0) return 'away';
-
-    const scrollTop = this.messagesEl.scrollTop;
-    const threshold = 30;
-
-    if (direction === 'prev') {
-      // Find the last message strictly above the current scroll position
-      for (let i = messages.length - 1; i >= 0; i--) {
-        if (messages[i].offsetTop < scrollTop - threshold) {
-          this.scrollToElement(messages[i]);
-          return 'away';
-        }
-      }
-      // Reveal a windowed prefix before falling back to the top.
-      const first = this.revealAllMessages?.();
-      if (first) {
-        this.scrollToElement(first);
-        return 'away';
-      }
-      // Already at or above the first message — scroll to top
-      this.scrollToPosition(0);
-      return 'away';
-    } else {
-      // Find the first message strictly below the current scroll position
-      for (let i = 0; i < messages.length; i++) {
-        if (messages[i].offsetTop > scrollTop + threshold) {
-          this.scrollToElement(messages[i]);
-          return 'away';
-        }
-      }
-      // Already at or past the last message — scroll to bottom
-      this.scrollToPosition(this.messagesEl.scrollHeight);
-      return 'bottom';
-    }
-  }
-
-  private markScrollActivity(): void {
-    if (!this.isVisible) return;
-    const view = this.messagesEl.ownerDocument.defaultView;
-    const clear = view?.clearTimeout?.bind(view) ?? clearTimeout;
-    const schedule = view?.setTimeout?.bind(view) ?? setTimeout;
-    if (this.scrollIdleTimer !== null) {
-      clear(this.scrollIdleTimer);
-    } else {
-      this.container.classList.add('claudian-nav-sidebar--active');
-    }
-    this.scrollIdleTimer = schedule(() => {
-      this.scrollIdleTimer = null;
-      this.container.classList.remove('claudian-nav-sidebar--active');
-    }, 900);
-  }
-
   destroy(): void {
     this.parentEl.removeEventListener('keydown', this.directoryKeyDown, true);
-    if (this.scrollIdleTimer !== null) {
-      const view = this.messagesEl.ownerDocument.defaultView;
-      const clear = view?.clearTimeout?.bind(view) ?? clearTimeout;
-      clear(this.scrollIdleTimer);
-      this.scrollIdleTimer = null;
-    }
     if (this.pendingVisibilityFrame !== null) {
       cancelScheduledAnimationFrame(this.pendingVisibilityFrame);
       this.pendingVisibilityFrame = null;

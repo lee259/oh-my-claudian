@@ -33,10 +33,7 @@
 }
 
 .claudian-messages-wrapper:has(> .claudian-subagent-transcript:not(.claudian-hidden)) > .claudian-nav-sidebar {
-  top: calc((100% - var(--claudian-agent-split)) / 2);
-  max-height: calc(100% - var(--claudian-agent-split));
-  overflow-y: auto;
-  scrollbar-width: none;
+  bottom: calc(var(--claudian-agent-split) + 12px);
 }
 
 /* Preserve the main viewport while the drawer covers it. */

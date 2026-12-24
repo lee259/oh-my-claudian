@@ -855,15 +855,26 @@ export function initializeTabUI(
     }
   });
 
+  const syncNavLiveStatus = () => {
+    tab.ui.navigationSidebar?.setLiveStatus({
+      working: state.isStreaming,
+      requiresAction: state.requiresAction,
+    });
+  };
   dom.eventCleanups.push(tab.session.bindPresentationCallbacks('widgets', {
     onMessagesChanged: scheduleSyncConversationArtifacts,
-    onStreamingStateChanged: scheduleSyncConversationArtifacts,
+    onStreamingStateChanged: () => {
+      scheduleSyncConversationArtifacts();
+      syncNavLiveStatus();
+    },
+    onAttentionChanged: syncNavLiveStatus,
     onUsageChanged: (usage) => {
       tab.ui.contextUsageMeter?.update(usage);
     },
     onTodosChanged: (todos) => tab.ui.statusPanel?.updateTodos(todos),
     onAutoScrollChanged: () => tab.ui.navigationSidebar?.updateVisibility(),
   }));
+  syncNavLiveStatus();
   tab.ui.contextUsageMeter?.update(state.usage);
   runSyncConversationArtifacts();
 
