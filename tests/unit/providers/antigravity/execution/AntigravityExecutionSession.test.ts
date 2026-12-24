@@ -834,4 +834,78 @@ describe('AntigravityExecutionSession agy 1.5.10 streaming', () => {
       await session.dispose();
     }
   });
+
+  it('tracks live subagents and background commands via getBackgroundTasks and emits background_tasks_changed', async () => {
+    const { session } = createSession();
+    const events: string[] = [];
+    const unsubscribe = session.onEvent(event => { events.push(event.type); });
+    try {
+      const run = session.execute(request('Run benchmark'));
+      const done = collect(run.events);
+      await until(() => mockNativeConnections[0]?.prompts === 1);
+
+      mockNativeConnections[0].emit({
+        sessionUpdate: 'tool_call',
+        toolCallId: 'call-subagent',
+        name: 'invoke_subagent',
+        rawInput: { Role: 'Benchmark Worker', TypeName: 'research' },
+      });
+      mockNativeConnections[0].emit({
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'call-subagent',
+        name: 'invoke_subagent',
+        status: 'completed',
+        content: [{ type: 'content', content: { type: 'text', text: 'Created the following subagent:\n{"conversationId":"child-1"}' } }],
+      });
+      mockNativeConnections[0].emit({
+        sessionUpdate: 'tool_call',
+        toolCallId: 'call-cmd',
+        name: 'run_command',
+        rawInput: { CommandLine: 'pnpm test', toolSummary: 'Run test suite' },
+      });
+      mockNativeConnections[0].emit({
+        sessionUpdate: 'tool_call_update',
+        toolCallId: 'call-cmd',
+        name: 'run_command',
+        status: 'completed',
+        content: [{ type: 'content', content: { type: 'text', text: 'Tool is running as a background task with task id: session-1/task-99' } }],
+      });
+      mockNativeConnections[0].emit({
+        sessionUpdate: 'tool_call',
+        toolCallId: 'call-daemon',
+        name: 'run_command',
+        rawInput: { CommandLine: 'pnpm dev', toolSummary: 'Dev server', IsDaemon: true },
+      });
+
+      expect(session.getBackgroundTasks()).toEqual(expect.arrayContaining([
+        expect.objectContaining({
+          id: 'call-subagent',
+          description: 'Benchmark Worker',
+          agentType: 'research',
+          subagentTranscript: { agentId: 'child-1', taskToolId: 'call-subagent' },
+        }),
+        expect.objectContaining({
+          id: 'call-cmd',
+          description: 'Run test suite',
+        }),
+        expect.objectContaining({
+          id: 'call-daemon',
+          description: 'Dev server',
+        }),
+      ]));
+      expect(events).toContain('background_tasks_changed');
+
+      mockNativeConnections[0].finishPrompt();
+      await done;
+
+      // Turn-scoped subagents and non-daemon commands clear when the turn settles; daemons persist.
+      expect(session.getBackgroundTasks()).toEqual([
+        expect.objectContaining({ id: 'call-daemon', description: 'Dev server' }),
+      ]);
+      expect(session.blocksIdleRelease()).toBe(true);
+    } finally {
+      unsubscribe();
+      await session.dispose();
+    }
+  });
 });

@@ -34,6 +34,7 @@ import {
   type ChatRewindMode,
   type ChatRewindOptions,
   type ChatRewindResult,
+  type ProviderBackgroundTask,
   type ProviderExecutionRequest,
   type ProviderExecutionRun,
   type ProviderExecutionSession,
@@ -89,6 +90,7 @@ import { ANTIGRAVITY_INLINE_EDIT_TOOLS, prepareAntigravityAgentFile } from '../r
 import { resolveAntigravityLaunchSpec } from '../runtime/AntigravityExecutionContext';
 import { deleteAntigravitySession } from '../runtime/AntigravitySessionCleanup';
 import { parseAntigravityProviderState } from '../types';
+import { AntigravityBackgroundTaskTracker } from './AntigravityBackgroundTaskTracker';
 import { ANTIGRAVITY_REPLY_OUTPUT_KINDS, AntigravityBackgroundTurn } from './AntigravityBackgroundTurn';
 import {
   ANTIGRAVITY_ACP_ARGS,
@@ -223,9 +225,11 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
     if (wasCurrent) {
       owner.unsubscribe();
       this.#closeBackground('interrupted');
+      if (this.backgroundTasks.clearAll()) this.state.emit({ type: 'background_tasks_changed' });
     }
     await owner.native.shutdown();
   });
+  private readonly backgroundTasks = new AntigravityBackgroundTaskTracker();
   private providerSessionId: string | undefined;
   /**
    * Native sessions this session created and must not leave behind, by id, each with the launch spec whose store
@@ -408,6 +412,11 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
     // agy's cancel stops its own reply and the background tasks and subagents behind it.
     this.nativeSlot.current?.native.cancel(sessionId);
     this.#closeBackground('interrupted', 'stopped');
+    if (this.backgroundTasks.clearAll()) this.state.emit({ type: 'background_tasks_changed' });
+  }
+
+  getBackgroundTasks(): readonly ProviderBackgroundTask[] {
+    return this.disposed ? [] : this.backgroundTasks.list();
   }
 
   getCommandSnapshot(): readonly SlashCommand[] | undefined {
@@ -422,7 +431,7 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
 
   /** Releasing the idle session would end agy's process, and the work it is still doing with it. */
   blocksIdleRelease(): boolean {
-    return this.rewinding || this.lateWork.phase === 'replying';
+    return this.rewinding || this.lateWork.phase === 'replying' || this.backgroundTasks.hasDaemonTasks();
   }
 
   getStatus(): ProviderSessionStatus {
@@ -443,6 +452,7 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
         if (this.cancellationFlight) await this.cancellationFlight;
         await this.nativeSlot.shutdown();
       } finally {
+        this.backgroundTasks.clearAll();
         this.obsidianWorkspaceToolSession.dispose();
         this.interactionController.dispose();
         this.questionRouter.dismissAll('session-disposed');
@@ -571,6 +581,7 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
       this.obsidianWorkspaceToolSession.deactivateTurn();
       // Answers whose tool result never arrived have no consumer once the run ends; a later run owns its own.
       if (!this.active || this.active === active) this.questionRouter.clearAnswers();
+      if (this.backgroundTasks.clearTurnScoped()) this.state.emit({ type: 'background_tasks_changed' });
     }
   }
 
@@ -912,6 +923,12 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
       const root = resolveAntigravityStoreRoot(owner.native.launch.env);
       const text = root && readWorkflowOutput(root, notification.sessionId, update.toolCallId);
       if (text) update = { ...update, content: [{ type: 'content', content: { type: 'text', text } }] };
+    }
+    if (update.sessionUpdate === 'tool_call' || update.sessionUpdate === 'tool_call_update') {
+      const storeRoot = resolveAntigravityStoreRoot(owner.native.launch.env) ?? undefined;
+      if (this.backgroundTasks.handleUpdate(update, storeRoot)) {
+        this.state.emit({ type: 'background_tasks_changed' });
+      }
     }
     const background = this.#backgroundFor(
       notification.sessionId,
