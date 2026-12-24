@@ -52,6 +52,7 @@ export function snapshotTurnInput(request: ChatTurnRequest): ExecutionInputSnaps
       ...(request.browserSelection ? { browserSelection: { ...request.browserSelection } } : {}),
       ...(request.canvasSelection ? { canvasSelection: { ...request.canvasSelection, nodeIds: [...request.canvasSelection.nodeIds] } } : {}),
       ...(request.contextFiles ? { contextFiles: [...request.contextFiles] } : {}),
+      ...(request.externalContextPaths?.length ? { externalContextPaths: [...request.externalContextPaths] } : {}),
     },
   };
 }

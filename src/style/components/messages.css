@@ -828,8 +828,24 @@ button.claudian-message-input-context-file:focus-visible {
 button.claudian-message-input-context-file--chip,
 button.claudian-message-input-context-file--chip:hover,
 button.claudian-message-input-context-file--chip:focus-visible,
-button.claudian-message-input-context-file--chip:active {
+button.claudian-message-input-context-file--chip:active,
+.claudian-message-input-context-folder {
   background: var(--background-secondary);
+}
+
+.claudian-message-input-context-folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 8px;
+  border-radius: 5px;
+  color: var(--text-muted);
+  font: inherit;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .claudian-message-input-context-icon {

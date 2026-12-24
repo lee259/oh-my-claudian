@@ -70,6 +70,7 @@ export interface ExecutionInputContextSnapshot {
   browserSelection?: ExecutionInputBrowserSnapshot | null;
   canvasSelection?: ExecutionInputCanvasSnapshot | null;
   contextFiles?: readonly string[];
+  externalContextPaths?: readonly string[];
 }
 
 /** Canonical feature-owned input, before provider-native prompt formatting. */
