@@ -18,6 +18,8 @@ import { editorSelectionEvents } from './EditorSelectionEvents';
 import { selectionLabel, selectionLineCount } from './NoteSelection';
 
 const INPUT_HANDOFF_GRACE_MS = 1500;
+/** Coalesce high-frequency drag selection updates so CM6 and Reading views stay responsive. */
+const SELECTION_REFRESH_DEBOUNCE_MS = 120;
 const SCROLLS = /auto|scroll/;
 
 /** The element the selected text scrolls with, which a layer painted over that text must belong to. */
@@ -49,22 +51,25 @@ export class SelectionController {
   private selectionDocument: Document | null = null;
   private unsubscribeEditor: (() => void) | null = null;
   private handoffTimer: number | null = null;
+  private refreshTimer: number | null = null;
   private windowBlurred = false;
   private started = false;
   private workspaceEventRefs: EventRef[] = [];
   private readonly focusScopePointerDownHandler = () => {
+    if (this.refreshTimer !== null) this.flushRefreshSelection();
     if (!this.storedSelection) return;
     this.inputHandoffGraceUntil = Date.now() + INPUT_HANDOFF_GRACE_MS;
-    const ownerWindow = this.inputEl.ownerDocument.defaultView ?? window;
-    if (this.handoffTimer !== null) ownerWindow.clearTimeout(this.handoffTimer);
-    this.handoffTimer = ownerWindow.setTimeout(() => {
+    const timerHost = this.getTimerHost();
+    if (this.handoffTimer !== null) timerHost.clearTimeout(this.handoffTimer);
+    this.handoffTimer = timerHost.setTimeout(() => {
       this.handoffTimer = null;
-      this.refreshSelection();
+      this.flushRefreshSelection();
     }, INPUT_HANDOFF_GRACE_MS + 1);
   };
   private readonly focusScopeFocusInHandler = (event: FocusEvent) => {
     const relatedTarget = event.relatedTarget as Node | null;
     if (relatedTarget && this.isNodeWithinFocusScopes(relatedTarget)) return;
+    if (this.refreshTimer !== null) this.flushRefreshSelection();
     this.showHighlight();
   };
 
@@ -100,7 +105,7 @@ export class SelectionController {
     this.registerWorkspaceEvents();
     this.unsubscribeEditor = editorSelectionEvents.subscribe(view => {
       const active = this.app.workspace.getActiveViewOfType(MarkdownView);
-      if (active?.editor && getEditorView(active.editor) === view) this.refreshSelection();
+      if (active?.editor && getEditorView(active.editor) === view) this.scheduleRefreshSelection();
     });
     this.inputEl.ownerDocument.addEventListener?.('visibilitychange', this.handleVisibilityChange);
     this.inputEl.ownerDocument.defaultView?.addEventListener?.('blur', this.handleWindowBlur);
@@ -117,8 +122,9 @@ export class SelectionController {
     this.inputEl.ownerDocument.removeEventListener?.('visibilitychange', this.handleVisibilityChange);
     this.inputEl.ownerDocument.defaultView?.removeEventListener?.('blur', this.handleWindowBlur);
     this.inputEl.ownerDocument.defaultView?.removeEventListener?.('focus', this.handleWindowFocus);
-    if (this.handoffTimer !== null) (this.inputEl.ownerDocument.defaultView ?? window).clearTimeout(this.handoffTimer);
+    if (this.handoffTimer !== null) this.getTimerHost().clearTimeout(this.handoffTimer);
     this.handoffTimer = null;
+    this.cancelScheduledRefresh();
     this.inputEl.removeEventListener('pointerdown', this.focusScopePointerDownHandler);
     for (const focusScopeEl of this.focusScopeEls) {
       if (focusScopeEl !== this.inputEl) {
@@ -157,7 +163,7 @@ export class SelectionController {
     const view = this.app.workspace.getActiveViewOfType(MarkdownView);
     if (view) {
       this.setSelectionDocument(view.containerEl?.ownerDocument ?? this.inputEl.ownerDocument);
-      this.refreshSelection();
+      this.flushRefreshSelection();
       return;
     }
     this.setSelectionDocument(null);
@@ -166,9 +172,38 @@ export class SelectionController {
 
   private setSelectionDocument(doc: Document | null): void {
     if (this.selectionDocument === doc) return;
-    this.selectionDocument?.removeEventListener?.('selectionchange', this.refreshSelection);
+    this.selectionDocument?.removeEventListener?.('selectionchange', this.scheduleRefreshSelection);
     this.selectionDocument = doc;
-    doc?.addEventListener?.('selectionchange', this.refreshSelection);
+    doc?.addEventListener?.('selectionchange', this.scheduleRefreshSelection);
+  }
+
+  private getTimerHost(): Pick<Window, 'setTimeout' | 'clearTimeout'> {
+    const view = this.inputEl.ownerDocument.defaultView;
+    if (view && typeof view.setTimeout === 'function' && typeof view.clearTimeout === 'function') {
+      return view;
+    }
+    return window;
+  }
+
+  private cancelScheduledRefresh(): void {
+    if (this.refreshTimer === null) return;
+    this.getTimerHost().clearTimeout(this.refreshTimer);
+    this.refreshTimer = null;
+  }
+
+  private readonly scheduleRefreshSelection = (): void => {
+    if (!this.started) return;
+    const timerHost = this.getTimerHost();
+    if (this.refreshTimer !== null) timerHost.clearTimeout(this.refreshTimer);
+    this.refreshTimer = timerHost.setTimeout(() => {
+      this.refreshTimer = null;
+      this.refreshSelection();
+    }, SELECTION_REFRESH_DEBOUNCE_MS);
+  };
+
+  private flushRefreshSelection(): void {
+    this.cancelScheduledRefresh();
+    this.refreshSelection();
   }
 
   private readonly refreshSelection = (): void => {
@@ -178,7 +213,7 @@ export class SelectionController {
     this.readSelection();
   };
 
-  private readonly handleVisibilityChange = (): void => this.refreshSelection();
+  private readonly handleVisibilityChange = (): void => this.flushRefreshSelection();
   private readonly handleWindowBlur = (): void => { this.windowBlurred = true; };
   private readonly handleWindowFocus = (): void => {
     this.windowBlurred = false;
@@ -440,6 +475,7 @@ export class SelectionController {
   // ============================================
 
   showHighlight(): void {
+    if (this.refreshTimer !== null) this.flushRefreshSelection();
     const sel = this.storedSelection;
     if (!sel) return;
 
@@ -558,6 +594,7 @@ export class SelectionController {
   // ============================================
 
   getContext(): EditorSelectionContext | null {
+    if (this.refreshTimer !== null) this.flushRefreshSelection();
     if (!this.storedSelection) return null;
     return {
       notePath: this.storedSelection.notePath,
@@ -569,6 +606,7 @@ export class SelectionController {
   }
 
   hasSelection(): boolean {
+    if (this.refreshTimer !== null) this.flushRefreshSelection();
     return this.storedSelection !== null;
   }
 
