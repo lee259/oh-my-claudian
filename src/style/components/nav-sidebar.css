@@ -25,6 +25,7 @@
 }
 
 .claudian-nav-sidebar button.claudian-nav-jump-btn,
+.claudian-nav-sidebar button.claudian-nav-jump-btn:hover,
 .claudian-nav-sidebar button.claudian-nav-jump-btn:focus,
 .claudian-nav-sidebar button.claudian-nav-jump-btn:active,
 .claudian-nav-sidebar button.claudian-nav-jump-btn:disabled {
@@ -38,7 +39,7 @@
     padding: 0 8px;
     border: 1px solid var(--background-modifier-border);
     border-radius: 999px;
-    background: var(--background-secondary);
+    background-color: var(--background-primary);
     box-shadow: var(--shadow-s);
     color: var(--text-muted);
     font: inherit;
@@ -70,7 +71,8 @@
 }
 
 .claudian-nav-sidebar button.claudian-nav-jump-btn:hover {
-    background: var(--background-modifier-hover);
+    background-color: var(--background-secondary);
+    border-color: var(--background-modifier-border-hover, var(--background-modifier-border));
     color: var(--text-normal);
 }
 
