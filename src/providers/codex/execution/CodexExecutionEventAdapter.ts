@@ -17,11 +17,8 @@ export function adaptCodexStreamChunk(
         ...(chunk.itemId ? { nativeUserMessageId: chunk.itemId } : {}),
       };
     case 'assistant_message_start':
-      return {
-        type: 'assistant_message_started',
-        scope,
-        ...(chunk.itemId ? { nativeAssistantId: chunk.itemId } : {}),
-      };
+      // Codex forks only at turn ids; the turn's completion supplies the reply's checkpoint.
+      return { type: 'assistant_message_started', scope };
     case 'text':
       return { type: 'text_delta', scope, text: chunk.content };
     case 'thinking':

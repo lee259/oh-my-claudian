@@ -61,5 +61,17 @@ describe('findRewindContext', () => {
 
     expect(findRewindContext(messages, 0).hasResponse).toBe(false);
   });
+
+  it('keeps a prompt with a failed reply rewindable even without a native assistant checkpoint', () => {
+    const messages: ChatMessage[] = [
+      { id: 'a1', role: 'assistant', content: 'prev', timestamp: 1, assistantMessageId: 'turn-1' },
+      { id: 'u2', role: 'user', content: 'retry', timestamp: 2, userMessageId: 'user-2' },
+      { id: 'a2', role: 'assistant', content: 'Error: failed', timestamp: 3, turnId: 'turn-2' },
+    ];
+
+    const ctx = findRewindContext(messages, 1);
+    expect(ctx.prevAssistantUuid).toBe('turn-1');
+    expect(ctx.hasResponse).toBe(true);
+  });
 });
 
