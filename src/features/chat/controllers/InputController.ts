@@ -754,8 +754,9 @@ export class InputController {
     state.hasPendingConversationSave = true;
     renderer.addMessage(userMsg);
 
+    let titleGenerationPromise: Promise<void> | null;
     try {
-      await this.triggerTitleGeneration();
+      ({ titleWork: titleGenerationPromise } = await this.ensureConversationAndStartTitleGeneration());
     } catch (error) {
       restoreUnsentMessage(createQueuedMessage(displayContent, turnRequest), { mergeWithComposer: true });
       this.rollbackFailedTurn(messagesBeforeTurn, hadPendingConversationSave);
@@ -817,8 +818,11 @@ export class InputController {
     let continuationStaysInCurrentController = false;
 
     // Lazy initialization: bind and prepare execution on the first provider action.
-    if (this.deps.ensureExecutionInitialized) {
-      const ready = await this.deps.ensureExecutionInitialized();
+    if (this.deps.ensureExecutionInitialized || titleGenerationPromise) {
+      const [ready] = await Promise.all([
+        this.deps.ensureExecutionInitialized ? this.deps.ensureExecutionInitialized() : Promise.resolve(true),
+        titleGenerationPromise?.catch(() => undefined) ?? Promise.resolve(),
+      ]);
       if (state.cancelRequested) {
         restoreUnsentMessage(createQueuedMessage(displayContent, turnRequest), {
           mergeWithComposer: true,
@@ -1109,7 +1113,15 @@ export class InputController {
     state.ignoreUsageUpdates = false;
     this.deps.getSubagentManager().resetSpawnedCount();
     state.navigationScrollIntent = null;
-    state.autoScrollEnabled = plugin.settings.enableAutoScroll ?? true;
+    const autoScrollSettingEnabled = plugin.settings.enableAutoScroll ?? true;
+    const messagesEl = this.deps.getMessagesEl?.();
+    const isScrolledUp = Boolean(
+      messagesEl
+      && messagesEl.scrollHeight > messagesEl.clientHeight
+      && messagesEl.scrollHeight - messagesEl.scrollTop - messagesEl.clientHeight > 40,
+    );
+    state.autoScrollEnabled = autoScrollSettingEnabled
+      && (state.autoScrollEnabled || !isScrolledUp);
     const streamGeneration = state.bumpStreamGeneration();
     this.deps.getWelcomeEl()?.addClass('claudian-hidden');
     fileContextManager?.startSession();
@@ -1860,10 +1872,15 @@ export class InputController {
    * Handles setting fallback title, firing async generation, and updating UI.
    */
   private async triggerTitleGeneration(): Promise<void> {
+    const { titleWork } = await this.ensureConversationAndStartTitleGeneration();
+    if (titleWork) await titleWork;
+  }
+
+  private async ensureConversationAndStartTitleGeneration(): Promise<{ titleWork: Promise<void> | null }> {
     const { plugin, state, conversationController } = this.deps;
 
     if (state.messages.length !== 1) {
-      return;
+      return { titleWork: null };
     }
 
     if (!state.currentConversationId) {
@@ -1884,36 +1901,40 @@ export class InputController {
     const firstUserMsg = state.messages.find(m => m.role === 'user');
 
     if (!firstUserMsg) {
-      return;
+      return { titleWork: null };
     }
 
     const userContent = firstUserMsg.displayContent
       ?? extractUserDisplayContent(firstUserMsg.content)
       ?? firstUserMsg.content;
 
-    // Set immediate fallback title
+    // Set immediate fallback title in parallel with execution initialization so
+    // the assistant thinking indicator paints without waiting on metadata writes.
     const fallbackTitle = conversationController.generateFallbackTitle(userContent);
     const convId = state.currentConversationId;
-    await plugin.renameConversation(convId, fallbackTitle);
+    const titleWork = (async () => {
+      await plugin.renameConversation(convId, fallbackTitle);
 
-    if (!plugin.settings.enableAutoTitleGeneration) {
-      return;
-    }
+      if (!plugin.settings.enableAutoTitleGeneration) {
+        return;
+      }
 
-    // Fire async AI title generation only if service available
-    const titleService = this.deps.getTitleGenerationService();
-    if (!titleService || titleService.canGenerate?.() === false) {
-      // No titleService, just keep the fallback title with no status
-      return;
-    }
+      // Fire async AI title generation only if service available
+      const titleService = this.deps.getTitleGenerationService();
+      if (!titleService || titleService.canGenerate?.() === false) {
+        // No titleService, just keep the fallback title with no status
+        return;
+      }
 
-    const token = await plugin.beginTitleGeneration(convId, fallbackTitle);
-    if (!token) return;
-    conversationController.updateHistoryDropdown();
-    void generateConversationTitle(plugin, titleService, convId, token, userContent,
-      () => conversationController.updateHistoryDropdown()).catch(() => {
-        // A failed status write must not interrupt the user turn.
-      });
+      const token = await plugin.beginTitleGeneration(convId, fallbackTitle);
+      if (!token) return;
+      conversationController.updateHistoryDropdown();
+      void generateConversationTitle(plugin, titleService, convId, token, userContent,
+        () => conversationController.updateHistoryDropdown()).catch(() => {
+          // A failed status write must not interrupt the user turn.
+        });
+    })();
+    return { titleWork };
   }
 
   // ============================================

@@ -527,7 +527,7 @@ export class MessageRenderer {
     }
 
     const msgEl = this.messagesEl.createDiv({
-      cls: `claudian-message claudian-message-${msg.role}`,
+      cls: `claudian-message claudian-message-${msg.role}${msg.role === 'user' ? ' claudian-message-entering' : ''}`,
       attr: {
         'data-message-id': msg.id,
         'data-role': msg.role,
@@ -563,7 +563,7 @@ export class MessageRenderer {
     } else if (!msg.isAutomaticResponse) {
       observeReply(this.messagesEl, msgEl);
     }
-    if (this.canAutoFollow()) followTranscript(this.messagesEl);
+    if (this.canAutoFollow()) followTranscript(this.messagesEl, { smooth: msg.role === 'user' });
     return msgEl;
   }
 

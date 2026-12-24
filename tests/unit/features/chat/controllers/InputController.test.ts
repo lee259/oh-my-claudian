@@ -2986,6 +2986,56 @@ describe('InputController coordinator execution', () => {
       currentNote: 'Projects/Plan.md',
     });
   });
+
+  it('preserves scrolled-up reading position instead of forcing autoScrollEnabled on send', async () => {
+    const messagesEl = {
+      scrollHeight: 1600,
+      clientHeight: 400,
+      scrollTop: 200,
+    } as unknown as HTMLElement;
+    const fixture = createFixture({
+      getMessagesEl: () => messagesEl,
+    });
+    fixture.state.autoScrollEnabled = false;
+    fixture.input.value = 'Follow up while reading earlier messages';
+
+    await fixture.controller.sendMessage();
+
+    expect(fixture.state.autoScrollEnabled).toBe(false);
+  });
+
+  it('re-enables autoScrollEnabled on send when the viewport is already near the bottom', async () => {
+    const messagesEl = {
+      scrollHeight: 1600,
+      clientHeight: 400,
+      scrollTop: 1180,
+    } as unknown as HTMLElement;
+    const fixture = createFixture({
+      getMessagesEl: () => messagesEl,
+    });
+    fixture.state.autoScrollEnabled = false;
+    fixture.input.value = 'Send while at bottom';
+
+    await fixture.controller.sendMessage();
+
+    expect(fixture.state.autoScrollEnabled).toBe(true);
+  });
+
+  it('shows the thinking indicator without waiting for fallback title persistence', async () => {
+    let resolveRename!: () => void;
+    const renamePromise = new Promise<void>(resolve => { resolveRename = resolve; });
+    const fixture = createFixture();
+    fixture.state.currentConversationId = 'conv-1';
+    fixture.plugin.renameConversation.mockReturnValue(renamePromise);
+    fixture.input.value = 'First message';
+
+    const sendPromise = fixture.controller.sendMessage();
+    await new Promise<void>(resolve => setImmediate(resolve));
+
+    expect(fixture.deps.streamController.showThinkingIndicator).toHaveBeenCalledTimes(1);
+    resolveRename();
+    await sendPromise;
+  });
 });
 
 afterEach(() => { jest.useRealTimers(); });
