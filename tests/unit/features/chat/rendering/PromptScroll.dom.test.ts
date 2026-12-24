@@ -221,3 +221,27 @@ it('holds the reading position while inspecting live work and respects an earlie
     expect(messages.scrollTop).toBe(2000);
   } finally { cleanup(); }
 });
+
+it('uses smooth scrolling for newly sent user messages and instant scroll for streaming chunks', async () => {
+  const { messages, geometry, stream, prompt, answer, plugin, cleanup } = mount();
+  plugin.settings.followReplyToEnd = true;
+  const scrollTo = jest.fn((options?: ScrollToOptions | number) => {
+    if (typeof options === 'object' && options?.top !== undefined) {
+      messages.scrollTop = options.top;
+    }
+  });
+  (messages as unknown as { scrollTo: typeof scrollTo }).scrollTo = scrollTo;
+  try {
+    const userEl = prompt('smooth-p1');
+    expect(userEl.classList.contains('claudian-message-entering')).toBe(true);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 900, behavior: 'smooth' });
+
+    scrollTo.mockClear();
+    answer('smooth-a1');
+    geometry.content = 1100;
+    await stream.appendText('Streaming chunk');
+    await jest.advanceTimersByTimeAsync(200);
+    expect(scrollTo).not.toHaveBeenCalled();
+    expect(messages.scrollTop).toBe(700);
+  } finally { cleanup(); }
+});
