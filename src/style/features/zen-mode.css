@@ -36,7 +36,7 @@
 }
 
 .claudian-zen :is(.claudian-input-footer, .claudian-tab-content-container),
-.claudian-zen.has-history:not(.is-expanded, .is-minimized) .claudian-zen-header,
+.claudian-zen.has-history:not(.is-minimized) .claudian-zen-header,
 .claudian-zen.is-minimized {
   background-color: var(--background-secondary);
   background-image: linear-gradient(var(--background-primary), var(--background-primary));
@@ -68,8 +68,9 @@
   width: 90%;
   align-self: center;
   height: var(--claudian-zen-history-height, calc(100vh / 3));
+  border-top: 0;
   border-bottom: 0;
-  border-radius: var(--radius-l) var(--radius-l) 0 0;
+  border-radius: 0;
   min-height: 80px;
   overflow: hidden;
 }
@@ -222,15 +223,8 @@
 }
 
 .claudian-zen.has-history.is-expanded:not(.is-minimized) .claudian-zen-header {
-  min-height: 0;
-  height: 0;
-  border: 0;
-}
-
-.claudian-zen.has-history.is-expanded:not(.is-minimized) .claudian-zen-header > :not(.claudian-zen-tools, .claudian-zen-conversation-picker) {
-  position: relative;
-  bottom: -14px;
-  z-index: 2;
+  min-height: 30px;
+  padding-inline: 6px;
 }
 
 .claudian-zen.is-expanded .claudian-zen-disclosure {
@@ -242,17 +236,15 @@
 .claudian-zen.is-expanded button.claudian-zen-resizer {
   position: absolute;
   top: 8px;
-  inset-inline-start: 12%;
-  width: 76%;
+  inset-inline-start: 18%;
+  width: 64%;
   height: 16px;
   z-index: 2;
 }
 
 .claudian-zen.is-expanded .claudian-zen-header[data-attention="true"] .claudian-zen-conversation-picker {
-  position: relative;
-  top: 14px;
-  z-index: 2;
-  inset-inline-start: 0;
+  position: static;
+  margin-inline-end: auto;
 }
 
 .claudian-zen-header > button:not(.claudian-zen-background-tasks) > .claudian-obsidian-icon {
@@ -712,14 +704,13 @@
   opacity: 0.78;
 }
 
-.claudian-zen.is-expanded .claudian-zen-header[data-attention="false"] > :is(.claudian-zen-minimize, .claudian-zen-disclosure) {
-  opacity: 0.35;
+.claudian-zen.is-expanded .claudian-zen-header[data-attention="false"] > :is(.claudian-zen-minimize, .claudian-zen-new-chat, .claudian-zen-disclosure) {
+  opacity: 0.72;
 }
 
-.claudian-zen.is-expanded:hover .claudian-zen-header[data-attention="false"] > :is(.claudian-zen-minimize, .claudian-zen-disclosure),
-.claudian-zen.is-expanded .claudian-zen-header:is(:hover, :focus-within) > :is(.claudian-zen-minimize, .claudian-zen-disclosure) {
-  opacity: 0.9;
-  background: var(--background-primary);
+.claudian-zen.is-expanded:hover .claudian-zen-header[data-attention="false"] > :is(.claudian-zen-minimize, .claudian-zen-new-chat, .claudian-zen-disclosure),
+.claudian-zen.is-expanded .claudian-zen-header:is(:hover, :focus-within) > :is(.claudian-zen-minimize, .claudian-zen-new-chat, .claudian-zen-disclosure) {
+  opacity: 1;
 }
 
 .claudian-zen .claudian-changed-files-list {
