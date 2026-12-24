@@ -40,14 +40,23 @@ export class SaveReplyNoteModal extends Modal {
     path.value = `${heading.replace(/[\\/:*?"<>|\p{Cc}]/gu, '-').replace(/^\.+/, '').trim().slice(0, 100) || t('chat.saveNote.defaultName')}.md`;
     const newPath = path.value;
     const suggestions = pathField.createEl('datalist', { attr: { id: `${id}-notes` } });
+    let cachedFiles: ReturnType<App['vault']['getMarkdownFiles']> | null = null;
+    const cachedLowerPaths = new Map<number, { path: string; lower: string }>();
     const updateSuggestions = () => {
       suggestions.empty();
       if (this.mode !== 'append') return;
+      cachedFiles ??= this.app.vault.getMarkdownFiles();
       const query = path.value.toLocaleLowerCase();
       let matches = 0;
-      for (const { path: notePath } of this.app.vault.getMarkdownFiles()) {
-        if (!notePath.toLocaleLowerCase().includes(query)) continue;
-        suggestions.createEl('option', { attr: { value: notePath } });
+      for (let i = 0; i < cachedFiles.length; i++) {
+        let entry = cachedLowerPaths.get(i);
+        if (!entry) {
+          const notePath = cachedFiles[i].path;
+          entry = { path: notePath, lower: notePath.toLocaleLowerCase() };
+          cachedLowerPaths.set(i, entry);
+        }
+        if (!entry.lower.includes(query)) continue;
+        suggestions.createEl('option', { attr: { value: entry.path } });
         if (++matches === 50) break;
       }
     };

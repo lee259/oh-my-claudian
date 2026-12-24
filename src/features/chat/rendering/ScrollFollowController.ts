@@ -23,6 +23,7 @@ export class ScrollFollowController {
   private readonly contentObserver?: MutationObserver;
   private readonly sizeObserver?: ResizeObserver;
   private readonly intentEvents = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
+  private growthFrame: number | null = null;
 
   constructor(
     readonly element: HTMLElement,
@@ -36,8 +37,19 @@ export class ScrollFollowController {
     const followGrowth = () => {
       if (element.isConnected && !element.hidden && this.following && this.isAutoScrollEnabled()) this.restore(true);
     };
+    const scheduleFollowGrowth = () => {
+      if (this.growthFrame !== null) return;
+      if (typeof ownerWindow?.requestAnimationFrame !== 'function') {
+        followGrowth();
+        return;
+      }
+      this.growthFrame = ownerWindow.requestAnimationFrame(() => {
+        this.growthFrame = null;
+        followGrowth();
+      });
+    };
     const Resize = ownerWindow?.ResizeObserver;
-    if (Resize) this.sizeObserver = new Resize(followGrowth);
+    if (Resize) this.sizeObserver = new Resize(scheduleFollowGrowth);
     const observeSizes = () => {
       this.sizeObserver?.disconnect();
       this.sizeObserver?.observe(element);
@@ -47,7 +59,7 @@ export class ScrollFollowController {
     if (Mutation) {
       this.contentObserver = new Mutation(records => {
         if (records.some(record => record.type === 'childList' && record.target === element)) observeSizes();
-        followGrowth();
+        scheduleFollowGrowth();
       });
       this.contentObserver.observe(element, { childList: true, subtree: true, characterData: true });
     }
@@ -97,6 +109,10 @@ export class ScrollFollowController {
   }
 
   dispose(): void {
+    if (this.growthFrame !== null) {
+      this.element.ownerDocument?.defaultView?.cancelAnimationFrame?.(this.growthFrame);
+      this.growthFrame = null;
+    }
     this.contentObserver?.disconnect();
     this.sizeObserver?.disconnect();
     this.element.removeEventListener('scroll', this.handleScroll);

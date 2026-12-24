@@ -37,23 +37,24 @@ describe('streaming viewport content growth', () => {
     let enabled = true;
     Object.defineProperties(viewport, { scrollHeight: { get: () => height }, clientHeight: { value: 320 } });
     const controller = new ScrollFollowController(viewport, { scrollTop: 280, following: true }, () => enabled);
+    const flushFrame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     try {
       viewport.scrollTop = 280;
       height = 900; viewport.appendChild(document.createElement('pre'));
-      await Promise.resolve();
+      await flushFrame();
       expect(viewport.scrollTop).toBe(900);
       viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -40 }));
       viewport.scrollTop = 100; viewport.dispatchEvent(new Event('scroll'));
       height = 1200; viewport.appendChild(document.createElement('pre'));
-      await Promise.resolve();
+      await flushFrame();
       expect(viewport.scrollTop).toBe(100);
       controller.resume(); enabled = false;
       height = 1500; viewport.appendChild(document.createElement('pre'));
-      await Promise.resolve();
+      await flushFrame();
       expect(viewport.scrollTop).toBe(100);
       enabled = true; controller.dispose();
       height = 1800; viewport.appendChild(document.createElement('pre'));
-      await Promise.resolve();
+      await flushFrame();
       expect(viewport.scrollTop).toBe(100);
     } finally { controller.dispose(); viewport.remove(); }
   });

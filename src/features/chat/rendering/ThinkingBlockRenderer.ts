@@ -143,11 +143,23 @@ export function createThinkingBlock(
     isExpanded: false,
   };
 
+  let lastSummarizedLength = -1;
+  let cachedSummary: string | null = null;
   state.timerInterval = window.setInterval(() => {
-    if (!header.parentElement && (!labelEl.parentElement || labelEl.parentElement === header)) return;
-    const summary = summarizeThinking(state.content);
+    if (!header.parentElement && (!labelEl.parentElement || labelEl.parentElement === header)) {
+      if (state.timerInterval !== null) {
+        window.clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+      return;
+    }
+    if (header.ownerDocument?.hidden === true) return;
+    if (state.content.length !== lastSummarizedLength) {
+      lastSummarizedLength = state.content.length;
+      cachedSummary = summarizeThinking(state.content);
+    }
     const elapsed = Math.floor((Date.now() - startTime) / 1000);
-    labelEl.setText(summary || t('chat.rendering.thinking', { seconds: elapsed }));
+    labelEl.setText(cachedSummary || t('chat.rendering.thinking', { seconds: elapsed }));
   }, 1000);
 
   setupCollapsible(wrapperEl, header, contentEl, state, {
