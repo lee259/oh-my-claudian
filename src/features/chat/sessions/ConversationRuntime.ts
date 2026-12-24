@@ -185,10 +185,21 @@ export class ConversationRuntime {
           this.state.messages = structuredClone(conversation.messages);
           this.state.toolCallElements.clear();
           this.state.writeEditStates.clear();
+          const messagesEl = this.presentation?.dom.messagesEl;
+          const savedScrollTop = messagesEl?.scrollTop ?? 0;
+          const isScrolledUp = Boolean(
+            messagesEl
+            && messagesEl.scrollHeight > messagesEl.clientHeight
+            && messagesEl.scrollHeight - savedScrollTop - messagesEl.clientHeight > 40,
+          );
           const welcome = this.messagePresentation.renderMessages(
             this.state.messages,
             () => this.controllers.conversationController?.getGreeting() ?? '',
+            { scrollToBottom: !isScrolledUp },
           );
+          if (messagesEl && isScrolledUp) {
+            messagesEl.scrollTop = savedScrollTop;
+          }
           if (this.presentation && welcome) this.presentation.dom.welcomeEl = welcome;
           this.controllers.conversationController?.updateWelcomeVisibility();
           return true;
