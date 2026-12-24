@@ -441,7 +441,9 @@ export class MessageRenderer {
     };
     const paths = [...new Set([context.currentNote?.path, ...(context.contextFiles ?? [])]
       .filter((path): path is string => !!path && path !== editor?.notePath && !isMentioned(path)))];
-    if (!editor && !browser && paths.length === 0) return;
+    const externalFolders = [...new Set((context.externalContextPaths ?? [])
+      .filter((path): path is string => !!path && !isMentioned(path)))];
+    if (!editor && !browser && paths.length === 0 && externalFolders.length === 0) return;
     const container = msgEl.createDiv({ cls: 'claudian-message-input-context' });
     const addPath = (parent: HTMLElement, path: string, line?: number, chip = false) => {
       const label = path.split(/[\\/]/).pop() || path;
@@ -454,6 +456,17 @@ export class MessageRenderer {
       setIcon(icon, 'file-text');
       button.createSpan({ cls: 'claudian-message-input-context-file-name', text: `${label}${line ? `:${line}` : ''}` });
       button.addEventListener('click', () => { void openVaultFile(this.app, { path, ...(line ? { lineStart: line } : {}) }); });
+    };
+    const addExternalFolder = (parent: HTMLElement, folderPath: string) => {
+      const normalized = folderPath.replace(/[\\/]+$/, '');
+      const label = normalized.split(/[\\/]/).pop() || folderPath;
+      const chip = parent.createSpan({
+        cls: 'claudian-message-input-context-folder',
+        attr: { 'aria-label': folderPath, title: folderPath },
+      });
+      const icon = chip.createSpan({ cls: 'claudian-message-input-context-icon', attr: { 'aria-hidden': 'true' } });
+      setIcon(icon, 'folder');
+      chip.createSpan({ cls: 'claudian-message-input-context-file-name', text: label });
     };
     const addSelection = (parent: HTMLElement, source: string, text: string, path?: string, line?: number) => {
       const card = parent.createDiv({ cls: 'claudian-message-input-context-selection' });
@@ -471,6 +484,7 @@ export class MessageRenderer {
     }
     if (browser) items.push(parent => addSelection(parent, browser.title || browser.url || browser.source, browser.selectedText));
     paths.forEach(path => items.push(parent => addPath(parent, path, undefined, true)));
+    externalFolders.forEach(folderPath => items.push(parent => addExternalFolder(parent, folderPath)));
     items.slice(0, 3).forEach(render => render(container));
     if (items.length > 3) {
       const count = items.length - 3;

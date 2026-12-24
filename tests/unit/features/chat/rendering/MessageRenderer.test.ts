@@ -4438,6 +4438,29 @@ describe('MessageRenderer', () => {
       expect(renderStoredSubagent).toHaveBeenCalledWith(expect.anything(), subagent, expect.anything());
     });
 
+    it('renders attached external folder paths as folder chips on user messages', () => {
+      const container = createMockEl();
+      const { renderer } = createRenderer(container);
+      const msgEl = renderer.addMessage({
+        id: 'user-ext-folder',
+        role: 'user',
+        content: '这里',
+        displayContent: '这里',
+        timestamp: 1,
+        executionInput: {
+          schemaVersion: 1,
+          canonicalText: '这里',
+          context: {
+            externalContextPaths: ['/Users/lee/Desktop/project/gameRecallRechargeGift'],
+          },
+        },
+      });
+      const folderChip = msgEl.querySelector('.claudian-message-input-context-folder');
+      expect(folderChip).toBeTruthy();
+      expect(folderChip?.getAttribute('aria-label')).toBe('/Users/lee/Desktop/project/gameRecallRechargeGift');
+      expect(folderChip?.textContent).toContain('gameRecallRechargeGift');
+    });
+
     it('resolves stored tool blocks with linear id reads and preserves first-match ordering', () => {
       const { renderer } = createRenderer();
       let reads = 0;

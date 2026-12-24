@@ -18,6 +18,7 @@ import { getAntigravityMigratedVisibleModelIds } from './config';
 import { antigravitySettingsReconciler } from './env/AntigravitySettingsReconciler';
 import { AntigravityExecutionBackend } from './execution/AntigravityExecutionBackend';
 import { AntigravityConversationHistoryService } from './history/AntigravityConversationHistoryService';
+import { antigravitySubagentAdapter } from './normalization/antigravityToolNormalization';
 import { detectAntigravityCheckpoints } from './runtime/AntigravityCLIResolver';
 import {
   ANTIGRAVITY_PROVIDER_ID,
@@ -76,6 +77,7 @@ export const antigravityProviderRegistration: ProviderModule = {
       return hasStoredConfigNormalization(storedConfig, getProviderConfig(target, ANTIGRAVITY_PROVIDER_ID));
     },
   },
+  subagentAdapter: antigravitySubagentAdapter,
   taskResultInterpreter: NOOP_TASK_RESULT_INTERPRETER,
   workspace: antigravityWorkspaceRegistration,
 };
