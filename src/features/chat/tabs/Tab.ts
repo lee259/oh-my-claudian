@@ -859,6 +859,7 @@ export function initializeTabUI(
     tab.ui.navigationSidebar?.setLiveStatus({
       working: state.isStreaming,
       requiresAction: state.requiresAction,
+      startedAt: state.isStreaming ? state.responseStartTime : null,
     });
   };
   dom.eventCleanups.push(tab.session.bindPresentationCallbacks('widgets', {

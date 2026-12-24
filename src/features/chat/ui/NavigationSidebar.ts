@@ -7,6 +7,8 @@ import {
   scheduleAnimationFrame,
   type ScheduledAnimationFrame,
 } from '../../../utils/animationFrame';
+import { formatDurationMmSs } from '../../../utils/date';
+import { VisibilityGatedPoller } from '../controllers/VisibilityGatedPoller';
 import { formatConversationDirectoryTitle } from '../utils/conversationDirectoryTitle';
 
 export type NavigationScrollIntent = 'away' | 'bottom';
@@ -14,6 +16,7 @@ export type NavigationScrollIntent = 'away' | 'bottom';
 export interface NavigationLiveStatus {
   readonly working: boolean;
   readonly requiresAction: boolean;
+  readonly startedAt?: number | null;
 }
 
 const SHOW_JUMP_THRESHOLD_PX = 48;
@@ -37,6 +40,8 @@ export class NavigationSidebar {
   private pendingVisibilityFrame: ScheduledAnimationFrame | null = null;
   private lastLayout?: { height: number; below: number; unread: boolean };
   private liveStatus: 'idle' | 'working' | 'attention' = 'idle';
+  private liveStartedAt: number | null = null;
+  private liveStatusPoller: VisibilityGatedPoller | null = null;
   private isVisible: boolean | null = null;
   private directoryScope: Scope | null = null;
   private readonly directoryKeyDown = (event: KeyboardEvent): void => {
@@ -189,20 +194,50 @@ export class NavigationSidebar {
       : status.working
         ? 'working'
         : 'idle';
-    if (this.liveStatus === next) return;
+    const nextStartedAt = next === 'working' && typeof status.startedAt === 'number' ? status.startedAt : null;
+    if (this.liveStatus === next && this.liveStartedAt === nextStartedAt) return;
     this.liveStatus = next;
+    this.liveStartedAt = nextStartedAt;
     this.container.setAttribute('data-live-status', next);
-    const labelText = next === 'attention'
-      ? t('chat.zen.actionRequired')
-      : next === 'working'
-        ? t('chat.zen.working')
-        : '';
-    this.statusLabelEl.textContent = labelText;
     this.statusDotEl.hidden = next === 'idle';
     this.statusLabelEl.hidden = next === 'idle';
+    this.renderLiveLabel();
+    this.syncLiveStatusPoller();
+    this.updateVisibility();
+  }
+
+  private renderLiveLabel(): void {
+    const baseText = this.liveStatus === 'attention'
+      ? t('chat.zen.actionRequired')
+      : this.liveStatus === 'working'
+        ? t('chat.zen.working')
+        : '';
+    let labelText = baseText;
+    if (this.liveStatus === 'working' && this.liveStartedAt !== null) {
+      const seconds = Math.max(0, Math.floor((performance.now() - this.liveStartedAt) / 1000));
+      if (seconds >= 1) labelText = `${baseText} · ${formatDurationMmSs(seconds)}`;
+    }
+    this.statusLabelEl.textContent = labelText;
     const scrollLabel = t('chat.navigation.scrollToBottom');
     this.bottomBtn.setAttribute('aria-label', labelText ? `${labelText} · ${scrollLabel}` : scrollLabel);
-    this.updateVisibility();
+  }
+
+  private syncLiveStatusPoller(): void {
+    const shouldPoll = this.liveStatus === 'working' && this.liveStartedAt !== null && this.isVisible === true;
+    if (!shouldPoll) {
+      this.liveStatusPoller?.stop();
+      this.liveStatusPoller = null;
+      return;
+    }
+    this.renderLiveLabel();
+    if (this.liveStatusPoller) return;
+    this.liveStatusPoller = new VisibilityGatedPoller({
+      ownerDocument: this.messagesEl.ownerDocument,
+      ownerWindow: this.messagesEl.ownerDocument.defaultView ?? window,
+      intervalMs: 1000,
+      poll: () => this.renderLiveLabel(),
+    });
+    this.liveStatusPoller.start();
   }
 
   /**
@@ -232,6 +267,7 @@ export class NavigationSidebar {
     if (this.isVisible === shouldShow) return;
     this.isVisible = shouldShow;
     this.container.classList.toggle('visible', shouldShow);
+    this.syncLiveStatusPoller();
   }
 
   private getDirectoryEntries(): Array<{ el: HTMLElement; title: string }> {
@@ -399,6 +435,8 @@ export class NavigationSidebar {
 
   destroy(): void {
     this.parentEl.removeEventListener('keydown', this.directoryKeyDown, true);
+    this.liveStatusPoller?.stop();
+    this.liveStatusPoller = null;
     if (this.pendingVisibilityFrame !== null) {
       cancelScheduledAnimationFrame(this.pendingVisibilityFrame);
       this.pendingVisibilityFrame = null;

@@ -74,6 +74,29 @@ describe('NavigationSidebar', () => {
     expect(btn.getAttribute('aria-label')).toBe('Scroll to bottom');
   });
 
+  it('ticks live elapsed time on the floating pill while scrolled up and stops when idle', () => {
+    jest.useFakeTimers();
+    const nowSpy = jest.spyOn(performance, 'now');
+    try {
+      nowSpy.mockReturnValue(1_000);
+      sidebar = new NavigationSidebar(parentEl, messagesEl);
+      const label = parentEl.querySelector<HTMLElement>('.claudian-nav-jump-label')!;
+
+      sidebar.setLiveStatus({ working: true, requiresAction: false, startedAt: 1_000 });
+      expect(label.textContent).toBe('Working…');
+
+      nowSpy.mockReturnValue(6_000);
+      jest.advanceTimersByTime(1_000);
+      expect(label.textContent).toBe('Working… · 5s');
+
+      sidebar.setLiveStatus({ working: false, requiresAction: false, startedAt: null });
+      expect(label.textContent).toBe('');
+    } finally {
+      nowSpy.mockRestore();
+      jest.useRealTimers();
+    }
+  });
+
   it('removes its DOM container on destroy', () => {
     sidebar = new NavigationSidebar(parentEl, messagesEl);
     expect(parentEl.querySelector('.claudian-nav-sidebar')).not.toBeNull();
