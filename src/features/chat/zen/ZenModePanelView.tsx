@@ -32,6 +32,7 @@ interface ZenModePanelViewProps {
   onToggleConversationPicker: (trigger: HTMLButtonElement) => void;
   onToggleBackgroundTasks: (trigger: HTMLButtonElement) => void;
   onToggleMinimized: () => void;
+  onNewConversation?: () => void;
 }
 
 /** Owns Zen controls; the slot hosts the existing chat without reconciling its children. */
@@ -40,6 +41,7 @@ export function ZenModePanelView({
   historyId, regionLabelId, conversationPickerId, conversationPickerOpen, surface, surfaceId,
   disclosureRef, taskRef, resizerRef, gripRef, minimizeRef,
   onToggleHistory, onToggleConversationPicker, onToggleBackgroundTasks, onToggleMinimized,
+  onNewConversation,
 }: ZenModePanelViewProps) {
   const { stacked, top } = useZenComposerLayout(surface, minimized ? undefined : composer, toolsOpen);
   const hasHistory = activity.hasMessages || activity.requiresAction;
@@ -134,6 +136,20 @@ export function ZenModePanelView({
           {!showHistory && <span className="claudian-zen-preview">{activity.text || title}</span>}
           <ObsidianIcon icon={showHistory ? 'chevron-down' : 'chevron-up'} />
         </button>
+        {!minimized && hasHistory && !activity.requiresAction && onNewConversation && (
+          <button
+            className="claudian-zen-new-chat"
+            type="button"
+            aria-label={t('chat.header.newConversation')}
+            data-tooltip-position="top"
+            onClick={event => {
+              event.stopPropagation();
+              onNewConversation();
+            }}
+          >
+            <ObsidianIcon icon="square-pen" />
+          </button>
+        )}
         <button
           ref={minimizeRef}
           className="claudian-zen-minimize"

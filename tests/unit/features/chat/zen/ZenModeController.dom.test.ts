@@ -783,3 +783,28 @@ it('keeps runtime controls available and dismisses tools on approval or editor c
     expect(f.center.contains(more)).toBe(false);
   } finally { f.controller.dispose(); }
 });
+
+it('shows a quick New conversation button in the Zen header only when history is present', () => {
+  const f = fixture();
+  const startNewConversation = jest.fn();
+  f.source.startNewConversation = startNewConversation;
+  let hasMessages = false;
+  let requiresAction = false;
+  const basePreview = f.source.getPreview();
+  f.source.getPreview = () => ({ ...basePreview, hasMessages, requiresAction });
+  try {
+    f.sidebar.collapsed = true;
+    f.controller.refresh();
+    expect(f.center.querySelector('.claudian-zen-new-chat')).toBeNull();
+
+    hasMessages = true;
+    f.controller.refresh();
+    const newChatBtn = getByRole(f.center, 'button', { name: 'New conversation' });
+    newChatBtn.click();
+    expect(startNewConversation).toHaveBeenCalledTimes(1);
+
+    requiresAction = true;
+    f.controller.refresh();
+    expect(f.center.querySelector('.claudian-zen-new-chat')).toBeNull();
+  } finally { f.controller.dispose(); }
+});
