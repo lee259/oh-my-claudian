@@ -1,17 +1,15 @@
-/* A compact tray tucked behind the composer. Normal waiting rows need no status heading. */
+/* A compact queue card sitting cleanly above the composer. Normal waiting rows need no status heading. */
 .claudian-input-queue-row {
   display: none;
   min-width: 0;
-  margin: 0 8px -10px;
-  padding: 4px 10px 14px;
+  margin: 0 0 6px;
+  padding: 4px 10px;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 12px 12px 0 0;
+  border-radius: 12px;
   background: var(--background-secondary);
   color: var(--text-muted);
   font-size: var(--font-ui-small);
 }
-
-.claudian-input-queue-row.claudian-visible-block ~ .claudian-input-wrapper { z-index: 1; }
 
 .claudian-follow-up-list {
   max-height: min(160px, 24vh);
