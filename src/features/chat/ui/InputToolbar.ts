@@ -911,13 +911,14 @@ export class ContextActionsMenu {
     const ownerDocument = this.container?.ownerDocument;
     ownerDocument?.removeEventListener('click', this.handleDocumentClick, true);
     ownerDocument?.defaultView?.removeEventListener('keydown', this.handleDocumentKeydown, true);
-    this.container = null;
     this.onChange = null;
     this.setOpen(false);
+    this.container = null;
   }
 
   private setOpen(open: boolean, restoreFocus = false): void {
     this.isOpen = open;
+    this.container?.closest('.claudian-input-footer')?.classList.toggle('has-open-menu', open);
     this.onChange?.();
     if (open) {
       const menu = this.container?.querySelector<HTMLElement>('.claudian-context-actions-menu');

@@ -83,6 +83,10 @@
   border-radius: 19px;
 }
 
+.claudian-zen .claudian-input-footer.has-open-menu {
+  z-index: 4;
+}
+
 .claudian-zen .claudian-conversation-header-host {
   display: none;
 }

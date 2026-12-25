@@ -832,6 +832,7 @@ input.claudian-composer-quote-comment-input::placeholder {
 .claudian-context-actions-menu .claudian-context-action-button:focus-visible,
 .claudian-context-actions-menu .claudian-context-action-button:active {
   background: var(--background-modifier-hover);
+  outline: none;
 }
 
 .claudian-context-action-button:focus-visible {
