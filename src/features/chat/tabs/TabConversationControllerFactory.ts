@@ -107,6 +107,7 @@ export function createTabConversationController(
         .getInitialUsage?.(model, plugin.settings) ?? null,
       dismissPendingInlinePrompts: () => tab.controllers.inputController?.dismissPendingApproval(),
       awaitBackgroundWork: () => tab.session.awaitBackgroundWork(),
+      onConversationSaved: () => { void tab.session.observeNativeHistoryRevision(plugin); },
       isDisposed: () => tab.lifecycleState === 'closing',
       ensureExecutionForConversation: options.onConversationBindingChanged,
       resolveTranscriptProviderSessionId: resolveSessionId,

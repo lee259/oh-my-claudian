@@ -20,6 +20,20 @@ export class NativeHistoryGuard {
     return flight;
   }
 
+  /** Records the revision written by Claudian itself so the next turn does not treat it as an external edit. */
+  async observeCurrent(): Promise<void> {
+    if (this.flight) return;
+    try {
+      const current = await this.read();
+      if (this.flight || current === null) return;
+      this.revision = current;
+      this.stale = false;
+      this.observedUnavailable = false;
+    } catch {
+      // Best effort: the next check() will re-read and refresh if needed.
+    }
+  }
+
   private async checkOnce(): Promise<boolean> {
     const current = await this.read();
     if (current === null) {
