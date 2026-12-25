@@ -6,7 +6,14 @@
 
 import type * as Markdown from '@lezer/markdown';
 
-import { escapePromptXmlAttribute, formatPromptXmlCdata } from './promptXml';
+import type { ExecutionInputContextSnapshot } from '@/core/types';
+
+import {
+  decodePromptXmlAttribute,
+  decodePromptXmlCdata,
+  escapePromptXmlAttribute,
+  formatPromptXmlCdata,
+} from './promptXml';
 
 const LINKED_NOTE_TAG = 'linked_note';
 const NOTE_CONTEXT_TAG_PATTERN = '(linked_note|current_note)';
@@ -188,4 +195,109 @@ function formatContextFilesLine(files: string[]): string {
 
 export function appendContextFiles(prompt: string, files: string[]): string {
   return `${prompt}\n\n${formatContextFilesLine([...new Set(files)])}`;
+}
+
+const ABSOLUTE_EXTERNAL_PATH_PATTERN = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/;
+
+function parseXmlAttributes(rawAttrs: string): Record<string, string> {
+  const attrs: Record<string, string> = {};
+  for (const match of rawAttrs.matchAll(/(\w+)="([^"]*)"/g)) {
+    attrs[match[1]] = decodePromptXmlAttribute(match[2]);
+  }
+  return attrs;
+}
+
+/**
+ * Reconstructs structured input context chips/quotes from trailing prompt XML
+ * when a reloaded native transcript has no correlated input-ledger record.
+ */
+export function parseExecutionInputContextFromPrompt(
+  prompt: string,
+): ExecutionInputContextSnapshot | undefined {
+  if (!prompt) return undefined;
+  const boundary = findContextBoundary(prompt, XML_CONTEXT_PATTERN);
+  if (boundary < 0) return undefined;
+  const suffix = prompt.slice(boundary);
+
+  let currentNote: { path: string } | undefined;
+  let editorSelection: ExecutionInputContextSnapshot['editorSelection'];
+  let browserSelection: ExecutionInputContextSnapshot['browserSelection'];
+  const contextFiles: string[] = [];
+  const externalContextPaths: string[] = [];
+
+  const noteMatch = /<(?:linked_note|current_note)\s+([^>]*?)\/?>/.exec(suffix);
+  if (noteMatch) {
+    const attrs = parseXmlAttributes(noteMatch[1]);
+    if (attrs.path) currentNote = { path: attrs.path };
+  }
+
+  const editorMatch = /<editor_selection\s+([^>]*)>([\s\S]*?)<\/editor_selection>/.exec(suffix);
+  if (editorMatch) {
+    const attrs = parseXmlAttributes(editorMatch[1]);
+    const selectedText = decodePromptXmlCdata(editorMatch[2]);
+    if (attrs.path && selectedText) {
+      let startLine: number | undefined;
+      let lineCount = selectedText.split('\n').length;
+      if (attrs.lines) {
+        const rangeMatch = /^(\d+)(?:-(\d+))?$/.exec(attrs.lines.trim());
+        if (rangeMatch) {
+          startLine = Number(rangeMatch[1]);
+          if (rangeMatch[2]) {
+            lineCount = Math.max(1, Number(rangeMatch[2]) - startLine + 1);
+          }
+        }
+      }
+      editorSelection = {
+        mode: 'selection',
+        notePath: attrs.path,
+        selectedText,
+        startLine,
+        lineCount,
+      };
+    }
+  }
+
+  const browserMatch = /<browser_selection\s+([^>]*)>([\s\S]*?)<\/browser_selection>/.exec(suffix);
+  if (browserMatch) {
+    const attrs = parseXmlAttributes(browserMatch[1]);
+    const selectedText = decodePromptXmlCdata(browserMatch[2]);
+    if (selectedText && (attrs.source || attrs.url || attrs.title)) {
+      browserSelection = {
+        source: attrs.source || attrs.url || attrs.title,
+        selectedText,
+        ...(attrs.title ? { title: attrs.title } : {}),
+        ...(attrs.url ? { url: attrs.url } : {}),
+      };
+    }
+  }
+
+  for (const filesBlock of suffix.matchAll(/<context_files>([\s\S]*?)<\/context_files>/g)) {
+    for (const fileTag of filesBlock[1].matchAll(/<context_file\s+([^>]*?)\/?>/g)) {
+      const attrs = parseXmlAttributes(fileTag[1]);
+      if (!attrs.path) continue;
+      if (ABSOLUTE_EXTERNAL_PATH_PATTERN.test(attrs.path)) {
+        externalContextPaths.push(attrs.path);
+      } else {
+        contextFiles.push(attrs.path);
+      }
+    }
+  }
+
+  if (
+    !currentNote
+    && !editorSelection
+    && !browserSelection
+    && contextFiles.length === 0
+    && externalContextPaths.length === 0
+  ) {
+    return undefined;
+  }
+
+  return {
+    ...(currentNote ? { currentNote } : {}),
+    ...(editorSelection ? { editorSelection } : {}),
+    ...(browserSelection ? { browserSelection } : {}),
+    ...(contextFiles.length > 0 ? { contextFiles } : {}),
+    ...(externalContextPaths.length > 0 ? { externalContextPaths } : {}),
+  };
 }
