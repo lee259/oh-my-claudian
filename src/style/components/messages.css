@@ -709,6 +709,7 @@ button.claudian-message-selection-action svg {
   background: transparent;
   align-self: flex-end;
   margin-block-end: 0;
+  margin-inline-end: 14px;
   max-width: min(80%, 48ch);
 }
 
