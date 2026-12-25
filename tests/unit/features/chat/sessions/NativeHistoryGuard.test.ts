@@ -62,4 +62,22 @@ describe('NativeHistoryGuard', () => {
     expect(await guard.check()).toBe(false);
   });
 
+  it('adopts a revision written by Claudian itself via observeCurrent without triggering refresh on the next check', async () => {
+    let revision = 'turn-1';
+    const refresh = jest.fn(async () => true);
+    const guard = new NativeHistoryGuard(async () => revision, refresh, true);
+    await guard.observeCurrent();
+    expect(await guard.check()).toBe(true);
+    expect(refresh).not.toHaveBeenCalled();
+
+    revision = 'turn-2-by-claudian';
+    await guard.observeCurrent();
+    expect(await guard.check()).toBe(true);
+    expect(refresh).not.toHaveBeenCalled();
+
+    revision = 'turn-3-by-external-cli';
+    expect(await guard.check()).toBe(true);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
 });

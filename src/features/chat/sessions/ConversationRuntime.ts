@@ -145,17 +145,14 @@ export class ConversationRuntime {
     return pending;
   }
 
-  async ensureNativeHistoryCurrent(
+  private getOrCreateNativeHistoryGuard(
     host: Pick<ChatFeatureHost, 'readNativeHistoryRevision' | 'reloadNativeHistory' | 'getConversationSync'>,
-    options?: { preflight?: boolean },
-  ): Promise<boolean> {
+  ): { id: string; sessionId: string | null; guard: NativeHistoryGuard } | null {
     const id = this.conversationId;
     const closing = () => this.lifecycleState === 'closing';
-    if (closing()) return false;
-    if (!id || this.hydrationState !== 'ready') return true;
-    if (agentAttentionIsBusy(this.state.phase)) return true;
+    if (closing() || !id) return null;
     const history = ProviderRegistry.getConversationHistoryService(this.providerId);
-    if (!history.readNativeHistoryRevision) return true;
+    if (!history.readNativeHistoryRevision) return null;
     // Rewind can rebind the same conversation to a fork with no transcript until its first send.
     const currentSession = () => host.getConversationSync?.(id)?.sessionId ?? null;
     const sessionId = currentSession();
@@ -186,19 +183,15 @@ export class ConversationRuntime {
           this.state.toolCallElements.clear();
           this.state.writeEditStates.clear();
           const messagesEl = this.presentation?.dom.messagesEl;
-          const savedScrollTop = messagesEl?.scrollTop ?? 0;
-          const isScrolledUp = Boolean(
-            messagesEl
-            && messagesEl.scrollHeight > messagesEl.clientHeight
-            && messagesEl.scrollHeight - savedScrollTop - messagesEl.clientHeight > 40,
-          );
+          const scrollAnchor = messagesEl ? captureScrollAnchor(messagesEl) : null;
+          const isScrolledUp = scrollAnchor !== null;
           const welcome = this.messagePresentation.renderMessages(
             this.state.messages,
             () => this.controllers.conversationController?.getGreeting() ?? '',
-            { scrollToBottom: !isScrolledUp },
+            { windowed: !isScrolledUp, scrollToBottom: !isScrolledUp },
           );
-          if (messagesEl && isScrolledUp) {
-            messagesEl.scrollTop = savedScrollTop;
+          if (messagesEl && scrollAnchor) {
+            restoreScrollAnchor(messagesEl, scrollAnchor);
           }
           if (this.presentation && welcome) this.presentation.dom.welcomeEl = welcome;
           this.controllers.conversationController?.updateWelcomeVisibility();
@@ -209,9 +202,39 @@ export class ConversationRuntime {
       );
       this.nativeHistoryGuard = { conversationId: id, sessionId, guard };
     }
+    return { id, sessionId, guard: this.nativeHistoryGuard.guard };
+  }
+
+  /**
+   * Adopts the current native history revision after Claudian's own turn saves,
+   * preventing the next send from cooling the warm process and wiping/re-rendering the transcript.
+   */
+  async observeNativeHistoryRevision(
+    host: Pick<ChatFeatureHost, 'readNativeHistoryRevision' | 'reloadNativeHistory' | 'getConversationSync'>,
+  ): Promise<void> {
+    if (this.lifecycleState === 'closing' || this.hydrationState !== 'ready' || agentAttentionIsBusy(this.state.phase)) {
+      return;
+    }
+    const entry = this.getOrCreateNativeHistoryGuard(host);
+    if (!entry) return;
+    await entry.guard.observeCurrent();
+  }
+
+  async ensureNativeHistoryCurrent(
+    host: Pick<ChatFeatureHost, 'readNativeHistoryRevision' | 'reloadNativeHistory' | 'getConversationSync'>,
+    options?: { preflight?: boolean },
+  ): Promise<boolean> {
+    const closing = () => this.lifecycleState === 'closing';
+    if (closing()) return false;
+    if (!this.conversationId || this.hydrationState !== 'ready') return true;
+    if (agentAttentionIsBusy(this.state.phase)) return true;
+    const entry = this.getOrCreateNativeHistoryGuard(host);
+    if (!entry) return true;
+    const { id, sessionId, guard } = entry;
+    const currentSession = () => host.getConversationSync?.(id)?.sessionId ?? null;
     if (options?.preflight) this.nativeHistoryPreflightCount++;
     try {
-      return await this.nativeHistoryGuard.guard.check() && !closing() && this.conversationId === id && currentSession() === sessionId;
+      return await guard.check() && !closing() && this.conversationId === id && currentSession() === sessionId;
     } finally {
       if (options?.preflight) this.nativeHistoryPreflightCount--;
     }
@@ -429,4 +452,105 @@ export class ConversationRuntime {
   resumeBackgroundWork(): void {
     this.backgroundWorkPauseDepth = Math.max(0, this.backgroundWorkPauseDepth - 1);
   }
+}
+
+interface ScrollAnchor {
+  readonly scrollTop: number;
+  readonly messageId?: string;
+  readonly messageIndex?: number;
+  readonly offsetTop?: number;
+}
+
+const SCROLLED_UP_THRESHOLD_PX = 40;
+const SCROLL_ANCHOR_SETTLE_MS = 450;
+
+function captureScrollAnchor(messagesEl: HTMLElement): ScrollAnchor | null {
+  const scrollTop = messagesEl.scrollTop;
+  const isScrolledUp = messagesEl.scrollHeight > messagesEl.clientHeight
+    && messagesEl.scrollHeight - scrollTop - messagesEl.clientHeight > SCROLLED_UP_THRESHOLD_PX;
+  if (!isScrolledUp) return null;
+
+  const viewportTop = messagesEl.getBoundingClientRect?.().top ?? 0;
+  const candidates = Array.from(messagesEl.querySelectorAll<HTMLElement>('.claudian-message[data-message-id]'));
+  for (let i = 0; i < candidates.length; i++) {
+    const el = candidates[i];
+    const rect = el.getBoundingClientRect?.();
+    if (!rect || rect.bottom <= viewportTop) continue;
+    const messageId = el.dataset.messageId;
+    return {
+      scrollTop,
+      ...(messageId ? { messageId } : {}),
+      messageIndex: i,
+      offsetTop: rect.top - viewportTop,
+    };
+  }
+  return { scrollTop };
+}
+
+function restoreScrollAnchor(messagesEl: HTMLElement, anchor: ScrollAnchor): void {
+  const apply = (): void => {
+    if (anchor.offsetTop !== undefined) {
+      const candidates = Array.from(
+        messagesEl.querySelectorAll<HTMLElement>('.claudian-message[data-message-id]'),
+      );
+      const target = (anchor.messageId
+        ? candidates.find(el => el.dataset.messageId === anchor.messageId)
+        : undefined)
+        ?? (anchor.messageIndex !== undefined ? candidates[anchor.messageIndex] : undefined);
+      if (target) {
+        const viewportTop = messagesEl.getBoundingClientRect?.().top ?? 0;
+        const targetTop = target.getBoundingClientRect?.().top ?? 0;
+        const delta = (targetTop - viewportTop) - anchor.offsetTop;
+        if (Math.abs(delta) > 0.5) {
+          messagesEl.scrollTop = Math.max(0, messagesEl.scrollTop + delta);
+        }
+        return;
+      }
+    }
+    messagesEl.scrollTop = anchor.scrollTop;
+  };
+
+  apply();
+
+  const ownerWindow = messagesEl.ownerDocument?.defaultView;
+  const Mutation = ownerWindow?.MutationObserver;
+  if (!ownerWindow || !Mutation) return;
+
+  let frameId: number | null = null;
+  let timerId: number | null = null;
+  const userIntentEvents = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
+
+  const stop = (): void => {
+    observer.disconnect();
+    if (frameId !== null) {
+      ownerWindow.cancelAnimationFrame?.(frameId);
+      frameId = null;
+    }
+    if (timerId !== null) {
+      ownerWindow.clearTimeout(timerId);
+      timerId = null;
+    }
+    for (const eventName of userIntentEvents) {
+      messagesEl.removeEventListener(eventName, stop);
+    }
+  };
+
+  const scheduleApply = (): void => {
+    if (frameId !== null) return;
+    if (typeof ownerWindow.requestAnimationFrame !== 'function') {
+      apply();
+      return;
+    }
+    frameId = ownerWindow.requestAnimationFrame(() => {
+      frameId = null;
+      apply();
+    });
+  };
+
+  const observer = new Mutation(scheduleApply);
+  observer.observe(messagesEl, { childList: true, subtree: true });
+  for (const eventName of userIntentEvents) {
+    messagesEl.addEventListener(eventName, stop, { passive: true });
+  }
+  timerId = ownerWindow.setTimeout(stop, SCROLL_ANCHOR_SETTLE_MS);
 }

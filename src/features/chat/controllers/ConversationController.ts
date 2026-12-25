@@ -129,6 +129,8 @@ export interface ConversationControllerDeps {
   ensureExecutionForConversation?: (conversation: Conversation | null) => Promise<void>;
   dismissPendingInlinePrompts?: () => void;
   awaitBackgroundWork?: () => Promise<void>;
+  /** Notifies the runtime after Claudian persists its own turn so native history checks do not treat it as an external edit. */
+  onConversationSaved?: () => void;
   /** True once the owning tab has begun teardown. */
   isDisposed?: () => boolean;
   /**
@@ -1106,6 +1108,7 @@ export class ConversationController {
 
     await plugin.updateConversation(state.currentConversationId!, updates);
     state.hasPendingConversationSave = false;
+    this.deps.onConversationSaved?.();
   }
 
   /** Coalesces display-only progress saves; direct saves supersede this timer. */
