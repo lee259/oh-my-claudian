@@ -186,19 +186,15 @@ export class ConversationRuntime {
           this.state.toolCallElements.clear();
           this.state.writeEditStates.clear();
           const messagesEl = this.presentation?.dom.messagesEl;
-          const savedScrollTop = messagesEl?.scrollTop ?? 0;
-          const isScrolledUp = Boolean(
-            messagesEl
-            && messagesEl.scrollHeight > messagesEl.clientHeight
-            && messagesEl.scrollHeight - savedScrollTop - messagesEl.clientHeight > 40,
-          );
+          const scrollAnchor = messagesEl ? captureScrollAnchor(messagesEl) : null;
+          const isScrolledUp = scrollAnchor !== null;
           const welcome = this.messagePresentation.renderMessages(
             this.state.messages,
             () => this.controllers.conversationController?.getGreeting() ?? '',
-            { scrollToBottom: !isScrolledUp },
+            { windowed: !isScrolledUp, scrollToBottom: !isScrolledUp },
           );
-          if (messagesEl && isScrolledUp) {
-            messagesEl.scrollTop = savedScrollTop;
+          if (messagesEl && scrollAnchor) {
+            restoreScrollAnchor(messagesEl, scrollAnchor);
           }
           if (this.presentation && welcome) this.presentation.dom.welcomeEl = welcome;
           this.controllers.conversationController?.updateWelcomeVisibility();
@@ -429,4 +425,100 @@ export class ConversationRuntime {
   resumeBackgroundWork(): void {
     this.backgroundWorkPauseDepth = Math.max(0, this.backgroundWorkPauseDepth - 1);
   }
+}
+
+interface ScrollAnchor {
+  readonly scrollTop: number;
+  readonly messageId?: string;
+  readonly offsetTop?: number;
+}
+
+const SCROLLED_UP_THRESHOLD_PX = 40;
+const SCROLL_ANCHOR_SETTLE_MS = 450;
+
+function captureScrollAnchor(messagesEl: HTMLElement): ScrollAnchor | null {
+  const scrollTop = messagesEl.scrollTop;
+  const isScrolledUp = messagesEl.scrollHeight > messagesEl.clientHeight
+    && messagesEl.scrollHeight - scrollTop - messagesEl.clientHeight > SCROLLED_UP_THRESHOLD_PX;
+  if (!isScrolledUp) return null;
+
+  const viewportTop = messagesEl.getBoundingClientRect?.().top ?? 0;
+  const candidates = messagesEl.querySelectorAll<HTMLElement>('.claudian-message[data-message-id]');
+  for (const el of candidates) {
+    const rect = el.getBoundingClientRect?.();
+    if (!rect || rect.bottom <= viewportTop) continue;
+    const messageId = el.dataset.messageId;
+    if (messageId) {
+      return {
+        scrollTop,
+        messageId,
+        offsetTop: rect.top - viewportTop,
+      };
+    }
+  }
+  return { scrollTop };
+}
+
+function restoreScrollAnchor(messagesEl: HTMLElement, anchor: ScrollAnchor): void {
+  const apply = (): void => {
+    if (anchor.messageId && anchor.offsetTop !== undefined) {
+      const target = Array.from(
+        messagesEl.querySelectorAll<HTMLElement>('.claudian-message[data-message-id]'),
+      ).find(el => el.dataset.messageId === anchor.messageId);
+      if (target) {
+        const viewportTop = messagesEl.getBoundingClientRect?.().top ?? 0;
+        const targetTop = target.getBoundingClientRect?.().top ?? 0;
+        const delta = (targetTop - viewportTop) - anchor.offsetTop;
+        if (Math.abs(delta) > 0.5) {
+          messagesEl.scrollTop = Math.max(0, messagesEl.scrollTop + delta);
+        }
+        return;
+      }
+    }
+    messagesEl.scrollTop = anchor.scrollTop;
+  };
+
+  apply();
+
+  const ownerWindow = messagesEl.ownerDocument?.defaultView;
+  const Mutation = ownerWindow?.MutationObserver;
+  if (!ownerWindow || !Mutation) return;
+
+  let frameId: number | null = null;
+  let timerId: number | null = null;
+  const userIntentEvents = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const;
+
+  const stop = (): void => {
+    observer.disconnect();
+    if (frameId !== null) {
+      ownerWindow.cancelAnimationFrame?.(frameId);
+      frameId = null;
+    }
+    if (timerId !== null) {
+      ownerWindow.clearTimeout(timerId);
+      timerId = null;
+    }
+    for (const eventName of userIntentEvents) {
+      messagesEl.removeEventListener(eventName, stop);
+    }
+  };
+
+  const scheduleApply = (): void => {
+    if (frameId !== null) return;
+    if (typeof ownerWindow.requestAnimationFrame !== 'function') {
+      apply();
+      return;
+    }
+    frameId = ownerWindow.requestAnimationFrame(() => {
+      frameId = null;
+      apply();
+    });
+  };
+
+  const observer = new Mutation(scheduleApply);
+  observer.observe(messagesEl, { childList: true, subtree: true });
+  for (const eventName of userIntentEvents) {
+    messagesEl.addEventListener(eventName, stop, { passive: true });
+  }
+  timerId = ownerWindow.setTimeout(stop, SCROLL_ANCHOR_SETTLE_MS);
 }
