@@ -797,6 +797,8 @@
       "viewFullOutput": "View full output ({count} lines)",
       "showOutputPreview": "Show preview",
       "copyCommand": "Copy command",
+      "showMore": "Show more",
+      "showLess": "Show less",
       "copyOutput": "Copy output",
       "copyFailed": "Failed to copy to clipboard"
     },

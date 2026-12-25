@@ -118,6 +118,43 @@
   word-break: break-word;
 }
 
+.claudian-tool-bash-command-text.is-collapsed {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+button.claudian-tool-bash-command-toggle,
+button.claudian-tool-bash-command-toggle:hover,
+button.claudian-tool-bash-command-toggle:focus-visible,
+button.claudian-tool-bash-command-toggle:active {
+  align-self: flex-start;
+  margin: 2px 0 0;
+  padding: 0;
+  height: auto;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--font-interface);
+  font-size: calc(11.5 * var(--claudian-font-px));
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+button.claudian-tool-bash-command-toggle:hover,
+button.claudian-tool-bash-command-toggle:focus-visible {
+  color: var(--text-normal);
+}
+
+button.claudian-tool-bash-command-toggle:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
 .claudian-tool-copy-command,
 .claudian-tool-copy-output {
   flex: 0 0 auto;
