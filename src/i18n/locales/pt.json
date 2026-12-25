@@ -797,6 +797,8 @@
       "viewFullOutput": "Ver saída completa ({count} linhas)",
       "showOutputPreview": "Mostrar prévia",
       "copyCommand": "Copiar comando",
+      "showMore": "Mostrar mais",
+      "showLess": "Mostrar menos",
       "copyOutput": "Copiar saída",
       "copyFailed": "Falha ao copiar para a área de transferência"
     },

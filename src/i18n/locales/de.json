@@ -797,6 +797,8 @@
       "viewFullOutput": "Vollständige Ausgabe anzeigen ({count} Zeilen)",
       "showOutputPreview": "Vorschau anzeigen",
       "copyCommand": "Befehl kopieren",
+      "showMore": "Mehr anzeigen",
+      "showLess": "Weniger anzeigen",
       "copyOutput": "Ausgabe kopieren",
       "copyFailed": "Kopieren in die Zwischenablage fehlgeschlagen"
     },

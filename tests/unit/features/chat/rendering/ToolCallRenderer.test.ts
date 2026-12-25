@@ -1274,4 +1274,49 @@ describe('ToolCallRenderer', () => {
       expect(toolEl).toBeDefined();
     });
   });
+
+  describe('Bash command input collapse/expand', () => {
+    it('does not collapse short Bash commands', () => {
+      const parentEl = createMockEl();
+      const toolEl = renderStoredToolCall(parentEl, createToolCall({
+        name: 'Bash',
+        status: 'completed',
+        input: { command: 'git status' },
+        result: 'On branch main',
+      }));
+      (toolEl.querySelector('.claudian-tool-header') as HTMLElement).click();
+      const commandText = toolEl.querySelector('.claudian-tool-bash-command-text');
+      const toggleBtn = toolEl.querySelector('.claudian-tool-bash-command-toggle');
+      expect(commandText?.hasClass('is-collapsed')).toBe(false);
+      expect(toggleBtn).toBeNull();
+    });
+
+    it('collapses long Bash commands by default and toggles expand/collapse on click', () => {
+      const parentEl = createMockEl();
+      const longCommand = 'echo "line 1"\necho "line 2"\necho "line 3"\necho "line 4"';
+      const toolEl = renderStoredToolCall(parentEl, createToolCall({
+        name: 'Bash',
+        status: 'completed',
+        input: { command: longCommand },
+        result: 'ok',
+      }));
+      (toolEl.querySelector('.claudian-tool-header') as HTMLElement).click();
+      const commandText = toolEl.querySelector('.claudian-tool-bash-command-text') as HTMLElement;
+      const toggleBtn = toolEl.querySelector('.claudian-tool-bash-command-toggle') as HTMLElement;
+      expect(commandText.hasClass('is-collapsed')).toBe(true);
+      expect(toggleBtn).toBeTruthy();
+      expect(toggleBtn.textContent).toBe('Show more');
+      expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
+
+      toggleBtn.click();
+      expect(commandText.hasClass('is-collapsed')).toBe(false);
+      expect(toggleBtn.textContent).toBe('Show less');
+      expect(toggleBtn.getAttribute('aria-expanded')).toBe('true');
+
+      toggleBtn.click();
+      expect(commandText.hasClass('is-collapsed')).toBe(true);
+      expect(toggleBtn.textContent).toBe('Show more');
+      expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
+    });
+  });
 });

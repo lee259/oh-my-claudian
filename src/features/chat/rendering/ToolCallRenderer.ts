@@ -1412,6 +1412,14 @@ function createToolCopyButton(
   return copyBtn;
 }
 
+const BASH_COMMAND_COLLAPSE_LINES = 3;
+const BASH_COMMAND_COLLAPSE_CHARS = 180;
+
+function isCollapsibleBashCommand(command: string): boolean {
+  return command.length > BASH_COMMAND_COLLAPSE_CHARS
+    || command.split('\n').length > BASH_COMMAND_COLLAPSE_LINES;
+}
+
 function renderBashContent(
   container: HTMLElement,
   input: Record<string, unknown>,
@@ -1431,7 +1439,26 @@ function renderBashContent(
       bodyEl.createDiv({ cls: 'claudian-tool-bash-cwd', text: cwd });
     }
     if (command) {
-      bodyEl.createSpan({ cls: 'claudian-tool-bash-command-text', text: `$ ${command}` });
+      const collapsible = isCollapsibleBashCommand(command);
+      const commandTextEl = bodyEl.createSpan({
+        cls: `claudian-tool-bash-command-text${collapsible ? ' is-collapsed' : ''}`,
+        text: `$ ${command}`,
+      });
+      if (collapsible) {
+        let expanded = false;
+        const toggleBtn = bodyEl.createEl('button', {
+          cls: 'claudian-tool-bash-command-toggle',
+          text: t('chat.tools.showMore'),
+          attr: { type: 'button', 'aria-expanded': 'false' },
+        });
+        toggleBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          expanded = !expanded;
+          commandTextEl.toggleClass('is-collapsed', !expanded);
+          toggleBtn.setAttribute('aria-expanded', String(expanded));
+          toggleBtn.setText(t(expanded ? 'chat.tools.showLess' : 'chat.tools.showMore'));
+        });
+      }
       createToolCopyButton(cmdEl, 'claudian-tool-copy-command', command, t('chat.tools.copyCommand'));
     }
   }

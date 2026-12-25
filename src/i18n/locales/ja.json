@@ -797,6 +797,8 @@
       "viewFullOutput": "出力全体を表示（{count} 行）",
       "showOutputPreview": "プレビューを表示",
       "copyCommand": "コマンドをコピー",
+      "showMore": "もっと見る",
+      "showLess": "折りたたむ",
       "copyOutput": "出力をコピー",
       "copyFailed": "クリップボードにコピーできませんでした"
     },

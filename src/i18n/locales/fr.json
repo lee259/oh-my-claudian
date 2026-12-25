@@ -797,6 +797,8 @@
       "viewFullOutput": "Voir la sortie complète ({count} lignes)",
       "showOutputPreview": "Afficher l’aperçu",
       "copyCommand": "Copier la commande",
+      "showMore": "Afficher plus",
+      "showLess": "Afficher moins",
       "copyOutput": "Copier la sortie",
       "copyFailed": "Échec de la copie dans le presse-papiers"
     },
