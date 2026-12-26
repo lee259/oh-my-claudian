@@ -1,5 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 
+import { isRecord } from '@/utils/frontmatter';
+
+import { readAntigravityHookNotice } from '../normalization/antigravityToolNormalization';
 import { resolveAntigravityDatabasePath } from './AntigravityHistoryPaths';
 import type { AntigravityTranscript } from './AntigravityHistoryStore';
 import { field, timestamp } from './antigravityProtobuf';
@@ -15,12 +18,31 @@ function text(bytes: unknown, key: number): string | undefined {
   return value && Buffer.from(value).toString('utf8');
 }
 
-/** agy updates the SQLite result in place while JSONL retains the background launch. */
-export function readBackgroundOutputs(
+export interface NativeToolResult {
+  readonly call: NonNullable<AntigravityTranscript['steps'][number]['tool_calls']>[number];
+  readonly output?: string;
+  readonly rewritten?: Record<string, unknown>;
+}
+
+function rewrittenArguments(metadata: Uint8Array): Record<string, unknown> | undefined {
+  const json = text(nested(metadata, 29), 3);
+  if (!json) return undefined;
+  try {
+    const args: unknown = JSON.parse(json);
+    return isRecord(args) ? args : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** JSONL retains the original arguments and background launch even after agy updates SQLite. */
+export function readNativeToolResults(
   root: string, sessionId: string, steps: AntigravityTranscript['steps'],
-): Map<number, string> {
-  const outputs = new Map<number, string>();
-  if (!steps.some(step => step.type === 'GENERIC' && step.status === 'RUNNING')) return outputs;
+): Map<number, NativeToolResult> {
+  const outputs = new Map<number, NativeToolResult>();
+  const needsResult = (step: typeof steps[number]) => step.type === 'GENERIC'
+    && (step.status === 'RUNNING' || readAntigravityHookNotice(step.error ?? step.content ?? ''));
+  if (!steps.some(needsResult)) return outputs;
   // A repeated index makes the native result ambiguous even if one row matches its slot.
   const seen = new Set<number>();
   const duplicates = new Set<number>();
@@ -43,11 +65,12 @@ export function readBackgroundOutputs(
       }
       const slot = ordinal++;
       const index = step.step_index;
-      const name = plan?.tool_calls?.[slot]?.name;
-      if (step.status !== 'RUNNING' || !step.created_at || index === undefined || !Number.isSafeInteger(index)
+      const planned = plan?.tool_calls?.[slot];
+      const name = planned?.name;
+      if (!needsResult(step) || !name || !planned || !step.created_at || index === undefined || !Number.isSafeInteger(index)
         || plan?.step_index === undefined || plan.step_index + slot + 1 !== index
         || duplicates.has(index) || duplicates.has(plan.step_index)
-        || (name !== 'run_command' && name !== 'run_workflow')) continue;
+        || (step.status === 'RUNNING' && name !== 'run_command' && name !== 'run_workflow')) continue;
       const row = result.get(index);
       const metadata = row?.metadata;
       if (!(metadata instanceof Uint8Array)) continue;
@@ -58,8 +81,9 @@ export function readBackgroundOutputs(
       if (!id || text(call, 2) !== name) continue;
       const payload = planner.get(plan.step_index)?.step_payload;
       if (text(nested(nested(payload, 20), 7, slot), 1) !== id) continue;
-      const output = text(nested(nested(row?.step_payload, 140), 2), 1);
-      if (output) outputs.set(index, output);
+      const output = step.status === 'RUNNING' ? text(nested(nested(row?.step_payload, 140), 2), 1) : undefined;
+      const rewritten = rewrittenArguments(metadata);
+      if (output || rewritten) outputs.set(index, { call: planned, output, rewritten });
     }
   });
   return outputs;
