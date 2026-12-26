@@ -594,6 +594,37 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
     } finally { renderer.dispose(); component.unload(); }
   });
 
+  it('opens a tool result image group in the native lightbox when available', () => {
+    const { renderer, component, messagesEl } = createTurn();
+    const open = jest.fn(function (this: { sections: { el: HTMLElement }[] }, _event: Event, image: HTMLImageElement) {
+      document.body.createDiv({ cls: 'lightbox' });
+      return [this.sections[0].el.querySelectorAll('img').length, image.alt];
+    });
+    Object.assign(MarkdownPreviewRenderer.prototype, { handleMediaClick: open });
+    try {
+      renderer.renderStoredMessage({
+        id: 'native-tool-images', role: 'assistant', content: '', timestamp: 4,
+        toolCalls: [{
+          id: 'tool-with-images', name: 'Bash', input: {}, status: 'completed',
+          resultImages: [
+            { kind: 'data', data: 'aW1hZ2Ux', mediaType: 'image/png', alt: 'Chart 1' },
+            { kind: 'data', data: 'aW1hZ2Uy', mediaType: 'image/png', alt: 'Chart 2' },
+          ],
+        }],
+      });
+      messagesEl.querySelector<HTMLElement>('.claudian-tool-header')!.click();
+      messagesEl.querySelectorAll<HTMLImageElement>('.claudian-tool-result-image')[1].click();
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(open.mock.results[0].value).toEqual([2, 'Chart 2']);
+      expect(document.querySelector('.claudian-image-modal-overlay')).toBeNull();
+    } finally {
+      Reflect.deleteProperty(MarkdownPreviewRenderer.prototype, 'handleMediaClick');
+      document.querySelector('.lightbox')?.remove();
+      renderer.dispose();
+      component.unload();
+    }
+  });
+
   it.each(['hermes', 'antigravity'] as const)('offers %s full-session fork for a completed live reply without a native message ID', providerId => {
     const onFork = jest.fn().mockResolvedValue(undefined);
     const { renderer, component, messagesEl, assistant, text } = createTurn(providerId, undefined, onFork);
