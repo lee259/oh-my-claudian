@@ -6,34 +6,75 @@
 [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![RSS](https://img.shields.io/badge/RSS-releases-orange)](https://community.obsidian.md/plugins/oh-my-claudian/feed.xml)
 
-**Run 10 local CLI coding agents inside one local-first Obsidian workspace.**
+**Review AI edits line by line in Obsidian.**
 
-Mention notes with `@`, review diffs and quotes in place, and turn replies into linked Markdown notes—using your existing local CLI and model subscription with no cloud relay.
+Comment on a reply and a file diff, then send your feedback together. Want to keep the edits to one note and undo another? Restore an eligible file from the change list and keep the conversation going.
 
-Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCode · Oh My Pi (OMP) · Pi · DeepSeek Harness · Hermes Agent
+Oh My Claudian is an independently maintained fork of [Claudian](https://github.com/YishenTu/claudian) with 10 local CLI agents. Hand a draft from Claude Code to Codex and edit the context before sending it.
 
-[Install](https://community.obsidian.md/plugins/oh-my-claudian) · [Quick start](#quick-start) · [Supported providers](#supported-providers) · [Sample workflow](docs/demo.md) · [Troubleshooting & docs](docs/troubleshooting.md) · [简体中文](README.zh-CN.md) · [Releases](https://github.com/lee259/oh-my-claudian/releases)
+[Install](https://community.obsidian.md/plugins/oh-my-claudian) · [Quick start](#quick-start) · [Compare with Claudian](#compare-with-claudian) · [Supported providers](#supported-providers) · [Troubleshooting](docs/troubleshooting.md) · [简体中文](README.zh-CN.md)
 
-![Compare two notes in Obsidian, approve a linked edit to the brief and continue in Zen mode](assets/ProjectAtlasDemo.gif)
+![Comment on a reply and a diff in Obsidian, send both comments together, then undo only the research note edit](assets/ReviewWorkflow.gif)
 
-*Recorded in Obsidian on macOS with sample replies, tool calls, and an approval request.*
+*Recorded in an Obsidian desktop test vault. Comments and file undo use the live plugin. Model replies, tool events and feedback submission are simulated. [Try the walkthrough](docs/demo.md#review-edits-and-undo-one-file) · [Watch the original demo](assets/ProjectAtlasDemo.gif)*
 
-## Highlights
+## Quick start
 
-### 10 local CLI agents, one unified workspace
+Requires **Obsidian desktop 1.7.2+** and at least one supported CLI agent. Free and MIT-licensed, with a UI in 10 languages.
 
-- **Bring your own CLI & account**: Connect any of the 10 built-in agents using your local installation and subscription.
-- **Unified model & effort controls**: Search enabled models, star favorites, filter by provider, and adjust reasoning effort inline.
-- **Seamless agent handoff**: Use **Hand off to another agent** from the **…** menu to transfer an editable summary, recent excerpts, and note links into a fresh draft on another agent without losing the original chat.
+1. In **Settings → Community plugins → Browse**, install and enable [Oh My Claudian](https://community.obsidian.md/plugins/oh-my-claudian).
+2. Set up one agent in your terminal ([Claude Code](https://code.claude.com/docs/en/quickstart), [Codex](https://developers.openai.com/codex/cli/), or the [provider setup guide](docs/providers/README.md)). Antigravity users should read the [account restrictions](docs/providers/README.md#antigravity-cli) first.
+3. In **Settings → Oh My Claudian → Providers**, enable the agent, check **Readiness**, refresh the model catalog if needed, and enable a chat model.
+4. Run **Oh My Claudian: Open chat view**, select a model, mention a note with `@`, and send your prompt.
+
+Want a guided walkthrough? Try the [Project Atlas sample workflow](docs/demo.md) using the bundled [demo notes](docs/demo-vault).
 
 ![Project Atlas in Obsidian with three source notes, linked actions and a follow-up draft](assets/PreviewCurrent.png)
 
 *Captured in Obsidian Desktop 1.15.0 on macOS with the [Project Atlas demo notes](docs/demo-vault).*
 
-### Built for Obsidian reading, writing, and review
+## Highlights
 
-- **Rich vault context**: Mention notes with `@`, drag in files or folders, or insert locally extracted PDF pages. Click wikilinks in replies to jump back to open tabs, and save replies as Markdown notes with one-click undo.
-- **Inline review & diff queue**: Quote passages from replies or notes with optional comments, annotate file diffs directly into the composer's review queue, and jump back to exact sources before sending.
+### Comment on edits and decide what to keep
+
+In the [Project Atlas walkthrough](docs/demo.md#review-edits-and-undo-one-file), the agent adds a first action to the brief and a hypothesis to the research notes. You want to keep the action but leave the research notes for observations only.
+
+1. **Quote the reply.** Select the agent’s explanation, choose **Quote**, then **Add comment**. Ask “Which note supports this step?”
+2. **Comment on the diff.** On an added or changed line in the brief, choose **Add a review note** and enter “Link this action to [[Daily Review]].” Check the source, then send both comments together.
+3. **Undo one file.** Once the turn finishes, choose **Undo edits** beside `Research Notes.md` in the changed files list. The action stays in the brief. **Undo all** appears when multiple files are eligible.
+
+> Tools may already have written to disk. Configure approval in your agent if you need to check a write beforehand. Undo is available for verified edits to text files in the vault during the current session, up to 256 KiB per file. If a later manual edit causes a conflict, the plugin leaves that file alone.
+
+### Ask another agent for a second opinion
+
+Choose **… → Hand off to another agent** in the conversation menu and pick an enabled model from another provider. Review the original task, recent excerpts, selected quotes and linked notes. Remove anything irrelevant and add a request like “Check each action item against the sources and flag unsupported claims.”
+
+The new tab holds the draft until you send it. Your original chat stays intact. Attachments, tool payloads and native session state stay behind.
+
+### Turn PDF excerpts into notes
+
+Drop in a PDF, choose pages 2–4 and preview the locally extracted text before adding it to your draft. Mention an existing note with `@` and ask the agent to compare the sources. Follow wikilinks to check the answer, then save the reply as a Markdown note. You can undo the saved text.
+
+Each import supports one PDF up to 25 MB, with a limit of 10 consecutive pages and 24,000 characters. Scanned pages need OCR first.
+
+## Compare with Claudian
+
+Both plugins support inline editing, conversation forks and Zen mode. This comparison covers [Oh My Claudian main](https://github.com/lee259/oh-my-claudian/tree/278dcc7b51) and [Claudian 2.3.65](https://github.com/YishenTu/claudian/tree/d24c2d3257) as of December 26, 2026.
+
+| Workflow | Oh My Claudian | Claudian |
+| --- | --- | --- |
+| Reviewing edits | Send comments on quotes and diff lines together | Quote selections and inspect diffs |
+| Working across agents | Preview, edit and send a handoff draft yourself | Agents can start sessions and message each other |
+| Reading PDFs | Pick a page range and preview the extracted text | Quote a selection in the PDF viewer |
+| Finding past work | Group chats by linked note and browse a branch tree | Group sessions into projects with shared instructions and memory |
+| Built-in agents | 10, including Cursor Agent, Hermes Agent and Oh My Pi | [7 agents](https://github.com/YishenTu/claudian/blob/d24c2d3257/README.md#supported-agents) |
+
+If you need [scheduled tasks](https://github.com/YishenTu/claudian/blob/d24c2d3257/docs/scheduled-tasks.md) or [automated delegation](https://github.com/YishenTu/claudian/blob/d24c2d3257/docs/cross-session-messaging.md), explore those workflows in Claudian.
+
+## Writing and managing conversations
+
+- **Unified model & effort controls**: Search enabled models, star favorites, filter by provider, and adjust reasoning effort inline.
+- **Background alerts** Turn on notifications to hear a chime when an agent needs input or finishes a long reply while you’re in another window. Desktop notifications require system permission.
 - **Inline edit**: Select text in any note and run **Oh My Claudian: Inline edit** to compare original vs. proposed wording, ask follow-ups in the same preview, or move the draft into chat.
 
 <img src="assets/screenshots/inline-edit.png" width="722" alt="Inline edit showing the original and proposed wording, a follow-up request, and Accept and Reject controls">
@@ -41,8 +82,6 @@ Claude Code · Codex · Antigravity CLI · Cursor Agent · Grok Build · OpenCod
 - **Zen mode**: Collapse the sidebar to keep a floating composer over your note with reply previews, expandable conversation history, and quick minimize. Reopen the sidebar to dock it back.
 
 <img src="assets/screenshots/zen.png" width="820" alt="Zen mode showing a reply preview, two attached notes and an unsent follow-up">
-
-### Deep agentic workflows & native vault tools
 
 - **Branch, rewind, and organize**: Fork from a completed turn while a reply is still running, switch forks via **View branch tree**, group history by linked note, and rewind conversation history on supported providers.
 - **Subagents drawer**: Monitor running tasks or inspect completed subagent transcripts in a resizable drawer right below the main chat.
@@ -69,18 +108,7 @@ See [setup and version notes](docs/providers/README.md) for all ten integrations
 | [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) | — | ✓ | — | ✓ |
 | [Hermes Agent](https://github.com/NousResearch/hermes-agent) | — | Full session | — | — |
 
-✓ indicates support in this plugin; availability also depends on CLI version, model, permissions, and conversation state. **Rewind** changes conversation history and does not undo file edits.
-
-## Quick start
-
-Requires **Obsidian desktop 1.7.2+** and at least one supported CLI agent. Free and MIT-licensed, with a UI in 10 languages.
-
-1. In **Settings → Community plugins → Browse**, install and enable [Oh My Claudian](https://community.obsidian.md/plugins/oh-my-claudian).
-2. Set up one agent in your terminal ([Claude Code](https://code.claude.com/docs/en/quickstart), [Codex](https://developers.openai.com/codex/cli/), or the [provider setup guide](docs/providers/README.md)). Antigravity users should read the [account restrictions](docs/providers/README.md#antigravity-cli) first.
-3. In **Settings → Oh My Claudian → Providers**, enable the agent, check **Readiness**, refresh the model catalog if needed, and enable a chat model.
-4. Run **Oh My Claudian: Open chat view**, select a model, mention a note with `@`, and send your prompt.
-
-Want a guided walkthrough? Try the [Project Atlas sample workflow](docs/demo.md) using the bundled [demo notes](docs/demo-vault).
+✓ indicates support. Availability depends on CLI version, model, permissions and session state. **Rewind** here refers to conversation history. To restore a specific file, look for **Undo edits** in the changed files list.
 
 ## Local-first, safety & troubleshooting
 

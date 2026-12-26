@@ -34,6 +34,19 @@ When the provider requests approval, inspect the target path and proposed action
 
 Provider capabilities differ. If there is no rendered diff, inspect the edited Markdown directly; do not infer the changed lines from a successful tool status.
 
+## Review edits and undo one file
+
+Continue in the same test vault. This optional exercise changes two existing notes so you can keep one edit and undo the other. Start with an unmodified `Research Notes.md`.
+
+> In Project Brief.md, mark one next step as the first action. In Research Notes.md, append a one-sentence interpretation under a new heading called “Working hypothesis”. Use separate edits for the two files. Tell me which observation supports your choice. Leave Daily Review.md untouched.
+
+1. Select the agent’s explanation, choose **Quote**, then use **Add comment** on the quote. Ask “Which note supports this step?”
+2. Expand the diff for `Project Brief.md`. On the new or changed action line, choose **Add a review note** and enter “Link this action to [[Daily Review]].”
+3. Check both items in the composer. Send them together with “Explain the changes you would make. Do not edit any more files.”
+4. Once the reply finishes, open the changed files list. If **Undo edits** is available for `Research Notes.md`, choose it and confirm the filename. Open both notes. The working hypothesis should be gone, the first action should remain in the brief, and the conversation should still contain the feedback.
+
+The provider must report enough information for a line diff and a verified undo. If either control is missing, inspect the notes directly and use the [reset instructions](#reset). Avoid editing the files manually during this exercise because that can invalidate undo.
+
 ## A 30–45 second recording
 
 | Segment | Show | Suggested caption |
