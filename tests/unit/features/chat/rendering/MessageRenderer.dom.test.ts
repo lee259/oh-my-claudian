@@ -322,6 +322,23 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
     }
   });
 
+  it('preserves breaks and escapes header aliases together in CRLF tables', async () => {
+    const { renderer, component, content } = createTurn();
+    try {
+      await renderer.renderContent(content, '| [[Note|Title]] | Notes |\r\n| --- | --- |  \r\n| A | X<br>Y |');
+      expect(MarkdownRenderer.render).toHaveBeenLastCalledWith(
+        expect.anything(),
+        '| [[Note\\|Title]] | Notes |\r\n| --- | --- |  \r\n| A | X<br>Y |',
+        expect.anything(),
+        '',
+        expect.any(Component),
+      );
+    } finally {
+      renderer.dispose();
+      component.unload();
+    }
+  });
+
   it('preserves wikilink header and body cells before Obsidian parses a reply table', async () => {
     const { renderer, component, content } = createTurn();
     const markdown = [

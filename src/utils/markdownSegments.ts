@@ -800,7 +800,7 @@ function splitMarkdown(markdown: string): MarkdownSegment[] {
 interface MarkdownTransforms {
   fence?: (opener: string, fence: MarkdownFenceOpening) => string;
   text?: (text: string) => string;
-  rawHtml?: (text: string) => string;
+  rawHtml?: (text: string, start: number) => string;
   wikilink?: (wikilink: string, metadata: MarkdownWikilink) => string;
 }
 
@@ -838,34 +838,67 @@ export function transformMarkdownSegments(
       while (nextRange < protectedRanges.length && protectedRanges[nextRange].from < offset) {
         const range = protectedRanges[nextRange];
         const rangeStart = Math.max(cursor, range.from);
-        parts.push(transform(markdown.slice(cursor, rangeStart)));
+        parts.push(transform(markdown.slice(cursor, rangeStart), cursor));
         const rangeEnd = Math.min(offset, range.to);
         parts.push(markdown.slice(rangeStart, rangeEnd));
         cursor = rangeEnd;
         if (range.to > offset) break;
         nextRange++;
       }
-      parts.push(transform(markdown.slice(cursor, offset)));
+      parts.push(transform(markdown.slice(cursor, offset), cursor));
       return parts.join('');
     })
     .join('');
 }
 
-/** Keeps wikilink pipes from becoming column separators when Obsidian parses a table. */
-export function escapeTableWikilinkPipes(markdown: string): string {
-  if (!markdown.includes('[[') || !markdown.includes('|')) return markdown;
+/** Source offsets of standalone, attribute-free break tags in Markdown table cells. */
+export function findTableLineBreaks(markdown: string): Set<number> {
+  const offsets = new Set<number>();
+  if (!markdown.includes('|') || !/<br[ \t]*\/?>/i.test(markdown)) return offsets;
 
-  // Mask only wikilink pipes so the parser can recognize a table even when its header
-  // contains an alias. The mask preserves source offsets for the final edits.
-  const masked = transformMarkdownSegments(markdown, {
+  let tableEnded = false;
+  let cellEnd = 0;
+  parseTables(maskTableWikilinkPipes(markdown)).iterate({
+    enter(node) {
+      if (node.name === 'Table') tableEnded = false;
+      // Obsidian ends a table at the first row without a pipe, unlike GFM.
+      if (node.name === 'TableRow' && (tableEnded || !node.node.getChild('TableDelimiter'))) {
+        tableEnded = true;
+        return false;
+      }
+      if (node.name === 'TableCell') cellEnd = node.to;
+      if (node.name === 'HTMLTag' && node.from < cellEnd && /^<br[ \t]*\/?>$/i.test(markdown.slice(node.from, node.to))) {
+        offsets.add(node.from);
+      }
+      return undefined;
+    },
+  });
+  return offsets;
+}
+
+/** Normalize delimiter rows for Lezer without shifting source offsets. */
+function parseTables(masked: string) {
+  return tableParser.parse(masked
+    .replace(/\r/g, ' ')
+    .replace(/^([ \t>|:-]+)\|([ \t]+)$/gm, '$1$2|'));
+}
+
+function maskTableWikilinkPipes(markdown: string): string {
+  if (!markdown.includes('[[') || !markdown.includes('|')) return markdown;
+  return transformMarkdownSegments(markdown, {
     wikilink: link => link.replace(/\|/g, (pipe: string, index: number) =>
       isBackslashEscaped(link, index) ? pipe : 'x'),
   });
+}
+
+/** Keeps wikilink pipes from becoming column separators when Obsidian parses a table. */
+export function escapeTableWikilinkPipes(markdown: string): string {
+  const masked = maskTableWikilinkPipes(markdown);
   if (masked === markdown) return markdown;
 
   const parts: string[] = [];
   let copiedThrough = 0;
-  tableParser.parse(masked).iterate({
+  parseTables(masked).iterate({
     enter(node) {
       if (node.name !== 'TableCell') return;
       for (let index = node.from; index < node.to; index += 1) {

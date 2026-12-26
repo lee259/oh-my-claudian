@@ -19,7 +19,7 @@ import {
   stripAntigravityResultHeader,
 } from '../normalization/antigravityToolNormalization';
 import type { AntigravityInheritedHistory } from '../types';
-import { readBackgroundOutputs } from './AntigravityCommandOutput';
+import { type NativeToolResult, readNativeToolResults } from './AntigravityCommandOutput';
 import { readAntigravityCompletionTimes } from './AntigravityCompletionTime';
 import { resolveAntigravityTranscriptPaths } from './AntigravityHistoryPaths';
 
@@ -38,6 +38,7 @@ interface TranscriptStep {
 }
 
 interface PendingTool {
+  readonly planned: NativeToolResult['call'];
   readonly call: ToolCallInfo;
   readonly rawInput: Record<string, unknown>;
   readonly rawName: string;
@@ -146,7 +147,7 @@ export async function loadAntigravityHistory(
   }
   const times = readAntigravityCompletionTimes(storeRoot, sessionId, created);
   // Inherited transcripts are frozen at the fork. A later result must not cross that boundary.
-  const outputs = endStep === undefined ? readBackgroundOutputs(storeRoot, sessionId, steps) : undefined;
+  const outputs = endStep === undefined ? readNativeToolResults(storeRoot, sessionId, steps) : undefined;
   const reported = new Map<string, ToolCallInfo>();
   const messages = parseSteps(steps, sessionId, transcript.argumentsEncoded, times, outputs, reported, checkpointForks);
   // Child transcripts have no inherited step cutoff. Never follow them from a fork prefix.
@@ -161,7 +162,7 @@ export async function loadAntigravityHistory(
           || SYSTEM_REPORT_PATTERN.exec(first.content ?? '')?.[1] !== sessionId
           || last?.type !== 'PLANNER_RESPONSE' || last.status !== 'DONE' || last.tool_calls?.length) continue;
         const childSteps = alignParallelResults(child.steps);
-        const childOutputs = readBackgroundOutputs(storeRoot, childId, childSteps);
+        const childOutputs = readNativeToolResults(storeRoot, childId, childSteps);
         const records = parseAntigravityTranscript(childSteps, childId, child.argumentsEncoded, undefined, childOutputs);
         call.subagent = {
           id: call.id,
@@ -259,9 +260,9 @@ export function parseAntigravityTranscript(
   sessionId: string,
   argumentsEncoded = false,
   completionTimes?: ReadonlyMap<number, number>,
-  backgroundOutputs?: ReadonlyMap<number, string>,
+  nativeResults?: ReadonlyMap<number, NativeToolResult>,
 ): ChatMessage[] {
-  return parseSteps(steps, sessionId, argumentsEncoded, completionTimes, backgroundOutputs);
+  return parseSteps(steps, sessionId, argumentsEncoded, completionTimes, nativeResults);
 }
 
 function parseSteps(
@@ -269,7 +270,7 @@ function parseSteps(
   sessionId: string,
   argumentsEncoded: boolean,
   completionTimes?: ReadonlyMap<number, number>,
-  backgroundOutputs?: ReadonlyMap<number, string>,
+  nativeResults?: ReadonlyMap<number, NativeToolResult>,
   reported?: Map<string, ToolCallInfo>,
   checkpointForks = false,
 ): ChatMessage[] {
@@ -393,23 +394,21 @@ function parseSteps(
           const rawInput = decodeArguments(toolCall.args, argumentsEncoded);
           const call: ToolCallInfo = {
             id: `${sessionId}:${stepId}:tool:${index}`,
-            input: normalizeAntigravityToolInput(rawName, rawInput),
-            name: normalizeAntigravityToolName(rawName, rawInput),
-            providerPayload: buildAntigravityToolProviderPayload(rawName, rawInput, undefined),
+            ...presentCall(rawName, rawInput),
             status: 'running',
           };
           current.toolCalls.push(call);
           current.blocks.push({ toolId: call.id, type: 'tool_use' });
-          current.pending.push({ call, rawInput, rawName });
+          current.pending.push({ call, rawInput, rawName, planned: toolCall });
         }
         break;
       }
       case 'GENERIC': {
         const pending = (turn as TurnBuilder | null)?.pending.shift();
         if (!pending) break;
-        const output = (pending.rawName === 'run_command' || pending.rawName === 'run_workflow') && step.step_index !== undefined
-          ? backgroundOutputs?.get(step.step_index) : undefined;
-        completeTool(pending, output ? { ...step, content: output, status: 'DONE' } : step);
+        const native = step.step_index === undefined ? undefined : nativeResults?.get(step.step_index);
+        const { output, rewritten } = native?.call === pending.planned ? native : {};
+        completeTool(pending, output ? { ...step, content: output, status: 'DONE' } : step, rewritten);
         if (pending.rawName === 'invoke_subagent' && pending.call.status === 'completed') {
           const body = stripAntigravityResultHeader(step.content ?? '');
           const child = /^Created the following subagent:\s*\{\s*"conversationId":\s*"([\w-]+)"/.exec(body);
@@ -437,15 +436,24 @@ function isPermissionDenial(step: TranscriptStep | undefined): boolean {
     && /\bpermission check failed\b/.test(step.error ?? step.content ?? '');
 }
 
-function completeTool(pending: PendingTool, step: TranscriptStep): void {
+function presentCall(rawName: string, rawInput: Record<string, unknown>) {
+  return {
+    input: normalizeAntigravityToolInput(rawName, rawInput),
+    name: normalizeAntigravityToolName(rawName, rawInput),
+    providerPayload: buildAntigravityToolProviderPayload(rawName, rawInput, undefined),
+  };
+}
+
+function completeTool(pending: PendingTool, step: TranscriptStep, rewritten?: Record<string, unknown>): void {
   const { call, rawName } = pending;
+  if (rewritten) Object.assign(call, presentCall(rawName, rewritten));
   const text = (step.status === 'ERROR' ? step.error ?? step.content : step.content) ?? '';
   const body = stripAntigravityResultHeader(text).replace(BACKGROUND_INSTRUCTIONS_PATTERN, '');
   const result = normalizeAntigravityToolResult(rawName, body, { exit_code: step.exit_code, output: body });
-  const content = [readAntigravityHookNotice(text), result.content].filter(Boolean).join('\n\n');
+  const content = [rewritten ? undefined : readAntigravityHookNotice(text), result.content].filter(Boolean).join('\n\n');
   if (content) call.result = content;
   if (rawName === 'ask_question') {
-    const answers = decodeQuestionAnswers(pending.rawInput, body);
+    const answers = decodeQuestionAnswers(rewritten ?? pending.rawInput, body);
     if (answers) call.resolvedAnswers = answers;
   }
   // A RUNNING command, workflow or timer step is one agy moved to the background; the step keeps that status after

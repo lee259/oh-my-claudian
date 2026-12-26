@@ -785,6 +785,25 @@ describe('AntigravityExecutionSession agy 1.5.10 streaming', () => {
     }
   });
 
+  it('leaves resumed sessions untouched when an ephemeral owner is disposed', async () => {
+    const probeSpy = jest.spyOn(ProcessProbe, 'runProcessProbe').mockResolvedValue('');
+    const { session } = createSession({}, {
+      lifecycle: 'ephemeral',
+      nativePersistence: 'provider-default',
+      resumeSeed: { providerSessionId: 'existing-session' },
+    });
+    try {
+      const done = collect(session.execute(request()).events);
+      await until(() => mockNativeConnections[0]?.prompts === 1);
+      mockNativeConnections[0].finishPrompt();
+      await done;
+      await session.dispose();
+      expect(probeSpy).not.toHaveBeenCalled();
+    } finally {
+      probeSpy.mockRestore();
+    }
+  });
+
   it('cleans up temporary sessions created with disabled-if-supported persistence on dispose', async () => {
     const probeSpy = jest.spyOn(ProcessProbe, 'runProcessProbe').mockResolvedValue('');
     try {

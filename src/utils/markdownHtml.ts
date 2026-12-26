@@ -1,5 +1,5 @@
 import { escapeHtml } from './html';
-import { transformMarkdownSegments } from './markdownSegments';
+import { findTableLineBreaks, transformMarkdownSegments } from './markdownSegments';
 
 /**
  * Escapes message-authored raw HTML before Obsidian's MarkdownRenderer sees it.
@@ -13,5 +13,20 @@ export function escapeRawHtmlTags(markdown: string): string {
     return markdown;
   }
 
-  return transformMarkdownSegments(markdown, { rawHtml: escapeHtml });
+  const breaks = findTableLineBreaks(markdown);
+  if (!breaks.size) return transformMarkdownSegments(markdown, { rawHtml: escapeHtml });
+
+  return transformMarkdownSegments(markdown, {
+    rawHtml: (text, start) => {
+      // Adjacent tags can share a segment. Only preserve parser-confirmed breaks.
+      let cursor = 0;
+      let result = '';
+      for (const match of text.matchAll(/<br[ \t]*\/?>/gi)) {
+        if (!breaks.has(start + match.index)) continue;
+        result += escapeHtml(text.slice(cursor, match.index)) + match[0];
+        cursor = match.index + match[0].length;
+      }
+      return result + escapeHtml(text.slice(cursor));
+    },
+  });
 }

@@ -100,7 +100,9 @@ describe('systemPrompt', () => {
 
     it('should include base system prompt elements', () => {
       const prompt = buildSystemPrompt();
-      expect(prompt).toContain('Use `bash: date` to get the current date and time. Never guess or assume.');
+      expect(prompt).toContain('`Get-Date -Format o` in PowerShell');
+      expect(prompt).toContain('`date` in a POSIX shell');
+      expect(prompt).not.toContain('bash: date');
       expect(prompt).toContain('Claudian');
       expect(prompt).toContain('## Path Conventions');
       expect(prompt).toContain('# User Message Format');

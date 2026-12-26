@@ -37,7 +37,18 @@ export function createNativePluginHost(version) {
     getAll() { return [{ name: 'read' }, { name: 'computer_use' }]; }
     get(name) { return NativeToolRegistry.prototype.getAll.call(this).find(tool => tool.name === name); }
   }
+  let toolSkills;
   const ctx = {
+    skills: {
+      snapshot: async ({ scope }) => ({ skills: scope.skills, complete: true }),
+      get: async (name, { scope }) => scope.skills.find(skill => skill.name === name),
+      list: async ({ scope }) => scope.skills,
+    },
+    inject: (_services, apply) => apply(ctx),
+    isolate: name => {
+      if (name !== 'skills') throw new Error('Unexpected isolation: ' + name);
+      return { plugin: ctx.plugin, provide(key, value) { this[key] = value; } };
+    },
     effect: execute => execute(),
     on: (name, listener) => { (listeners[name] ??= []).push(listener); return () => {}; },
     systemPrompt: { section: section => { sections.push(section); return () => {}; }, getSectionOrder: name => name },
@@ -46,13 +57,18 @@ export function createNativePluginHost(version) {
     tools: presetTools,
     loader: {
       import: async specifier => {
+        if (specifier === '@deepseek-ai/dsh-tool-skill') return { name: 'tool-skill' };
         const name = MODULES[version][specifier];
         if (name === 'native-tool-registry') return { name, NativeToolRegistry };
         if (name) return { name };
         throw Object.assign(new Error(`Package subpath is not defined by exports: ${specifier}`), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
       },
     },
-    plugin: module => { mounted.push(module.name); return { dispose: unmodeled('disposing a preset plugin') }; },
+    plugin(module) {
+      mounted.push(module.name);
+      if (module.name === 'tool-skill') toolSkills = this.skills;
+      return { dispose: unmodeled('disposing a preset plugin') };
+    },
   };
   const agent = (id, { parent } = {}) => {
     const tools = { restrict: ({ allow }) => { log.push(`${id} allow ${allow.join(',')}`); } };
@@ -75,6 +91,10 @@ export function createNativePluginHost(version) {
   };
   return {
     ctx, sections, mounted, log, agent,
+    async skillCatalog(scope) {
+      return toolSkills ? (await toolSkills.snapshot({ scope })).skills.map(skill => skill.name) : [];
+    },
+    loadSkill: (scope, name) => toolSkills?.get(name, { scope }),
     assemble: async () => {
       const prompt = { sections: [{ name: 'keep' }, { name: 'computer-use:dsh-cua' }] };
       const listener = listeners['system-prompt/assemble']?.[0];

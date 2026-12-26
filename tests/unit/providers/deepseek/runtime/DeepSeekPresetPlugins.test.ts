@@ -84,5 +84,6 @@ describe('DeepSeek additional preset plugins', () => {
 it.each([['claudian', true], ['claudian-read-only', true], ['claudian-passive', false]] as const)('mounts user-invocable skills in %s: %s', (preset, mounted) => {
   const paths = { compatibility: '/c.mjs', codeModeFile: '/mode', promptDirectory: '/prompts', sessions: '/sessions.mjs', sessionToolsFile: '/endpoint.json' };
   const ids = buildDeepSeekPresetPlugins(preset, paths).map(row => row.id);
-  expect(ids.includes('skill-filesystem') && ids.includes('tool-skill')).toBe(mounted);
+  expect(ids.includes('skill-filesystem')).toBe(mounted);
+  expect(ids.includes('tool-skill')).toBe(preset === 'claudian');
 });
