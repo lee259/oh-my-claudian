@@ -11,6 +11,25 @@ describe('markdownHtml', () => {
       );
     });
 
+    it.each([
+      ['CRLF', '| A | B |\r\n| --- | --- |\r\n| X<br>Y | Z |\r\n'],
+      ['trailing spaces', '| A | B | \n| --- | --- |  \n| X<br>Y | Z | '],
+      ['wikilink alias', '| [[Note|A]] | B |\n| --- | --- |\n| X<br>Y | Z |'],
+      ['quoted table', '> | A | B |\n> | --- | --- |\n> | X<br>Y | Z |'],
+      ['list item', '- item\n\n  | A | B |\n  | --- | --- |\n  | X<br>Y | Z |'],
+      ['link label without outer pipes', 'A | B\n--- | ---\n<br>X | [Y<br>Z](https://example.com)'],
+    ])('preserves cell breaks with %s', (_case, markdown) => {
+      expect(escapeRawHtmlTags(markdown)).toBe(markdown);
+    });
+
+    it('keeps only bare breaks in table cells while preserving code', () => {
+      const header = '| A<br>B | C |\n| --- | --- |\n';
+      const row = '| `<i><br>` | <b>X</b><br/><BR />Y<br class="x"><span title="<br>"> |';
+      expect(escapeRawHtmlTags(`${header}${row}\nLegend:\n<br> | break`)).toBe(
+        `${header}| \`<i><br>\` | &lt;b&gt;X&lt;/b&gt;<br/><BR />Y&lt;br class=&quot;x&quot;&gt;&lt;span title=&quot;&lt;br&gt;&quot;&gt; |\nLegend:\n&lt;br&gt; | break`
+      );
+    });
+
     it('preserves a multiline link title while escaping visible HTML', () => {
       const link = '[Price](<https://host/$price>\n  "Price $10 with <meta-name>")';
       expect(escapeRawHtmlTags(`${link} and <placeholder>`)).toBe(`${link} and &lt;placeholder&gt;`);
