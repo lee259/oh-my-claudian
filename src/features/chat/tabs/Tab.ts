@@ -1312,9 +1312,17 @@ function initializeTabRuntimeControllersImpl(
     }
   };
   restoreDraftContext();
+  let lastSyncedQuotes = tab.session.composer.snapshot.quotedMessages;
+  let lastSyncedFiles = tab.session.composer.snapshot.attachedFiles;
   let syncingDraftContext = false;
   dom.eventCleanups.push(tab.session.composer.subscribe(() => {
     if (syncingDraftContext) return;
+    const snapshot = tab.session.composer.snapshot;
+    if (snapshot.quotedMessages === lastSyncedQuotes && snapshot.attachedFiles === lastSyncedFiles) {
+      return;
+    }
+    lastSyncedQuotes = snapshot.quotedMessages;
+    lastSyncedFiles = snapshot.attachedFiles;
     syncingDraftContext = true;
     try {
       restoreDraftContext();

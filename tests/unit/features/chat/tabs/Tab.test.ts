@@ -2214,6 +2214,12 @@ describe('Tab provider execution ownership', () => {
     expect(tab.dom.sendButtonEl.disabled).toBe(false);
     expect(tab.dom.sendButtonEl.getAttribute('aria-label')).toBe('Send message');
 
+    tab.dom.sendButtonEl.createSpan();
+    (setIcon as jest.Mock).mockClear();
+    tab.dom.inputEl.value = 'send this now';
+    updateSendButton(tab);
+    expect(setIcon).not.toHaveBeenCalled();
+
     tab.state.isStreaming = true;
     updateSendButton(tab);
     expect(tab.dom.sendButtonEl.disabled).toBe(false);

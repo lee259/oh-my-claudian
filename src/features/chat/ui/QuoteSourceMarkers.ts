@@ -41,14 +41,17 @@ export class QuoteSourceMarkers {
   }
 
   update(entries: readonly QuoteSourceEntry[]): void {
-    if (this.layerEl.parentElement !== this.messagesEl) {
-      this.messagesEl.appendChild(this.layerEl);
-    }
     const valid = entries.filter(entry => (
       !entry.range.collapsed
       && this.messagesEl.contains(entry.range.startContainer)
       && this.messagesEl.contains(entry.range.endContainer)
     ));
+    if (valid.length === 0 && this.entries.length === 0 && this.pins.size === 0) {
+      return;
+    }
+    if (this.layerEl.parentElement !== this.messagesEl) {
+      this.messagesEl.appendChild(this.layerEl);
+    }
     this.entries = valid;
     this.syncCssHighlight(valid.map(entry => entry.range));
 

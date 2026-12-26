@@ -351,15 +351,27 @@ export class ComposerEditor {
   private markdown?: {
     doc: EditorState['doc'];
     text: string;
-    filter: ReturnType<typeof createMarkdownTextTokenFilter>;
+    filter: ReturnType<typeof createMarkdownTextTokenFilter> | null;
   };
 
   private decorate(state: EditorState, previous: DecorationSet): DecorationSet {
+    const skills = state.field(pickedSkills);
+    if (state.doc.length === 0 && skills.length === 0) {
+      this.markdown = undefined;
+      return Decoration.none;
+    }
     if (this.markdown?.doc !== state.doc) {
       const text = state.doc.toString();
+      if (!text.includes('@') && !text.includes('/') && !text.includes('$') && skills.length === 0) {
+        this.markdown = { doc: state.doc, text, filter: null };
+        return Decoration.none;
+      }
       this.markdown = { doc: state.doc, text, filter: createMarkdownTextTokenFilter(text) };
+    } else if (!this.markdown.filter && skills.length === 0) {
+      return Decoration.none;
     }
-    const { text, filter } = this.markdown;
+    const text = this.markdown.text;
+    const filter = this.markdown.filter ?? (this.markdown.filter = createMarkdownTextTokenFilter(text));
     const files = findComposerFileMentions(text, path => this.resolveMention(path), filter);
     const ranges: Array<{ from: number; to: number; decoration: Decoration }> = [];
     const completed = (from: number, to: number) => {

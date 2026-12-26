@@ -275,6 +275,30 @@ describe('SelectionController', () => {
     expect(controller.getContext()?.selectedText).toBe('popout selection');
   });
 
+  it('ignores selectionchange events while focus is inside the chat input', () => {
+    const doc = new EventTarget() as any;
+    doc.defaultView = new EventTarget();
+    doc.visibilityState = 'visible';
+    const editorChild = {};
+    inputEl = createMockEventTarget(doc);
+    inputEl.contains = (node: unknown) => node === inputEl || node === editorChild;
+    doc.activeElement = editorChild;
+    app.workspace.getActiveViewOfType.mockReturnValue({
+      getMode: () => 'source',
+      file: { path: 'note.md' },
+      editor,
+      containerEl: { ownerDocument: doc, contains: () => false },
+    });
+    controller = new SelectionController(app, contextTray as any, inputEl);
+    controller.start();
+    app.workspace.getActiveViewOfType.mockClear();
+
+    doc.dispatchEvent(new Event('selectionchange'));
+    jest.advanceTimersByTime(250);
+
+    expect(app.workspace.getActiveViewOfType).not.toHaveBeenCalled();
+  });
+
   it('captures selection and updates indicator', () => {
     controller.start();
     jest.advanceTimersByTime(250);

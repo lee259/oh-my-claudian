@@ -66,7 +66,10 @@ export class ZenModePanel {
     this.root.ownerDocument.addEventListener('focusin', this.onOutsideInteraction, true);
     this.root.ownerDocument.defaultView?.addEventListener('blur', this.onWindowBlur);
     this.root.addEventListener('focusout', this.onFocusOut);
-    this.observer = new MutationObserver(() => this.scheduleRefresh());
+    this.observer = new MutationObserver((records) => {
+      if (this.editor && records.every(record => this.editor!.contains(record.target))) return;
+      this.scheduleRefresh();
+    });
     this.observer.observe(source.surface, { childList: true, characterData: true, subtree: true });
     this.observer.observe(source.conversationPicker.element, { attributes: true, attributeFilter: ['class'] });
     this.dock = new ZenPanelDock(host, this.root, this.grip.current!, options.getPosition(),
