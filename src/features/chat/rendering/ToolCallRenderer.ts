@@ -120,6 +120,11 @@ export function getToolSummary(
       const cmd = getInputText(input, 'command');
       return truncateText(cmd, 60);
     }
+    case 'exec': {
+      const source = getExecInputSource(input).text;
+      const firstLine = source.split(/\r?\n/).map(line => line.trim()).find(Boolean) ?? '';
+      return truncateText(firstLine, 60);
+    }
     case TOOL_GLOB:
     case TOOL_GREP:
       return getInputText(input, 'pattern');
@@ -899,7 +904,7 @@ export function renderExpandedContent(
   const hasImages = resultImages.length > 0;
   if (
     !result && !hasImages
-    && toolName !== TOOL_WEB_SEARCH && toolName !== TOOL_BASH && toolName !== TOOL_APPLY_PATCH
+    && toolName !== TOOL_WEB_SEARCH && toolName !== TOOL_BASH && toolName !== 'exec' && toolName !== TOOL_APPLY_PATCH
     && toolName !== TOOL_WORKFLOW && !isAgentLifecycleTool(toolName)
   ) {
     container.createDiv({ cls: 'claudian-tool-empty', text: t('chat.tools.noResult') });
@@ -917,7 +922,8 @@ export function renderExpandedContent(
   } else {
     switch (toolName) {
       case TOOL_BASH:
-        renderBashContent(container, input, resolvedResult, undefined, false, exitCode);
+      case 'exec':
+        renderBashContent(container, input, resolvedResult, undefined, false, exitCode, toolName === 'exec');
         break;
       case TOOL_WRITE_STDIN:
         renderLinesExpanded(container, resolvedResult, 20);
@@ -1424,6 +1430,13 @@ function isCollapsibleBashCommand(command: string): boolean {
     || command.split('\n').length > BASH_COMMAND_COLLAPSE_LINES;
 }
 
+function getExecInputSource(input: Record<string, unknown>): { text: string; isShellCommand: boolean } {
+  const shellCmd = getInputText(input, 'command') || getInputText(input, 'cmd');
+  if (shellCmd) return { text: shellCmd, isShellCommand: true };
+  const script = getInputText(input, 'raw') || getInputText(input, 'value') || getInputText(input, 'code');
+  return { text: script, isShellCommand: false };
+}
+
 function renderBashContent(
   container: HTMLElement,
   input: Record<string, unknown>,
@@ -1431,8 +1444,15 @@ function renderBashContent(
   initialText?: string,
   hasResultImages = false,
   exitCode?: number,
+  isExecEnvelope = false,
 ): void {
-  const command = (input.command as string) || '';
+  const resolved = isExecEnvelope
+    ? getExecInputSource(input)
+    : { text: (input.command as string) || '', isShellCommand: true };
+  const command = resolved.text;
+  const displayCommand = command
+    ? (resolved.isShellCommand ? `$ ${command}` : command)
+    : '';
   const cwd = (typeof input.cwd === 'string' && input.cwd.trim())
     || (typeof input.workdir === 'string' && input.workdir.trim())
     || '';
@@ -1446,7 +1466,7 @@ function renderBashContent(
       const collapsible = isCollapsibleBashCommand(command);
       const commandTextEl = bodyEl.createSpan({
         cls: `claudian-tool-bash-command-text${collapsible ? ' is-collapsed' : ''}`,
-        text: `$ ${command}`,
+        text: displayCommand,
       });
       if (collapsible) {
         let expanded = false;
@@ -1535,7 +1555,7 @@ function renderToolContent(
     } else if (!renderAskUserQuestionResult(content, toolCall)) {
       renderAskUserQuestionFallback(content, toolCall);
     }
-  } else if (toolCall.name === TOOL_BASH) {
+  } else if (toolCall.name === TOOL_BASH || toolCall.name === 'exec') {
     renderBashContent(
       content,
       toolCall.input,
@@ -1543,6 +1563,7 @@ function renderToolContent(
       initialText,
       !!toolCall.resultImages?.length,
       toolCall.exitCode,
+      toolCall.name === 'exec',
     );
     if (toolCall.resultImages?.length) renderResultImages(content, toolCall.resultImages);
   } else if (initialText) {

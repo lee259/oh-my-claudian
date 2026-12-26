@@ -1318,5 +1318,30 @@ describe('ToolCallRenderer', () => {
       expect(toggleBtn.textContent).toBe('Show more');
       expect(toggleBtn.getAttribute('aria-expanded')).toBe('false');
     });
+
+    it('renders Codex exec tool calls with terminal icon, summary, collapsible script input, and output block', () => {
+      const parentEl = createMockEl();
+      const rawScript = [
+        'const a = await tools.exec_command({ cmd: "date" });',
+        'const b = await tools.exec_command({ cmd: "head -2 index.md" });',
+        'const c = await tools.exec_command({ cmd: "ls" });',
+        'text(a.output + b.output + c.output);',
+      ].join('\n');
+      const toolEl = renderStoredToolCall(parentEl, createToolCall({
+        name: 'exec',
+        status: 'completed',
+        input: { raw: rawScript },
+        result: 'Sat Dec 26 18:17:59 CST 2026\n# LLM Wiki Index',
+      }));
+      expect(getToolSummary('exec', { raw: rawScript })).toContain('const a = await tools.exec_command');
+      (toolEl.querySelector('.claudian-tool-header') as HTMLElement).click();
+      const commandText = toolEl.querySelector('.claudian-tool-bash-command-text') as HTMLElement;
+      expect(commandText.textContent).toBe(rawScript);
+      expect(commandText.hasClass('is-collapsed')).toBe(true);
+      expect(toolEl.querySelector('.claudian-tool-bash-command-toggle')).toBeTruthy();
+      expect(toolEl.querySelector('.claudian-tool-copy-command')).toBeTruthy();
+      expect(toolEl.querySelector('.claudian-tool-output-block')).toBeTruthy();
+      expect(toolEl.querySelector('.claudian-tool-copy-output')).toBeTruthy();
+    });
   });
 });

@@ -66,6 +66,7 @@ const TOOL_ICONS: Record<string, string> = {
   // Runtime-managed tools
   [TOOL_APPLY_PATCH]: 'file-pen',
   [TOOL_WRITE_STDIN]: 'terminal',
+  exec: 'terminal',
   [TOOL_SPAWN_AGENT]: 'bot',
   [TOOL_SEND_INPUT]: 'bot',
   [TOOL_SEND_MESSAGE]: 'bot',
