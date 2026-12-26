@@ -14,9 +14,9 @@ Oh My Claudian 是 [Claudian](https://github.com/YishenTu/claudian) 的独立维
 
 [安装插件](https://community.obsidian.md/plugins/oh-my-claudian) · [快速开始](#快速开始) · [与 Claudian 对比](#与-claudian-对比) · [支持的提供商](#支持的提供商) · [排障](docs/troubleshooting.md) · [English](README.md)
 
-![在 Obsidian 中对照两篇笔记，批准将带双链的行动项写入项目简报，再切换到禅模式](assets/ProjectAtlasDemo.gif)
+![在 Obsidian 中给回复和文件差异加批注，集中反馈后单独撤销研究笔记的修改](assets/ReviewWorkflow.gif)
 
-*在 macOS 版 Obsidian 中录制，回复、工具调用和审批请求使用示例数据。*
+*在 Obsidian 桌面版的示例库中录制。批注和文件撤销为实际操作，模型回复、工具事件和反馈发送使用模拟数据。[跟着演示操作](docs/demo.md#review-edits-and-undo-one-file) · [查看原版演示](assets/ProjectAtlasDemo.gif)*
 
 ## 快速开始
 
@@ -37,11 +37,11 @@ Oh My Claudian 是 [Claudian](https://github.com/YishenTu/claudian) 的独立维
 
 ### 给改稿加批注，按文件决定去留
 
-假设 Agent 更新了项目简报和研究笔记。你喜欢简报里的行动项，但想保留研究笔记里的访谈原文。
+在 [Project Atlas 示例](docs/demo.md#review-edits-and-undo-one-file)中，Agent 给项目简报加了第一步行动，又在研究笔记里补了一条假设。你想保留行动项，让研究笔记只记录观察结果。
 
-1. **引用回复。** 选中一段结论，附上评论「这句话的依据是哪次访谈？」
-2. **批注改动。** 在文件差异中找到新增或修改的行，写下「保留受访者原话」。跳回原文核对，再把两条意见一起发送。
-3. **按需撤销。** 等任务结束，在变更列表里对研究笔记选择「撤销编辑」。有多份可恢复的文件时，也可以选择「全部撤销」。
+1. **引用回复。** 选中 Agent 的解释，选择「引用」，再点「添加评论」，问一句「这一步的依据来自哪篇笔记？」
+2. **批注改动。** 在简报的差异中找到新增或修改的行，选择「添加修改意见」，写下「给这条行动项加上 [[Daily Review]] 链接」。核对原文后，把两条意见一起发送。
+3. **单独撤销。** 等任务结束，在变更列表里对 `Research Notes.md` 选择「撤销编辑」。简报里的行动项会保留。有多个可恢复的文件时，还可以选择「全部撤销」。
 
 > 工具可能已经写入文件。需要事先确认时，请先配置 Agent 的审批权限。撤销仅适用于当前会话能验证的库内文本修改，单文件最多 256 KiB。如果你后来手动改过文件，校验失败时插件会停止恢复该文件。
 

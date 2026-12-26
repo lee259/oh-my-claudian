@@ -14,9 +14,9 @@ Oh My Claudian is an independently maintained fork of [Claudian](https://github.
 
 [Install](https://community.obsidian.md/plugins/oh-my-claudian) · [Quick start](#quick-start) · [Compare with Claudian](#compare-with-claudian) · [Supported providers](#supported-providers) · [Troubleshooting](docs/troubleshooting.md) · [简体中文](README.zh-CN.md)
 
-![Compare two notes in Obsidian, approve a linked edit to the brief and continue in Zen mode](assets/ProjectAtlasDemo.gif)
+![Comment on a reply and a diff in Obsidian, send both comments together, then undo only the research note edit](assets/ReviewWorkflow.gif)
 
-*Recorded in Obsidian on macOS with sample replies, tool calls, and an approval request.*
+*Recorded in an Obsidian desktop test vault. Comments and file undo use the live plugin. Model replies, tool events and feedback submission are simulated. [Try the walkthrough](docs/demo.md#review-edits-and-undo-one-file) · [Watch the original demo](assets/ProjectAtlasDemo.gif)*
 
 ## Quick start
 
@@ -37,11 +37,11 @@ Want a guided walkthrough? Try the [Project Atlas sample workflow](docs/demo.md)
 
 ### Comment on edits and decide what to keep
 
-Suppose an agent updates your project brief and research notes. You like the new action items in the brief, but you want the original interview transcript back.
+In the [Project Atlas walkthrough](docs/demo.md#review-edits-and-undo-one-file), the agent adds a first action to the brief and a hypothesis to the research notes. You want to keep the action but leave the research notes for observations only.
 
-1. **Quote the reply.** Select a claim and ask “Which interview supports this?”
-2. **Comment on the diff.** On an added or changed line, leave a note like “Keep the interviewee’s exact words.” Jump back to the source, then send both comments together.
-3. **Undo one file.** Once the turn finishes, choose **Undo edits** beside the research notes in the changed files list. **Undo all** appears when multiple files are eligible.
+1. **Quote the reply.** Select the agent’s explanation, choose **Quote**, then **Add comment**. Ask “Which note supports this step?”
+2. **Comment on the diff.** On an added or changed line in the brief, choose **Add a review note** and enter “Link this action to [[Daily Review]].” Check the source, then send both comments together.
+3. **Undo one file.** Once the turn finishes, choose **Undo edits** beside `Research Notes.md` in the changed files list. The action stays in the brief. **Undo all** appears when multiple files are eligible.
 
 > Tools may already have written to disk. Configure approval in your agent if you need to check a write beforehand. Undo is available for verified edits to text files in the vault during the current session, up to 256 KiB per file. If a later manual edit causes a conflict, the plugin leaves that file alone.
 
