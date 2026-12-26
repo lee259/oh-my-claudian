@@ -355,7 +355,10 @@ export function updateSendButton(tab: TabData): void {
   if (steerBlocked) sendButtonEl.setAttribute('aria-disabled', 'true');
   else sendButtonEl.removeAttribute('aria-disabled');
   sendButtonEl.toggleClass('is-streaming', false);
-  setIcon(sendButtonEl, 'arrow-up');
+  if (sendButtonEl.getAttribute('data-claudian-icon') !== 'arrow-up' || !sendButtonEl.firstChild) {
+    setIcon(sendButtonEl, 'arrow-up');
+    sendButtonEl.setAttribute('data-claudian-icon', 'arrow-up');
+  }
   sendButtonEl.toggleClass('claudian-hidden', !showSend);
   const label = isStreaming ? t(isSteer ? 'chat.followUp.submitSteer' : 'chat.followUp.submitQueue') : t('chat.followUp.send');
   sendButtonEl.setAttribute('aria-label', label);

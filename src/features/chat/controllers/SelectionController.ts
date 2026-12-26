@@ -193,6 +193,10 @@ export class SelectionController {
 
   private readonly scheduleRefreshSelection = (): void => {
     if (!this.started) return;
+    if (this.selectionDocument === this.inputEl.ownerDocument) {
+      const active = this.selectionDocument.activeElement;
+      if (active && this.inputEl.contains(active)) return;
+    }
     const timerHost = this.getTimerHost();
     if (this.refreshTimer !== null) timerHost.clearTimeout(this.refreshTimer);
     this.refreshTimer = timerHost.setTimeout(() => {

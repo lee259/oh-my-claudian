@@ -255,6 +255,7 @@ export class MessageRenderer {
     if (this.messagesEl === el) return;
     clearPromptScroll(this.messagesEl);
     this.#cancelLayoutScroll();
+    this.clearCompletedWorkStatusTimers();
     this.markdown.releaseContentRenders();
     for (const viewport of this.activityViewports) viewport.dispose();
     this.activityViewports.clear();
@@ -294,6 +295,7 @@ export class MessageRenderer {
     this.isDisposed = true;
     clearPromptScroll(this.messagesEl);
     this.#cancelLayoutScroll();
+    this.clearCompletedWorkStatusTimers();
     this.contentRemovalObserver?.disconnect();
     this.contentRemovalObserver = undefined;
     this.component.removeChild(this.fileLinkScope);
@@ -2692,6 +2694,13 @@ export class MessageRenderer {
     if (!timer) return;
     timer.timerWindow.clearInterval(timer.timerId);
     this.completedWorkStatusTimers.delete(statusEl);
+  }
+
+  private clearCompletedWorkStatusTimers(): void {
+    for (const timer of this.completedWorkStatusTimers.values()) {
+      timer.timerWindow.clearInterval(timer.timerId);
+    }
+    this.completedWorkStatusTimers.clear();
   }
 
   private findCompletedWorkElements(
