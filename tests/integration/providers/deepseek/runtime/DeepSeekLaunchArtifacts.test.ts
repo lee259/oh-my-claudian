@@ -75,6 +75,45 @@ it('gives every preset the session prompt directory and its tool policy while ke
   }
 });
 
+it('omits only built-in Computer Use guidance from Inline Edit while preserving explicit skill loads', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'deepseek skills '));
+  const artifacts = await prepareDeepSeekLaunchArtifacts(root);
+  try {
+    const host = pathToFileURL(join(__dirname, '../../../../helpers/deepseek/NativePluginHost.mjs')).href;
+    const { stdout } = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', `
+      import { readFileSync } from 'node:fs';
+      const { createNativePluginHost } = await import(process.argv[1]);
+      const patch = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+      const results = {};
+      for (const { config } of patch.flatMap(entry => entry.insert ?? [])) {
+        if (!config?.plugins) continue;
+        const native = createNativePluginHost('0.2.3-alpha.3');
+        for (const row of config.plugins) {
+          if (row.id === 'tool-skill') native.ctx.plugin(await native.ctx.loader.import(row.name));
+          if (row.id === 'claudian-compatibility') await native.apply(await import(row.name), row.config);
+        }
+        const scope = { skills: [{ provider: 'dsh-cua', name: 'computer-use' }, { provider: 'project', name: 'edit' }] };
+        results[config.id] = {
+          catalog: await native.skillCatalog(scope),
+          explicit: (await native.loadSkill(scope, 'computer-use'))?.provider,
+          override: await native.skillCatalog({ skills: [{ provider: 'project', name: 'computer-use' }] }),
+        };
+      }
+      process.stdout.write(JSON.stringify(results));
+    `, host, artifacts.patchPath]);
+    const chat = { catalog: ['computer-use', 'edit'], explicit: 'dsh-cua', override: ['computer-use'] };
+    expect(JSON.parse(stdout)).toEqual({
+      claudian: chat,
+      'claudian-code': chat,
+      'claudian-read-only': { ...chat, catalog: ['edit'] },
+      'claudian-passive': { catalog: [], override: [] },
+    });
+  } finally {
+    await artifacts.dispose();
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 /** The one prompt file a session's writes produced. */
 async function sessionPromptFile(artifacts: Awaited<ReturnType<typeof prepareDeepSeekLaunchArtifacts>>): Promise<string> {
   const patch = JSON.parse(await readFile(artifacts.patchPath, 'utf8'));
