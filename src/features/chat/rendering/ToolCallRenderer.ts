@@ -37,7 +37,7 @@ import type { DiffStats } from '../../../core/types/diff';
 import { appendMcpIcon } from '../../../shared/icons';
 import { parseApplyPatchDiffs, parseFileUpdateChangeDiffs } from '../../../utils/diff';
 import { type FileReference,parseFileReference } from '../../../utils/FileReference';
-import { bindImagePreview } from '../ui/ImagePreviewModal';
+import { bindImagePreview, tryOpenNativeMarkdownImage } from '../ui/ImagePreviewModal';
 import { setupCollapsible } from './collapsible';
 import { createDiffCardBudget, renderDiffContent, renderDiffStats } from './DiffRenderer';
 import { renderTodoItems } from './todoUtils';
@@ -970,7 +970,11 @@ function renderResultImages(container: HTMLElement, images: ToolResultImage[]): 
       cls: 'claudian-tool-result-image',
       attr: { alt, loading: 'lazy', src: resultImageSource(image) },
     });
-    if (onPreview) bindImagePreview(imageEl, onPreview);
+    if (onPreview) {
+      bindImagePreview(imageEl, (target, event) => {
+        if (!tryOpenNativeMarkdownImage(imagesEl, target, event)) onPreview(target);
+      });
+    }
   }
 }
 
