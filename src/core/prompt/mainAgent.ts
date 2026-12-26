@@ -68,7 +68,7 @@ function getTimeContext(
   toolGuidanceProfile: 'claudian' | 'provider-native',
 ): string {
   const currentDateGuidance = toolGuidanceProfile === 'claudian'
-    ? '- **Current Date**: Use `bash: date` to get the current date and time. Never guess or assume.\n'
+    ? '- **Current Date**: When needed and permitted, run `Get-Date -Format o` in PowerShell or `date` in a POSIX shell (including WSL). Never guess the date or time.\n'
     : '';
 
   return `## Time Context
