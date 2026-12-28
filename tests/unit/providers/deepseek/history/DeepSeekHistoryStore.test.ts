@@ -37,7 +37,7 @@ function createReader() {
   const aborted: string[] = [];
   const reader: DeepSeekReader = {
     call: async (method, args, options) => {
-      if (method === 'session/page') {
+      if (method === 'session/events') {
         return { records: records.map(event => ({ type: 'event', event })), hasMore: false };
       }
       if (method !== 'session/attachment') throw new Error(`Unexpected native call ${method}`);
@@ -132,7 +132,7 @@ it('loads sibling subagent histories with bounded concurrency and isolates a mis
         await gates.get(sessionId);
         return sessionId === 'third' ? null : { asOfSeq: 3, values: {} };
       }
-      if (method !== 'session/page') throw new Error(`Unexpected native call ${method}`);
+      if (method !== 'session/events') throw new Error(`Unexpected native call ${method}`);
       const { address } = args?.request as { address: { kind: string; childSessionId: string } };
       if (address.kind === 'session') {
         return { records: rootRecords.map(event => ({ type: 'event', event })), hasMore: false };

@@ -30,7 +30,7 @@ beforeEach(async () => {
   peer = new NativePeer();
   peer.onCall = (method, args) => {
     if (method === 'session/projections') return { asOfSeq: 8, values: { agentPreset: 'claudian-code', modelSelection: { lastUsed: { provider: 'native', model: 'old-model' }, next: { provider: 'native', model: 'new-model' } } } };
-    if (method === 'session/page') {
+    if (method === 'session/events') {
       const visible = records.filter(row => row.event.seq <= args.request.throughSeq && (args.request.beforeSeq === undefined || row.event.seq < args.request.beforeSeq));
       return { records: visible.slice(-4), hasMore: visible.length > 4 };
     }
@@ -50,7 +50,7 @@ it('hydrates fixed-cut native messages, images, tools and exact completed-turn c
   expect(result.messages).toHaveLength(2);
   expect(result.messages?.[0]).toMatchObject({ role: 'user', content: 'read image', userMessageId: 'u', images: [{ id: 'image', data: 'aW1hZ2U=', mediaType: 'image/png' }] });
   expect(result.messages?.[1]).toMatchObject({ role: 'assistant', content: 'checkingdone', assistantMessageId: 'deepseek:seq:7', contentBlocks: [{ type: 'thinking', content: 'thinking' }, { type: 'text', content: 'checking' }, { type: 'tool_use', toolId: 'read' }, { type: 'text', content: 'done' }], toolCalls: [{ name: 'Read', input: { file_path: 'note.md' }, result: 'note contents', resultImages: [{ kind: 'data', data: 'aW1hZ2U=', mediaType: 'image/png' }] }], turnStats: { outputTokens: 7 } });
-  expect(peer.calls.filter(c => c.method === 'session/page').every(c => c.args.request.throughSeq === 8)).toBe(true);
+  expect(peer.calls.filter(c => c.method === 'session/events').every(c => c.args.request.throughSeq === 8)).toBe(true);
   expect(peer.calls.find(c => c.method === 'session/attachment')?.args).toEqual({ request: { sessionId: 'root', attachmentId: 'image', attachment: { attachmentId: 'image' } } });
   expect(peer.calls.some(c => c.method === 'session/create' || c.method === 'session/follow')).toBe(false);
   expect(history.buildPersistedProviderState({ ...input, messages: result.messages! })).toEqual(state);
@@ -75,7 +75,7 @@ it('defers native forks to first execution and reads only the selected source pr
   expect(fork).toMatchObject({ preset: 'claudian-code', pendingFork: { sessionId: 'root', atSeq: 7 } });
   const result = await hydrate({ ...input, sessionId: null, providerState: fork }, '/vault');
   expect(result.messages?.at(-1)?.assistantMessageId).toBe('deepseek:seq:7');
-  expect(peer.calls.filter(c => c.method === 'session/page').every(c => c.args.request.throughSeq === 7)).toBe(true);
+  expect(peer.calls.filter(c => c.method === 'session/events').every(c => c.args.request.throughSeq === 7)).toBe(true);
   expect(peer.calls.some(c => c.method === 'session/fork')).toBe(false);
   const pendingFork = { ...input, sessionId: null, providerState: fork };
   expect(history.isPendingForkConversation(pendingFork)).toBe(true);
@@ -128,7 +128,7 @@ it.each(['direct', 'subagent', 'subagent_fork'])('hydrates %s child tools throug
   const ordinary = peer.onCall;
   peer.onCall = (method, args) => {
     if (method === 'session/projections' && args.request.sessionId === 'child') return { asOfSeq: 7, values: {} };
-    if (method === 'session/page' && args.request.address.childSessionId === 'child') {
+    if (method === 'session/events' && args.request.address.childSessionId === 'child') {
       const { beforeSeq } = args.request;
       return beforeSeq === undefined
         ? { hasMore: true, records: childRecords.slice(4) }
@@ -137,7 +137,7 @@ it.each(['direct', 'subagent', 'subagent_fork'])('hydrates %s child tools throug
     return ordinary(method, args);
   };
   const result = await hydrate(input, '/vault');
-  const childPages = peer.calls.filter(call => call.method === 'session/page' && call.args.request.address.childSessionId === 'child');
+  const childPages = peer.calls.filter(call => call.method === 'session/events' && call.args.request.address.childSessionId === 'child');
   expect(childPages.map(({ args }) => [args.request.throughSeq, args.request.beforeSeq])).toEqual([
     [7, undefined], [7, 4],
   ]);
@@ -198,7 +198,7 @@ it.each([
     : { records: [wire(5, 'turn/start', { turn: 1 })], hasMore: false }, /invalid.*record/i],
 ])('rejects native history pages with %s', async (_case, page, error) => {
   const ordinary = peer.onCall;
-  peer.onCall = (method, args) => method === 'session/page' ? page(args.request) : ordinary(method, args);
+  peer.onCall = (method, args) => method === 'session/events' ? page(args.request) : ordinary(method, args);
   await expect(hydrate(input, '/vault')).rejects.toThrow(error);
 });
 
@@ -356,7 +356,7 @@ it('hydrates a blank log without paging and reads its first events after activat
     ? { asOfSeq: -1, values: { agentPreset: 'claudian-code' } } : ordinary(method, args);
   await history.hydrateConversationHistory(blank, '/vault');
   expect(blank.messages).toEqual([]);
-  expect(peer.calls.some(call => call.method === 'session/page')).toBe(false);
+  expect(peer.calls.some(call => call.method === 'session/events')).toBe(false);
   peer.onCall = ordinary;
   await history.hydrateConversationHistory(blank, '/vault');
   expect(blank.messages).toHaveLength(2);

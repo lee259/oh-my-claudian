@@ -272,6 +272,22 @@ export function apply(ctx, config) {
       options?.signal?.throwIfAborted();
       if (memory.has(header.id)) throw new Error('Ephemeral session "' + header.id + '" already exists.');
       const entry = new MemoryEntry(structuredClone(header), options?.inheritedEventCount ?? 0);
+      // Older hosts append after creation. Newer hosts provide a seed or a read-only parent cut.
+      const source = options?.parentSource;
+      if (source?.events) {
+        entry.add(source.events);
+      } else if (source) {
+        const observation = await ctx.get('sessionQuery').observeSession(source.sessionId, {
+          projectionMode: 'none', signal: options.signal,
+        });
+        try {
+          entry.add(await observation.data.readEvents(0, source.endSeq));
+        } finally {
+          observation[Symbol.dispose]();
+        }
+        options.signal?.throwIfAborted();
+        entry.add(source.continuation);
+      }
       memory.set(header.id, entry);
       return entry.writer = new MemoryHandle(entry, 'write');
     },
