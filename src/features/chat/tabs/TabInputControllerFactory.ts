@@ -58,6 +58,7 @@ export function createTabInputController(
     canvasSelectionController: { getContext: () => controllers.canvasSelectionController?.getContext() ?? null },
     conversationController: controllers.conversationController!,
     composer: tab.session.composer,
+    getPromptEdit: () => tab.session.presentation?.ui.promptEdit,
     getInputEl: () => tab.session.presentation?.dom.inputEl ?? null,
     getQuotedMessages: () => tab.ui.quotedMessages,
     getQuotedMessageTexts: () => tab.ui.quotedMessages.map(quote => quote.text),

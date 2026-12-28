@@ -334,6 +334,10 @@
       "notes": "Notas relacionadas"
     },
     "branching": {
+      "otherPane": "Esta versión está abierta en otro panel. Ciérrala allí para cambiar aquí.",
+      "editing": "Editando mensaje anterior",
+      "editFailed": "No se pudo enviar la nueva versión. Se conserva tu edición.",
+      "sendVersion": "Enviar como nueva versión",
       "previous": "Rama anterior",
       "next": "Rama siguiente",
       "fromPrompt": "Crear una rama a partir de este mensaje",

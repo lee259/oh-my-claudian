@@ -6,6 +6,7 @@ export const GROK_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> = Object
   reasoningControl: 'effort',
   supportsEphemeralSessions: false,
   supportsFork: true,
+  forkMode: 'checkpoint',
   supportsImageAttachments: true,
   supportsInstructionMode: true,
   supportsMcpTools: false,

@@ -2010,3 +2010,47 @@ button.claudian-activity-phase-header[aria-expanded='true'] > .claudian-activity
 .claudian-home-conversation-time[data-activity="failed"] {
   color: var(--claudian-failure, var(--text-error));
 }
+
+.claudian-prompt-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.claudian-message-user > .claudian-message-actions:has(.claudian-prompt-versions) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.claudian-prompt-versions {
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-ui-smaller);
+  gap: 0;
+}
+
+.claudian-message-action-row .claudian-prompt-actions button,
+.claudian-message-action-row .claudian-prompt-actions button:is(:hover, :focus-visible, :active, :disabled) {
+  min-width: 22px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.claudian-message-action-row .claudian-prompt-actions button:is(:hover, :focus-visible, :active):enabled {
+  color: var(--text-normal);
+}
+
+.claudian-message-action-row .claudian-prompt-actions button:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.claudian-message-action-row .claudian-prompt-actions button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.claudian-message-user:has(.claudian-prompt-versions) > .claudian-message-actions > .claudian-message-timestamp {
+  display: none;
+}

@@ -18,6 +18,7 @@ function setup() {
   const host = {
     storage: { sessionOrganization: state, updateSessionOrganization: async (fn: (s: typeof state) => void) => fn(state) },
     conversationRuntimes: { getAll: () => [] },
+    getConversationList: () => [...rows, { id: 'revision', origin: { kind: 'fork', editTurn: 1, sourceConversationId: 'a' } }],
     getAllViews: () => [],
   } as unknown as ChatFeatureHost;
   return { state, organizer: new HistoryOrganizer(host, jest.fn()) };
@@ -52,4 +53,13 @@ it('keeps the picker open when changing the organization mode', () => {
   menus.at(-1)!.items[2].clickHandler(event);
   expect(event.cancelBubble).toBe(true);
   expect(state.mode).toBe('note');
+});
+
+it('keeps the project and recent slot when another version represents the conversation', () => {
+  const { organizer } = setup();
+  const revision = { ...rows[0], id: 'revision' };
+  expect(organizer.project([revision], false).items).toEqual([]);
+  expect(organizer.groupNames().get('revision')).toBe('Project');
+  organizer.filter = 'visited';
+  expect(organizer.project([revision], false).items).toEqual([revision]);
 });

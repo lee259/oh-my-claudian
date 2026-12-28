@@ -2,6 +2,7 @@ import { Menu, Notice, setIcon } from 'obsidian';
 
 import type { ConversationUpdate } from '@/core/types/chat';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
+import { PromptVersions } from '@/features/chat/PromptVersions';
 
 import type {
   ChatRewindConflict,
@@ -1454,7 +1455,7 @@ export class ConversationController {
       options.preserveListState === true,
     );
     const projection = projectHistory({
-      conversations: plugin.getConversationList(),
+      conversations: new PromptVersions(plugin.getConversationList(), this.deps.state.currentConversationId).history(),
       groupNames: options.searchQuery ? options.organizer?.groupNames() : undefined,
       sessionScope: options.sessionScope,
       searchQuery: options.searchQuery,
@@ -1655,7 +1656,7 @@ export class ConversationController {
       if (icon && element) createProviderIconSvg(icon, { parent: element, dataProvider: provider, width: 16, height: 16 });
       logos.set(provider, element);
     }
-    if (conversation.origin?.kind === 'fork') {
+    if (conversation.origin?.kind === 'fork' && !conversation.origin.editTurn) {
       const forkEl = titleRow.createSpan({
         cls: 'claudian-history-item-origin',
         attr: {

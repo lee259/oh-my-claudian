@@ -153,6 +153,7 @@ export interface InputControllerDeps {
   canvasSelectionController: Pick<CanvasSelectionController, 'getContext'>;
   conversationController: ConversationController;
   composer?: RuntimeComposer;
+  getPromptEdit?: () => { send(): Promise<boolean> } | undefined;
   getInputEl: () => ComposerInputElement | null;
   getQuotedMessages?: () => ReadonlyArray<{ text: string; comment?: string }>;
   getQuotedMessageTexts?: () => string[];
@@ -469,8 +470,18 @@ export class InputController {
   // Message Sending
   // ============================================
 
+  buildEditedPrompt(draft: ChatTurnRequest) {
+    return this.turnSubmissionBuilder.buildEditedPrompt(draft);
+  }
+
   async sendMessage(options?: SendMessageOptions): Promise<void> {
     if (options?.content === undefined) {
+      const edit = this.deps.getPromptEdit?.();
+      if (edit) {
+        const accepted = await edit.send();
+        options?.onDelivery?.(accepted);
+        return;
+      }
       const composer = this.getComposer();
       const draft = composer.value;
       const question = parseSideChatCommand(draft);

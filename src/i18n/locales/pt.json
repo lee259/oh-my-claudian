@@ -334,6 +334,10 @@
       "notes": "Notas relacionadas"
     },
     "branching": {
+      "otherPane": "Esta versão está aberta em outro painel. Feche-a lá para alternar aqui.",
+      "editing": "Editando mensagem anterior",
+      "editFailed": "Não foi possível enviar a nova versão. Sua edição foi mantida.",
+      "sendVersion": "Enviar como nova versão",
       "previous": "Ramo anterior",
       "next": "Próximo ramo",
       "fromPrompt": "Criar um ramo a partir desta mensagem",

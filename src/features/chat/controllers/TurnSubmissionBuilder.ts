@@ -61,7 +61,16 @@ export function snapshotTurnInput(request: ChatTurnRequest): ExecutionInputSnaps
 export class TurnSubmissionBuilder {
   constructor(private readonly deps: TurnSubmissionBuilderDeps) {}
 
-  buildRequest(options: BuildTurnRequestOptions): {
+  buildEditedPrompt(draft: ChatTurnRequest) {
+    return this.buildRequest({
+      content: draft.text, images: draft.images,
+      editorContextOverride: draft.editorSelection ?? null,
+      browserContextOverride: draft.browserSelection ?? null,
+      canvasContextOverride: draft.canvasSelection ?? null,
+    }, { note: draft.currentNotePath });
+  }
+
+  buildRequest(options: BuildTurnRequestOptions, edit?: { note?: string }): {
     displayContent: string;
     turnRequest: ChatTurnRequest;
   } {
@@ -78,16 +87,18 @@ export class TurnSubmissionBuilder {
       ? fileContextManager.transformContextMentions(options.content)
       : options.content;
     const enabledMcpServers = this.deps.getMcpServerSelector()?.getEnabledServers();
-    if (!isCompact) fileContextManager?.refreshFocusedNote();
-    const currentNotePath = fileContextManager?.getCurrentNotePath();
+    if (!isCompact && !edit) fileContextManager?.refreshFocusedNote();
+    const currentNotePath = edit ? edit.note : fileContextManager?.getCurrentNotePath();
     const contextFiles = fileContextManager?.getAttachedFiles?.();
     const selectionPath = editorSelection?.notePath ?? canvasSelection?.canvasPath;
     const unrelated = selectionPath ? selectionPath !== currentNotePath : Boolean(browserSelection);
-    if (unrelated && currentNotePath && contextFiles?.has(currentNotePath)
+    if (!edit && unrelated && currentNotePath && contextFiles?.has(currentNotePath)
       && !fileContextManager?.getManualFiles().includes(currentNotePath)) {
       contextFiles.delete(currentNotePath);
     }
-    const shouldSendCurrentNote = !unrelated && !isCompact && fileContextManager?.shouldSendCurrentNote(currentNotePath);
+    const shouldSendCurrentNote = edit
+      ? currentNotePath && contextFiles?.has(currentNotePath)
+      : !unrelated && !isCompact && fileContextManager?.shouldSendCurrentNote(currentNotePath);
 
     return {
       displayContent: options.content,

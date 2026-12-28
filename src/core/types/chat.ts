@@ -190,6 +190,8 @@ export interface ConversationTurnModel {
 export interface ConversationOrigin {
   kind: 'session' | 'fork' | 'subagent';
   sourceConversationId?: string;
+  /** One-based canonical prompt position for an inline edit. Absent for explicit forks. */
+  editTurn?: number;
 }
 
 /** Per-conversation choices. Missing values follow current defaults until saved. */
@@ -270,6 +272,8 @@ export interface ConversationMeta {
   lastActivityAt: number;
   messageCount: number;
   preview: string;
+  /** An edit fork that has not yet received its replacement prompt. */
+  pendingEdit?: boolean;
   /** Optional lineage mirrored from the conversation record. */
   origin?: ConversationOrigin;
   /** Vault-relative path of the note linked to this session. */

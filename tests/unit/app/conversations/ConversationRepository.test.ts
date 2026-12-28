@@ -158,6 +158,30 @@ describe('ConversationRepository hydration', () => {
   });
 
 
+  it('shares manual placement and titles with the original, but not manual forks', async () => {
+    const { repository } = createRepository();
+    const source = await repository.create({});
+    const origin = { kind: 'fork' as const, sourceConversationId: source.id };
+    const edit = await repository.create({ origin: { ...origin, editTurn: 1 } });
+    const manual = await repository.create({ origin });
+    await repository.setPinned(edit.id, true);
+    await repository.rename(edit.id, 'Shared');
+    expect(source).toMatchObject({ title: 'Shared', isPinned: true });
+    expect(manual.isPinned).toBeFalsy();
+    await repository.setPinned(source.id, false);
+    expect(edit.isPinned).toBeFalsy();
+  });
+
+  it('keeps a child with only inherited history separate until the edited prompt exists', async () => {
+    const { repository } = createRepository();
+    const child = await repository.create({ origin: { kind: 'fork', sourceConversationId: 'source-1', editTurn: 2 } });
+    const prompt = { id: 'a', role: 'user' as const, content: 'Original', timestamp: 1 };
+    await repository.update(child.id, { messages: [prompt, { ...prompt, id: 'b', role: 'assistant' }] });
+    expect(repository.list()[0].pendingEdit).toBe(true);
+    await repository.update(child.id, { messages: [...child.messages, { ...prompt, id: 'c' }] });
+    expect(repository.list()[0].pendingEdit).toBeFalsy();
+  });
+
   it('persists an optional conversation origin', async () => {
     const { repository, persistence } = createRepository();
     const origin = { kind: 'fork' as const, sourceConversationId: 'source-1' };

@@ -334,6 +334,10 @@
       "notes": "Notes associées"
     },
     "branching": {
+      "otherPane": "Cette version est ouverte dans un autre volet. Fermez-la pour y accéder ici.",
+      "editing": "Modification du message",
+      "editFailed": "Envoi impossible. Votre modification est conservée.",
+      "sendVersion": "Envoyer une nouvelle version",
       "previous": "Branche précédente",
       "next": "Branche suivante",
       "fromPrompt": "Créer une branche à partir de ce message",

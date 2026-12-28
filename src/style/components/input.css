@@ -1277,3 +1277,48 @@ input.claudian-composer-quote-comment-input::placeholder {
     display: none;
   }
 }
+
+.claudian-prompt-edit-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 10px 0 14px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.claudian-prompt-edit-bar svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+}
+
+.claudian-prompt-edit-bar button,
+.claudian-prompt-edit-bar button:is(:hover, :focus-visible, :active, :disabled) {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.claudian-prompt-edit-bar button:is(:hover, :focus-visible, :active):enabled {
+  color: var(--text-normal);
+}
+
+.claudian-prompt-edit-bar button:disabled {
+  color: var(--text-faint);
+  cursor: default;
+}
+
+.claudian-prompt-edit-bar button:not(.clickable-icon) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  font-size: inherit;
+  box-shadow: none;
+}
+
+.claudian-prompt-edit-bar .clickable-icon {
+  margin-inline-start: auto;
+}

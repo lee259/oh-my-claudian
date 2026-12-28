@@ -360,7 +360,8 @@ export function updateSendButton(tab: TabData): void {
     sendButtonEl.setAttribute('data-claudian-icon', 'arrow-up');
   }
   sendButtonEl.toggleClass('claudian-hidden', !showSend);
-  const label = isStreaming ? t(isSteer ? 'chat.followUp.submitSteer' : 'chat.followUp.submitQueue') : t('chat.followUp.send');
+  const label = tab.ui.promptEdit ? t('chat.branching.sendVersion')
+    : isStreaming ? t(isSteer ? 'chat.followUp.submitSteer' : 'chat.followUp.submitQueue') : t('chat.followUp.send');
   sendButtonEl.setAttribute('aria-label', label);
   sendButtonEl.setAttribute('data-tooltip-position', 'top');
   sendButtonEl.removeAttribute('title');

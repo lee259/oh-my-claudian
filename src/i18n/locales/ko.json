@@ -334,6 +334,10 @@
       "notes": "관련 노트"
     },
     "branching": {
+      "otherPane": "다른 창에 이 버전이 열려 있습니다. 해당 창에서 닫은 후 전환하세요.",
+      "editing": "이전 메시지 편집 중",
+      "editFailed": "새 버전을 전송하지 못했습니다. 편집 내용은 유지됩니다.",
+      "sendVersion": "새 버전으로 보내기",
       "previous": "이전 분기",
       "next": "다음 분기",
       "fromPrompt": "이 프롬프트에서 분기",

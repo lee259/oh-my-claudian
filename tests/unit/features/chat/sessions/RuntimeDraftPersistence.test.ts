@@ -186,3 +186,19 @@ it('persists and restores quoted messages and attached files through RuntimeComp
   await owner.dispose();
   expect(storage.write).toHaveBeenLastCalledWith('conversation', 'c1', '', []);
 });
+
+it('persists only the original draft while editing a past prompt', async () => {
+  const composer = new RuntimeComposer();
+  const storage = { write: jest.fn(), readDraft: jest.fn() };
+  const owner = new RuntimeDraftPersistence(composer, storage, { scope: 'conversation', id: 'one' });
+  composer.value = 'unfinished';
+  composer.setAttachedFiles(['draft.md']);
+  const restore = composer.beginPromptEdit('previous');
+  composer.value = 'changed';
+  composer.setAttachedFiles(['old.md']);
+  await owner.flush();
+  expect(storage.write).toHaveBeenCalledWith('conversation', 'one', 'unfinished', [], 'edit', { attachedFiles: ['draft.md'] });
+  restore();
+  expect(composer.snapshot).toEqual({ text: 'unfinished', pickedSkills: [], attachedFiles: ['draft.md'] });
+  await owner.dispose();
+});

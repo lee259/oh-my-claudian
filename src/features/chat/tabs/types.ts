@@ -148,6 +148,7 @@ export interface TabServices {
  * UI components managed per-tab.
  */
 export interface TabUIComponents {
+  promptEdit?: { cancel(): void; dispose(): void; send(): Promise<boolean> };
   contextTray: ComposerContextTray | null;
   quotesPanel: ComposerQuotesPanel | null;
   quotedMessages: QuotedMessage[];

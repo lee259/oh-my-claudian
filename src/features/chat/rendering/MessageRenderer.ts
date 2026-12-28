@@ -55,6 +55,7 @@ import { renderCompactBoundary } from './CompactBoundaryRenderer';
 import { getOrCreateMessageActionRow } from './MessageActionRow';
 import { MessageActions } from './MessageActions';
 import { MessageMarkdownRenderer, type RenderContentOptions } from './MessageMarkdownRenderer';
+import { type PromptActions, renderPromptActions } from './PromptEditor';
 import {
   beginPromptScroll,
   clearPromptScroll,
@@ -202,6 +203,7 @@ export class MessageRenderer {
     private readonly onSubagentRendered?: (state: SubagentState | AsyncSubagentState) => void,
     private readonly onSaveReply?: (markdown: string) => void,
     private readonly onAddDiffNote?: (note: DiffNote) => void,
+    private readonly promptActions?: (message: ChatMessage) => PromptActions | null,
   ) {
     this.app = plugin.app;
     this.imagePreviewModal = new ImagePreviewModal(this.app);
@@ -894,6 +896,7 @@ export class MessageRenderer {
       }
       this.applyUserTocTitle(msgEl, msg, textToShow || userPresentation?.quote || '');
       this.addBranchButtons(msgEl, msg, false, allMessages, index);
+      if (!this.suppressConversationActions) this.addPromptActions(msgEl, msg);
       if (msg.userMessageId && !this.suppressConversationActions) {
         if (this.rewindCallback && this.isRewindEligible(allMessages, index)) {
           this.actions.addRewindButton(msgEl, msg.id);
@@ -3174,8 +3177,23 @@ export class MessageRenderer {
     });
   }
 
+  private addPromptActions(element: HTMLElement, message: ChatMessage): void {
+    const actions = this.promptActions?.(message);
+    if (actions) renderPromptActions(element, this.getUserMessagePresentation(message).source, actions);
+  }
+
+  refreshPromptActions(messages: readonly ChatMessage[]): void {
+    if (!this.promptActions) return;
+    const byId = new Map(messages.map(message => [message.id, message]));
+    for (const element of Array.from(this.messagesEl.querySelectorAll<HTMLElement>('.claudian-message-user[data-message-id]'))) {
+      const message = byId.get(element.dataset.messageId!);
+      if (message) this.addPromptActions(element, message);
+    }
+  }
+
   refreshActionButtons(msg: ChatMessage, allMessages?: ChatMessage[], index?: number): void {
     this.refreshBranchButtons([msg]);
+    if (this.promptActions) this.refreshPromptActions(allMessages ?? [msg]);
     if (!msg.userMessageId) return;
     const canRewind = this.isRewindEligible(allMessages, index);
     if (!canRewind) return;

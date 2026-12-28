@@ -1,5 +1,6 @@
 import { Notice } from 'obsidian';
 
+import { PromptFamilies } from '@/core/types/PromptFamilies';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 
 import { StartupProfiler } from '../../../core/performance/StartupProfiler';
@@ -21,9 +22,11 @@ import { throwIfAborted, toAbortError } from '../../../utils/abort';
 import { cancelScheduledAnimationFrame, scheduleAnimationFrame } from '../../../utils/animationFrame';
 import { revealWorkspaceLeaf } from '../../../utils/obsidianCompat';
 import { getVaultPath } from '../../../utils/path';
+import { canEditAtCheckpoint, editPoint, PromptVersions } from '../PromptVersions';
 import { unmountWelcomeContent } from '../rendering/WelcomeRenderer';
 import { dispatchComposerInputEvent } from '../ui/ComposerInputEvents';
 import { ConversationNavigationQueue } from './ConversationNavigationQueue';
+import { isUnchangedEditDraft } from './PromptEdit';
 import { getTabProviderId } from './providerResolution';
 import { ProvisionalTabCleanupCoordinator } from './ProvisionalTabCleanupCoordinator';
 import {
@@ -263,7 +266,7 @@ export class TabManager implements TabManagerInterface {
         isActive: () => this.activeTabId === tab.id,
         getActivationRevision: () => this.tabActivationRevisions.get(tab.id) ?? 0,
         getWelcomeHomeOptions: () => this.view.getWelcomeHomeOptions?.() ?? {
-          getConversations: () => this.plugin.getConversationList(),
+          getConversations: () => new PromptVersions(this.plugin.getConversationList()).history(),
         },
         onStreamingChanged: (isStreaming) => {
           this.callbacks.onTabStreamingChanged?.(tab.id, isStreaming);
@@ -454,6 +457,7 @@ export class TabManager implements TabManagerInterface {
       if (requestedTab.session.ensureNativeHistoryCurrent) {
         await requestedTab.session.ensureNativeHistoryCurrent(this.plugin);
       }
+      requestedTab.renderer?.refreshPromptActions?.(requestedTab.state.messages);
       this.callbacks.onTabSwitched?.(previousTabId, requestedTabId);
     });
   }
@@ -816,12 +820,29 @@ export class TabManager implements TabManagerInterface {
     if (this.destroyed || this.provisionalCleanupCoordinator.isRunning()) return;
     await this.conversationNavigationQueue.enqueue(async () => {
       if (this.destroyed || this.provisionalCleanupCoordinator.isRunning()) return;
+      const source = this.getActiveTab();
+      const replace = activate && !preferNewTab && !provisional && source?.conversationId
+        && source.conversationId !== conversationId && new PromptFamilies(this.plugin.getConversationList())
+          .members(source.conversationId).some(item => item.id === conversationId);
+      const other = replace && this.plugin.findConversationAcrossViews(conversationId);
+      if (other && other.view !== this.view) {
+        new Notice(t('chat.branching.otherPane'));
+        return;
+      }
+      if (replace && (source?.ui.promptEdit || source?.state.isRewinding)) {
+        new Notice(t('chat.branching.busy'));
+        return;
+      }
       await this.openConversationImmediately(
           conversationId,
           preferNewTab,
           activate,
           provisional,
         );
+      if (replace && source && this.isTabAlive(source) && this.getActiveTab()?.conversationId === conversationId
+        && this.getActiveTab()?.hydrationState === 'ready' && !source.ui.promptEdit) {
+        await this.closeTab(source.id);
+      }
       if (!revealPendingResult || this.destroyed) return;
       if (this.getActiveTab()?.conversationId === conversationId) {
         await this.revealPendingResult(conversationId);
@@ -1023,6 +1044,31 @@ export class TabManager implements TabManagerInterface {
       && this.isForkSourceSnapshotCurrent(context, sourceTab);
     if (!isSourceCurrent()) return false;
 
+    if (context.edit) {
+      const editor = sourceTab.ui.promptEdit;
+      const child = await this.forkToNewTab(context, sourceTab);
+      if (!child || child !== this.getActiveTab()) return false;
+      const accepted = child.hydrationState === 'ready' && !!child.controllers.inputController
+        && await this.sendForkPrompt(child, context.edit.displayContent ?? context.edit.request.text, context.edit);
+      if (accepted) {
+        // Detach the old presentation only after delivery. Its runtime retains the original draft.
+        if (this.isTabAlive(sourceTab) && this.getActiveTab() !== sourceTab
+          && sourceTab.conversationId === sourceConversationId && sourceTab.ui.promptEdit === editor) {
+          editor?.dispose();
+          await this.closeTab(sourceTab.id).catch(() => new Notice(t('chat.errors.recoverBranch')));
+        }
+        return true;
+      }
+      if (this.isTabAlive(sourceTab) && sourceTab.conversationId === sourceConversationId) {
+        if (this.getActiveTab() === child) await this.switchToTab(sourceTab.id);
+        new Notice(t('chat.branching.editFailed'));
+        if (editor && sourceTab.ui.promptEdit === editor && this.getActiveTab() !== child) {
+          await this.discardUnsentEdit(child, context.edit, sourceConversationId);
+        }
+      }
+      return accepted;
+    }
+
     if (context.sideQuestion !== undefined) {
       const permission = sourceTab.session.permissionSelections.get(sourceTab.providerId);
       const prePlanPermission = sourceTab.state.prePlanPermissionMode;
@@ -1033,7 +1079,7 @@ export class TabManager implements TabManagerInterface {
         tab.state.prePlanPermissionMode = prePlanPermission;
         tab.ui.permissionToggle?.updateDisplay();
       }
-      if (context.sideQuestion) this.sendSideQuestion(tab, context.sideQuestion);
+      if (context.sideQuestion) void this.sendForkPrompt(tab, context.sideQuestion);
       return true;
     }
 
@@ -1060,21 +1106,47 @@ export class TabManager implements TabManagerInterface {
     return true;
   }
 
-  private sendSideQuestion(tab: TabData, question: string): void {
+  /** Only discard the untouched staging conversation while its source editor still owns the retry. */
+  private async discardUnsentEdit(child: TabData, edit: NonNullable<ForkContext['edit']>, sourceId: string | null) {
+    const id = child.conversationId;
+    if (!id || id === sourceId || !this.isTabAlive(child) || !isUnchangedEditDraft(child, edit)) return;
+    const row = this.plugin.getConversationList().find(item => item.id === id);
+    if (!row?.pendingEdit || row.origin?.sourceConversationId !== sourceId || row.origin?.editTurn !== edit.turn) return;
+    await this.plugin.deleteConversation(id);
+  }
+
+  private sendForkPrompt(tab: TabData, question: string, edit?: ForkContext['edit']): Promise<boolean> {
     const composer = tab.session.composer;
+    const controller = tab.controllers.inputController;
+    if (!controller) return Promise.resolve(false);
     composer.value = question;
     dispatchComposerInputEvent(composer);
-    void tab.controllers.inputController?.sendMessage({
-      content: question,
-      literalContent: true,
-      onDelivery: accepted => {
-        if (accepted && composer.value === question) {
+    // A child tab can exist before the provider accepts its first turn.
+    return new Promise(resolve => {
+      let settled = false;
+      const onDelivery = (accepted: boolean) => {
+        if (settled) return;
+        settled = true;
+        resolve(accepted);
+        if (composer.value !== question) return;
+        if (!accepted && edit && !tab.ui.quotedMessages?.length && !tab.ui.imageContextManager?.hasImages()) {
+          tab.ui.imageContextManager?.setImages(edit.request.images ?? []);
+          tab.ui.fileContextManager?.restoreAttachedVaultFiles(edit.request.contextFiles ?? []);
+        }
+        if (accepted) {
           composer.value = '';
           dispatchComposerInputEvent(composer);
         }
-      },
-    }).catch((error: unknown) => {
-      new Notice(t('chat.fork.failed', { error: error instanceof Error ? error.message : String(error) }));
+      };
+      void controller.sendMessage({
+        content: question,
+        ...(edit ? { turnRequestOverride: edit.request, images: edit.request.images ?? [] } : {}),
+        literalContent: true,
+        onDelivery,
+      }).catch((error: unknown) => {
+        onDelivery(false);
+        new Notice(t('chat.fork.failed', { error: error instanceof Error ? error.message : String(error) }));
+      });
     });
   }
 
@@ -1144,6 +1216,12 @@ export class TabManager implements TabManagerInterface {
   private isForkSourceSnapshotCurrent(context: ForkContext, sourceTab: TabData): boolean {
     const providerId = context.providerId ?? sourceTab.providerId;
     const capabilities = ProviderRegistry.getCapabilities(providerId, context.sourceProviderState);
+    if (context.edit) {
+      const point = editPoint(sourceTab.state.messages, context.edit.messageId,
+        canEditAtCheckpoint(capabilities));
+      return sourceTab === this.getActiveTab() && !sourceTab.session.hasWork && !sourceTab.state.isSwitchingConversation
+        && point?.turn === context.edit.turn && point.checkpoint === context.resumeAt;
+    }
     if (capabilities.forkMode === 'checkpoint' && capabilities.supportsForkDuringTurn === false) {
       const target = context.messages.at(-1);
       return !sourceTab.state.isStreaming && !sourceTab.state.isRewinding && !sourceTab.session.activeTurn
@@ -1191,7 +1269,7 @@ export class TabManager implements TabManagerInterface {
     const conversation = await this.plugin.createConversation({
       providerId: context.providerId,
       ...(sourceConversationId
-        ? { origin: { kind: 'fork' as const, sourceConversationId } }
+        ? { origin: { kind: 'fork' as const, sourceConversationId, ...(context.edit && { editTurn: context.edit.turn }) } }
         : {}),
       ...(context.sourceSelectedModel ? { selectedModel: context.sourceSelectedModel } : {}),
       ...(selectedReasoning !== undefined ? { selectedReasoning } : {}),
@@ -1200,11 +1278,15 @@ export class TabManager implements TabManagerInterface {
       ...(context.currentNote ? { currentNote: context.currentNote } : {}),
     });
 
-    const title = context.sourceTitle
+    const title = context.sourceTitle && !context.edit
       ? this.buildForkTitle(context.sourceTitle, context.forkAtUserMessage)
-      : undefined;
+      : context.sourceTitle;
 
     try {
+      if (context.fresh) {
+        if (title) await this.plugin.updateConversation(conversation.id, { title });
+        return conversation.id;
+      }
       const forkProviderState = await this.buildForkProviderState(context);
       await this.plugin.updateConversation(conversation.id, {
         messages: context.messages,
@@ -1223,7 +1305,7 @@ export class TabManager implements TabManagerInterface {
     return conversation.id;
   }
 
-  private async buildForkProviderState(context: ForkContext): Promise<Record<string, unknown> | undefined> {
+  private async buildForkProviderState(context: ForkContext & { fresh?: false }): Promise<Record<string, unknown> | undefined> {
     const providerId = context.providerId ?? this.getActiveTab()?.providerId;
     if (!providerId) throw new Error('Cannot fork without an active provider.');
     const vaultPath = getVaultPath(this.plugin.app);

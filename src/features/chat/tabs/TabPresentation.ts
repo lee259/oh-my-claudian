@@ -38,6 +38,7 @@ export async function detachTabPresentation(tab: TabData): Promise<void> {
   if (!presentation) return;
   if (tab.presentationEpoch && presentation.epoch !== tab.presentationEpoch) return;
   const { dom, ui, controllers, renderer } = presentation;
+  ui.promptEdit?.dispose();
   runtime.captureMetadataContext();
   runtime.retainedImages = [...(ui.imageContextManager?.getAttachedImages() ?? [])];
   runtime.retainedQuotes = ui.quotedMessages.map(quote => ({ ...quote }));

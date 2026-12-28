@@ -8,6 +8,24 @@ export class RuntimeComposer {
   private readonly listeners = new Set<(value: string) => void>();
   private binding: { input: ComposerInputElement; onInput: () => void } | null = null;
 
+  private originalDraft?: ComposerDraft;
+
+  get persistentSnapshot(): ComposerDraft {
+    return this.originalDraft ?? this.snapshot;
+  }
+
+  beginPromptEdit(text: string): () => void {
+    if (this.originalDraft) throw new Error('A prompt edit is already active');
+    const original = this.snapshot;
+    this.originalDraft = original;
+    this.snapshot = { text, pickedSkills: [] };
+    return () => {
+      if (this.originalDraft !== original) return;
+      this.originalDraft = undefined;
+      this.snapshot = original;
+    };
+  }
+
   get value(): string { return this.snapshot.text; }
   set value(text: string) {
     this.snapshot = {

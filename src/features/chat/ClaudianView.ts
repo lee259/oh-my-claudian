@@ -2,7 +2,9 @@ import type { EventRef, TFile, WorkspaceLeaf } from 'obsidian';
 import { ItemView, Notice, Scope, setIcon } from 'obsidian';
 import { h } from 'preact';
 
+import { PromptFamilies } from '@/core/types/PromptFamilies';
 import type { ChatFeatureHost, FeatureTabManagerHost } from '@/features/chat/ChatFeatureHost';
+import { PromptVersions } from '@/features/chat/PromptVersions';
 
 import { StartupProfiler } from '../../core/performance/StartupProfiler';
 import { getHiddenProviderCommandSet } from '../../core/providers/commands/hiddenCommands';
@@ -452,7 +454,7 @@ export class ClaudianView extends ItemView {
   /** Presentation-only data and actions for the empty chat home surface. */
   getWelcomeHomeOptions() {
     return {
-      getConversations: () => this.plugin.getConversationList(),
+      getConversations: () => new PromptVersions(this.plugin.getConversationList(), this.getActiveTab()?.conversationId).history(),
       getConversationActivity: (item: ConversationMeta) => {
         const runtime = this.plugin.conversationRuntimes?.get(item.id);
         return activityFor(runtime?.isRunning ?? false, runtime?.state.attention ?? null, item.isUnread);
@@ -1233,7 +1235,7 @@ export class ClaudianView extends ItemView {
     const list = container.querySelector<HTMLElement>('.claudian-history-list');
     if (!list) return;
 
-    const archivedSessionCount = this.plugin.getConversationList()
+    const archivedSessionCount = new PromptVersions(this.plugin.getConversationList()).history()
       .filter(conversation => conversation.isArchived).length;
     const archiveLabel = t('chat.history.archivedSessions');
     const control = list.createDiv({ cls: 'claudian-history-archive-control' });
@@ -1295,9 +1297,11 @@ export class ClaudianView extends ItemView {
       return;
     }
 
-    const openTabs = this.getOpenConversationTabs(conversationId);
-    if (this.plugin.conversationRuntimes?.hasWork(conversationId)
-      || openTabs.some(({ tab }) => tab.state.isStreaming)) {
+    const family = new PromptFamilies(this.plugin.getConversationList()).members(conversationId);
+    const ids = new Set([conversationId, ...family.map(item => item.id)]);
+    const openTabs = this.getOpenConversationTabs(ids);
+    if ([...ids].some(id => this.plugin.conversationRuntimes?.hasWork(id))
+      || openTabs.some(({ tab }) => tab.state.isStreaming || tab.ui?.promptEdit)) {
       new Notice(t('chat.errors.runningArchive'));
       return;
     }
@@ -1330,7 +1334,7 @@ export class ClaudianView extends ItemView {
     });
   }
 
-  private getOpenConversationTabs(conversationId: string): Array<{
+  private getOpenConversationTabs(ids: ReadonlySet<string>): Array<{
     manager: FeatureTabManagerHost;
     tab: TabData;
   }> {
@@ -1346,7 +1350,7 @@ export class ClaudianView extends ItemView {
     const openTabs: Array<{ manager: FeatureTabManagerHost; tab: TabData }> = [];
     for (const manager of managers) {
       for (const tab of manager.getAllTabs()) {
-        if (tab.conversationId === conversationId) {
+        if (tab.conversationId && ids.has(tab.conversationId)) {
           openTabs.push({ manager, tab });
         }
       }
@@ -1558,6 +1562,10 @@ export class ClaudianView extends ItemView {
         return false;
       }
       if (this.backgroundTasksControl?.close(true)) return false;
+      if (!e.defaultPrevented && activeTab?.ui?.promptEdit) {
+        activeTab.ui.promptEdit.cancel();
+        return false;
+      }
       if (!e.defaultPrevented && activeTab?.controllers.conversationController?.backFromSubagentTranscript?.()) {
         e.preventDefault();
         return false;

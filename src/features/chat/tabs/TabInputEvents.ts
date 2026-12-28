@@ -83,6 +83,17 @@ export function wireTabInputEvents(tab: TabData, plugin: ChatFeatureHost): void 
   };
 
   const keydownHandler = (e: KeyboardEvent) => {
+    if (ui.promptEdit) {
+      if (ui.fileContextManager?.handleMentionKeydown(e)) return;
+      if (e.key === 'Escape' && !e.isComposing) {
+        e.preventDefault();
+        e.stopPropagation();
+        ui.promptEdit.cancel();
+        return;
+      }
+      sendTabInputMessageFromEnterKey(tab, plugin.settings, e);
+      return;
+    }
     if (ui.bangBashModeManager?.isActive()) {
       ui.bangBashModeManager.handleKeydown(e);
       syncBangBashSuppression();

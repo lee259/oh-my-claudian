@@ -334,6 +334,10 @@
       "notes": "Related notes"
     },
     "branching": {
+      "otherPane": "This version is open in another pane. Close it there to switch here.",
+      "editing": "Editing past message",
+      "editFailed": "Could not send the new version. Your edit is still in the composer.",
+      "sendVersion": "Send as new version",
       "previous": "Previous branch",
       "next": "Next branch",
       "fromPrompt": "Branch from this prompt",
