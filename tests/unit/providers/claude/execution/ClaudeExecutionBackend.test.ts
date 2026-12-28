@@ -820,6 +820,7 @@ describe('ClaudeExecutionBackend', () => {
       tools: [],
     }));
 
+    expect(sdkMock.getLastOptions()?.extraArgs).not.toHaveProperty('safe-mode');
     const oneShot = backend.createSession(createConfig({
       lifecycle: 'ephemeral',
       nativePersistence: 'disabled-if-supported',
@@ -828,6 +829,7 @@ describe('ClaudeExecutionBackend', () => {
       configuration: {
         systemInstructions: {
           kind: 'explicit',
+          purpose: 'title',
           instructions: 'Generate a title.',
         },
         reasoning: null,
@@ -840,6 +842,7 @@ describe('ClaudeExecutionBackend', () => {
       tools: [],
     }));
     expect(sdkMock.getLastOptions()?.thinking).toBeUndefined();
+    expect(sdkMock.getLastOptions()?.extraArgs).toHaveProperty('safe-mode', null);
     expect(oneShot.getSnapshot().providerSessionId).toBeUndefined();
   });
 

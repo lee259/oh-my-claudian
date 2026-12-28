@@ -201,6 +201,9 @@ export class ClaudeExecutionRequestEncoder {
     const defaultPromptSections = buildSystemPromptSections(systemPromptSettings, {
       capabilities: { obsidianVaultTool: obsidianVaultToolEnabled },
     });
+    // Passive tools alone do not prevent SessionStart hooks during automatic naming.
+    const { systemInstructions } = request.configuration;
+    const isolateTitle = systemInstructions.kind === 'explicit' && systemInstructions.purpose === 'title';
     const resolvedSystemPrompt = resolveProviderSystemInstructions(
       request.configuration.systemInstructions,
       () => defaultPromptSections.map(section => section.text).join('\n\n'),
@@ -265,6 +268,7 @@ export class ClaudeExecutionRequestEncoder {
       ),
       // Auto mode stays available so safe-mode changes can remain live setters.
       extraArgs: {
+        ...(isolateTitle ? { 'safe-mode': null } : {}),
         'enable-auto-mode': null,
         'replay-user-messages': null,
         ...(enableChrome ? { chrome: null } : {}),
@@ -306,6 +310,7 @@ export class ClaudeExecutionRequestEncoder {
       effort,
       sdkPermissionMode,
       restartKey: JSON.stringify({
+        isolateTitle,
         systemPrompt,
         tools: policy.tools,
         disallowedTools: options.disallowedTools,
