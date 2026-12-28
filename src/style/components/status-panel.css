@@ -53,7 +53,7 @@
 .claudian-status-panel-activity-icon svg {
   width: 15px;
   height: 15px;
-  animation: claudian-spin 0.9s linear;
+  animation: claudian-spin 0.9s linear infinite;
 }
 
 .claudian-status-panel-activity-label {
@@ -91,9 +91,10 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 0;
+  padding: 4px 6px;
+  margin-inline: -6px;
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: 6px;
   transition: background var(--claudian-motion-standard, 180ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
   overflow: hidden;
 }
@@ -120,16 +121,18 @@
 }
 
 .claudian-status-panel-label {
-  font-family: var(--font-monospace);
-  font-size: 13px;
+  flex-shrink: 0;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   color: var(--text-normal);
 }
 
 .claudian-status-panel-current {
   flex: 1;
-  font-family: var(--font-monospace);
-  font-size: 13px;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
   color: var(--text-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -153,6 +156,10 @@
 
 .claudian-status-panel-content {
   padding: 2px 0;
+  max-height: min(220px, 28vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 /* Individual todo item - shared by status panel and inline tool via .claudian-todo-list-container */
@@ -174,11 +181,11 @@
 }
 
 .claudian-todo-list-container .claudian-todo-text {
-  font-family: var(--font-monospace);
-  font-size: 12px;
-  line-height: 1.4;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
+  line-height: 1.45;
   flex: 1;
-  padding-left: 12px;
+  padding-left: 10px;
 }
 
 .claudian-todo-list-container .claudian-todo-pending .claudian-todo-status-icon {
