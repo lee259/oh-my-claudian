@@ -302,6 +302,7 @@ button.claudian-composer-quote-action:disabled {
 }
 
 .claudian-composer-quote > button.claudian-composer-quote-action--remove {
+  flex: none;
   width: 18px;
   height: 18px;
   color: var(--text-muted);

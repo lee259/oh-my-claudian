@@ -7,6 +7,12 @@ describe('Chat input toolbar styles', () => {
     'utf8',
   );
 
+  it('keeps the remove button full size when long quotes truncate', () => {
+    const remove = css.match(/\.claudian-composer-quote > button\.claudian-composer-quote-action--remove\s*\{([^}]*)\}/)?.[1];
+    expect(remove).toContain('flex: none;');
+    expect(remove).toContain('width: 18px;');
+  });
+
   it('anchors the send button inside the composer and leaves room for the toolbar', () => {
     expect(css).toMatch(
       /\.claudian-input-send-button\s*\{[\s\S]*?position:\s*absolute;/,
