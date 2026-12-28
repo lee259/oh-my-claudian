@@ -482,6 +482,7 @@ button.claudian-message-selection-action svg {
 }
 
 .claudian-home-conversation-open {
+  justify-content: flex-start;
   flex: 1 1 auto;
   width: auto;
   box-shadow: none;
@@ -543,9 +544,14 @@ button.claudian-message-selection-action svg {
   justify-content: center;
   margin-inline-start: 6px;
   color: var(--interactive-accent);
+  transition: opacity var(--claudian-motion-standard, 180ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
 }
 
 .claudian-home-conversation-loading--running {
+  /* Reserve the 24px stop target plus a gap even when the spinner is hidden. */
+  box-sizing: border-box;
+  flex-basis: 30px;
+  padding-inline-start: 6px;
   margin-inline-start: auto;
   color: var(--text-muted);
 }
@@ -595,7 +601,8 @@ button.claudian-message-selection-action svg {
 
 .claudian-home-conversation:hover .claudian-home-conversation-loading,
 .claudian-home-conversation:focus-within .claudian-home-conversation-loading {
-  display: none;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .claudian-home-conversation-archive:hover,
