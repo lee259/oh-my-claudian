@@ -59,7 +59,10 @@ export class DeepSeekRemoteClient {
     const response = await requestHTTP(new URL(`/api/${method}`, this.origin), 'POST', {
       Cookie: this.cookie, 'Content-Type': 'application/json',
     }, JSON.stringify({ type: 'client-request', rpcId, method, payload: { args } }), signal, options.timeoutMs);
-    // Only the catalog read moved in DSH 0.3. Do not retry other failures or session mutations.
+    // Only retry absent read endpoints. Never retry mutations or authorization failures.
+    if (method === 'session/events' && response.status === 404) {
+      return this.call('session/page', args, options);
+    }
     if (method === 'models/catalog' && response.status === 404) {
       return this.call('session/modelCatalog', args, options);
     }
