@@ -22,6 +22,7 @@ export function startPromptEdit(
     return;
   }
 
+  session.captureMetadataContext();
   const context = message.executionInput?.context;
   const note = context?.currentNote?.path;
   const files = new Set(context?.contextFiles);

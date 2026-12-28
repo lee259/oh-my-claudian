@@ -34,20 +34,27 @@ export class ConversationArchiveCoordinator {
         if (change?.undo) undos.set(key, change.undo);
       }
     } catch (error) {
-      await Promise.allSettled([...undos.values()].map(undo => undo()));
-      this.deps.notify();
-      throw error;
+      const remaining = new Set(changed);
+      await Promise.allSettled([...undos].map(async ([key, undo]) => {
+        if (await undo()) remaining.delete(key);
+      }));
+      return this.publishFailure([...remaining], error);
     }
-    this.deps.notify();
-    if (changed.length) await this.deps.sync(changed);
+    await this.publish(changed);
     if (!undos.size) return;
     return async () => {
       const restored: string[] = [];
-      for (const [key, undo] of undos) if (await undo()) restored.push(key);
-      if (restored.length) {
-        this.deps.notify();
-        await this.deps.sync(restored);
+      let failure: { error: unknown } | undefined;
+      for (const [key, undo] of undos) {
+        try {
+          if (await undo()) restored.push(key);
+        } catch (error) {
+          failure ??= { error };
+        }
       }
+      if (failure && !restored.length) throw failure.error;
+      if (failure) return this.publishFailure(restored, failure.error);
+      if (restored.length) await this.publish(restored);
       return restored.length === undos.size;
     };
   }
@@ -64,13 +71,33 @@ export class ConversationArchiveCoordinator {
       const conversation = conversations.get(id);
       if (conversation && !busy(id) && isEligible(conversation)) await this.deps.cool(id);
     }
-    const archivedIds = await this.deps.repository.archiveConversationsIf(ids, conversation => (
-      !busy(conversation.id) && isEligible(conversation)
-    ));
-    if (archivedIds.length > 0) {
-      this.deps.notify();
-      await this.deps.sync(archivedIds);
+    const archivedIds: string[] = [];
+    const eligible = (conversation: Readonly<ConversationMeta>) =>
+      !busy(conversation.id) && isEligible(conversation);
+    try {
+      // The repository only returns committed IDs when the entire call succeeds.
+      for (const id of new Set(ids)) {
+        archivedIds.push(...await this.deps.repository.archiveConversationsIf([id], eligible));
+      }
+    } catch (error) {
+      if (!archivedIds.length) throw error;
+      return this.publishFailure(archivedIds, error);
     }
+    if (archivedIds.length) await this.publish(archivedIds);
     return archivedIds;
+  }
+
+  private async publish(ids: readonly string[]): Promise<void> {
+    this.deps.notify();
+    if (ids.length) await this.deps.sync(ids);
+  }
+
+  private async publishFailure(ids: readonly string[], error: unknown): Promise<never> {
+    try {
+      await this.publish(ids);
+    } catch {
+      // Preserve the original mutation error if publication also fails.
+    }
+    throw error;
   }
 }

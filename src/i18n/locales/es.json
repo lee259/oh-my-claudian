@@ -334,6 +334,9 @@
       "notes": "Notas relacionadas"
     },
     "branching": {
+      "protectedTurn": "Retroceder aquí desvincularía las versiones guardadas. Edita el mensaje o crea otra conversación.",
+      "deleteVersions": "¿Eliminar esta conversación y sus {count} versiones? No se puede deshacer.",
+      "finishEdit": "Envía o cancela la edición primero.",
       "otherPane": "Esta versión está abierta en otro panel. Ciérrala allí para cambiar aquí.",
       "editing": "Editando mensaje anterior",
       "editFailed": "No se pudo enviar la nueva versión. Se conserva tu edición.",

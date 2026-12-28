@@ -65,11 +65,25 @@ export class PromptVersions {
     return this.history().filter(item => !item.isArchived);
   }
 
+  /** Truncating either endpoint would detach the version from its original prompt. */
+  protectsPrefix(messages: readonly ChatMessage[], index: number): boolean {
+    const current = this.current && this.byId.get(this.current);
+    if (!current) return false;
+    const retained = messages.slice(0, index).filter(isCanonicalUserMessage).length;
+    return this.rows.some(row => {
+      const origin = row.origin;
+      if (origin?.kind !== 'fork' || !origin.editTurn || origin.editTurn <= retained) return false;
+      const parent = this.byId.get(origin.sourceConversationId ?? '');
+      return !!parent && parent.providerId === row.providerId
+        && (current === row || current === parent);
+    });
+  }
+
   controls(messages: readonly ChatMessage[], id: string, checkpointFork: boolean) {
     const point = promptPosition(messages, id, checkpointFork);
     if (!point) return null;
     const versions = this.at(point.turn);
-    const editable = point.turn === 1 || !!point.checkpoint;
+    const editable = point.editable;
     return editable || versions.length ? { turn: point.turn, editable, versions } : null;
   }
 
@@ -94,14 +108,15 @@ function promptPosition(messages: readonly ChatMessage[], id: string, checkpoint
   const index = messages.findIndex(message => message.id === id);
   if (index < 0 || !isCanonicalUserMessage(messages[index])) return null;
   const turn = messages.slice(0, index).filter(isCanonicalUserMessage).length + 1;
-  if (turn === 1) return { turn };
+  if (turn === 1) return { turn, editable: true };
   const previous = messages[index - 1];
   if (!checkpointFork || previous.role !== 'assistant' || previous.isInterrupt
-    || previous.isAutomaticResponse || !previous.assistantMessageId) return { turn };
-  return { turn, checkpoint: previous.assistantMessageId };
+    || previous.isAutomaticResponse || !previous.assistantMessageId) return { turn, editable: false };
+  return { turn, editable: true, checkpoint: previous.assistantMessageId };
 }
 
 export function editPoint(messages: readonly ChatMessage[], id: string, checkpointFork: boolean) {
   const point = promptPosition(messages, id, checkpointFork);
-  return point?.turn === 1 || point?.checkpoint ? point : null;
+  if (!point?.editable) return null;
+  return point.checkpoint ? { turn: point.turn, checkpoint: point.checkpoint } : { turn: point.turn };
 }

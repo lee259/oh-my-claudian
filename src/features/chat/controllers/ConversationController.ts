@@ -1,6 +1,7 @@
 import { Menu, Notice, setIcon } from 'obsidian';
 
 import type { ConversationUpdate } from '@/core/types/chat';
+import { PromptFamilies } from '@/core/types/PromptFamilies';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 import { PromptVersions } from '@/features/chat/PromptVersions';
 
@@ -108,6 +109,7 @@ export interface ConversationControllerDeps {
   setWelcomeEl: (el: HTMLElement | null) => void;
   getMessagesEl: () => HTMLElement | null;
   getInputEl: () => Pick<HTMLTextAreaElement, 'value' | 'focus'>;
+  isEditingPrompt?: () => boolean;
   restoreMessageToComposer?: (message: RestoredComposerMessage) => void;
   getMetadataContext?: () => ConversationMetadataContext;
   getFileContextManager: () => FileContextManager | null;
@@ -768,10 +770,20 @@ export class ConversationController {
     this.callbacks.onConversationSwitched?.();
   }
 
+  private wouldDetachVersion(index: number): boolean {
+    const { state, plugin } = this.deps;
+    return !!state.currentConversationId && new PromptVersions(plugin.getConversationList(), state.currentConversationId)
+      .protectsPrefix(state.messages, index);
+  }
+
   async rewind(
     userMessageId: string,
     mode: ChatRewindMode = 'code-and-conversation',
   ): Promise<void> {
+    if (this.deps.isEditingPrompt?.()) {
+      new Notice(t('chat.branching.finishEdit'));
+      return;
+    }
     const { plugin, state } = this.deps;
 
     if (state.isRewinding) {
@@ -787,6 +799,10 @@ export class ConversationController {
     const userIdx = msgs.findIndex(m => m.id === userMessageId);
     if (userIdx === -1) {
       new Notice(t('chat.rewind.failed', { error: 'Message not found' }));
+      return;
+    }
+    if (this.wouldDetachVersion(userIdx)) {
+      new Notice(t('chat.branching.protectedTurn'));
       return;
     }
     const userMsg = msgs[userIdx];
@@ -807,7 +823,7 @@ export class ConversationController {
       if (state.currentConversationId !== conversationId) return false;
       const currentMessages = state.messages;
       const currentUserIdx = currentMessages.findIndex(message => message.id === userMessageId);
-      if (currentUserIdx < 0) return false;
+      if (currentUserIdx < 0 || this.wouldDetachVersion(currentUserIdx)) return false;
       const currentUser = currentMessages[currentUserIdx];
       if (currentUser.userMessageId !== userMsg.userMessageId) return false;
       const currentContext = findRewindContext(currentMessages, currentUserIdx);
@@ -961,7 +977,7 @@ export class ConversationController {
     const generation = state.streamGeneration;
     const nativeUserId = userMessage.userMessageId;
     const coordinator = this.getExecutionCoordinator();
-    if (state.isStreaming || state.isRewinding || !conversationId || !nativeUserId
+    if (this.deps.isEditingPrompt?.() || state.isStreaming || state.isRewinding || !conversationId || !nativeUserId
       || !coordinator || coordinator.hasSessionWork || coordinator.getBackgroundTasks().length) return false;
 
     const isCurrent = (): boolean => {
@@ -970,7 +986,7 @@ export class ConversationController {
         || userMessage.userMessageId !== nativeUserId || this.getExecutionCoordinator() !== coordinator) return false;
       const index = state.messages.indexOf(userMessage);
       const replies = state.messages.slice(index + 1);
-      return index >= 0 && replies.length > 0 && replies.every(reply => (
+      return index >= 0 && !this.wouldDetachVersion(index) && replies.length > 0 && replies.every(reply => (
         reply.role === 'assistant' && !reply.isAutomaticResponse && !reply.content
         && !reply.contentBlocks?.length && !reply.toolCalls?.length && !reply.images?.length
       ));
@@ -1136,6 +1152,10 @@ export class ConversationController {
   }
 
   async navigateBranch(messageId: string, branchMessageId?: string): Promise<void> {
+    if (this.deps.isEditingPrompt?.()) {
+      new Notice(t('chat.branching.finishEdit'));
+      return;
+    }
     const { state, renderer } = this.deps;
     if (!this.getExecutionCoordinator()?.supportsConversationBranches) return;
     if (this.branchRecoveryRequired) {
@@ -2094,11 +2114,38 @@ export class ConversationController {
     const { plugin, state } = this.deps;
     if (state.isStreaming && options.sessionActionMode !== 'archived') return;
 
-    await plugin.deleteConversation(conversationId);
+    const families = new PromptFamilies(plugin.getConversationList());
+    const root = families.root(conversationId);
+    const members = families.members(root);
+    if (!members.length) return;
+    if (members.length === 1) {
+      await plugin.deleteConversation(conversationId);
+    } else {
+      const confirmed = await confirm(plugin.app,
+        t('chat.branching.deleteVersions', { count: String(members.length) }), t('common.delete'), 'destructive');
+      if (!confirmed || this.deps.isDisposed?.()) return;
+
+      // Keep the remaining tree connected even if a later deletion fails.
+      const remaining = new Set(members.map(row => row.id));
+      while (remaining.size) {
+        const live = new PromptFamilies(plugin.getConversationList()).members(root);
+        if (live.length !== remaining.size || live.some(row => !remaining.has(row.id)
+          || row.isArchived !== members.find(member => member.id === row.id)?.isArchived
+          || plugin.conversationRuntimes?.hasWork(row.id)
+          || plugin.conversationRuntimes?.get(row.id)?.presentation?.ui.promptEdit)) {
+          throw new Error(t('chat.errors.deleteConversation'));
+        }
+        const parents = new Set(live.map(row => row.origin?.sourceConversationId));
+        const leaf = live.find(row => !parents.has(row.id));
+        if (!leaf) throw new Error(t('chat.errors.deleteConversation'));
+        await plugin.deleteConversation(leaf.id);
+        remaining.delete(leaf.id);
+      }
+    }
     if (this.deps.isDisposed?.()) return;
     options.onRerender();
 
-    if (conversationId === state.currentConversationId) {
+    if (members.some(row => row.id === state.currentConversationId)) {
       await this.loadActive();
     }
   }

@@ -1984,9 +1984,14 @@ it('requests a composer edit on saved prompts and refreshes version controls aft
     () => ProviderRegistry.getCapabilities('codex'), undefined, undefined, undefined, undefined, undefined, undefined,
     () => ({ current: 'a', versions, editable: true, navigate: jest.fn(), edit }),
   );
-  const prompt: ChatMessage = { id: 'user', role: 'user', content: 'Check the files.', timestamp: 1 };
+  const prompt: ChatMessage = {
+    id: 'user', role: 'user', timestamp: 1,
+    content: 'Check the files.\n\n<editor_selection path="Notes/Guide.md" lines="1-2">\n<![CDATA[See @Other.md here]]>\n</editor_selection>',
+    executionInput: { schemaVersion: 1, canonicalText: 'Check the files.', context: { contextFiles: ['Other.md'] } },
+  };
   renderer.renderMessages([prompt], () => '');
   expect(getByRole(host, 'button', { name: 'Edit' })).toBeTruthy();
+  expect(getByRole(host, 'button', { name: 'Other.md' })).toBeTruthy();
   versions.push('a', 'b');
   renderer.refreshPromptActions([prompt]);
   getByRole(host, 'button', { name: 'Edit' }).click();

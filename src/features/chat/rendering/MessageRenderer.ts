@@ -33,7 +33,7 @@ import {
 import type { ChatMessage, CitationGroup, ContentBlock, ImageAttachment, ToolCallInfo } from '../../../core/types';
 import { createTurnStats } from '../../../core/types';
 import { getLocale, t } from '../../../i18n/i18n';
-import { extractUserDisplayContent, parseExecutionInputContextFromPrompt } from '../../../utils/context';
+import { parseExecutionInputContextFromPrompt } from '../../../utils/context';
 import { formatDurationMmSs } from '../../../utils/date';
 import type { DiffNote } from '../../../utils/diffNotes';
 import { registerFileLinkHandler } from '../../../utils/fileLink';
@@ -55,7 +55,7 @@ import { renderCompactBoundary } from './CompactBoundaryRenderer';
 import { getOrCreateMessageActionRow } from './MessageActionRow';
 import { MessageActions } from './MessageActions';
 import { MessageMarkdownRenderer, type RenderContentOptions } from './MessageMarkdownRenderer';
-import { type PromptActions, renderPromptActions } from './PromptEditor';
+import { type PromptActions, promptText, renderPromptActions } from './PromptEditor';
 import {
   beginPromptScroll,
   clearPromptScroll,
@@ -325,7 +325,7 @@ export class MessageRenderer {
   }
 
   private getUserMessagePresentation(msg: ChatMessage): { source: string; quote: string; body: string } {
-    const source = msg.displayContent ?? extractUserDisplayContent(msg.content) ?? msg.content;
+    const source = promptText(msg);
     const lines = source.replace(/\r\n?/g, '\n').split('\n');
     const quoteLines: string[] = [];
     let index = 0;
@@ -432,7 +432,7 @@ export class MessageRenderer {
     });
   }
 
-  private renderInputContext(msgEl: HTMLElement, msg: ChatMessage): void {
+  private renderInputContext(msgEl: HTMLElement, msg: ChatMessage, sourceText: string): void {
     const parsedFallback = parseExecutionInputContextFromPrompt(msg.content);
     const ledgerContext = msg.executionInput?.context;
     const context = ledgerContext
@@ -450,7 +450,6 @@ export class MessageRenderer {
     const editor = context.editorSelection?.mode === 'selection' && context.editorSelection.selectedText
       ? context.editorSelection : undefined;
     const browser = context.browserSelection?.selectedText ? context.browserSelection : undefined;
-    const sourceText = msg.displayContent ?? msg.content;
     const isMentioned = (path: string) => {
       const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       return new RegExp(`@${escaped}(?=$|[\\s,;:!?)}\\]])`, 'u').test(sourceText);
@@ -568,7 +567,7 @@ export class MessageRenderer {
     this.setTranscriptIdentity(msgEl, { turnId: msg.id, ...(msg.role === 'assistant' ? { runId: msg.id } : {}) });
 
     if (msg.role === 'user' && msg.images?.length) this.renderMessageImages(msgEl, msg.images);
-    if (msg.role === 'user') this.renderInputContext(msgEl, msg);
+    if (userPresentation) this.renderInputContext(msgEl, msg, userPresentation.source);
 
     const contentEl = msgEl.createDiv({ cls: 'claudian-message-content', attr: { dir: 'auto' } });
 
@@ -883,7 +882,7 @@ export class MessageRenderer {
     this.setTranscriptIdentity(msgEl, transcriptIdentity);
 
     if (msg.role === 'user' && msg.images?.length) this.renderMessageImages(msgEl, msg.images);
-    if (msg.role === 'user') this.renderInputContext(msgEl, msg);
+    if (userPresentation) this.renderInputContext(msgEl, msg, userPresentation.source);
 
     const contentEl = msgEl.createDiv({ cls: 'claudian-message-content', attr: { dir: 'auto' } });
 
@@ -3179,7 +3178,7 @@ export class MessageRenderer {
 
   private addPromptActions(element: HTMLElement, message: ChatMessage): void {
     const actions = this.promptActions?.(message);
-    if (actions) renderPromptActions(element, this.getUserMessagePresentation(message).source, actions);
+    if (actions) renderPromptActions(element, promptText(message), actions);
   }
 
   refreshPromptActions(messages: readonly ChatMessage[]): void {

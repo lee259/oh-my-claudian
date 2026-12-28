@@ -1053,12 +1053,16 @@ describe('TabManager provider execution orchestration', () => {
     expect(manager.getActiveTab()).toBe(source);
   });
 
-  it('starts an edited first prompt fresh without copying the previous native session or input ledger', async () => {
+  async function setupPromptEdit() {
     const { manager, plugin } = createManager();
     const source = (await manager.createTab())!;
     source.conversationId = 'source';
     source.state.messages = [{ id: 'one', role: 'user', content: 'Old', timestamp: 1 }];
     plugin.getCachedConversation.mockReturnValue({ id: 'forked', providerId: 'claude', messages: [] });
+    source.ui.promptEdit = { send: jest.fn(), cancel: jest.fn(), dispose: jest.fn() };
+    plugin.getConversationList.mockReturnValue([{
+      id: 'forked', pendingEdit: true, origin: { kind: 'fork', sourceConversationId: 'source', editTurn: 1 },
+    }]);
     const sendMessage = jest.fn(async ({ onDelivery }) => onDelivery(true));
     mockInitializeTabControllers.mockImplementationOnce(tab => {
       tab.controllers.inputController = { sendMessage };
@@ -1066,10 +1070,30 @@ describe('TabManager provider execution orchestration', () => {
     });
     plugin.getConversationSync.mockImplementation((id: string) => ({ id, providerId: 'claude', messages: [] }));
     const fork = mockInitializeTabControllers.mock.calls[0][3];
-    await fork({
+    const submit = async () => await fork({
       messages: [], providerId: 'claude', sourceConversationId: 'source', fresh: true,
       edit: { turn: 1, messageId: 'one', request: { text: 'Revised', images: [] } },
     });
+    return { manager, plugin, source, sendMessage, submit };
+  }
+
+  it('cleans up an untouched child if navigation wins before delivery starts', async () => {
+    const { manager, source, plugin, sendMessage, submit } = await setupPromptEdit();
+    const create = manager.createTab.bind(manager);
+    jest.spyOn(manager, 'createTab').mockImplementationOnce(async (...args) => {
+      const child = await create(...args);
+      await manager.switchToTab(source.id);
+      return child;
+    });
+    expect(await submit()).toBe(false);
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(plugin.deleteConversation).toHaveBeenCalledWith('forked');
+    expect(manager.getActiveTab()).toBe(source);
+  });
+
+  it('starts an edited first prompt fresh without copying the previous native session or input ledger', async () => {
+    const { manager, source, plugin, sendMessage, submit } = await setupPromptEdit();
+    expect(await submit()).toBe(true);
     expect(plugin.createConversation).toHaveBeenCalledWith(expect.objectContaining({
       origin: { kind: 'fork', sourceConversationId: 'source', editTurn: 1 },
     }));
@@ -1082,16 +1106,8 @@ describe('TabManager provider execution orchestration', () => {
   });
 
   it.each(['rejected', 'thrown', 'changed', 'away', 'external'])('returns to the source editor on %s delivery', async mode => {
-    const { manager, plugin } = createManager();
-    const source = (await manager.createTab())!;
-    source.conversationId = 'source';
-    source.state.messages = [{ id: 'one', role: 'user', content: 'Old', timestamp: 1 }];
-    plugin.getCachedConversation.mockReturnValue({ id: 'forked', providerId: 'claude', messages: [] });
-    source.ui.promptEdit = { send: jest.fn(), cancel: jest.fn(), dispose: jest.fn() };
-    plugin.getConversationList.mockReturnValue([{
-      id: 'forked', pendingEdit: true, origin: { kind: 'fork', sourceConversationId: 'source', editTurn: 1 },
-    }]);
-    const sendMessage = jest.fn(async ({ onDelivery }) => {
+    const { manager, source, plugin, sendMessage, submit } = await setupPromptEdit();
+    sendMessage.mockImplementationOnce(async ({ onDelivery }) => {
       if (mode === 'external') {
         manager.getActiveTab()!.ui.fileContextManager = {
           getAttachedFiles: () => new Set(['/other/data.csv']), getManualFiles: () => [],
@@ -1103,26 +1119,9 @@ describe('TabManager provider execution orchestration', () => {
       if (mode === 'changed') manager.getActiveTab()!.session.composer.value = 'different draft';
       onDelivery(false);
     });
-    mockInitializeTabControllers.mockImplementationOnce(tab => {
-      tab.controllers.inputController = { sendMessage };
-      tab.session.composer = createMockEl();
-    });
-    plugin.getConversationSync.mockImplementation((id: string) => ({ id, providerId: 'claude', messages: [] }));
-    const fork = mockInitializeTabControllers.mock.calls[0][3];
-    const accepted = await fork({
-      messages: [], providerId: 'claude', sourceConversationId: 'source', fresh: true,
-      edit: { turn: 1, messageId: 'one', request: { text: 'Revised', images: [] } },
-    });
-    expect(accepted).toBe(false);
+    expect(await submit()).toBe(false);
     expect(manager.getActiveTab()).toBe(source);
     expect(plugin.deleteConversation.mock.calls).toEqual(mode === 'changed' || mode === 'external' ? [] : [['forked']]);
-    expect(plugin.createConversation).toHaveBeenCalledWith(expect.objectContaining({
-      origin: { kind: 'fork', sourceConversationId: 'source', editTurn: 1 },
-    }));
-    expect(source.executionCoordinator!.copyInputsForFork).not.toHaveBeenCalled();
-    expect(sendMessage).toHaveBeenCalledWith(expect.objectContaining({
-      content: 'Revised', literalContent: true, turnRequestOverride: { text: 'Revised', images: [] },
-    }));
     expect(source.state.messages[0].content).toBe('Old');
   });
 

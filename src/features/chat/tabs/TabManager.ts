@@ -830,7 +830,7 @@ export class TabManager implements TabManagerInterface {
         return;
       }
       if (replace && (source?.ui.promptEdit || source?.state.isRewinding)) {
-        new Notice(t('chat.branching.busy'));
+        new Notice(t(source.ui.promptEdit ? 'chat.branching.finishEdit' : 'chat.branching.busy'));
         return;
       }
       await this.openConversationImmediately(
@@ -1047,9 +1047,10 @@ export class TabManager implements TabManagerInterface {
     if (context.edit) {
       const editor = sourceTab.ui.promptEdit;
       const child = await this.forkToNewTab(context, sourceTab);
-      if (!child || child !== this.getActiveTab()) return false;
-      const accepted = child.hydrationState === 'ready' && !!child.controllers.inputController
-        && await this.sendForkPrompt(child, context.edit.displayContent ?? context.edit.request.text, context.edit);
+      if (!child) return false;
+      const started = child === this.getActiveTab() && child.hydrationState === 'ready'
+        && !!child.controllers.inputController;
+      const accepted = started && await this.sendForkPrompt(child, context.edit.displayContent ?? context.edit.request.text, context.edit);
       if (accepted) {
         // Detach the old presentation only after delivery. Its runtime retains the original draft.
         if (this.isTabAlive(sourceTab) && this.getActiveTab() !== sourceTab
@@ -1063,7 +1064,7 @@ export class TabManager implements TabManagerInterface {
         if (this.getActiveTab() === child) await this.switchToTab(sourceTab.id);
         new Notice(t('chat.branching.editFailed'));
         if (editor && sourceTab.ui.promptEdit === editor && this.getActiveTab() !== child) {
-          await this.discardUnsentEdit(child, context.edit, sourceConversationId);
+          await this.discardUnsentEdit(child, started ? context.edit : { ...context.edit, displayContent: '' }, sourceConversationId);
         }
       }
       return accepted;

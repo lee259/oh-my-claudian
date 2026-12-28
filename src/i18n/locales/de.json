@@ -334,6 +334,9 @@
       "notes": "Zugehörige Notizen"
     },
     "branching": {
+      "protectedTurn": "Zurücksetzen würde gespeicherte Versionen trennen. Bearbeite die Nachricht oder erstelle einen neuen Chat.",
+      "deleteVersions": "Diesen Chat mit allen {count} Versionen unwiderruflich löschen?",
+      "finishEdit": "Änderung zuerst senden oder abbrechen.",
       "otherPane": "Diese Version ist in einem anderen Bereich geöffnet. Schließe sie dort, um hier zu wechseln.",
       "editing": "Nachricht bearbeiten",
       "editFailed": "Neue Version konnte nicht gesendet werden. Die Änderung bleibt erhalten.",

@@ -2054,3 +2054,40 @@ button.claudian-activity-phase-header[aria-expanded='true'] > .claudian-activity
 .claudian-message-user:has(.claudian-prompt-versions) > .claudian-message-actions > .claudian-message-timestamp {
   display: none;
 }
+
+.claudian-version-picker {
+  position: relative;
+}
+
+.claudian-message-action-row .claudian-version-picker button:disabled {
+  transition-delay: 200ms;
+}
+
+.claudian-version-picker:has(.claudian-version-picker-status) button {
+  opacity: 0;
+}
+
+.claudian-version-picker-status {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.claudian-version-picker-status svg {
+  display: block;
+  width: 14px;
+  height: 14px;
+  animation: claudian-spin 0.9s linear infinite;
+}
+
+.claudian-version-picker-label {
+  position: absolute;
+  bottom: 100%;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--background-secondary);
+  white-space: nowrap;
+}

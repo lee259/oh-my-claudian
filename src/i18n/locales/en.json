@@ -334,6 +334,9 @@
       "notes": "Related notes"
     },
     "branching": {
+      "protectedTurn": "Rewinding here would disconnect saved versions. Edit the message or fork a new chat instead.",
+      "deleteVersions": "Delete this conversation and all {count} versions? This cannot be undone.",
+      "finishEdit": "Send or cancel your edit first.",
       "otherPane": "This version is open in another pane. Close it there to switch here.",
       "editing": "Editing past message",
       "editFailed": "Could not send the new version. Your edit is still in the composer.",

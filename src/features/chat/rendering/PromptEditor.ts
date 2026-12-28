@@ -36,13 +36,30 @@ export function renderPromptActions(element: HTMLElement, text: string, actions:
   if (versions.length > 1 && index >= 0) {
     controls.classList.add('claudian-prompt-versions');
     iconButton(controls, 'chevron-left', t('chat.branching.previous'), () => navigate(versions[index - 1])).disabled = !index;
-    const picker = controls.createEl('button', { text: `${index + 1}/${versions.length}`, attr: { type: 'button' } });
+    const anchor = controls.createSpan({ cls: 'claudian-version-picker' });
+    const picker = anchor.createEl('button', { text: `${index + 1}/${versions.length}`, attr: { type: 'button' } });
     const openMenu = async () => {
+      const owner = picker.ownerDocument.defaultView ?? window;
       picker.disabled = true;
+      picker.setAttribute('aria-busy', 'true');
+      let status: HTMLElement | undefined;
+      const spinnerTimer = owner.setTimeout(() => {
+        if (!picker.isConnected) return;
+        status = anchor.createSpan({ cls: 'claudian-version-picker-status', attr: { role: 'status' } });
+        setIcon(status.createSpan({ attr: { 'aria-hidden': 'true' } }), 'loader-circle');
+      }, 1000);
+      const labelTimer = owner.setTimeout(() => {
+        if (status?.isConnected) status.createSpan({ cls: 'claudian-version-picker-label', text: t('common.loading') });
+      }, 3000);
       const previews = await mapWithConcurrency(versions, async id => {
         try { return await actions.preview?.(id); } catch { return undefined; }
-      }, 3);
-      picker.disabled = false;
+      }, 3).finally(() => {
+        owner.clearTimeout(spinnerTimer);
+        owner.clearTimeout(labelTimer);
+        status?.remove();
+        picker.removeAttribute('aria-busy');
+        picker.disabled = false;
+      });
       if (!picker.isConnected) return;
       const menu = new Menu();
       versions.forEach((id, i) => {

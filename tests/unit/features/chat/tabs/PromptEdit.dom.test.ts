@@ -13,22 +13,28 @@ it('isolates edits in the main composer, retries once and restores the source on
   composer.setAttachedFiles(['original.md']);
   const quotes = [{ id: 'draft', text: 'saved' }];
   let images = [{ id: 'draft' }];
+  let note: string | null = 'original.md';
+  const captureMetadataContext = jest.fn(() => note);
   const ui = {
     quotedMessages: quotes,
     fileContextManager: {
-      beginPromptEdit: () => () => {},
+      beginPromptEdit: () => {
+        note = null;
+        return () => { note = 'original.md'; };
+      },
       getManualFiles: () => ['renamed.md'],
       getAttachedFiles: () => new Set(),
     },
     imageContextManager: { getAttachedImages: () => images, setImages: (next: typeof images) => { images = next; } },
   };
   const tab = {
-    dom: { inputWrapper, inputEl }, ui, session: { composer },
+    dom: { inputWrapper, inputEl }, ui, session: { composer, captureMetadataContext },
     state: { diffNotes: [], clearDiffNotes: jest.fn() }, controllers: {},
   } as unknown as TabData;
   const submit = jest.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
   const edit = () => startPromptEdit(tab, { id: 'u', timestamp: 1, role: 'user', content: 'old' }, 'old', submit);
   edit();
+  expect(captureMetadataContext).toHaveReturnedWith('original.md');
   expect(inputEl.value).toBe('old');
   expect(document.activeElement).toBe(inputEl);
   expect(images).toEqual([]);
