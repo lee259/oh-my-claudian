@@ -2,6 +2,7 @@ import { Menu, Notice, setIcon } from 'obsidian';
 
 import type { SessionGroup, SessionOrganization } from '@/core/bootstrap/SessionOrganization';
 import type { ConversationMeta } from '@/core/types';
+import { PromptFamilies } from '@/core/types/PromptFamilies';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 import { t } from '@/i18n/i18n';
 import { confirm } from '@/shared/modals/ConfirmModal';
@@ -62,12 +63,23 @@ export class HistoryOrganizer {
     return this.state.homeSummary ? countActivity(items, this.activity()) : undefined;
   }
 
+  private families() { return new PromptFamilies(this.host.getConversationList()); }
+
   visit(id: string): void {
+    id = this.families().root(id);
     if (this.state.recent[0] !== id) void this.change(state => recordVisit(state, id), false);
   }
 
   groupNames(): Map<string, string> {
-    return new Map(this.state.groups.flatMap(group => group.members.map(id => [id, group.name] as const)));
+    const families = this.families();
+    const names = new Map<string, string>();
+    for (const group of this.state.groups) {
+      for (const id of group.members) {
+        names.set(id, group.name);
+        for (const member of families.members(id)) names.set(member.id, group.name);
+      }
+    }
+    return names;
   }
 
   private async change(mutate: (state: SessionOrganization) => void, refresh = true): Promise<void> {
@@ -88,12 +100,14 @@ export class HistoryOrganizer {
     const active = all.filter(item => !item.isArchived);
     const filter = this.filter;
     if (filter === 'visited') {
-      const byId = new Map(active.map(item => [item.id, item]));
-      return { activity, counts, items: this.state.recent.flatMap(id => byId.get(id) ?? []) };
+      const families = this.families();
+      const byId = new Map(active.map(item => [families.root(item.id), item]));
+      return { activity, counts, items: [...new Set(this.state.recent.map(id => families.root(id)))].flatMap(id => byId.get(id) ?? []) };
     }
     if (filter) return { activity, counts, items: active.filter(item => currentActivity(item, activity) === filter) };
     if (searching || this.state.mode === 'recent') return { activity, counts, items: all };
-    const sections = groupSessions(active, this.state);
+    const families = this.families();
+    const sections = groupSessions(active, this.state, id => families.root(id));
     const folded = new Set(this.state.collapsed);
     return { activity, counts, sections, items: sections.flatMap(section => folded.has(section.key) ? [] : section.items) };
   }
@@ -204,6 +218,7 @@ export class HistoryOrganizer {
   }
 
   addActions(menu: Menu, id: string): void {
+    id = this.families().root(id);
     menu.addItem(entry => entry.setTitle(t('chat.organizer.create')).setIcon('folder-plus')
       .onClick(menuAction(() => this.edit(undefined, id))));
     for (const group of this.state.groups) {

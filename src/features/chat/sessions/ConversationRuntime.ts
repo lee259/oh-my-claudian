@@ -302,7 +302,7 @@ export class ConversationRuntime {
     if (!ui || this.hydrationState !== 'ready') return;
     const previous = this.context.snapshot;
     this.context.capture({
-      currentNote: ui.fileContextManager ? ui.fileContextManager.getCurrentNotePath() ?? undefined : previous.currentNote,
+      currentNote: ui.fileContextManager && !ui.promptEdit ? ui.fileContextManager.getCurrentNotePath() ?? undefined : previous.currentNote,
       externalContextPaths: ui.externalContextSelector?.getExternalContexts() ?? previous.externalContextPaths,
       enabledMcpServers: ui.mcpServerSelector ? [...ui.mcpServerSelector.getEnabledServers()] : previous.enabledMcpServers,
     });

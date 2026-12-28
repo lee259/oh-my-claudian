@@ -1188,6 +1188,25 @@ describe('InputController coordinator execution', () => {
     expect(fixture.deps.streamController.appendText).not.toHaveBeenCalled();
   });
 
+  it.each(['Revised', 'my new draft'])('leaves the staged edit composer intact on failed delivery (%s)', async draft => {
+    const fixture = createFixture();
+    fixture.input.value = 'Revised';
+    const submission = deferred<never>();
+    fixture.coordinator.execute.mockReturnValueOnce(submission.promise);
+    const onDelivery = jest.fn();
+    const sending = fixture.controller.sendMessage({
+      content: 'Revised', literalContent: true, turnRequestOverride: { text: 'Revised' }, onDelivery,
+    });
+    await waitForCall(fixture.coordinator.execute);
+    fixture.input.value = draft;
+    submission.reject(new ChatExecutionPreHandoffError(new Error('Not sent')));
+    await sending;
+
+    expect(onDelivery).toHaveBeenCalledWith(false);
+    expect(fixture.input.value).toBe(draft);
+    expect(fixture.state.messages).toEqual([]);
+  });
+
   it.each([
     ['    keepIndented()\n', 'Retry request\n\n    keepIndented()\n'],
     ['\n\nDraft with trailing spaces  \n', 'Retry request\n\n\n\nDraft with trailing spaces  \n'],
@@ -2391,6 +2410,22 @@ describe('InputController coordinator execution', () => {
     expect((fixture.controller as any).pendingSteersByConversation.has('conversation-1'))
       .toBe(false);
     expect((fixture.controller as any).pendingProviderUserMessages).toEqual([]);
+  });
+
+  it.each(['reset', 'deleted'] as const)('preserves a newer draft after staged edit session recovery (%s)', async resolution => {
+    const fixture = createFixture();
+    fixture.input.value = 'Revised';
+    fixture.coordinator.execute.mockImplementationOnce(async () => {
+      fixture.input.value = 'new draft';
+      return { accepted: false, missingSessionResolution: resolution, planCompleted: false, status: 'missing-session' };
+    });
+
+    await fixture.controller.sendMessage({
+      content: 'Revised', literalContent: true, turnRequestOverride: { text: 'Revised' }, onDelivery: jest.fn(),
+    });
+
+    expect(fixture.input.value).toBe('new draft');
+    expect(fixture.state.isStreaming).toBe(false);
   });
 
   it('restores pending input when the coordinator reports a missing session', async () => {

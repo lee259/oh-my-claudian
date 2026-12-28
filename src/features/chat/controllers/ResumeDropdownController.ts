@@ -5,6 +5,7 @@ import { ProviderWorkspaceRegistry } from '@/core/providers/ProviderWorkspaceReg
 import type { ProviderId, ProviderNativeSession } from '@/core/providers/types';
 import type { ConversationMeta } from '@/core/types';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
+import { PromptVersions } from '@/features/chat/PromptVersions';
 import { t } from '@/i18n/i18n';
 import type { ComposerInputElement } from '@/shared/components/ComposerInput';
 
@@ -97,7 +98,7 @@ export class ResumeDropdownController {
         },
       });
     };
-    const saved = this.deps.plugin.getConversationList().filter(item => !item.isArchived);
+    const saved = new PromptVersions(this.deps.plugin.getConversationList(), conversationId).activeHistory();
     if (saved.length || services?.listNativeSessions || needsInitialization) {
       showDropdown(saved);
       if (!saved.length && (services?.listNativeSessions || needsInitialization)) this.activeDropdown?.updateConversations(saved, true);
@@ -130,7 +131,7 @@ export class ResumeDropdownController {
     }
     // Archived conversations still own their native IDs and must block re-import.
     const all = this.deps.plugin.getConversationList();
-    const conversations = all.filter(item => !item.isArchived);
+    const conversations = new PromptVersions(all, conversationId).activeHistory();
     if (providerId && native.length) {
       const existingSessions = new Set(all.filter(item => item.providerId === providerId).map(item => {
         const conversation = this.deps.plugin.getConversationSync(item.id);

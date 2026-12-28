@@ -73,6 +73,7 @@ export function createTabConversationController(
       setWelcomeEl: (el) => { if (tab.session.presentation) tab.session.presentation.dom.welcomeEl = el; },
       getMessagesEl: () => tab.session.messagePresentation.messagesElement,
       getInputEl: () => tab.session.composer,
+      isEditingPrompt: () => !!tab.session.presentation?.ui.promptEdit,
       restoreMessageToComposer: message => (
         tab.controllers.inputController!.restoreRewoundMessageToComposer(message)
       ),

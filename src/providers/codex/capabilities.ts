@@ -12,6 +12,7 @@ export const CODEX_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> = Objec
   supportsFastCommand: true,
   supportsApprovalCommand: true,
   supportsFork: true,
+  forkMode: 'checkpoint',
   supportsForkDuringTurn: true,
   supportsProviderCommands: true,
   supportsImageAttachments: true,

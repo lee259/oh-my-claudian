@@ -334,6 +334,13 @@
       "notes": "相关笔记"
     },
     "branching": {
+      "protectedTurn": "回退到这里会切断已有版本的关联。请编辑消息或分支到新会话。",
+      "deleteVersions": "确定删除此会话的全部 {count} 个版本？此操作无法撤销。",
+      "finishEdit": "请先发送或取消当前编辑。",
+      "otherPane": "此版本已在其他分屏打开。请先在那里关闭，再到这里切换。",
+      "editing": "正在编辑历史消息",
+      "editFailed": "新版本未发送，已保留编辑内容，请检查后重试。",
+      "sendVersion": "作为新版本发送",
       "previous": "上一个分支",
       "next": "下一个分支",
       "fromPrompt": "从此提示创建分支",

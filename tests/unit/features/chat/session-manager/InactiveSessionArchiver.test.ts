@@ -23,6 +23,8 @@ describe('InactiveSessionArchiver', () => {
 
   it('archives only old, unpinned, closed active conversations after the configured age', async () => {
     const conversations = [
+      conversation('previous', 0),
+      conversation('edit', now.getTime(), { origin: { kind: 'fork', sourceConversationId: 'previous', editTurn: 2 } }),
       conversation('old', now.getTime() - 15 * 86_400_000),
       conversation('recent', now.getTime() - 13 * 86_400_000),
       conversation('pinned', now.getTime() - 20 * 86_400_000, { isPinned: true }),

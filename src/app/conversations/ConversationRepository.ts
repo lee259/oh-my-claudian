@@ -23,7 +23,8 @@ import {
   DEFAULT_CHAT_PROVIDER_ID,
   type ProviderId,
 } from '../../core/providers/types';
-import { type Conversation, CONVERSATION_UPDATE_FIELDS, type ConversationMeta, type ConversationOrigin, type ConversationUpdate } from '../../core/types';
+import { type Conversation, CONVERSATION_UPDATE_FIELDS, type ConversationMeta, type ConversationOrigin, type ConversationUpdate, isCanonicalUserMessage } from '../../core/types';
+import { PromptFamilies } from '../../core/types/PromptFamilies';
 import { mapWithConcurrency } from '../../utils/concurrency';
 import { extractUserDisplayContent } from '../../utils/context';
 import { rewriteVaultPathAfterRename } from '../../utils/path';
@@ -120,6 +121,7 @@ export class ConversationRepository {
   private readonly replayedMessages = new WeakSet<Conversation['messages']>();
   private readonly coldHistory = new WeakMap<Conversation, {
     messageCount: number;
+    pendingEdit?: boolean;
     preview: string;
     backup?: Buffer;
   }>();
@@ -510,9 +512,10 @@ export class ConversationRepository {
   }
 
   async rename(id: string, title: string): Promise<void> {
-    await this.commitMetadata(id, () => ({
-      title: title.trim() || this.generateDefaultTitle(), titleGenerationStatus: undefined,
-    }));
+    const next = title.trim() || this.generateDefaultTitle();
+    await Promise.all(new PromptFamilies(this.list()).members(id).map(item =>
+      this.commitMetadata(item.id, () => ({ title: next, titleGenerationStatus: undefined })),
+    ));
   }
 
   async beginTitleGeneration(id: string, expectedTitle: string): Promise<symbol | null> {
@@ -565,9 +568,11 @@ export class ConversationRepository {
   }
 
   async setPinned(id: string, isPinned: boolean): Promise<void> {
-    await this.commitMetadata(id, current =>
-      (isPinned && current.isArchived) || current.isPinned === isPinned ? null : { isPinned },
-    current => this.placementMutations.set(current, Symbol()));
+    await Promise.all(new PromptFamilies(this.list()).members(id).map(item =>
+      this.commitMetadata(item.id, current =>
+        (isPinned && current.isArchived) || current.isPinned === isPinned ? null : { isPinned },
+      current => this.placementMutations.set(current, Symbol())),
+    ));
   }
 
   async setArchived(id: string, isArchived: boolean): Promise<{ undo?: () => Promise<boolean> } | undefined> {
@@ -1109,6 +1114,7 @@ export class ConversationRepository {
       messageCount: this.coldHistory.get(conversation)?.messageCount ?? conversation.messages.length,
       preview: this.coldHistory.get(conversation)?.preview ?? this.getPreview(conversation),
       ...(conversation.origin ? { origin: conversation.origin } : {}),
+      ...(this.pendingEdit(conversation) ? { pendingEdit: true } : {}),
       currentNote: conversation.currentNote,
       isPinned: conversation.isPinned,
       isUnread: conversation.isUnread,
@@ -1137,6 +1143,7 @@ export class ConversationRepository {
       if (!eligible() || record.messages !== messages || !this.isConversationCurrent(record, generation)) return false;
       const metadata = this.metadata.serialize(record);
       this.coldHistory.set(record, {
+        pendingEdit: this.pendingEdit(record),
         messageCount: messages.length, preview: structuredClone(this.getPreview(record)), backup,
       });
       record.turnModels = metadata.turnModels;
@@ -1253,6 +1260,15 @@ export class ConversationRepository {
     return [...ids];
   }
 
+  private pendingEdit(conversation: Conversation): boolean {
+    const turn = conversation.origin?.editTurn;
+    if (!turn) return false;
+    const cold = this.coldHistory.get(conversation);
+    if (cold) return !!cold.pendingEdit;
+    if (!this.hydratedConversationIds.has(conversation.id)) return false;
+    return conversation.messages.filter(isCanonicalUserMessage).length < turn;
+  }
+
   list(): ConversationMeta[] {
     return this.conversations.map((conversation) => ({
       id: conversation.id,
@@ -1264,6 +1280,7 @@ export class ConversationRepository {
       messageCount: this.coldHistory.get(conversation)?.messageCount ?? conversation.messages.length,
       preview: this.coldHistory.get(conversation)?.preview ?? this.getPreview(conversation),
       ...(conversation.origin ? { origin: conversation.origin } : {}),
+      ...(this.pendingEdit(conversation) ? { pendingEdit: true } : {}),
       currentNote: conversation.currentNote,
       isPinned: conversation.isPinned,
       isUnread: conversation.isUnread,

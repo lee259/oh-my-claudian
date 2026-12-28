@@ -159,6 +159,31 @@ describe('FileContextManager', () => {
     manager.destroy();
   });
 
+  it('replays vault moves and deletes on the suspended draft when editing finishes', () => {
+    const app = createMockApp({ files: ['ref.md', 'removed.md'] });
+    const manager = new FileContextManager(app, containerEl, inputEl, createMockCallbacks());
+    manager.restoreAttachedVaultFiles(['ref.md', 'removed.md']);
+    const restore = manager.beginPromptEdit(['other.md']);
+    const handler = (name: string) => (app.vault.on as jest.Mock).mock.calls.find(call => call[0] === name)![1];
+    handler('rename')(createMockTFile('moved.md'), 'ref.md');
+    handler('delete')(createMockTFile('removed.md'));
+    restore();
+    expect(manager.getManualFiles()).toEqual(['moved.md']);
+    manager.destroy();
+  });
+
+  it('isolates prompt attachments from focus changes and restores the draft', () => {
+    const app = createMockApp({ files: ['ref.md', 'old.md'], activeFilePath: 'second.md' });
+    const manager = new FileContextManager(app, containerEl, inputEl, createMockCallbacks());
+    manager.restoreAttachedVaultFiles(['ref.md']);
+    const restore = manager.beginPromptEdit(['old.md']);
+    manager.handleFileOpen(createMockTFile('second.md'));
+    expect([...manager.getAttachedFiles()]).toEqual(['old.md']);
+    restore();
+    expect(manager.getManualFiles()).toEqual(['ref.md']);
+    manager.destroy();
+  });
+
   it('keeps manual references and skips unrelated focused files for explicit selections', () => {
     const app = createMockApp({ files: ['ref.md'], activeFilePath: 'second.md' });
     const manager = new FileContextManager(app, containerEl, inputEl, createMockCallbacks());
@@ -259,6 +284,11 @@ describe('FileContextManager', () => {
     manager.setCurrentNote('Active.md');
     manager.addExternalFiles(['/outside/already-attached.md']);
     onUserChipsChanged.mockClear();
+
+    expect(manager.resolveRestorableFile('Notes/Reference.md')).toBe('Notes/Reference.md');
+    expect(manager.resolveRestorableFile('Private.md')).toBeNull();
+    expect(manager.resolveRestorableFile('../old.md')).toBeNull();
+    expect(manager.getManualFiles()).toEqual([]);
 
     manager.restoreAttachedVaultFiles([
       'Notes/Reference.md', 'Notes/Reference.md', 'Notes', 'Missing.md',
@@ -1507,4 +1537,20 @@ describe('FileContextManager', () => {
       manager.destroy();
     });
   });
+});
+
+it('revalidates historical external attachments against current roots or a fresh explicit pick', () => {
+  const roots = [__dirname];
+  const manager = new FileContextManager(createMockApp({}), createMockEl() as never,
+    document.createElement('textarea'), createMockCallbacks({ externalContexts: roots }));
+  const restore = manager.beginPromptEdit([__filename]);
+  expect(manager.canSendPromptFile(__filename)).toBe(true);
+  roots.length = 0;
+  expect(manager.canSendPromptFile(__filename)).toBe(false);
+  manager.addExternalFiles([__filename]);
+  expect(manager.canSendPromptFile(__filename)).toBe(true);
+  expect(manager.canSendPromptFile(__filename + '.missing')).toBe(false);
+  restore();
+  expect(manager.canSendPromptFile(__filename)).toBe(false);
+  manager.destroy();
 });

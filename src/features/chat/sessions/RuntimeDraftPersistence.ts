@@ -52,7 +52,7 @@ export class RuntimeDraftPersistence {
     this.cancelTimer();
     if (this.pending) {
       const identity = this.identity;
-      const { text, pickedSkills, quotedMessages, attachedFiles } = this.composer.snapshot;
+      const { text, pickedSkills, quotedMessages, attachedFiles } = this.composer.persistentSnapshot;
       const hasContext = Boolean(quotedMessages?.length || attachedFiles?.length);
       const revision = this.revision;
       const removals = this.pendingRemovals.filter(old => old.scope !== identity.scope || old.id !== identity.id);

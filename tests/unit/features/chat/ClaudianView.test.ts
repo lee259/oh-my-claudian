@@ -373,6 +373,7 @@ describe('ClaudianView tab controls', () => {
       plugin: {
         getConversationList: () => [
           { id: 'archived-1', isArchived: true },
+          { id: 'edited', isArchived: true, origin: { kind: 'fork', sourceConversationId: 'archived-1', editTurn: 1 } },
           { id: 'active-1', isArchived: false },
           { id: 'archived-2', isArchived: true },
         ],
@@ -1056,7 +1057,7 @@ describe('ClaudianView tab controls', () => {
     };
     const otherTab = {
       id: 'other-tab',
-      conversationId: 'conversation-1',
+      conversationId: 'revision',
       state: { isStreaming: false },
     };
     const localManager = {
@@ -1073,6 +1074,10 @@ describe('ClaudianView tab controls', () => {
     Object.assign(view, {
       plugin: {
         getAllViews: jest.fn().mockReturnValue([view, otherView]),
+        getConversationList: () => [
+          { id: 'conversation-1' },
+          { id: 'revision', origin: { kind: 'fork', sourceConversationId: 'conversation-1', editTurn: 1 } },
+        ],
         setConversationArchived,
       },
       tabManager: localManager,
@@ -1103,6 +1108,7 @@ describe('ClaudianView tab controls', () => {
     Object.assign(view, {
       plugin: {
         getAllViews: jest.fn().mockReturnValue([view]),
+        getConversationList: () => [{ id: 'conversation-1' }],
         setConversationArchived,
       },
       tabManager: manager,
@@ -2056,6 +2062,18 @@ describe('ClaudianView Escape handling', () => {
     expect(view.openFind).not.toHaveBeenCalled();
     expect(find({ ...event, target })).toBe(false);
     expect(view.openFind).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels a historical prompt edit through the Obsidian Escape scope', () => {
+    const { view } = createEscapeHarness({ isStreaming: false });
+    const cancel = jest.fn();
+    view.tabManager.getActiveTab().ui.promptEdit = { cancel };
+    view.wireEventHandlers();
+    const escape = view.scope.handlers.find((entry: any) => entry.key === 'Escape').func;
+    escape({ key: 'Escape', isComposing: true });
+    expect(cancel).not.toHaveBeenCalled();
+    escape({ key: 'Escape' });
+    expect(cancel).toHaveBeenCalledTimes(1);
   });
 
   it('backs out of an open subagent before Escape can stop the main turn', () => {

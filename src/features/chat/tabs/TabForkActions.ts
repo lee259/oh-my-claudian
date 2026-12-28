@@ -7,29 +7,35 @@ import { ProviderRegistry } from '../../../core/providers/ProviderRegistry';
 import type { ProviderCapabilities, ProviderId } from '../../../core/providers/types';
 import { type ChatMessage, isCanonicalUserMessage } from '../../../core/types';
 import { t } from '../../../i18n/i18n';
+import { canEditAtCheckpoint, editPoint } from '../PromptVersions';
+import type { ChatTurnRequest } from '../state/types';
 import { getTabProviderId } from './providerResolution';
 import { hasBufferedBackgroundTurns } from './TabBackgroundTurns';
 import { getTabCapabilities, getTabSelectedModel } from './TabProviderSettings';
 import type { TabData } from './types';
 
-export interface ForkContext {
+interface ForkBase {
   messages: ChatMessage[];
   /** A fork captured during execution must never replace its running source. */
   requireNewTab?: boolean;
   sourceTabId?: string;
   sourceConversationId?: string | null;
   providerId?: ProviderId;
-  sourceSessionId: string;
   sourceProviderState?: Record<string, unknown>;
   sourceSelectedModel?: string;
-  resumeAt: string;
   sourceTitle?: string;
   /** 1-based index used for fork title suffix (counts only canonical user messages). */
   forkAtUserMessage?: number;
   currentNote?: string;
   /** Present for side chats, including when the child has no initial question. */
   sideQuestion?: string;
+  edit?: { turn: number; messageId: string; displayContent?: string; request: ChatTurnRequest };
 }
+
+export type ForkContext = ForkBase & (
+  | { fresh: true; edit: NonNullable<ForkBase['edit']> & { turn: 1 }; sourceSessionId?: never; resumeAt?: never }
+  | { fresh?: false; sourceSessionId: string; resumeAt: string }
+);
 
 function deepCloneMessages(messages: ChatMessage[]): ChatMessage[] {
   if (typeof structuredClone === 'function') {
@@ -171,6 +177,47 @@ function getForkHistory(tab: TabData, capabilities: ProviderCapabilities): ChatM
   if (!capabilities.supportsForkDuringTurn || capabilities.forkMode === 'full-session'
     || !tab.conversationId || tab.state.isSwitchingConversation || tab.state.isCreatingConversation) return null;
   return tab.state.messagesBeforeStream;
+}
+
+export async function sendEditedPrompt(
+  tab: TabData, plugin: ChatFeatureHost, messageId: string, request: ChatTurnRequest,
+): Promise<boolean> {
+  const presentation = tab.session.presentation;
+  const fork = presentation?.hooks?.forkRequest;
+  const sourceConversationId = tab.conversationId;
+  const current = () => tab.session.presentation === presentation && presentation?.isActive?.()
+    && tab.conversationId === sourceConversationId && !tab.session.hasWork && !tab.state.isSwitchingConversation
+    && !tab.controllers.conversationController?.hasBranchPreview;
+  if (!sourceConversationId || !fork || !current()) {
+    new Notice(t('chat.branching.busy'));
+    return false;
+  }
+  const capabilities = getTabCapabilities(tab, plugin);
+  const messages = tab.state.messages;
+  const point = editPoint(messages, messageId, canEditAtCheckpoint(capabilities));
+  if (!point) {
+    new Notice(t('chat.fork.unavailableNoUuid'));
+    return false;
+  }
+  const submission = tab.controllers.inputController?.buildEditedPrompt(request);
+  if (!submission) return false;
+  const edit = { messageId, request: submission.turnRequest, displayContent: submission.displayContent };
+  const sourceTabId = tab.id;
+  if (!point.checkpoint) {
+    return await fork({
+      fresh: true, sourceTabId, sourceConversationId, providerId: tab.providerId,
+      sourceSelectedModel: getTabSelectedModel(tab, plugin) ?? undefined,
+      sourceTitle: plugin.getConversationSync(sourceConversationId)?.title,
+      messages: [], edit: { ...edit, turn: 1 },
+    }) === true;
+  }
+  const source = await resolveForkSource(tab, plugin, point.checkpoint);
+  if (!source || !current()) return false;
+  return await fork({
+    ...source, sourceTabId, sourceConversationId, resumeAt: point.checkpoint,
+    messages: deepCloneMessages(messages.slice(0, messages.findIndex(item => item.id === messageId))),
+    edit: { ...edit, turn: point.turn },
+  }) === true;
 }
 
 export async function handleForkRequest(

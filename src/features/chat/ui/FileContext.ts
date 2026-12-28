@@ -15,10 +15,11 @@ import {
   isMentionStart,
   resolveExternalMentionAtIndex,
 } from '../../../utils/contextMentionResolver';
-import { buildExternalContextDisplayEntries } from '../../../utils/externalContext';
+import { buildExternalContextDisplayEntries, validateFilePath } from '../../../utils/externalContext';
 import { externalContextScanner } from '../../../utils/externalContextScanner';
 import {
   getVaultPath,
+  isPathWithinDirectory,
   isPathWithinVault,
   normalizeLiteralPathForVault,
   normalizePathForFilesystem,
@@ -163,17 +164,32 @@ export class FileContextManager {
     return [...this.manualFiles];
   }
 
+  private editPicks?: Set<string>;
+
+  canSendPromptFile(filePath: string): boolean {
+    if (!path.isAbsolute(filePath)) return this.resolveRestorableFile(filePath) === filePath;
+    const vault = getVaultPath(this.app);
+    if (vault && isPathWithinVault(filePath, vault)) return false;
+    const allowed = this.editPicks?.has(filePath)
+      || this.callbacks.getExternalContexts?.().some(root => isPathWithinDirectory(filePath, root));
+    return !!allowed && validateFilePath(filePath).valid;
+  }
+
+  resolveRestorableFile(filePath: string): string | null {
+    const vaultPath = getVaultPath(this.app);
+    const relative = normalizeLiteralPathForVault(filePath, vaultPath);
+    if (!relative || path.posix.isAbsolute(relative) || path.win32.isAbsolute(relative)
+      || relative.split('/').includes('..') || (vaultPath && !isPathWithinVault(relative, vaultPath))) return null;
+    const file = this.app.vault.getAbstractFileByPath(relative);
+    return file instanceof TFile && this.getExcludedTagState(file) === 'not-excluded' ? relative : null;
+  }
+
   /** Reattach saved file references using the current vault and context policy. */
   restoreAttachedVaultFiles(filePaths: readonly string[]): void {
-    const vaultPath = getVaultPath(this.app);
     let changed = false;
     for (const filePath of filePaths) {
-      const relative = normalizeLiteralPathForVault(filePath, vaultPath);
-      if (!relative || path.posix.isAbsolute(relative) || path.win32.isAbsolute(relative)
-        || relative.split('/').includes('..') || this.manualFiles.has(relative)
-        || (vaultPath && !isPathWithinVault(relative, vaultPath))) continue;
-      const file = this.app.vault.getAbstractFileByPath(relative);
-      if (!(file instanceof TFile) || this.getExcludedTagState(file) !== 'not-excluded') continue;
+      const relative = this.resolveRestorableFile(filePath);
+      if (!relative || this.manualFiles.has(relative)) continue;
       this.manualFiles.add(relative);
       this.state.attachFile(relative);
       changed = true;
@@ -227,6 +243,7 @@ export class FileContextManager {
     let changed = false;
     for (const filePath of paths) {
       const normalizedPath = normalizePathForFilesystem(filePath);
+      this.editPicks?.add(normalizedPath);
       if (!path.isAbsolute(normalizedPath) || this.state.getAttachedFiles().has(normalizedPath)) continue;
       this.state.attachFile(normalizedPath);
       changed = true;
@@ -326,7 +343,36 @@ export class FileContextManager {
     this.state.startSession();
   }
 
-  /** Metadata refresh must not add a note that was absent from the reviewed draft. */
+  private draftEvents?: Array<() => void>;
+
+  beginPromptEdit(paths: string[]): () => void {
+    const { state, manualFiles, currentNotePath, dismissedNote, suppressFocusedNote } = this;
+    this.cancelPdfPicker?.();
+    this.pdfGeneration++;
+    this.draftEvents = [];
+    this.editPicks = new Set();
+    this.suppressFocusedNote = true;
+    this.currentNotePath = null;
+    this.state = new FileContextState();
+    this.manualFiles = new Set(paths);
+    this.state.setAttachedFiles(paths);
+    this.refreshCurrentNoteChip();
+    return () => {
+      this.cancelPdfPicker?.();
+      this.pdfGeneration++;
+      const events = this.draftEvents;
+      this.draftEvents = undefined;
+      this.editPicks = undefined;
+      this.state = state;
+      this.manualFiles = manualFiles;
+      this.currentNotePath = currentNotePath;
+      this.dismissedNote = dismissedNote;
+      this.suppressFocusedNote = suppressFocusedNote;
+      for (const apply of events ?? []) apply();
+      this.refreshCurrentNoteChip();
+    };
+  }
+
   prepareHandoffDraft(): void {
     this.resetForNewConversation();
     this.suppressFocusedNote = true;
@@ -602,6 +648,7 @@ export class FileContextManager {
     newPath: string,
     includeDescendants = false,
   ): void {
+    this.draftEvents?.push(() => this.handleFileRenamed(oldPath, newPath, includeDescendants));
     const normalizedOld = this.normalizePathForVault(oldPath);
     const normalizedNew = this.normalizePathForVault(newPath);
     if (!normalizedOld || !normalizedNew) return;
@@ -646,6 +693,7 @@ export class FileContextManager {
   }
 
   private handleFileDeleted(deletedPath: string, includeDescendants = false): void {
+    this.draftEvents?.push(() => this.handleFileDeleted(deletedPath, includeDescendants));
     const normalized = this.normalizePathForVault(deletedPath);
     if (!normalized) return;
     const deleted = normalized.replace(/\/+$/, '');
@@ -723,6 +771,7 @@ export class FileContextManager {
 
   private reconcileCurrentNote(file: TFile | null, isFileOpen: boolean): void {
     if (!this.isLocalFocus()) return;
+    if (this.draftEvents) return;
     if (isFileOpen && file?.path) this.suppressFocusedNote = false;
     if (this.suppressFocusedNote) return;
     if (this.callbacks.getAutoAttachFocusedNote?.() === false) return;

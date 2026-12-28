@@ -334,6 +334,13 @@
       "notes": "Notas relacionadas"
     },
     "branching": {
+      "protectedTurn": "Voltar aqui separaria as versões salvas. Edite a mensagem ou crie outra conversa.",
+      "deleteVersions": "Excluir esta conversa e todas as {count} versões? Esta ação é irreversível.",
+      "finishEdit": "Envie ou cancele a edição primeiro.",
+      "otherPane": "Esta versão está aberta em outro painel. Feche-a lá para alternar aqui.",
+      "editing": "Editando mensagem anterior",
+      "editFailed": "Não foi possível enviar a nova versão. Sua edição foi mantida.",
+      "sendVersion": "Enviar como nova versão",
       "previous": "Ramo anterior",
       "next": "Próximo ramo",
       "fromPrompt": "Criar um ramo a partir desta mensagem",

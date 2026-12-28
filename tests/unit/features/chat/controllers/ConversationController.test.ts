@@ -1427,6 +1427,30 @@ describe('ConversationController', () => {
       expect(controller.cancelInlineRename()).toBe(false);
     });
 
+    it('confirms all versions and deletes descendants first without deleting manual forks', async () => {
+      const row = (id: string, lastActivityAt: number, parent?: string, editTurn?: number) => ({
+        id, title: id, createdAt: 1, lastActivityAt,
+        origin: parent && { kind: 'fork', sourceConversationId: parent, editTurn },
+      });
+      const rows = [row('b', 4, 'a', 2), row('a', 2), row('c', 3, 'b', 3), row('manual', 1, 'a')];
+      (deps.plugin.getConversationList as jest.Mock).mockImplementation(() => [...rows]);
+      (deps.plugin.deleteConversation as jest.Mock).mockImplementation(async id => {
+        rows.splice(rows.findIndex(row => row.id === id), 1);
+      });
+      controller.updateHistoryDropdown();
+      const button = dropdown.children[1].children[0].querySelector('.claudian-delete-btn');
+      const click = () => button._eventListeners.get('click')[0]({ stopPropagation: jest.fn() });
+      (confirm as jest.Mock).mockResolvedValueOnce(false);
+      click();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(deps.plugin.deleteConversation).not.toHaveBeenCalled();
+      expect(confirm).toHaveBeenCalledWith(deps.plugin.app, expect.stringContaining('3'), expect.any(String), 'destructive');
+      click();
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect((deps.plugin.deleteConversation as jest.Mock).mock.calls).toEqual([['c'], ['b'], ['a']]);
+      expect(rows.map(row => row.id)).toEqual(['manual']);
+    });
+
     it('should delete conversation and reload active when deleting current conversation', async () => {
       deps.state.currentConversationId = 'conv-1';
 
@@ -2423,6 +2447,36 @@ describe('ConversationController - Rewind', () => {
       getExecutionCoordinator: () => mockCoordinator,
     });
     controller = new ConversationController(deps);
+  });
+
+  it('preserves the active edit when rewind would replace its composer', async () => {
+    Object.assign(deps, { isEditingPrompt: () => true });
+    deps.state.currentConversationId = 'a';
+    deps.state.messages = [
+      { id: 'm1', role: 'user', content: 'old', timestamp: 1, userMessageId: 'user' },
+      { id: 'm2', role: 'assistant', content: 'reply', timestamp: 2, assistantMessageId: 'reply' },
+    ];
+    await controller.rewind('m1', 'conversation');
+    expect(mockCoordinator.rewind).not.toHaveBeenCalled();
+    expect(deps.state.messages).toHaveLength(2);
+  });
+
+  it.each(['a', 'b'])('protects shared turns on %s but allows rewinding a later reply', async id => {
+    deps.state.currentConversationId = id;
+    (deps.plugin.getConversationList as jest.Mock).mockReturnValue([
+      { id: 'a' },
+      { id: 'b', origin: { kind: 'fork', sourceConversationId: 'a', editTurn: 2 } },
+    ]);
+    deps.state.messages = [1, 2, 3].flatMap(turn => [
+      { id: 'u' + turn, role: 'user' as const, content: 'old', timestamp: turn, userMessageId: 'user' + turn },
+      { id: 'a' + turn, role: 'assistant' as const, content: 'reply', timestamp: turn, assistantMessageId: 'reply' + turn },
+    ]);
+    await controller.rewind('u1', 'conversation');
+    await controller.rewind('u2', 'conversation');
+    expect(mockCoordinator.rewind).not.toHaveBeenCalled();
+    await controller.rewind('u3', 'conversation');
+    expect(mockCoordinator.rewind).toHaveBeenCalledTimes(1);
+    expect(deps.state.messages).toHaveLength(4);
   });
 
   it('should find prev/response assistants with bounded scan (skipping non-uuid messages)', async () => {

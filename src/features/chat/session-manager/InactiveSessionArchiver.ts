@@ -1,3 +1,5 @@
+import { PromptFamilies } from '@/core/types/PromptFamilies';
+
 import type { ConversationMeta, SessionAutoArchiveAfter } from '../../../core/types';
 
 const DAY_MS = 86_400_000;
@@ -50,15 +52,24 @@ export class InactiveSessionArchiver {
       && !openIds.has(conversation.id)
     );
     const initialOpenIds = this.host.getWorkspaceConversationIds();
-    const candidateIds = this.host.getConversationList()
-      .filter(conversation => isEligible(conversation, initialOpenIds))
+    const rows = this.host.getConversationList();
+    const families = new PromptFamilies(rows);
+    const candidateIds = rows
+      .filter(row => isEligible(row, initialOpenIds)
+        && families.members(row.id).every(member => member.isArchived || isEligible(member, initialOpenIds)))
       .map(conversation => conversation.id);
     if (candidateIds.length === 0) return;
 
     const archivedIds = await this.host.archiveConversationsIf(
       candidateIds,
-      conversation => isEligible(conversation, this.host.getWorkspaceConversationIds()),
+      conversation => {
+        const open = this.host.getWorkspaceConversationIds();
+        if (!isEligible(conversation, open)) return false;
+        if (families.members(conversation.id).length === 1) return true;
+        return new PromptFamilies(this.host.getConversationList()).members(conversation.id)
+          .every(member => member.isArchived || isEligible(member, open));
+      },
     );
-    if (archivedIds.length > 0) this.host.onArchived(archivedIds.length);
+    if (archivedIds.length > 0) this.host.onArchived(new Set(archivedIds.map(id => families.root(id))).size);
   }
 }

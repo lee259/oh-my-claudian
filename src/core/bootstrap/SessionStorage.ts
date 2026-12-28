@@ -456,5 +456,9 @@ function parseConversationOrigin(value: unknown): ConversationOrigin | undefined
   if (kind !== 'session' && kind !== 'fork' && kind !== 'subagent') return undefined;
   const source = record.sourceConversationId;
   if (source !== undefined && (typeof source !== 'string' || source.length === 0)) return undefined;
+  const turn = record.editTurn;
+  if (kind === 'fork' && source && typeof turn === 'number' && Number.isSafeInteger(turn) && turn > 0) {
+    return { kind, sourceConversationId: source, editTurn: turn };
+  }
   return { kind, ...(source ? { sourceConversationId: source } : {}) };
 }

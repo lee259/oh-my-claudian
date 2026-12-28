@@ -153,6 +153,7 @@ export interface InputControllerDeps {
   canvasSelectionController: Pick<CanvasSelectionController, 'getContext'>;
   conversationController: ConversationController;
   composer?: RuntimeComposer;
+  getPromptEdit?: () => { send(): Promise<boolean> } | undefined;
   getInputEl: () => ComposerInputElement | null;
   getQuotedMessages?: () => ReadonlyArray<{ text: string; comment?: string }>;
   getQuotedMessageTexts?: () => string[];
@@ -469,8 +470,18 @@ export class InputController {
   // Message Sending
   // ============================================
 
+  buildEditedPrompt(draft: ChatTurnRequest) {
+    return this.turnSubmissionBuilder.buildEditedPrompt(draft);
+  }
+
   async sendMessage(options?: SendMessageOptions): Promise<void> {
     if (options?.content === undefined) {
+      const edit = this.deps.getPromptEdit?.();
+      if (edit) {
+        const accepted = await edit.send();
+        options?.onDelivery?.(accepted);
+        return;
+      }
       const composer = this.getComposer();
       const draft = composer.value;
       const question = parseSideChatCommand(draft);
@@ -583,8 +594,10 @@ export class InputController {
     const followsStop = this.stoppedTurn !== null && this.turnCoordinator.current === this.stoppedTurn;
     let editedMessage: QueuedMessage | null = null;
     let pickedSkills: readonly PickedComposerSkill[] = [];
+    // TabManager stages literal fork prompts in the composer and owns their retry.
+    const stagedFork = options?.literalContent === true && options.content !== undefined;
     const restoreUnsentMessage = (message: QueuedMessage, restoreOptions: { mergeWithComposer?: boolean } = {}) => {
-      if (!options?.queuedInputId) {
+      if (!stagedFork && !options?.queuedInputId) {
         if (pickedSkills.length) message.pickedSkills = pickedSkills;
         if (editedMessage) state.followUps.restoreEditingContext({ ...message, onDelivery: editedMessage.onDelivery });
         this.restoreMessageToInput(message, restoreOptions);
@@ -901,7 +914,11 @@ export class InputController {
         wasInvalidated = true;
       } else if (result.status === 'missing-session') {
         this.asyncQuestions.expireAll();
-        this.handleMissingSessionResult(
+        if (stagedFork && !result.accepted) {
+          if (state.streamGeneration === streamGeneration) {
+            this.rollbackFailedTurn(messagesBeforeTurn, hadPendingConversationSave);
+          }
+        } else this.handleMissingSessionResult(
           result,
           displayContent,
           turnRequest,

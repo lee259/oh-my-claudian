@@ -81,6 +81,19 @@ describe('ConversationRuntime', () => {
     await runtime.disposeComposerDraft();
   });
 
+  it('keeps the original current note when saving before prompt edit disposal', () => {
+    const runtime = new ConversationRuntime(createState());
+    let currentNote: string | null = 'original.md';
+    const ui = { fileContextManager: { getCurrentNotePath: () => currentNote } };
+    runtime.presentation = { ui } as never;
+    runtime.captureMetadataContext();
+    Object.assign(ui, { promptEdit: { dispose: jest.fn() } });
+    currentNote = null;
+    runtime.captureMetadataContext();
+
+    expect(runtime.context.snapshot.currentNote).toBe('original.md');
+  });
+
   it('keeps retained manual context in sync when a note or its parent is renamed', () => {
     const runtime = new ConversationRuntime(createState());
     runtime.context.capture({ currentNote: 'old/note.md', externalContextPaths: ['/outside'], enabledMcpServers: ['server'] });

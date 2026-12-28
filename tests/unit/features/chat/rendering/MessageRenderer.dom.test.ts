@@ -1972,3 +1972,31 @@ describe('single reasoning disclosure', () => {
     } finally { render.mockRestore(); renderer.dispose(); component.unload(); setLocale('en'); }
   });
 });
+
+it('requests a composer edit on saved prompts and refreshes version controls after returning to the source', () => {
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  const versions: string[] = [];
+  const edit = jest.fn();
+  const component = new Component();
+  const renderer = new MessageRenderer(
+    { app: {}, settings: {} } as FeatureHost, component, host, undefined, undefined,
+    () => ProviderRegistry.getCapabilities('codex'), undefined, undefined, undefined, undefined, undefined, undefined,
+    () => ({ current: 'a', versions, editable: true, navigate: jest.fn(), edit }),
+  );
+  const prompt: ChatMessage = {
+    id: 'user', role: 'user', timestamp: 1,
+    content: 'Check the files.\n\n<editor_selection path="Notes/Guide.md" lines="1-2">\n<![CDATA[See @Other.md here]]>\n</editor_selection>',
+    executionInput: { schemaVersion: 1, canonicalText: 'Check the files.', context: { contextFiles: ['Other.md'] } },
+  };
+  renderer.renderMessages([prompt], () => '');
+  expect(getByRole(host, 'button', { name: 'Edit' })).toBeTruthy();
+  expect(getByRole(host, 'button', { name: 'Other.md' })).toBeTruthy();
+  versions.push('a', 'b');
+  renderer.refreshPromptActions([prompt]);
+  getByRole(host, 'button', { name: 'Edit' }).click();
+  expect(edit).toHaveBeenCalledWith('Check the files.');
+  expect(getByRole(host, 'button', { name: 'Next branch' })).toBeTruthy();
+  renderer.dispose();
+  host.remove();
+});

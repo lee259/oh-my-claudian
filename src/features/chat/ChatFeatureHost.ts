@@ -7,6 +7,7 @@ import type { ProviderId } from '@/core/providers/types';
 import type {
   Conversation,
   ConversationMeta,
+  ConversationOrigin,
   StoredChatModelSelection,
 } from '@/core/types';
 import type { ConversationUpdate } from '@/core/types/chat';
@@ -70,6 +71,7 @@ export interface ChatFeatureHost extends FeatureHost {
   notifyProviderChatOptionsChanged(providerId: ProviderId): void;
 
   createConversation(options?: {
+    origin?: ConversationOrigin;
     providerId?: ProviderId;
     sessionId?: string;
     selectedModel?: string;

@@ -87,7 +87,7 @@ export interface SessionSection {
 }
 
 /** Input is already scoped and sorted. Group membership never follows a note rename. */
-export function groupSessions(items: ConversationMeta[], state: SessionOrganization): SessionSection[] {
+export function groupSessions(items: ConversationMeta[], state: SessionOrganization, root = (id: string) => id): SessionSection[] {
   const sections = new Map<string, SessionSection>();
   const membership = new Map<string, string>();
   if (state.mode === 'project') {
@@ -99,7 +99,7 @@ export function groupSessions(items: ConversationMeta[], state: SessionOrganizat
   }
   for (const item of items) {
     const note = item.currentNote ?? '';
-    const key = state.mode === 'note' ? 'n:' + note : membership.get(item.id) ?? 'p:';
+    const key = state.mode === 'note' ? 'n:' + note : membership.get(root(item.id)) ?? 'p:';
     if (!sections.has(key)) sections.set(key, { key, title: state.mode === 'note' ? note : '', items: [] });
     sections.get(key)!.items.push(item);
   }

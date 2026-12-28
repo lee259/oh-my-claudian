@@ -290,6 +290,7 @@ describe('SessionStorage', () => {
       const metadata = {
         id: 'session-abc',
         title: 'Loaded Session',
+        origin: { kind: 'fork', sourceConversationId: 'parent', editTurn: 3 },
         createdAt: 1700000000,
         lastActivityAt: 1700001000,
         titleGenerationStatus: 'pending',

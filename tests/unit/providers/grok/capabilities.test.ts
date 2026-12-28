@@ -15,6 +15,7 @@ describe('GROK_PROVIDER_CAPABILITIES', () => {
       reasoningControl: 'effort',
       supportsEphemeralSessions: false,
       supportsFork: true,
+      forkMode: 'checkpoint',
       supportsImageAttachments: true,
       supportsInstructionMode: true,
       supportsMcpTools: false,

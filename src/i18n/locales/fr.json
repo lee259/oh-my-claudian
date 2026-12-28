@@ -334,6 +334,13 @@
       "notes": "Notes associées"
     },
     "branching": {
+      "protectedTurn": "Revenir ici séparerait les versions enregistrées. Modifiez le message ou créez une autre conversation.",
+      "deleteVersions": "Supprimer cette conversation et ses {count} versions ? Cette action est irréversible.",
+      "finishEdit": "Envoyez ou annulez d’abord votre modification.",
+      "otherPane": "Cette version est ouverte dans un autre volet. Fermez-la pour y accéder ici.",
+      "editing": "Modification du message",
+      "editFailed": "Envoi impossible. Votre modification est conservée.",
+      "sendVersion": "Envoyer une nouvelle version",
       "previous": "Branche précédente",
       "next": "Branche suivante",
       "fromPrompt": "Créer une branche à partir de ce message",
