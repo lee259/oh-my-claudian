@@ -2,7 +2,7 @@ import { loadDeepSeekHistory } from '@/providers/deepseek/history/DeepSeekHistor
 
 function createReader(events: Array<Record<string, unknown>>) {
   return {
-    call: jest.fn(async (method: string) => method === 'session/page'
+    call: jest.fn(async (method: string) => method === 'session/events'
       ? { records: events.map(event => ({ type: 'event', event })), hasMore: false }
       : {}),
   };

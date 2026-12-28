@@ -299,7 +299,7 @@ it.each([
     // Native records no permission fact until activation, then pins its own default.
     if (!created.includes('alpha')) {
       if (method === 'session/projections') return { kind: 'sequenced', asOfSeq: -1, values: { agentPreset: 'claudian', permissions: { currentValue: 'workspace-write' } } };
-      if (method === 'session/page') {
+      if (method === 'session/events') {
         if (args.request.throughSeq > -1) throw new Error('Unexpected page read');
         return { cursor: -1, records: [], hasMore: false };
       }
@@ -319,7 +319,7 @@ it('sends nothing to a new session whose native permission presets are not mount
   peer.onCall = (method, args) => {
     if (method === 'commands/list') return [];
     if (method === 'session/projections') return { kind: 'sequenced', asOfSeq: -1, values: { agentPreset: 'claudian' } };
-    if (method === 'session/page') return { cursor: -1, records: [], hasMore: false };
+    if (method === 'session/events') return { cursor: -1, records: [], hasMore: false };
     return ordinary(method, args);
   };
   const events = await run(open(), request('Prompt'));

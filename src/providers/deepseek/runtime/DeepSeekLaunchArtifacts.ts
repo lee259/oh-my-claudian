@@ -104,6 +104,8 @@ export async function prepareDeepSeekLaunchArtifacts(
       { id: 'settings', disabled: true },
       { id: 'hmr', disabled: true },
       { id: 'session-title-llm', disabled: true },
+      // The search consumer also observes ephemeral events outside session persistence.
+      { id: 'session-search-sqlite', config: { indexPath: ':memory:', warmup: false } },
       { insert: [
         { id: 'claudian-lifecycle', name: lifecyclePath },
         ...DEEPSEEK_PRESETS.map(preset => ({

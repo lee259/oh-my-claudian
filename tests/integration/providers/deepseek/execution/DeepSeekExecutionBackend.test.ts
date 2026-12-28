@@ -135,7 +135,7 @@ it('projects live DeepSeek jobs and continuable children and stops only the sele
     if (method === 'session/projections' && args.request.sessionId === 'child') {
       return { asOfSeq: 2, values: {} };
     }
-    if (method === 'session/page' && args.request.address.childSessionId === 'child') {
+    if (method === 'session/events' && args.request.address.childSessionId === 'child') {
       return { hasMore: false, records: [
         { type: 'event', event: { type: 'turn/start', seq: 1, time: 1, data: { turn: 1 } } },
         { type: 'event', event: { type: 'user/message', seq: 2, time: 2, data: {
@@ -159,7 +159,7 @@ it('projects live DeepSeek jobs and continuable children and stops only the sele
   await expect(tasks.find(task => task.description === 'child task')?.readTranscript?.()).resolves.toEqual([
     expect.objectContaining({ role: 'user', content: 'child prompt' }),
   ]);
-  expect(peer.calls.find(call => call.method === 'session/page' && call.args.request.address.childSessionId === 'child'))
+  expect(peer.calls.find(call => call.method === 'session/events' && call.args.request.address.childSessionId === 'child'))
     .toMatchObject({ args: { request: { address: {
       kind: 'subagent', childSessionId: 'child', parentSessionId: 'root', mode: 'continuable',
     } } } });
@@ -914,7 +914,7 @@ it('reads missed durable records beyond a reconnect snapshot without replaying i
   const commit = { type: 'event', event: { seq: 7, time, type: 'assistant/message', data: { turn: nativeTurn, step: 0, message: { content: [{ type: 'text', text: 'Hello' }] } } } };
   const end = { type: 'event', event: { seq: 8, time, type: 'turn/end', data: { turn: nativeTurn, reason: { kind: 'completed' } } } };
   const ordinaryCall = peer.onCall; const ordinaryOpen = peer.onOpen;
-  peer.onCall = (method, args) => method === 'session/page' && args.request.throughSeq === 8
+  peer.onCall = (method, args) => method === 'session/events' && args.request.throughSeq === 8
     ? { records: [commit, end], hasMore: false } : ordinaryCall(method, args);
   peer.onOpen = (endpoint, args, send) => endpoint === 'session/follow'
     ? send({ type: 'snapshot', cursor: 8, records: [end] }) : ordinaryOpen(endpoint, args, send);
@@ -948,7 +948,7 @@ it('fails a conversation whose reconnect replay read fails without stopping the 
   begin(run.executionId);
   const ordinaryCall = peer.onCall; const ordinaryOpen = peer.onOpen;
   const cursor = seq + 5;
-  peer.onCall = (method, args) => method === 'session/page' && args.request.throughSeq === cursor ? NATIVE_RESET : ordinaryCall(method, args);
+  peer.onCall = (method, args) => method === 'session/events' && args.request.throughSeq === cursor ? NATIVE_RESET : ordinaryCall(method, args);
   peer.onOpen = (endpoint, args, send) => endpoint === 'session/follow' ? send({ type: 'snapshot', cursor, records: [] })
     : endpoint === 'job/list' ? send({ type: 'rows', jobs }) : ordinaryOpen(endpoint, args, send);
   for (const stream of peer.streams.values()) stream.socket.terminate();
@@ -1501,16 +1501,16 @@ it('verifies permission once per binding and after mode changes rather than read
     await until(() => !session.hasBackgroundWork?.());
   };
   await execute('normal');
-  const initialPages = peer.calls.filter(c => c.method === 'session/page').length;
+  const initialPages = peer.calls.filter(c => c.method === 'session/events').length;
   expect(initialPages).toBeGreaterThan(0);
   await execute('normal');
-  expect(peer.calls.filter(c => c.method === 'session/page')).toHaveLength(initialPages);
+  expect(peer.calls.filter(c => c.method === 'session/events')).toHaveLength(initialPages);
   await execute('yolo');
-  const changedPages = peer.calls.filter(c => c.method === 'session/page').length;
+  const changedPages = peer.calls.filter(c => c.method === 'session/events').length;
   expect(changedPages).toBeGreaterThan(initialPages);
   expect(peer.calls.filter(c => c.method === 'commands/execute')).toMatchObject([{ args: { line: '/permission danger-full-access' } }]);
   await execute('yolo');
-  expect(peer.calls.filter(c => c.method === 'session/page')).toHaveLength(changedPages);
+  expect(peer.calls.filter(c => c.method === 'session/events')).toHaveLength(changedPages);
   // Native policy changes invalidate the cached proof even within this binding.
   permission = 'workspace-write';
   event('sandbox/mode', { mode: permission }); event('approval/policy', { policy: 'ask' });
@@ -1520,7 +1520,7 @@ it('verifies permission once per binding and after mode changes rather than read
   await until(() => sessionEvents.some(e => e.type === 'background_turn_completed'));
   await execute('yolo');
   expect(peer.calls.filter(c => c.method === 'commands/execute')).toHaveLength(2);
-  expect(peer.calls.filter(c => c.method === 'session/page').some(c => c.args.request.throughSeq >= policySeq)).toBe(true);
+  expect(peer.calls.filter(c => c.method === 'session/events').some(c => c.args.request.throughSeq >= policySeq)).toBe(true);
 });
 
 const nativeError = (code: string, message: string): Error => Object.assign(new Error(message), { code });

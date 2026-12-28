@@ -9,12 +9,12 @@ let server: Server;
 let sockets: WebSocketServer;
 let client: DeepSeekRemoteClient | undefined;
 let url: string;
-let catalogStatus: number;
+let routeStatus: number;
 const requests: Array<{ method: string; payload: unknown }> = [];
 const held: Array<() => void> = [];
 
 beforeEach(async () => {
-  catalogStatus = 200;
+  routeStatus = 200;
   requests.length = 0; held.length = 0;
   server = createServer((req, res) => {
     if (req.url === '/?token=private-token') {
@@ -27,8 +27,8 @@ beforeEach(async () => {
     req.on('end', () => {
       const frame = JSON.parse(body);
       requests.push(frame);
-      if (frame.method === 'models/catalog' && catalogStatus !== 200) {
-        res.writeHead(catalogStatus).end();
+      if (['models/catalog', 'session/events'].includes(frame.method) && routeStatus !== 200) {
+        res.writeHead(routeStatus).end();
         return;
       }
       if (frame.method === 'fixture/stall') return;
@@ -167,14 +167,24 @@ it('reads the current model catalog and falls back only for a missing route', as
   client = await DeepSeekRemoteClient.open(url);
   const args = { profile: 'selected' };
   await expect(client.call('models/catalog', args)).resolves.toEqual(args);
-  catalogStatus = 404;
+  routeStatus = 404;
   await expect(client.call('models/catalog', args)).resolves.toEqual(args);
   expect(requests.map(request => request.method)).toEqual(['models/catalog', 'models/catalog', 'session/modelCatalog']);
 });
 
 it.each([401, 403, 500, 503])('preserves HTTP %i without retrying the old catalog', async status => {
   client = await DeepSeekRemoteClient.open(url);
-  catalogStatus = status;
+  routeStatus = status;
   await expect(client.call('models/catalog')).rejects.toThrow('HTTP ' + status);
   expect(requests.map(request => request.method)).toEqual(['models/catalog']);
+});
+
+it('retries only missing journal routes and keeps the exact history cut', async () => {
+  client = await DeepSeekRemoteClient.open(url);
+  const args = { request: { address: { kind: 'session', sessionId: 'source' }, throughSeq: 8, beforeSeq: 5, maxMessages: 100 } };
+  routeStatus = 503;
+  await expect(client.call('session/events', args)).rejects.toThrow('HTTP 503');
+  routeStatus = 404;
+  await expect(client.call('session/events', args)).resolves.toEqual(args);
+  expect(requests.map(request => request.method)).toEqual(['session/events', 'session/events', 'session/page']);
 });

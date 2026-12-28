@@ -14,7 +14,7 @@ it('validates effective permission facts across a pinned paginated log before ad
     if (method === 'commands/list') return [{ name: 'permission' }];
     if (method === 'commands/execute') return { result: { kind: 'success' } };
     if (method === 'session/projections') return { asOfSeq: 60, values: { permissions: { currentValue: 'workspace-write' } } };
-    if (method === 'session/page') {
+    if (method === 'session/events') {
       return args.request.beforeSeq ? { hasMore: false, records: [
         { type: 'event', event: { type: 'sandbox/mode', seq: 2, time, data: { mode: 'workspace-write' } } },
         { type: 'event', event: { type: 'approval/policy', seq: 3, time, data: { policy: 'ask' } } },
@@ -23,7 +23,7 @@ it('validates effective permission facts across a pinned paginated log before ad
     throw new Error(`Unexpected ${method}`);
   };
   await expect(applyDeepSeekPermission(peer.client, 'root', 'normal', () => {})).resolves.toBe('normal');
-  expect(peer.calls.filter(c => c.method === 'session/page').map(c => c.args.request)).toEqual([
+  expect(peer.calls.filter(c => c.method === 'session/events').map(c => c.args.request)).toEqual([
     { address: { kind: 'session', sessionId: 'root' }, throughSeq: 60, maxMessages: 100 },
     { address: { kind: 'session', sessionId: 'root' }, throughSeq: 60, beforeSeq: 60, maxMessages: 100 },
   ]);
@@ -48,7 +48,7 @@ it.each([
     if (method === 'commands/list') return [{ name: 'permission' }];
     if (method === 'commands/execute') return { result: { kind: outcome } };
     if (method === 'session/projections') return { asOfSeq: 5, values: { permissions: { currentValue: 'workspace-write' } } };
-    if (method === 'session/page') return { hasMore: false, records };
+    if (method === 'session/events') return { hasMore: false, records };
     throw new Error(`Unexpected ${method}`);
   };
   await expect(applyDeepSeekPermission(peer.client, 'root', 'normal', () => {})).rejects.toThrow(message);
@@ -64,7 +64,7 @@ it('refuses a resumed session whose profile does not mount native permission pre
   // dsh leaves `permissions` out and records no facts, also when its shell executor does not confine commands.
   peer.onCall = method => {
     if (method === 'session/projections') return { kind: 'sequenced', asOfSeq: 0, values: { agentPreset: 'claudian' } };
-    if (method === 'session/page') return { hasMore: false, records: [{ type: 'event', event: { type: 'session/end-seed', seq: 0, time, data: {} } }] };
+    if (method === 'session/events') return { hasMore: false, records: [{ type: 'event', event: { type: 'session/end-seed', seq: 0, time, data: {} } }] };
     throw new Error(`Unexpected ${method}`);
   };
   await expect(readDeepSeekPermission(peer.client, 'root')).rejects.toThrow(/permission presets plugin is not active/);
