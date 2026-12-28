@@ -275,7 +275,7 @@ export class MessageMarkdownRenderer {
       }
 
       el.querySelectorAll('table').forEach((table) => {
-        if (table.parentElement?.classList.contains('claudian-table-wrapper')) return;
+        if (table.closest('.claudian-table-wrapper, .internal-embed, [class*="block-language-"]')) return;
         const wrapper = createDiv({ cls: 'claudian-table-wrapper' });
         wrapper.setAttribute('tabindex', '0');
         table.parentElement?.insertBefore(wrapper, table);

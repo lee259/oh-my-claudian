@@ -368,3 +368,21 @@ describe('live work status', () => {
     } finally { root.remove(); style.remove(); }
   });
 });
+
+it('scrolls only display math in a narrow reply or versioned prompt', () => {
+  const style = document.head.appendChild(document.createElement('style'));
+  style.textContent = readFileSync(path.resolve('src/style/components/messages.css'), 'utf8');
+  const content = document.body.appendChild(document.createElement('div'));
+  content.className = 'claudian-message-content';
+  try {
+    const math = content.appendChild(document.createElement('span'));
+    math.className = 'math math-inline';
+    expect(getComputedStyle(math).overflowX).not.toBe('auto');
+    math.className = 'math math-block';
+    expect(getComputedStyle(math).display).toBe('block');
+    expect(getComputedStyle(math).overflowX).toBe('auto');
+  } finally {
+    content.remove();
+    style.remove();
+  }
+});

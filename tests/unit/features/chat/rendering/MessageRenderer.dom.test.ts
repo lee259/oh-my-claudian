@@ -322,6 +322,26 @@ describe('MessageRenderer live turn disclosure in a real DOM', () => {
     }
   });
 
+  it('keeps scrolling on the reply table without reparenting embedded or plugin tables', async () => {
+    const { renderer, component, content } = createTurn();
+    try {
+      jest.mocked(MarkdownRenderer.render).mockImplementationOnce(async (_app, _markdown, el) => {
+        el.style.overflowX = 'auto';
+        el.createEl('table');
+        el.createDiv({ cls: 'internal-embed' }).createEl('table');
+        el.createDiv({ cls: 'block-language-dataview' }).createEl('table');
+      });
+      await renderer.renderContent(content, '| Heading |\n| --- |\n| Body |');
+      expect(content.querySelectorAll('.claudian-table-wrapper')).toHaveLength(1);
+      const wrapper = content.querySelector('.claudian-table-wrapper')!;
+      expect(wrapper.getAttribute('tabindex')).toBe('0');
+      expect(wrapper.parentElement!.style.overflowX).toBe('');
+    } finally {
+      renderer.dispose();
+      component.unload();
+    }
+  });
+
   it('preserves breaks and escapes header aliases together in CRLF tables', async () => {
     const { renderer, component, content } = createTurn();
     try {

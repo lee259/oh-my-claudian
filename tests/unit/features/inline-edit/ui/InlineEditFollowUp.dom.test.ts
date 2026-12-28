@@ -1,5 +1,6 @@
 /** @jest-environment jsdom */
-import { EditorView } from '@codemirror/view';
+import { Compartment } from '@codemirror/state';
+import { Decoration, EditorView } from '@codemirror/view';
 import { waitFor } from '@testing-library/dom';
 
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
@@ -27,9 +28,12 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-async function preview(cursor = false) {
+async function preview(cursor = false, block?: string) {
   const dom = document.body.createDiv();
-  const editorView = new EditorView({ doc: 'draft', parent: dom });
+  const render = new Compartment();
+  const doc = block ?? 'draft';
+  const editorView = new EditorView({ doc, parent: dom, extensions: render.of([]) });
+  const column = block ? editorView.state.doc.line(3).length : 5;
   views.push(editorView);
   const editor = {
     getSelection: () => 'draft',
@@ -46,9 +50,17 @@ async function preview(cursor = false) {
   const settled = jest.fn();
   const session = new InlineEditSession(app as any, plugin as any, editorView, editor as any,
     cursor ? { mode: 'cursor', cursorContext: {
-      line: 0, column: 5, beforeCursor: 'draft', afterCursor: '', isInbetween: false,
+      line: block ? 2 : 0, column, beforeCursor: 'draft', afterCursor: '', isInbetween: column === 0,
     } } : { mode: 'selection', selectedText: 'draft' }, 'note.md', () => [], settled, { providerId: 'claude' });
   session.show();
+  if (block) {
+    // Live Preview replaces the whole block when the note loses focus.
+    const replacement = Decoration.replace({ block: true }).range(
+      editorView.state.doc.line(2).from, editorView.state.doc.line(4).to,
+    );
+    editorView.dispatch({ effects: render.reconfigure(EditorView.decorations.of(Decoration.set(replacement))) });
+    expect(dom.querySelector('input')).toBeTruthy();
+  }
   function send(text: string) {
     const input = dom.querySelector('input')!;
     input.value = text;
@@ -167,4 +179,11 @@ it('does not hand off an in-flight request and uses the next typed instruction',
   expect(settled).toHaveBeenCalledWith({
     decision: 'chat', chatHandoff: { instruction: 'Explain instead', selectedText: 'draft' },
   });
+});
+
+it.each(['E = mc', ''])('keeps insertion and review visible inside a rendered block containing "%s"', async line => {
+  const { dom, editor } = await preview(true, ['Before', '$$', line, '$$', 'After'].join('\n'));
+  dom.querySelector<HTMLButtonElement>('.accept')!.click();
+  const position = { line: 2, ch: line.length };
+  expect(editor.replaceRange).toHaveBeenCalledWith('First', position, position);
 });
