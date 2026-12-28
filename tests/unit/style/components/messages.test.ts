@@ -296,11 +296,13 @@ describe('Message styles', () => {
     );
   });
 
-  it('hides the home title spinner while the archive action replaces the timestamp', () => {
+  it('keeps the running row fixed when hover or keyboard focus reveals stop', () => {
     const css = readFileSync(path.resolve('src/style/components/messages.css'), 'utf8');
 
+    expect(css).toMatch(/\.claudian-home-conversation-open\s*{[^}]*justify-content:\s*flex-start;/);
+    expect(css).toMatch(/\.claudian-home-conversation-loading--running\s*{[^}]*flex-basis:\s*30px;/);
     expect(css).toMatch(
-      /\.claudian-home-conversation:hover \.claudian-home-conversation-loading,[\s\S]*?\.claudian-home-conversation:focus-within \.claudian-home-conversation-loading\s*{[^}]*display:\s*none;/,
+      /\.claudian-home-conversation:hover \.claudian-home-conversation-loading,[\s\S]*?\.claudian-home-conversation:focus-within \.claudian-home-conversation-loading\s*{[^}]*opacity:\s*0;/,
     );
   });
 
