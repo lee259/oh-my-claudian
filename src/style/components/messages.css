@@ -1217,6 +1217,12 @@ button.claudian-message-input-context-file:focus-visible,
   padding-inline-start: 20px;
 }
 
+.claudian-message-content .math-block {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 /* Dense tables scroll locally instead of breaking words into narrow columns. */
 .claudian-table-wrapper {
   max-width: 100%;
