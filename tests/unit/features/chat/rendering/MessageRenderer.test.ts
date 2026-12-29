@@ -1581,6 +1581,27 @@ describe('MessageRenderer', () => {
       },
     );
 
+    it('binds the execution scope once per mounted reply across streaming events', () => {
+      const messagesEl = createMockEl();
+      const { renderer } = createRenderer(messagesEl);
+      let reply = messagesEl.createDiv();
+      const lookup = jest.spyOn(messagesEl, 'querySelector').mockImplementation(() => reply);
+      const writes = jest.spyOn(reply, 'setAttribute');
+      const scope = { executionId: 'execution', turnId: 'turn' };
+      for (let index = 0; index < 100; index++) {
+        renderer.setTranscriptExecutionScope('reply', { ...scope });
+      }
+      expect(lookup).toHaveBeenCalledTimes(1);
+      expect(writes).toHaveBeenCalledTimes(2);
+
+      messagesEl.empty();
+      reply = messagesEl.createDiv();
+      renderer.setTranscriptExecutionScope('reply', scope);
+      expect(reply.getAttribute('data-transcript-execution-turn-id')).toBe('turn');
+      renderer.setTranscriptExecutionScope('reply', { ...scope, turnId: 'next' });
+      expect(reply.getAttribute('data-transcript-execution-turn-id')).toBe('next');
+    });
+
     it('anchors the streaming work row above narration and keeps it there when the turn settles', () => {
       const messagesEl = createMockEl();
       const { renderer } = createRenderer(messagesEl);

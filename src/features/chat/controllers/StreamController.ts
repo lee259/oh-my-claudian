@@ -233,7 +233,7 @@ export class StreamController {
       render: async (snapshot) => {
         const { el, content, getOptions, options: explicitOptions } = snapshot;
         const thinkingState = this.deps.state.currentThinkingState;
-        const thinkingScrollTop = el.scrollTop;
+        const thinkingScrollTop = thinkingState?.contentEl === el ? el.scrollTop : 0;
         const viewport = this.thinkingViewport?.element === el ? this.thinkingViewport : null;
         viewport?.capture();
         const followVersion = viewport?.version;
@@ -572,7 +572,9 @@ export class StreamController {
       && Array.from(state.currentContentEl.children).some(element => element !== state.thinkingEl)) {
       this.hideThinkingIndicator();
     }
-    if (shouldFollowScroll) this.scrollToBottom();
+    // Continuing text is buffered. The render coordinator follows once the DOM grows.
+    const bufferedText = chunk.type === 'text' && hadTextEl && !syncStreamingActivity;
+    if (shouldFollowScroll && !bufferedText) this.scrollToBottom();
   }
 
   updateUsage(usage: UsageInfo, sessionId?: string): void {
