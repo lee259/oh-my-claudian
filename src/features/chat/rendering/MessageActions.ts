@@ -9,7 +9,7 @@ import { runRendererAction } from './runRendererAction';
 export class MessageActions {
   constructor(
     private readonly getCapabilities: () => ProviderCapabilities,
-    private readonly rewindCallback?: (messageId: string, mode?: ChatRewindMode) => Promise<void>,
+    private readonly rewindCallback?: (messageId: string, mode?: ChatRewindMode) => Promise<boolean | void>,
     private readonly forkCallback?: (messageId: string) => Promise<void>,
   ) {}
 

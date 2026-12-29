@@ -352,7 +352,9 @@
       "position": "Rama {index} de {count}",
       "busy": "Espera a que termine la respuesta actual.",
       "noPrevious": "No hay una rama anterior.",
-      "noNext": "No hay una rama siguiente."
+      "noNext": "No hay una rama siguiente.",
+      "revertFiles": "Revertir archivos",
+      "rewindHere": "Rebobinar aquí"
     },
     "organizer": {
       "recent": "Vistos recientemente",

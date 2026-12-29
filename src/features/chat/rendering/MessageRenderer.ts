@@ -170,7 +170,7 @@ export class MessageRenderer {
   private component: Component;
   private readonly fileLinkScope: Component;
   private messagesEl: HTMLElement;
-  private rewindCallback?: (messageId: string, mode?: ChatRewindMode) => Promise<void>;
+  private rewindCallback?: (messageId: string, mode?: ChatRewindMode) => Promise<boolean | void>;
   private getCapabilities: () => ProviderCapabilities;
   private getWelcomeHomeOptions?: () => WelcomeHomeOptions | undefined;
   private forkCallback?: (messageId: string) => Promise<void>;
@@ -191,7 +191,7 @@ export class MessageRenderer {
     plugin: Pick<FeatureHost, 'app' | 'settings'>,
     component: Component,
     messagesEl: HTMLElement,
-    rewindCallback?: (messageId: string, mode?: ChatRewindMode) => Promise<void>,
+    rewindCallback?: (messageId: string, mode?: ChatRewindMode) => Promise<boolean | void>,
     forkCallback?: (messageId: string) => Promise<void>,
     getCapabilities?: () => ProviderCapabilities,
     getWelcomeHomeOptions?: () => WelcomeHomeOptions | undefined,
@@ -895,8 +895,8 @@ export class MessageRenderer {
       }
       this.applyUserTocTitle(msgEl, msg, textToShow || userPresentation?.quote || '');
       this.addBranchButtons(msgEl, msg, false, allMessages, index);
-      if (!this.suppressConversationActions) this.addPromptActions(msgEl, msg);
-      if (msg.userMessageId && !this.suppressConversationActions) {
+      const hasEditablePromptAction = !this.suppressConversationActions && this.addPromptActions(msgEl, msg);
+      if (msg.userMessageId && !this.suppressConversationActions && !hasEditablePromptAction) {
         if (this.rewindCallback && this.isRewindEligible(allMessages, index)) {
           this.actions.addRewindButton(msgEl, msg.id);
         }
@@ -3176,9 +3176,10 @@ export class MessageRenderer {
     });
   }
 
-  private addPromptActions(element: HTMLElement, message: ChatMessage): void {
+  private addPromptActions(element: HTMLElement, message: ChatMessage): boolean {
     const actions = this.promptActions?.(message);
     if (actions) renderPromptActions(element, promptText(message), actions);
+    return Boolean(actions?.editable);
   }
 
   refreshPromptActions(messages: readonly ChatMessage[]): void {
@@ -3199,7 +3200,10 @@ export class MessageRenderer {
     const msgEl = this.liveMessageEls.get(msg.id);
     if (!msgEl) return;
 
-    if (canRewind && this.rewindCallback && !msgEl.querySelector('.claudian-message-rewind-btn')) {
+    const hasEditablePromptAction = Boolean(this.promptActions?.(msg)?.editable);
+    if (hasEditablePromptAction) {
+      msgEl.querySelector('.claudian-message-rewind-btn')?.remove();
+    } else if (canRewind && this.rewindCallback && !msgEl.querySelector('.claudian-message-rewind-btn')) {
       this.actions.addRewindButton(msgEl, msg.id);
     }
     this.cleanupLiveMessageEl(msg.id, msgEl, { canRewind, canFork: false });

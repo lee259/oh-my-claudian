@@ -1,5 +1,6 @@
-import { Notice, setIcon } from 'obsidian';
+import { Menu, Notice, setIcon } from 'obsidian';
 
+import type { ChatRewindMode } from '@/core/execution';
 import type { ChatMessage } from '@/core/types';
 import { t } from '@/i18n/i18n';
 import { formatDiffNote } from '@/utils/diffNotes';
@@ -10,8 +11,20 @@ import { dispatchComposerInputEvent } from '../ui/ComposerInputEvents';
 import type { ForkContext } from './TabForkActions';
 import type { TabData } from './types';
 
+export interface PromptEditRewindOptions {
+  canRewindConversation: boolean;
+  canRewindCode: boolean;
+  hasFileEditsAfter: boolean;
+  onRewind: (mode: ChatRewindMode) => Promise<boolean>;
+  onSendAfterRewind: (request: ChatTurnRequest) => Promise<boolean>;
+}
+
 export function startPromptEdit(
-  tab: TabData, message: ChatMessage, text: string, submit: (request: ChatTurnRequest) => Promise<boolean>,
+  tab: TabData,
+  message: ChatMessage,
+  text: string,
+  submit: (request: ChatTurnRequest) => Promise<boolean>,
+  rewindOptions?: PromptEditRewindOptions,
 ): void {
   const { ui, dom, state, session } = tab;
   const { inputEl, inputWrapper } = dom;
@@ -58,11 +71,62 @@ export function startPromptEdit(
     selection.canvasSelection = context.canvasSelection;
     removable(context.canvasSelection.canvasPath, () => delete selection.canvasSelection);
   }
-  const cancel = bar.createEl('button', {
+  let revertFiles = false;
+  let pending = false;
+  const actionsEl = bar.createSpan({ cls: 'claudian-prompt-edit-actions' });
+  if (rewindOptions?.canRewindCode && rewindOptions.hasFileEditsAfter) {
+    const revertToggle = actionsEl.createEl('button', {
+      cls: 'claudian-prompt-edit-toggle',
+      attr: { type: 'button', 'aria-pressed': 'false' },
+    });
+    const toggleIcon = revertToggle.createSpan({ cls: 'claudian-prompt-edit-toggle-icon', attr: { 'aria-hidden': 'true' } });
+    setIcon(toggleIcon, 'rotate-ccw');
+    revertToggle.createSpan({ text: t('chat.branching.revertFiles') });
+    revertToggle.addEventListener('click', () => {
+      if (pending) return;
+      revertFiles = !revertFiles;
+      revertToggle.toggleClass('is-active', revertFiles);
+      revertToggle.setAttribute('aria-pressed', String(revertFiles));
+    });
+  }
+  if (rewindOptions?.canRewindConversation) {
+    const rewindBtn = actionsEl.createEl('button', {
+      cls: 'claudian-prompt-edit-rewind',
+      text: t('chat.branching.rewindHere'),
+      attr: { type: 'button' },
+    });
+    const runRewind = (mode: ChatRewindMode) => {
+      if (pending || ui.promptEdit !== edit) return;
+      finish(false);
+      void rewindOptions.onRewind(mode);
+    };
+    rewindBtn.addEventListener('click', (event) => {
+      if (pending || ui.promptEdit !== edit) return;
+      if (!rewindOptions.canRewindCode) {
+        runRewind('conversation');
+        return;
+      }
+      const menu = new Menu();
+      menu.addItem(item => item
+        .setTitle(t('chat.rewind.menuConversationOnly'))
+        .setIcon('message-square')
+        .onClick(() => runRewind('conversation')));
+      menu.addItem(item => item
+        .setTitle(t('chat.rewind.menuCodeAndConversation'))
+        .setIcon('rotate-ccw')
+        .onClick(() => runRewind('code-and-conversation')));
+      if (event.detail > 0) {
+        menu.showAtMouseEvent(event);
+        return;
+      }
+      const rect = rewindBtn.getBoundingClientRect();
+      menu.showAtPosition({ x: rect.left, y: rect.bottom }, rewindBtn.ownerDocument);
+    });
+  }
+  const cancel = actionsEl.createEl('button', {
     cls: 'clickable-icon', attr: { type: 'button', 'aria-label': t('common.cancel'), 'data-tooltip-position': 'top' },
   });
   setIcon(cancel, 'x');
-  let pending = false;
   function finish(focus: boolean) {
     if (ui.promptEdit !== edit) return;
     delete ui.promptEdit;
@@ -89,13 +153,20 @@ export function startPromptEdit(
       const images = ui.imageContextManager?.getAttachedImages() ?? [];
       if (!text && !images.length) return false;
       const contextFiles = [...(ui.fileContextManager?.getAttachedFiles() ?? [])];
+      const request: ChatTurnRequest = {
+        text, images, contextFiles, ...selection,
+        currentNotePath: note && contextFiles.includes(note) ? note : undefined,
+      };
       pending = true;
       inputWrapper.inert = true;
       try {
-        const accepted = await submit({
-          text, images, contextFiles, ...selection,
-          currentNotePath: note && contextFiles.includes(note) ? note : undefined,
-        });
+        if (revertFiles && rewindOptions?.canRewindCode) {
+          finish(false);
+          const rewound = await rewindOptions.onRewind('code-and-conversation');
+          if (!rewound) return false;
+          return await rewindOptions.onSendAfterRewind(request);
+        }
+        const accepted = await submit(request);
         if (accepted) finish(false);
         return accepted;
       } finally {

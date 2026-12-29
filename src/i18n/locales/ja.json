@@ -352,7 +352,9 @@
       "position": "全 {count} 件中 {index} 番目の分岐",
       "busy": "現在の応答が完了するまでお待ちください。",
       "noPrevious": "前の分岐はありません。",
-      "noNext": "次の分岐はありません。"
+      "noNext": "次の分岐はありません。",
+      "revertFiles": "ファイル変更も戻す",
+      "rewindHere": "ここまで戻す"
     },
     "organizer": {
       "recent": "最近表示した会話",

@@ -352,7 +352,9 @@
       "position": "Zweig {index} von {count}",
       "busy": "Warte, bis die aktuelle Antwort abgeschlossen ist.",
       "noPrevious": "Kein vorheriger Zweig.",
-      "noNext": "Kein nächster Zweig."
+      "noNext": "Kein nächster Zweig.",
+      "revertFiles": "Dateien zurücksetzen",
+      "rewindHere": "Hierher zurückspulen"
     },
     "organizer": {
       "recent": "Zuletzt angesehen",

@@ -352,7 +352,9 @@
       "position": "분기 {count}개 중 {index}번째",
       "busy": "현재 응답이 끝날 때까지 기다려 주세요.",
       "noPrevious": "이전 분기가 없습니다.",
-      "noNext": "다음 분기가 없습니다."
+      "noNext": "다음 분기가 없습니다.",
+      "revertFiles": "파일 변경도 되돌리기",
+      "rewindHere": "여기로 되돌리기"
     },
     "organizer": {
       "recent": "최근 본 대화",
