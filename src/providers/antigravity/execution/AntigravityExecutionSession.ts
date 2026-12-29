@@ -1074,20 +1074,21 @@ export class AntigravityExecutionSession implements ProviderExecutionSession, St
     }
     // A successful response proves acceptance even when agy streamed no output for it.
     active.turn.accept();
-    if (response.usage) {
+    // The response sums every model call in the turn; agy's latest usage_update measures the context. A
+    // compaction's report measures the summarizing call over the old context, so it stays unmeasured until the
+    // next call. Distinguish this gap from a measured empty context.
+    const contextUsage = active.turn.contextUsage;
+    const stale = active.checkpoint ? contextUsage === active.checkpoint.priorUsage : compacted;
+    if (response.usage || stale) {
       const model = active.request.configuration.model
         ? decodeAntigravityModelId(active.request.configuration.model) ?? undefined
         : undefined;
-      // The response sums every model call in the turn; agy's latest usage_update measures the context. A
-      // compaction's report measures the summarizing call over the old context, so it stays unmeasured until the
-      // next call. An unmeasured context or window reports none, which hides the meter.
-      const contextUsage = active.turn.contextUsage;
-      const stale = active.checkpoint ? contextUsage === active.checkpoint.priorUsage : compacted;
       const usage = buildACPUsageInfo({
         contextWindow: { size: contextUsage?.size ?? 0, used: stale ? 0 : contextUsage?.used ?? 0 },
         model,
         promptUsage: response.usage,
       });
+      if (usage && stale) usage.contextPendingAfterCompaction = true;
       if (usage) active.run.emit({ type: 'usage_updated', usage });
     }
     this.#updateSnapshot('idle');

@@ -35,6 +35,19 @@ describe('Antigravity conversation forks', () => {
     return { id: 'local-fork', title: 'Fork', providerId: 'antigravity', createdAt: 1, lastActivityAt: 1, messages: [], sessionId, providerState };
   }
 
+  it('recovers an unmeasured zero saved before checkpoint usage was flagged', async () => {
+    const service = new AntigravityConversationHistoryService(jest.fn());
+    await writeTranscript('original', 0, '/compact');
+    const file = path.join(home, '.gemini', 'antigravity-cli', 'brain', 'original',
+      '.system_generated', 'logs', 'transcript_full.jsonl');
+    await fs.appendFile(file, JSON.stringify({ type: 'CHECKPOINT', step_index: 1, status: 'DONE' }));
+    const chat = conversation({}, 'original');
+    chat.usage = { contextWindow: 200000, contextTokens: 0, percentage: 0, inputTokens: 12000 };
+    await service.hydrateConversationHistory(chat, null, historyPath);
+    expect(chat.messages.at(-1)?.contentBlocks?.at(-1)?.type).toBe('context_compacted');
+    expect(chat.usage.contextPendingAfterCompaction).toBe(true);
+  });
+
   it('cuts at the next prompt and can fork an inherited reply after a child sends', async () => {
     const forkSession = jest.fn().mockResolvedValueOnce('child').mockResolvedValueOnce('grandchild');
     const service = new AntigravityConversationHistoryService(forkSession);

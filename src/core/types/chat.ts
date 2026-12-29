@@ -408,6 +408,8 @@ export interface UsageInfo {
   contextUsageSnapshot?: boolean;
   /** Model/capacity defaults only; the token count has not been measured by the provider. */
   contextUsageIsProvisional?: boolean;
+  /** Compaction invalidated the last measurement. Ignore token counts until a new report arrives. */
+  contextPendingAfterCompaction?: boolean;
   contextTokens: number;
   percentage: number;
 }

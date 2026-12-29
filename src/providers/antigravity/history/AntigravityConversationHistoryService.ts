@@ -52,6 +52,10 @@ export class AntigravityConversationHistoryService implements ProviderConversati
     const messages = [...inherited.flat(), ...await loadAntigravityHistory(storeRoot, sessionId, undefined, state.checkpointForks)];
     if (messages.length === 0) return;
     conversation.messages = messages;
+    // Older versions persisted a zero placeholder for an unmeasured checkpoint.
+    if (conversation.usage?.contextTokens === 0 && messages.at(-1)?.contentBlocks?.at(-1)?.type === 'context_compacted') {
+      conversation.usage = { ...conversation.usage, contextPendingAfterCompaction: true };
+    }
     if (conversation.sessionId && state.nativeConversationContextEstablished === false) {
       conversation.providerState = mergePersistedProviderState(
         conversation.providerState,

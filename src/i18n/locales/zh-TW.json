@@ -300,6 +300,7 @@
       "showLess": "收合",
       "more": "另有 {count} 項",
       "showMore": "顯示另外 {count} 個上下文項目",
+      "contextPendingAfterCompaction": "已壓縮，等待用量更新",
       "contextUsage": "上下文用量",
       "contextUsageApproachingLimit": "上下文接近上限 — 請壓縮對話或開啟新對話。",
       "contextRemaining": "剩餘 {tokens}",

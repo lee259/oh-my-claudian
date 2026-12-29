@@ -36,7 +36,7 @@ function formatFilesSummary(files: readonly WorkingContextFile[]): string {
 }
 
 export interface UsageControls {
-  percentage: number;
+  percentage: number | null;
   details?: string;
   warning?: boolean;
   open: (returnTarget: HTMLButtonElement) => void;
@@ -65,9 +65,12 @@ export function ContextUsageMeterView({
   const rootRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const returnTarget = useRef<HTMLButtonElement | null>(null);
+  const pending = usage?.contextPendingAfterCompaction;
+  const details = pending ? t('chat.composer.contextPendingAfterCompaction')
+    : usage ? `${formatTokens(usage.contextTokens)} / ${formatTokens(usage.contextWindow)}` : undefined;
   useImperativeHandle(controlsRef ?? null, () => visible && usage ? {
-    percentage: usage.percentage,
-    details: `${formatTokens(usage.contextTokens)} / ${formatTokens(usage.contextWindow)}`,
+    percentage: pending ? null : usage.percentage,
+    details,
     warning: usage.percentage > 80,
     open: trigger => {
       returnTarget.current = trigger;
@@ -115,7 +118,6 @@ export function ContextUsageMeterView({
   const percentage = usage?.percentage ?? 0;
   const clampedPercent = Math.min(100, Math.max(0, percentage));
   const warning = percentage > 80;
-  const details = usage ? `${formatTokens(usage.contextTokens)} / ${formatTokens(usage.contextWindow)}` : undefined;
   const remainingTokens = usage ? Math.max(0, usage.contextWindow - usage.contextTokens) : 0;
   const inputTokens = usage?.inputTokens ?? 0;
   const cacheReadTokens = usage?.cacheReadInputTokens ?? 0;
@@ -143,7 +145,7 @@ export function ContextUsageMeterView({
       aria-label={t('chat.composer.contextUsage')}
       aria-valuemin={0}
       aria-valuemax={100}
-      aria-valuenow={usage?.percentage}
+      aria-valuenow={pending ? undefined : usage?.percentage}
       aria-valuetext={details}
       aria-expanded={isOpen}
       aria-haspopup="dialog"
@@ -158,13 +160,13 @@ export function ContextUsageMeterView({
       }}
     >
       <div className="claudian-context-meter-gauge">
-        <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}>
+        {pending ? <span aria-hidden="true">…</span> : <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`}>
           <path className="claudian-meter-bg" d={path} fill="none" stroke-width={STROKE_WIDTH} stroke-linecap="round" />
           <path className="claudian-meter-fill" d={path} fill="none" stroke-width={STROKE_WIDTH} stroke-linecap="round"
             stroke-dasharray={CIRCUMFERENCE} stroke-dashoffset={offset} />
-        </svg>
+        </svg>}
       </div>
-      <span className="claudian-context-meter-percent">{usage ? `${usage.percentage}%` : ''}</span>
+      <span className="claudian-context-meter-percent">{usage && !pending ? `${usage.percentage}%` : ''}</span>
       {isOpen && usage && (
         <div
           ref={popoverRef}
@@ -176,18 +178,22 @@ export function ContextUsageMeterView({
         >
           <div className="claudian-context-popover-header">
             <span id="claudian-context-popover-title" className="claudian-context-popover-title">{t('chat.composer.contextUsage')}</span>
-            <span className="claudian-context-popover-percent">{`${usage.percentage}%`}</span>
+            {!pending && <span className="claudian-context-popover-percent">{`${usage.percentage}%`}</span>}
           </div>
-          <div className="claudian-context-popover-bar" aria-hidden="true">
-            <div className="claudian-context-popover-bar-fill" style={{ width: `${clampedPercent}%` }} />
-          </div>
-          <div className="claudian-context-popover-tokens-row">
-            <span className="claudian-context-popover-tokens">{details}</span>
-            <span className="claudian-context-popover-remaining">
-              {t('chat.composer.contextRemaining', { tokens: formatTokens(remainingTokens) })}
-            </span>
-          </div>
-          {hasBreakdown && (
+          {pending ? <div className="claudian-context-popover-tokens">{details}</div> : (
+            <>
+              <div className="claudian-context-popover-bar" aria-hidden="true">
+                <div className="claudian-context-popover-bar-fill" style={{ width: `${clampedPercent}%` }} />
+              </div>
+              <div className="claudian-context-popover-tokens-row">
+                <span className="claudian-context-popover-tokens">{details}</span>
+                <span className="claudian-context-popover-remaining">
+                  {t('chat.composer.contextRemaining', { tokens: formatTokens(remainingTokens) })}
+                </span>
+              </div>
+            </>
+          )}
+          {!pending && hasBreakdown && (
             <div className="claudian-context-popover-breakdown">
               <div className="claudian-context-popover-breakdown-row">
                 <span>{t('chat.composer.contextInputTokens')}</span>

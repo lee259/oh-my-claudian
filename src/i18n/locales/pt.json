@@ -300,6 +300,7 @@
       "showLess": "Mostrar menos",
       "more": "+{count} mais",
       "showMore": "Mostrar mais {count} itens de contexto",
+      "contextPendingAfterCompaction": "Contexto compactado. Aguardando dados de uso",
       "contextUsage": "Uso do contexto",
       "contextUsageApproachingLimit": "Limite de contexto quase atingido — compacte a conversa ou inicie uma nova.",
       "contextRemaining": "{tokens} restantes",

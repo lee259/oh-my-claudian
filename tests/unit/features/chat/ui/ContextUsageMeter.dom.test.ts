@@ -1,6 +1,8 @@
 /** @jest-environment jsdom */
 import '@test/helpers/ObsidianSettingsDOM';
 
+import { act } from 'preact/test-utils';
+
 import type { UsageInfo } from '@/core/types';
 import { ContextUsageMeter } from '@/features/chat/ui/InputToolbar';
 
@@ -64,6 +66,21 @@ describe('ContextUsageMeter', () => {
     meter.update(null);
     const container = parentEl.querySelector('.claudian-context-meter');
     expect(container?.classList.contains('claudian-hidden')).toBe(true);
+  });
+
+  it('replaces stale compaction numbers until the next measurement', async () => {
+    meter.update(makeUsage({ contextPendingAfterCompaction: true, inputTokens: 50000 }));
+    const element = parentEl.querySelector('.claudian-context-meter');
+    expect(element.hasAttribute('aria-valuenow')).toBe(false);
+    expect(element.getAttribute('aria-valuetext')).toBe('Compacted, waiting for usage update');
+    expect(element.querySelector('.claudian-meter-fill')).toBeNull();
+    await act(() => element.click());
+    const dialog = element.querySelector('[role="dialog"]');
+    expect(dialog.textContent).toContain('Compacted, waiting for usage update');
+    expect(dialog.textContent).not.toMatch(/0%|50k|200k/);
+    meter.update(makeUsage({ contextTokens: 10000, percentage: 5 }));
+    expect(dialog.textContent).toContain('5%');
+    expect(element.getAttribute('aria-valuenow')).toBe('5');
   });
 
   it('should show a known context window even when contextTokens is 0', () => {

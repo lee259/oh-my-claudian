@@ -262,7 +262,10 @@ describe('createInputToolbar', () => {
     expect(toolbarEl.querySelector('.claudian-context-popover')?.textContent).toContain('25%');
     await act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
     expect(document.activeElement).toBe(trigger);
+    toolbar.contextUsageMeter!.update({ inputTokens: 0, contextTokens: 0, contextWindow: 0,
+      percentage: 0, contextPendingAfterCompaction: true });
     await act(() => trigger.click());
+    expect(menu.querySelector('.claudian-context-action-usage')?.textContent).toBe('Compacted, waiting for usage update');
     const settings = menu.querySelector<HTMLButtonElement>('.claudian-context-action-settings')!;
     expect(settings.textContent).toContain('High');
     await act(() => settings.click());

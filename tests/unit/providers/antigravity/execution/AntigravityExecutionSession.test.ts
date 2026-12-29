@@ -303,6 +303,20 @@ describe('AntigravityExecutionSession agy 1.5.10 streaming', () => {
     await session.dispose();
   });
 
+  it('marks a completed compact without any usage reports as pending', async () => {
+    const { session } = createSession();
+    try {
+      const events = collect(session.execute(request('/compact')).events);
+      await until(() => mockNativeConnections[0]?.prompts === 1);
+      mockNativeConnections[0].finishPrompt();
+      expect(await events).toContainEqual(expect.objectContaining({
+        type: 'usage_updated', usage: expect.objectContaining({ contextPendingAfterCompaction: true }),
+      }));
+    } finally {
+      await session.dispose();
+    }
+  });
+
   it.each([
     { fresh: true, messageId: 'step-3' },
     { fresh: false, messageId: 'step-3' },
@@ -325,6 +339,8 @@ describe('AntigravityExecutionSession agy 1.5.10 streaming', () => {
       native.finishPrompt({ stopReason: 'end_turn', usage: { totalTokens: 1020 } });
       const output = await events;
       expect(output.filter(event => event.type === 'context_compacted')).toHaveLength(1);
+      const latest = output.filter(event => event.type === 'usage_updated').at(-1);
+      expect(Boolean(latest?.usage.contextPendingAfterCompaction)).toBe(!fresh);
       expect(output.filter(event => event.type === 'usage_updated').at(-1)).toMatchObject({ usage: { contextTokens: fresh ? 120 : 0 } });
     } finally {
       await session.dispose();

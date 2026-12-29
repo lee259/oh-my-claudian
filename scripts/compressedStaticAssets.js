@@ -30,6 +30,8 @@ function makeShape(value) {
 function packValues(shape, value, locale, values = []) {
   if (shape === null) {
     if (typeof value !== 'string') throw new Error(`Invalid translation in ${locale}`);
+    // NUL separates raw translations without JSON quoting or escaping.
+    if (value.includes('\0')) throw new Error(`Unexpected NUL in translation for ${locale}`);
     values.push(value);
     return values;
   }
@@ -64,7 +66,7 @@ function createCompressedStaticAssetsPlugin({ root = process.cwd() } = {}) {
             .map(fileName => [
               path.basename(fileName, '.json'),
               compress(
-                Buffer.from(JSON.stringify(packValues(shape, JSON.parse(readFileSync(path.join(localeDirectory, fileName), 'utf8')), fileName))),
+                Buffer.from(packValues(shape, JSON.parse(readFileSync(path.join(localeDirectory, fileName), 'utf8')), fileName).join('\0')),
                 zlibConstants.BROTLI_MODE_TEXT,
               ),
             ]),
@@ -74,7 +76,7 @@ function createCompressedStaticAssetsPlugin({ root = process.cwd() } = {}) {
             'import { brotliDecompressSync } from "node:zlib";',
             `const compressedShape = ${JSON.stringify(compressedShape)};`,
             `const compressedCatalog = ${JSON.stringify(catalog)};`,
-            'const decode = value => JSON.parse(brotliDecompressSync(Buffer.from(value, "base64")).toString("utf8"));',
+            'const decode = value => brotliDecompressSync(Buffer.from(value, "base64")).toString("utf8");',
             'let shape;',
             'function unpack(shape, values) {',
             '  if (shape === null) return values.next().value;',
@@ -83,8 +85,8 @@ function createCompressedStaticAssetsPlugin({ root = process.cwd() } = {}) {
             'export function loadCompressedLocale(locale) {',
             '  const compressed = compressedCatalog[locale];',
             '  if (!compressed) throw new Error(`Unsupported compressed locale: ${locale}`);',
-            '  shape ??= decode(compressedShape);',
-            '  return unpack(shape, decode(compressed).values());',
+            '  shape ??= JSON.parse(decode(compressedShape));',
+            '  return unpack(shape, decode(compressed).split("\\0").values());',
             '}',
           ].join('\n'),
           loader: 'js',
