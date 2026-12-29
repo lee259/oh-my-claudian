@@ -4,6 +4,22 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 describe('Message styles', () => {
+  it('rotates work and phase chevrons with their disclosure state', () => {
+    const style = document.head.appendChild(document.createElement('style'));
+    style.textContent = readFileSync(path.resolve('src/style/components/messages.css'), 'utf8');
+    const header = document.body.appendChild(document.createElement('button'));
+    try {
+      for (const kind of ['completed-work', 'activity-phase']) {
+        header.className = `claudian-${kind}-header`;
+        header.innerHTML = `<span class="claudian-${kind}-indicator"></span>`;
+        header.setAttribute('aria-expanded', 'true');
+        expect(getComputedStyle(header.firstElementChild!).transform).toBe('rotate(90deg)');
+        header.setAttribute('aria-expanded', 'false');
+        expect(getComputedStyle(header.firstElementChild!).transform).not.toBe('rotate(90deg)');
+      }
+    } finally { header.remove(); style.remove(); }
+  });
+
   it('condenses plain command rows and keeps the error status', () => {
     const style = document.head.appendChild(document.createElement('style'));
     style.textContent = readFileSync(path.resolve('src/style/components/activity-rows.css'), 'utf8');
@@ -300,6 +316,7 @@ describe('Message styles', () => {
     const css = readFileSync(path.resolve('src/style/components/messages.css'), 'utf8');
 
     expect(css).toMatch(/\.claudian-home-conversation-open\s*{[^}]*justify-content:\s*flex-start;/);
+    expect(css).toMatch(/\.claudian-home-conversation-loading svg\s*{[^}]*animation: spin 1s linear infinite;/);
     expect(css).toMatch(/\.claudian-home-conversation-loading--running\s*{[^}]*flex-basis:\s*30px;/);
     expect(css).toMatch(
       /\.claudian-home-conversation:hover \.claudian-home-conversation-loading,[\s\S]*?\.claudian-home-conversation:focus-within \.claudian-home-conversation-loading\s*{[^}]*opacity:\s*0;/,

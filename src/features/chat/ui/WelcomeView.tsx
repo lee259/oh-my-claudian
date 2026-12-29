@@ -79,15 +79,17 @@ export interface WelcomeHomeOptions {
   onRequestRenameConversation?: (conversationId: string, title: string) => void;
 }
 
+function mountLoadingIcon(element: HTMLSpanElement | null) {
+  if (element) setIcon(element, 'loader-2');
+}
+
 function HomeConversationLoadingIndicator({ label, running }: { label: string; running: boolean }) {
   return (
     <span
       className={`claudian-home-conversation-loading${running ? ' claudian-home-conversation-loading--running' : ''}`}
       aria-label={label}
       role="img"
-      ref={(element) => {
-        if (element) setIcon(element, 'loader-2');
-      }}
+      ref={mountLoadingIcon}
     />
   );
 }

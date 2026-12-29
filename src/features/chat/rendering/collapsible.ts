@@ -28,28 +28,31 @@ export function setCollapsibleContentExpanded(
   setHidden: (hidden: boolean) => void,
 ): void {
   const previousAnimation = contentAnimations.get(contentEl);
-  const wasHidden = contentEl.hidden || contentEl.classList.contains('claudian-hidden');
-  const currentHeight = wasHidden ? 0 : contentEl.getBoundingClientRect().height;
-  previousAnimation?.cancel();
-  contentAnimations.delete(contentEl);
-
-  setHidden(false);
   const view = contentEl.ownerDocument?.defaultView;
   const reducedMotion = view?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
   if (reducedMotion || typeof contentEl.animate !== 'function') {
+    previousAnimation?.cancel();
+    contentAnimations.delete(contentEl);
     setHidden(!expanded);
     return;
   }
 
-  const layoutHeight = contentEl.getBoundingClientRect().height;
-  const targetHeight = expanded ? Math.min(contentEl.scrollHeight, layoutHeight || contentEl.scrollHeight) : 0;
+  const wasHidden = contentEl.hidden || contentEl.classList.contains('claudian-hidden');
+  const currentHeight = wasHidden ? 0 : contentEl.getBoundingClientRect().height;
+  // Sample before canceling so a quick second click continues from the visible frame.
+  const currentOpacity = previousAnimation && view
+    ? Number(view.getComputedStyle(contentEl).opacity)
+    : expanded ? 0 : 1;
+  previousAnimation?.cancel();
+  setHidden(false);
+  const targetHeight = expanded ? contentEl.getBoundingClientRect().height || contentEl.scrollHeight : 0;
   const animation = contentEl.animate(
     [
-      { height: `${currentHeight}px`, opacity: expanded ? 0 : 1 },
+      { height: `${currentHeight}px`, opacity: currentOpacity },
       { height: `${targetHeight}px`, opacity: expanded ? 1 : 0 },
     ],
     {
-      duration: 280,
+      duration: expanded ? 150 : 110,
       easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
     },
   );

@@ -167,6 +167,7 @@
       "unavailable": "Conversation complète non disponible pour ce sous-agent."
     },
     "completedWork": {
+      "waitingForResponse": "En attente de réponse",
       "working": "En cours",
       "reading": "Lecture du fichier",
       "running": "Exécution de la commande",

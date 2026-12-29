@@ -167,6 +167,7 @@
       "unavailable": "このサブエージェントの完全な会話を表示できません。"
     },
     "completedWork": {
+      "waitingForResponse": "応答待ち",
       "working": "作業中",
       "reading": "ファイルを読込中",
       "running": "コマンドを実行中",

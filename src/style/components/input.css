@@ -1135,6 +1135,17 @@ input.claudian-composer-quote-comment-input::placeholder {
   color: var(--text-error);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .claudian-input-toolbar :is(.claudian-input-send-button, .claudian-input-stop-button) svg {
+    transition: transform 110ms ease-out;
+  }
+
+  .claudian-input-toolbar :is(.claudian-input-send-button, .claudian-input-stop-button):enabled:active svg {
+    transform: scale(0.88);
+    transition-duration: 60ms;
+  }
+}
+
 .oh-my-claudian-root .claudian-input-toolbar > [data-toolbar-slot="send"] > button svg {
   width: 14px;
   height: 14px;

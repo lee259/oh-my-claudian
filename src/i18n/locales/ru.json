@@ -167,6 +167,7 @@
       "unavailable": "Полный разговор для этого субагента недоступен."
     },
     "completedWork": {
+      "waitingForResponse": "Ожидание ответа",
       "working": "В процессе",
       "reading": "Чтение файла",
       "running": "Выполнение команды",

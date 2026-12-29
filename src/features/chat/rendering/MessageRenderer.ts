@@ -1964,10 +1964,7 @@ export class MessageRenderer {
     history.setAttribute('id', id);
     header.setAttribute('aria-controls', id);
     const indicator = header.createSpan({ cls: 'claudian-completed-work-indicator', attr: { 'aria-hidden': 'true' } });
-    const update = (expanded: boolean) => {
-      header.setAttribute('aria-expanded', String(expanded));
-      setIcon(indicator, expanded ? 'chevron-down' : 'chevron-right');
-    };
+    setIcon(indicator, 'chevron-right');
     // Opening by default is not an inspection request. Only a deliberate choice
     // survives settlement, and automatic scrolling remains enabled until then.
     const live = header.hasClass('claudian-streaming-work-header');
@@ -1980,7 +1977,7 @@ export class MessageRenderer {
         setWorkInspection(this.messagesEl, header, true);
       }, true);
     }
-    update(!history.hidden);
+    header.setAttribute('aria-expanded', String(!history.hidden));
     if (this.workFocus.delete(owner)) header.focus({ preventScroll: true });
     header.addEventListener('click', () => {
       const expanded = header.getAttribute('aria-expanded') !== 'true';
@@ -1988,7 +1985,7 @@ export class MessageRenderer {
         setWorkInspection(this.messagesEl, header, expanded);
       }
       this.workExpansion.set(owner, expanded);
-      update(expanded);
+      header.setAttribute('aria-expanded', String(expanded));
       setCollapsibleContentExpanded(history, expanded, hidden => { history.hidden = hidden; });
       if (expanded) this.restoreStreamingPhaseViewports(history);
     });
@@ -2160,7 +2157,7 @@ export class MessageRenderer {
     const indicatorEl = headerEl.createSpan({ cls: 'claudian-activity-phase-indicator' });
     headerEl.insertBefore(indicatorEl, headerEl.firstChild);
     indicatorEl.setAttribute('aria-hidden', 'true');
-    setIcon(indicatorEl, isExpanded ? 'chevron-down' : 'chevron-right');
+    setIcon(indicatorEl, 'chevron-right');
     const detailsEl = phaseEl.createDiv({
       cls: 'claudian-activity-phase-details',
       attr: { id: phaseId },
@@ -2199,7 +2196,6 @@ export class MessageRenderer {
           this.renderWorkErrorIndicator(headerEl, 'claudian-activity-phase-error', nextSummary.errorCount);
           if (headerEl.getAttribute('aria-expanded') !== String(isExpanded)) {
             headerEl.setAttribute('aria-expanded', String(isExpanded));
-            setIcon(indicatorEl, isExpanded ? 'chevron-down' : 'chevron-right');
           }
           detailsEl.hidden = !isExpanded;
           detailsEl.setAttribute('aria-hidden', String(!isExpanded));
@@ -2226,7 +2222,6 @@ export class MessageRenderer {
       }
       this.setActivityPhaseExpanded(detailsEl, isExpanded);
       headerEl.setAttribute('aria-expanded', String(isExpanded));
-      setIcon(indicatorEl, isExpanded ? 'chevron-down' : 'chevron-right');
     });
     return phaseEl;
   }
