@@ -2129,6 +2129,25 @@ describe('StreamController - Text Content', () => {
       expect(messagesEl.scrollTop).toBe(0);
     });
 
+    it('defers follow layout reads until buffered text is painted', async () => {
+      const messagesEl = deps.getMessagesEl()!;
+      const height = jest.fn(() => 1000);
+      Object.defineProperty(messagesEl, 'scrollHeight', { configurable: true, get: height });
+      const msg = createTestMessage();
+      await controller.handleStreamChunk({ type: 'text', content: 'Start' }, msg);
+      await jest.advanceTimersByTimeAsync(48);
+      height.mockClear();
+
+      for (let index = 0; index < 5; index++) {
+        await controller.handleStreamChunk({ type: 'text', content: ' next' }, msg);
+        await jest.advanceTimersByTimeAsync(16);
+      }
+      expect(deps.renderer.renderContent).toHaveBeenCalledTimes(1);
+      expect(height).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(120);
+      expect(height).toHaveBeenCalledTimes(1);
+    });
+
     it('keeps following when expanded work moves the bottom before the next stream update', async () => {
       const messagesEl = deps.getMessagesEl()!;
       Object.assign(messagesEl, { scrollHeight: 1000, clientHeight: 500, scrollTop: 500 });

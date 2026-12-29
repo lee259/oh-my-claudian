@@ -164,7 +164,10 @@ export class MessageRenderer {
     refresh(elements: HTMLElement[], msg: ChatMessage, kind: ActivityWorkKind, active: boolean, key?: string): void;
   }>();
   private readonly streamingWorkViewports = new WeakMap<HTMLElement, ScrollFollowController>();
-  private readonly transcriptExecutionScopes = new Map<string, { executionId?: string; turnId: string }>();
+  private readonly transcriptExecutionScopes = new Map<string, {
+    scope: { executionId?: string; turnId: string };
+    element?: WeakRef<HTMLElement>;
+  }>();
   private app: App;
   private plugin: Pick<FeatureHost, 'app' | 'settings'>;
   private component: Component;
@@ -1234,7 +1237,7 @@ export class MessageRenderer {
 
     const turnId = msgEl.dataset.transcriptTurnId ?? msg.id;
     const transcriptRun = projectMessageRun(msg, turnId, {
-      executionScope: this.transcriptExecutionScopes.get(msg.id),
+      executionScope: this.transcriptExecutionScopes.get(msg.id)?.scope,
     });
 
     const children = Array.from(contentEl.children) as HTMLElement[];
@@ -1483,8 +1486,17 @@ export class MessageRenderer {
     messageId: string,
     scope: { executionId?: string; turnId: string },
   ): void {
-    this.transcriptExecutionScopes.set(messageId, scope);
+    const previous = this.transcriptExecutionScopes.get(messageId);
+    const mounted = previous?.element?.deref();
+    if (previous && previous.scope.turnId === scope.turnId
+      && previous.scope.executionId === scope.executionId
+      && mounted && this.messagesEl.contains(mounted)) return;
+
     const messageEl = this.messagesEl.querySelector<HTMLElement>(`[data-message-id="${messageId}"]`);
+    this.transcriptExecutionScopes.set(messageId, {
+      scope,
+      element: messageEl ? new WeakRef(messageEl) : undefined,
+    });
     if (scope.executionId) messageEl?.setAttribute('data-transcript-execution-id', scope.executionId);
     messageEl?.setAttribute('data-transcript-execution-turn-id', scope.turnId);
   }
@@ -1503,7 +1515,7 @@ export class MessageRenderer {
     const turns = projectTranscript(projectionMessages, {
       activeMessageId: msg.id,
       liveBlock: liveBlock?.content.trim() ? liveBlock : undefined,
-      executionScope: this.transcriptExecutionScopes.get(msg.id),
+      executionScope: this.transcriptExecutionScopes.get(msg.id)?.scope,
     });
     const transcriptRun = findTranscriptRun(turns, msg.id);
     if (!transcriptRun) return;
