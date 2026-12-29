@@ -152,7 +152,7 @@ describe('collapsible', () => {
           { height: '0px', opacity: 1 },
           { height: '0px', opacity: 0 },
         ],
-        { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+        { duration: 110, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
       );
       expect(setHidden).toHaveBeenCalledTimes(1);
 
@@ -177,7 +177,7 @@ describe('collapsible', () => {
           { height: '0px', opacity: 0 },
           { height: '120px', opacity: 1 },
         ],
-        { duration: 280, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
+        { duration: 150, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
       );
       animation.onfinish?.();
       expect(setHidden).toHaveBeenLastCalledWith(false);
@@ -194,6 +194,21 @@ describe('collapsible', () => {
       expect(animate.mock.calls[0][0][1].height).toBe('320px');
     });
 
+    it('reverses an unfinished fold from its visible height and opacity', () => {
+      const element = createMockEl() as HTMLElement;
+      const animate = jest.fn((_frames: Keyframe[]) => ({ cancel: jest.fn() }));
+      Object.defineProperty(element, 'animate', { value: animate });
+      Object.defineProperty(element.ownerDocument.defaultView, 'getComputedStyle', {
+        value: () => ({ opacity: '0.45' }),
+      });
+      element.getBoundingClientRect = jest.fn(() => ({ height: 54 }) as DOMRect);
+      element.hidden = true;
+      const setHidden = (hidden: boolean) => { element.hidden = hidden; };
+      setCollapsibleContentExpanded(element, true, setHidden);
+      setCollapsibleContentExpanded(element, false, setHidden);
+      expect(animate.mock.calls[1][0][0]).toEqual({ height: '54px', opacity: 0.45 });
+    });
+
     it('skips animation when reduced motion is enabled', () => {
       const element = createMockEl() as unknown as HTMLElement;
       const animate = jest.fn();
@@ -203,10 +218,11 @@ describe('collapsible', () => {
       const matchMedia = jest.fn(() => ({ matches: true })) as unknown as typeof window.matchMedia;
       Object.defineProperty((element as any).ownerDocument.defaultView, 'matchMedia', { value: matchMedia });
 
+      const measure = jest.spyOn(element, 'getBoundingClientRect');
       setCollapsibleContentExpanded(element, true, setHidden);
 
-      expect(setHidden).toHaveBeenNthCalledWith(1, false);
-      expect(setHidden).toHaveBeenNthCalledWith(2, false);
+      expect(measure).not.toHaveBeenCalled();
+      expect(setHidden).toHaveBeenCalledWith(false);
       expect(animate).not.toHaveBeenCalled();
     });
   });

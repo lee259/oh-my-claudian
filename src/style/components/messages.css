@@ -722,17 +722,17 @@ button.claudian-message-selection-action svg {
 }
 
 .claudian-message-user.claudian-message-entering {
-  animation: claudian-message-enter 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: claudian-message-enter 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes claudian-message-enter {
   from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.985);
+    opacity: 0.65;
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
@@ -1406,6 +1406,16 @@ button.claudian-streaming-work-header::before {
 .claudian-completed-work-history[hidden],
 .claudian-streaming-work-history[hidden] {
   display: none;
+}
+
+.claudian-completed-work-indicator,
+.claudian-activity-phase-indicator {
+  transition: transform 140ms var(--claudian-motion-easing), opacity 90ms ease-out;
+}
+
+[aria-expanded='true'] > .claudian-completed-work-indicator,
+[aria-expanded='true'] > .claudian-activity-phase-indicator {
+  transform: rotate(90deg);
 }
 
 .claudian-completed-work-indicator {

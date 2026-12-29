@@ -4,6 +4,22 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 describe('Message styles', () => {
+  it('rotates work and phase chevrons with their disclosure state', () => {
+    const style = document.head.appendChild(document.createElement('style'));
+    style.textContent = readFileSync(path.resolve('src/style/components/messages.css'), 'utf8');
+    const header = document.body.appendChild(document.createElement('button'));
+    try {
+      for (const kind of ['completed-work', 'activity-phase']) {
+        header.className = `claudian-${kind}-header`;
+        header.innerHTML = `<span class="claudian-${kind}-indicator"></span>`;
+        header.setAttribute('aria-expanded', 'true');
+        expect(getComputedStyle(header.firstElementChild!).transform).toBe('rotate(90deg)');
+        header.setAttribute('aria-expanded', 'false');
+        expect(getComputedStyle(header.firstElementChild!).transform).not.toBe('rotate(90deg)');
+      }
+    } finally { header.remove(); style.remove(); }
+  });
+
   it('condenses plain command rows and keeps the error status', () => {
     const style = document.head.appendChild(document.createElement('style'));
     style.textContent = readFileSync(path.resolve('src/style/components/activity-rows.css'), 'utf8');
