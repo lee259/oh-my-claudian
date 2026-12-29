@@ -48,6 +48,8 @@ export interface ContextUsageMeterViewProps {
   visible: boolean;
   files?: readonly WorkingContextFile[];
   onOpenFile?: (filePath: string) => void;
+  onCompact?: () => void;
+  compactDisabled?: boolean;
 }
 
 export function ContextUsageMeterView({
@@ -56,6 +58,8 @@ export function ContextUsageMeterView({
   visible,
   files = [],
   onOpenFile,
+  onCompact,
+  compactDisabled = false,
 }: ContextUsageMeterViewProps) {
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -112,6 +116,15 @@ export function ContextUsageMeterView({
   const clampedPercent = Math.min(100, Math.max(0, percentage));
   const warning = percentage > 80;
   const details = usage ? `${formatTokens(usage.contextTokens)} / ${formatTokens(usage.contextWindow)}` : undefined;
+  const remainingTokens = usage ? Math.max(0, usage.contextWindow - usage.contextTokens) : 0;
+  const inputTokens = usage?.inputTokens ?? 0;
+  const cacheReadTokens = usage?.cacheReadInputTokens ?? 0;
+  const cacheWriteTokens = usage?.cacheCreationInputTokens ?? 0;
+  const totalMeasuredInput = inputTokens + cacheReadTokens + cacheWriteTokens;
+  const hasBreakdown = totalMeasuredInput > 0;
+  const cacheHitPercent = totalMeasuredInput > 0 && cacheReadTokens > 0
+    ? Math.round((cacheReadTokens / totalMeasuredInput) * 100)
+    : 0;
   const tooltip = warning ? `${details} (${t('chat.composer.contextUsageApproachingLimit')})` : details;
   const offset = CIRCUMFERENCE - (clampedPercent / 100) * CIRCUMFERENCE;
 
@@ -168,11 +181,61 @@ export function ContextUsageMeterView({
           <div className="claudian-context-popover-bar" aria-hidden="true">
             <div className="claudian-context-popover-bar-fill" style={{ width: `${clampedPercent}%` }} />
           </div>
-          <div className="claudian-context-popover-tokens">{details}</div>
+          <div className="claudian-context-popover-tokens-row">
+            <span className="claudian-context-popover-tokens">{details}</span>
+            <span className="claudian-context-popover-remaining">
+              {t('chat.composer.contextRemaining', { tokens: formatTokens(remainingTokens) })}
+            </span>
+          </div>
+          {hasBreakdown && (
+            <div className="claudian-context-popover-breakdown">
+              <div className="claudian-context-popover-breakdown-row">
+                <span>{t('chat.composer.contextInputTokens')}</span>
+                <span className="claudian-context-popover-breakdown-value">{formatTokens(inputTokens)}</span>
+              </div>
+              {cacheReadTokens > 0 && (
+                <div className="claudian-context-popover-breakdown-row">
+                  <span>{t('chat.composer.contextCacheRead')}</span>
+                  <span className="claudian-context-popover-breakdown-value">
+                    {formatTokens(cacheReadTokens)}
+                    {cacheHitPercent > 0 ? ` (${cacheHitPercent}%)` : ''}
+                  </span>
+                </div>
+              )}
+              {cacheWriteTokens > 0 && (
+                <div className="claudian-context-popover-breakdown-row">
+                  <span>{t('chat.composer.contextCacheWrite')}</span>
+                  <span className="claudian-context-popover-breakdown-value">
+                    {formatTokens(cacheWriteTokens)}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
           {warning && (
             <div className="claudian-context-popover-warning">
               {t('chat.composer.contextUsageApproachingLimit')}
             </div>
+          )}
+          {onCompact && usage.contextTokens > 0 && (
+            <button
+              type="button"
+              className={`claudian-context-popover-compact${warning ? ' is-warning' : ''}`}
+              disabled={compactDisabled}
+              onClick={() => {
+                setIsOpen(false);
+                onCompact();
+              }}
+            >
+              <span
+                className="claudian-context-popover-compact-icon"
+                aria-hidden="true"
+                ref={element => {
+                  if (element) setIcon(element, 'minimize-2');
+                }}
+              />
+              <span>{t('chat.composer.compactContext')}</span>
+            </button>
           )}
           {files.length > 0 && (
             <div className="claudian-context-popover-files">

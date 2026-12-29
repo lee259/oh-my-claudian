@@ -301,6 +301,11 @@
       "showMore": "{count} weitere Kontextelemente anzeigen",
       "contextUsage": "Kontextnutzung",
       "contextUsageApproachingLimit": "Kontextlimit fast erreicht — komprimiere die Unterhaltung oder starte eine neue.",
+      "contextRemaining": "{tokens} übrig",
+      "contextInputTokens": "Eingabe",
+      "contextCacheRead": "Cache gelesen",
+      "contextCacheWrite": "Cache geschrieben",
+      "compactContext": "Kontext komprimieren",
       "modeChangeFailed": "Modus konnte nicht geändert werden",
       "permissionModeChangeFailed": "Berechtigungsmodus konnte nicht geändert werden",
       "scope": "Kontextbereich",
@@ -583,6 +588,11 @@
       "actionAll": "Alle rückgängig",
       "successAll": "{count} Dateien wiederhergestellt",
       "partialAll": "{restored} von {total} Dateien wiederhergestellt. Prüfe die übrigen Dateien auf Änderungen."
+    },
+    "fileReview": {
+      "markReviewed": "{path} als geprüft markieren",
+      "markUnreviewed": "Prüfmarkierung für {path} entfernen",
+      "progress": "{reviewed}/{total} geprüft"
     },
     "saveNote": {
       "title": "Als Notiz speichern",

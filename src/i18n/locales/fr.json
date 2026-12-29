@@ -301,6 +301,11 @@
       "showMore": "Afficher {count} éléments de contexte supplémentaires",
       "contextUsage": "Utilisation du contexte",
       "contextUsageApproachingLimit": "Limite de contexte bientôt atteinte — compactez la conversation ou démarrez-en une nouvelle.",
+      "contextRemaining": "{tokens} restants",
+      "contextInputTokens": "Entrée",
+      "contextCacheRead": "Lecture cache",
+      "contextCacheWrite": "Écriture cache",
+      "compactContext": "Compacter le contexte",
       "modeChangeFailed": "Impossible de changer de mode",
       "permissionModeChangeFailed": "Impossible de changer de mode d'autorisation",
       "scope": "Portée du contexte",
@@ -583,6 +588,11 @@
       "actionAll": "Tout annuler",
       "successAll": "{count} fichiers restaurés",
       "partialAll": "{restored} sur {total} fichiers restaurés. Vérifiez les fichiers restants."
+    },
+    "fileReview": {
+      "markReviewed": "Marquer {path} comme relu",
+      "markUnreviewed": "Retirer le statut relu de {path}",
+      "progress": "{reviewed}/{total} relus"
     },
     "saveNote": {
       "title": "Enregistrer comme note",

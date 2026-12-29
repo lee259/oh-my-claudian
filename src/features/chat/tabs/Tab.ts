@@ -449,6 +449,9 @@ function initializeInstructionAndTodo(tab: TabData, plugin: ChatFeatureHost): vo
       const message = tab.renderer?.revealMessage(messageId);
       if (message) tab.ui.navigationSidebar?.jumpToMessage(message);
     },
+    onAddDiffNote: (note) => {
+      tab.state.addDiffNote(note);
+    },
   });
   tab.ui.changedFilesPanel.mount(dom.inputContainerEl, dom.queueIndicatorEl);
 }
@@ -833,6 +836,16 @@ export function initializeTabUI(
   const openVaultPath = (path: string) => {
     void openVaultFile(plugin.app, { path });
   };
+  const compactContext = () => {
+    void tab.controllers.inputController?.sendMessage({ content: '/compact' });
+  };
+  const syncContextCompactAction = () => {
+    const canCompact = Boolean(getTabCapabilities(tab, plugin).supportsCompactCommand);
+    tab.ui.contextUsageMeter?.setCompactAction(
+      canCompact ? compactContext : undefined,
+      state.isStreaming,
+    );
+  };
   let pendingArtifactsFrame: ScheduledAnimationFrame | null = null;
   const runSyncConversationArtifacts = () => {
     const messages = state.messages;
@@ -841,6 +854,7 @@ export function initializeTabUI(
       collectWorkingContextFiles(messages),
       { onOpenFile: openVaultPath },
     );
+    syncContextCompactAction();
   };
   const scheduleSyncConversationArtifacts = () => {
     if (pendingArtifactsFrame !== null) return;

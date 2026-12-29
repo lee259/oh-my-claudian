@@ -301,6 +301,11 @@
       "showMore": "Show {count} more context items",
       "contextUsage": "Context usage",
       "contextUsageApproachingLimit": "Approaching context limit — compact or start a new conversation.",
+      "contextRemaining": "{tokens} left",
+      "contextInputTokens": "Input",
+      "contextCacheRead": "Cache read",
+      "contextCacheWrite": "Cache write",
+      "compactContext": "Compact context",
       "modeChangeFailed": "Failed to change mode",
       "permissionModeChangeFailed": "Failed to change permission mode",
       "scope": "Context scope",
@@ -583,6 +588,11 @@
       "actionAll": "Undo all",
       "successAll": "Restored {count} files",
       "partialAll": "Restored {restored} of {total} files. Check the remaining files for changes."
+    },
+    "fileReview": {
+      "markReviewed": "Mark {path} as reviewed",
+      "markUnreviewed": "Mark {path} as unreviewed",
+      "progress": "{reviewed}/{total} reviewed"
     },
     "saveNote": {
       "title": "Save as note",

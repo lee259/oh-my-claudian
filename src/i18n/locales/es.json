@@ -301,6 +301,11 @@
       "showMore": "Mostrar {count} elementos de contexto más",
       "contextUsage": "Uso del contexto",
       "contextUsageApproachingLimit": "Límite de contexto casi alcanzado: compacta la conversación o inicia una nueva.",
+      "contextRemaining": "{tokens} restantes",
+      "contextInputTokens": "Entrada",
+      "contextCacheRead": "Lectura caché",
+      "contextCacheWrite": "Escritura caché",
+      "compactContext": "Compactar contexto",
       "modeChangeFailed": "No se pudo cambiar el modo",
       "permissionModeChangeFailed": "No se pudo cambiar el modo de permisos",
       "scope": "Alcance del contexto",
@@ -583,6 +588,11 @@
       "actionAll": "Deshacer todo",
       "successAll": "Se restauraron {count} archivos",
       "partialAll": "Se restauraron {restored} de {total} archivos. Revisa los archivos restantes."
+    },
+    "fileReview": {
+      "markReviewed": "Marcar {path} como revisado",
+      "markUnreviewed": "Desmarcar {path} como revisado",
+      "progress": "{reviewed}/{total} revisados"
     },
     "saveNote": {
       "title": "Guardar como nota",

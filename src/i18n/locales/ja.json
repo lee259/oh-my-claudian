@@ -301,6 +301,11 @@
       "showMore": "さらに {count} 件のコンテキストを表示",
       "contextUsage": "コンテキスト使用量",
       "contextUsageApproachingLimit": "コンテキストの上限に近づいています — 会話を圧縮するか、新しい会話を開始してください。",
+      "contextRemaining": "残り {tokens}",
+      "contextInputTokens": "入力",
+      "contextCacheRead": "キャッシュ読取",
+      "contextCacheWrite": "キャッシュ書込",
+      "compactContext": "コンテキストを圧縮",
       "modeChangeFailed": "モードの変更に失敗しました",
       "permissionModeChangeFailed": "権限モードの変更に失敗しました",
       "scope": "コンテキストの範囲",
@@ -583,6 +588,11 @@
       "actionAll": "すべて元に戻す",
       "successAll": "{count} 件のファイルを復元しました",
       "partialAll": "{total} 件中 {restored} 件のファイルを復元しました。残りのファイルを確認してください。"
+    },
+    "fileReview": {
+      "markReviewed": "{path} を確認済みにする",
+      "markUnreviewed": "{path} の確認済みを解除",
+      "progress": "{reviewed}/{total} 確認済み"
     },
     "saveNote": {
       "title": "ノートとして保存",

@@ -201,4 +201,52 @@ describe('ContextUsageMeter', () => {
     expect(onOpenFile).toHaveBeenCalledWith('notes/Draft.md');
     expect(parentEl.querySelector('.claudian-context-popover')).toBeNull();
   });
+
+  it('shows remaining tokens, input/cache breakdown, and triggers one-click compact', async () => {
+    const onCompact = jest.fn();
+    meter.update(makeUsage({
+      inputTokens: 20000,
+      cacheReadInputTokens: 120000,
+      cacheCreationInputTokens: 10000,
+      contextTokens: 170000,
+      contextWindow: 200000,
+      percentage: 85,
+    }));
+    meter.setCompactAction(onCompact, false);
+
+    (parentEl.querySelector('.claudian-context-meter') as HTMLElement).click();
+    await Promise.resolve();
+
+    const popover = parentEl.querySelector('.claudian-context-popover');
+    expect(popover?.textContent).toContain('30k left');
+    expect(popover?.textContent).toContain('Input');
+    expect(popover?.textContent).toContain('20k');
+    expect(popover?.textContent).toContain('Cache read');
+    expect(popover?.textContent).toContain('120k (80%)');
+    expect(popover?.textContent).toContain('Cache write');
+    expect(popover?.textContent).toContain('10k');
+
+    const compactBtn = parentEl.querySelector('.claudian-context-popover-compact') as HTMLButtonElement | null;
+    expect(compactBtn).not.toBeNull();
+    expect(compactBtn?.classList.contains('is-warning')).toBe(true);
+    expect(compactBtn?.disabled).toBe(false);
+
+    compactBtn!.click();
+    await Promise.resolve();
+
+    expect(onCompact).toHaveBeenCalledTimes(1);
+    expect(parentEl.querySelector('.claudian-context-popover')).toBeNull();
+  });
+
+  it('disables the compact button while streaming', async () => {
+    const onCompact = jest.fn();
+    meter.update(makeUsage({ contextTokens: 50000, contextWindow: 200000, percentage: 25 }));
+    meter.setCompactAction(onCompact, true);
+
+    (parentEl.querySelector('.claudian-context-meter') as HTMLElement).click();
+    await Promise.resolve();
+
+    const compactBtn = parentEl.querySelector('.claudian-context-popover-compact') as HTMLButtonElement | null;
+    expect(compactBtn?.disabled).toBe(true);
+  });
 });

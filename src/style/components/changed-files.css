@@ -138,6 +138,21 @@
   flex-shrink: 0;
 }
 
+.claudian-changed-files-progress {
+  flex-shrink: 0;
+  font-size: var(--font-ui-smaller);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.claudian-changed-files-progress.is-complete {
+  color: var(--claudian-success, var(--color-green));
+}
+
+.claudian-changed-files-progress.claudian-hidden {
+  display: none;
+}
+
 .claudian-changed-files-stats {
   display: inline-flex;
   align-items: center;
@@ -334,4 +349,15 @@
 .claudian-changed-files button.claudian-changed-files-action svg {
   width: 15px;
   height: 15px;
+}
+
+.claudian-changed-files-entry.is-reviewed .claudian-changed-files-file-name,
+.claudian-changed-files-entry.is-reviewed .claudian-changed-files-stats {
+  opacity: 0.6;
+}
+
+.claudian-changed-files button.claudian-changed-files-review.is-reviewed,
+.claudian-changed-files button.claudian-changed-files-review.is-reviewed:hover,
+.claudian-changed-files button.claudian-changed-files-review.is-reviewed:focus-visible {
+  color: var(--claudian-success, var(--color-green));
 }

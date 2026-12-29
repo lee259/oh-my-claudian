@@ -157,6 +157,13 @@
   background: var(--color-orange);
 }
 
+.claudian-context-popover-tokens-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .claudian-context-popover-tokens {
   font-family: var(--font-monospace);
   font-size: calc(11 * var(--claudian-font-px));
@@ -164,11 +171,102 @@
   color: var(--text-muted);
 }
 
+.claudian-context-popover-remaining {
+  font-size: calc(11 * var(--claudian-font-px));
+  font-variant-numeric: tabular-nums;
+  color: var(--text-faint);
+}
+
+.claudian-context-popover-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.claudian-context-popover-breakdown-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: calc(11 * var(--claudian-font-px));
+  color: var(--text-muted);
+}
+
+.claudian-context-popover-breakdown-value {
+  font-family: var(--font-monospace);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-normal);
+}
+
 .claudian-context-popover-warning {
   margin-top: 6px;
   font-size: calc(11 * var(--claudian-font-px));
   line-height: 1.4;
   color: var(--color-orange);
+}
+
+.claudian-context-popover button.claudian-context-popover-compact,
+.claudian-context-popover button.claudian-context-popover-compact:hover,
+.claudian-context-popover button.claudian-context-popover-compact:focus,
+.claudian-context-popover button.claudian-context-popover-compact:active,
+.claudian-context-popover button.claudian-context-popover-compact:disabled {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  height: auto;
+  margin-top: 8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--background-modifier-hover);
+  box-shadow: none;
+  color: var(--text-normal);
+  font: inherit;
+  font-size: calc(12 * var(--claudian-font-px));
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.claudian-context-popover button.claudian-context-popover-compact.is-warning,
+.claudian-context-popover button.claudian-context-popover-compact.is-warning:hover,
+.claudian-context-popover button.claudian-context-popover-compact.is-warning:focus-visible {
+  color: var(--color-orange);
+}
+
+.claudian-context-popover button.claudian-context-popover-compact:hover,
+.claudian-context-popover button.claudian-context-popover-compact:focus-visible {
+  background: var(--background-modifier-active-hover, var(--background-modifier-hover));
+  color: var(--text-normal);
+}
+
+.claudian-context-popover button.claudian-context-popover-compact:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.claudian-context-popover button.claudian-context-popover-compact:disabled {
+  color: var(--text-faint);
+  background: transparent;
+  cursor: default;
+}
+
+.claudian-context-popover-compact-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.claudian-context-popover-compact-icon svg {
+  width: 13px;
+  height: 13px;
 }
 
 .claudian-context-popover-files {
