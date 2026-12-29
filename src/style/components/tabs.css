@@ -68,6 +68,22 @@
 
 .claudian-tab-badge-streaming {
   border-color: var(--claudian-brand, #da7756);
+  animation: claudian-tab-streaming-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes claudian-tab-streaming-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  50% {
+    box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 18%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .claudian-tab-badge-streaming {
+    animation: none;
+  }
 }
 
 .claudian-tab-badge-streaming[data-provider="claude"] {

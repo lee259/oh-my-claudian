@@ -1,15 +1,24 @@
 /* Plan Mode - inline cards for EnterPlanMode / ExitPlanMode */
 
 .claudian-plan-approval-inline {
-  font-family: var(--font-monospace);
-  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 4px;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  line-height: 1.45;
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 10px;
+  background: var(--background-primary);
   outline: none;
 }
 
 .claudian-plan-inline-title {
-  font-weight: 700;
+  font-size: var(--font-ui-smaller);
+  font-weight: 600;
   color: var(--text-muted);
-  padding: 6px 10px 0;
+  padding: 10px 12px 2px;
 }
 
 /* ── Plan content preview ────────────────────────── */
@@ -17,14 +26,39 @@
 .claudian-plan-content-preview {
   max-height: 300px;
   overflow-y: auto;
-  margin: 6px 10px 8px;
-  padding: 8px 10px;
+  margin: 6px 12px 8px;
+  padding: 10px 12px;
   border: 1px solid var(--background-modifier-border);
-  border-radius: 4px;
-  background: var(--background-primary);
-  font-size: 12px;
+  border-radius: 8px;
+  background: var(--background-secondary);
+  font-size: var(--font-ui-small);
   line-height: 1.5;
   color: var(--text-normal);
+  scrollbar-width: thin;
+}
+
+.claudian-plan-approval-inline .claudian-ask-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 6px;
+}
+
+.claudian-plan-approval-inline .claudian-ask-item {
+  border-radius: 6px;
+  padding: 5px 8px;
+  transition: background var(--claudian-motion-standard, 180ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1)),
+    color var(--claudian-motion-standard, 180ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.claudian-plan-approval-inline .claudian-ask-item:hover,
+.claudian-plan-approval-inline .claudian-ask-item.is-focused {
+  background: var(--background-modifier-hover);
+  color: var(--text-normal);
+}
+
+.claudian-plan-approval-inline .claudian-ask-hints {
+  padding: 4px 12px 6px;
 }
 
 .claudian-plan-content-preview::-webkit-scrollbar {

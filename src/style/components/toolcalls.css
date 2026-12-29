@@ -6,9 +6,21 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 0;
+  padding: 4px 6px;
+  margin-inline: -6px;
+  border-radius: 6px;
   cursor: pointer;
   overflow: hidden;
+  transition: background var(--claudian-motion-standard, 180ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.claudian-tool-header:hover {
+  background: var(--background-modifier-hover);
+}
+
+.claudian-tool-header:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
 }
 
 @container (max-width: 360px) {
