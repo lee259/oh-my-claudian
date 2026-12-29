@@ -67,7 +67,7 @@
 }
 
 .claudian-tab-badge-streaming {
-  border-color: var(--claudian-brand);
+  border-color: var(--claudian-brand, #da7756);
   animation: claudian-tab-streaming-pulse 1.8s ease-in-out infinite;
 }
 
@@ -87,11 +87,11 @@
 }
 
 .claudian-tab-badge-streaming[data-provider="claude"] {
-  border-color: var(--claudian-brand-claude);
+  border-color: var(--claudian-brand-claude, #D97757);
 }
 
 .claudian-tab-badge-streaming[data-provider="codex"] {
-  border-color: var(--claudian-brand-codex);
+  border-color: var(--claudian-brand-codex, #d0d0d0);
 }
 
 .claudian-tab-badge-streaming[data-provider="deepseek"] {
@@ -99,27 +99,27 @@
 }
 
 .claudian-tab-badge-streaming[data-provider="antigravity"] {
-  border-color: var(--claudian-brand-antigravity);
+  border-color: var(--claudian-brand-antigravity, #3186FF);
 }
 
 .claudian-tab-badge-streaming[data-provider="opencode"] {
-  border-color: var(--claudian-brand-opencode);
+  border-color: var(--claudian-brand-opencode, #C8C8C8);
 }
 
 .claudian-tab-badge-streaming[data-provider="omp"] {
-  border-color: var(--claudian-brand-omp);
+  border-color: var(--claudian-brand-omp, #00B8D9);
 }
 
 .claudian-tab-badge-streaming[data-provider="pi"] {
-  border-color: var(--claudian-brand-pi);
+  border-color: var(--claudian-brand-pi, #ffffff);
 }
 
 .claudian-tab-badge-streaming[data-provider="grok"] {
-  border-color: var(--claudian-brand-grok);
+  border-color: var(--claudian-brand-grok, #ffffff);
 }
 
 .claudian-tab-badge-streaming[data-provider="cursor"] {
-  border-color: var(--claudian-brand-cursor);
+  border-color: var(--claudian-brand-cursor, #7C5CFC);
 }
 
 .claudian-tab-badge-streaming[data-provider="hermes"] {
