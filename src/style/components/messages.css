@@ -1493,7 +1493,9 @@ button:is(.claudian-completed-work-header, .claudian-streaming-work-header):focu
 .claudian-completed-work-history {
   box-sizing: border-box;
   margin: 0;
-  padding: 4px 0 0 8px;
+  margin-inline-start: 7.5px;
+  padding: 4px 0 2px 14px;
+  border-inline-start: 1px solid var(--background-modifier-border);
 }
 
 /* Work history stays in the transcript; activity phases own bounded scrolling. */
@@ -1501,7 +1503,9 @@ button:is(.claudian-completed-work-header, .claudian-streaming-work-header):focu
   position: relative;
   box-sizing: border-box;
   margin: 0;
-  padding: 4px 0 0 8px;
+  margin-inline-start: 7.5px;
+  padding: 4px 0 2px 14px;
+  border-inline-start: 1px solid var(--background-modifier-border);
   overflow-anchor: none;
 }
 
@@ -1628,8 +1632,29 @@ button.claudian-activity-phase-header:focus-visible {
   color: var(--text-faint);
 }
 
+/* Avoid two competing accent dots when the streaming header already shows the live dot. */
+.claudian-streaming-work-history .claudian-activity-phase[data-kind='think'][data-active='true'] > button > .claudian-activity-phase-marker {
+  color: var(--text-muted);
+}
+
 .claudian-activity-phase[data-kind='think'] .claudian-activity-phase-label {
   font-size: calc(13 * var(--claudian-font-px));
+}
+
+.claudian-activity-phase[data-kind='think'][data-active='true'] > button.claudian-activity-phase-header[aria-expanded='false'] {
+  align-items: flex-start;
+}
+
+.claudian-activity-phase[data-kind='think'][data-active='true'] > button.claudian-activity-phase-header[aria-expanded='false'] > .claudian-activity-phase-marker {
+  margin-top: 3px;
+}
+
+.claudian-activity-phase[data-kind='think'][data-active='true'] > button.claudian-activity-phase-header[aria-expanded='false'] > .claudian-activity-phase-label {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+  color: var(--text-normal);
 }
 
 .claudian-activity-phase-error {

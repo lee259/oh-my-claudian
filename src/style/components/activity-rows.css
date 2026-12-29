@@ -14,10 +14,11 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   min-height: 33px;
   box-sizing: border-box;
+  margin-inline: 0;
   padding: 6px 22px 6px 0;
   border: 0;
   border-radius: 0;
@@ -40,6 +41,10 @@
 }
 
 .claudian-messages :is(.claudian-tool-icon, .claudian-subagent-icon, .claudian-write-edit-icon, .claudian-subagent-tool-icon) {
+  display: inline-flex;
+  flex: 0 0 16px;
+  align-items: center;
+  justify-content: center;
   color: inherit;
 }
 

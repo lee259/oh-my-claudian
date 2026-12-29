@@ -59,12 +59,15 @@
 
 .claudian-write-edit-summary.claudian-tool-file-link {
   cursor: pointer;
-  text-decoration: underline;
+  color: var(--text-normal);
+  text-decoration: none;
 }
 
 .claudian-write-edit-summary.claudian-tool-file-link:hover,
 .claudian-write-edit-summary.claudian-tool-file-link:focus-visible {
   color: var(--text-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .claudian-write-edit-stats {

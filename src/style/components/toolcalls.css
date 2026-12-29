@@ -71,12 +71,15 @@
 
 .claudian-tool-file-link {
   cursor: pointer;
-  text-decoration: underline;
+  color: var(--text-normal);
+  text-decoration: none;
 }
 
 .claudian-tool-file-link:hover,
 .claudian-tool-file-link:focus-visible {
   color: var(--text-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .claudian-tool-call-bash > .claudian-tool-content {
