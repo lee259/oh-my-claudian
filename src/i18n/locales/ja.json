@@ -300,6 +300,7 @@
       "showLess": "折りたたむ",
       "more": "他 {count} 件",
       "showMore": "さらに {count} 件のコンテキストを表示",
+      "contextPendingAfterCompaction": "圧縮済み、使用量の更新待ち",
       "contextUsage": "コンテキスト使用量",
       "contextUsageApproachingLimit": "コンテキストの上限に近づいています — 会話を圧縮するか、新しい会話を開始してください。",
       "contextRemaining": "残り {tokens}",

@@ -110,15 +110,19 @@ export function InputToolbarView({
             >
               <ObsidianIcon className="claudian-context-action-icon" icon="gauge" />
               <span className="claudian-context-action-usage-body">
-                <span className="claudian-context-action-usage-row">
-                  <span>{t('chat.composer.contextUsage')}</span>
-                  <span className="claudian-context-action-usage-meta">
-                    {usageControls.percentage}%{usageControls.details ? ` · ${usageControls.details}` : ''}
-                  </span>
-                </span>
-                <span className="claudian-context-action-usage-track" aria-hidden="true">
-                  <span className="claudian-context-action-usage-fill" style={{ width: `${clampedUsage}%` }} />
-                </span>
+                {usageControls.percentage === null ? usageControls.details : (
+                  <>
+                    <span className="claudian-context-action-usage-row">
+                      <span>{t('chat.composer.contextUsage')}</span>
+                      <span className="claudian-context-action-usage-meta">
+                        {usageControls.percentage}%{usageControls.details ? ` · ${usageControls.details}` : ''}
+                      </span>
+                    </span>
+                    <span className="claudian-context-action-usage-track" aria-hidden="true">
+                      <span className="claudian-context-action-usage-fill" style={{ width: `${clampedUsage}%` }} />
+                    </span>
+                  </>
+                )}
               </span>
             </button>
           )}

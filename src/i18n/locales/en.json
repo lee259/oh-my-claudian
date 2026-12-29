@@ -300,6 +300,7 @@
       "showLess": "Show less",
       "more": "+{count} more",
       "showMore": "Show {count} more context items",
+      "contextPendingAfterCompaction": "Compacted, waiting for usage update",
       "contextUsage": "Context usage",
       "contextUsageApproachingLimit": "Approaching context limit — compact or start a new conversation.",
       "contextRemaining": "{tokens} left",

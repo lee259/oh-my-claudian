@@ -842,7 +842,7 @@ export class ContextUsageMeter {
   }
 
   update(usage: UsageInfo | null): void {
-    if (!usage || usage.contextWindow <= 0) {
+    if (!usage || (usage.contextWindow <= 0 && !usage.contextPendingAfterCompaction)) {
       this.visible = false;
     } else {
       this.usage = usage;
