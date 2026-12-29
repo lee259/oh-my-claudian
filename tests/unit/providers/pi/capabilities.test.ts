@@ -8,6 +8,7 @@ describe('PI_PROVIDER_CAPABILITIES', () => {
       supportsNativeHistory: true,
       supportsPlanMode: false,
       supportsRewind: false,
+      supportsCompactCommand: true,
       supportsFork: true,
       forkMode: 'checkpoint',
       supportsForkDuringTurn: true,
