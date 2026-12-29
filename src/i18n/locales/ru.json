@@ -301,6 +301,11 @@
       "showMore": "Показать ещё {count} элементов контекста",
       "contextUsage": "Использование контекста",
       "contextUsageApproachingLimit": "Лимит контекста почти достигнут — сожмите диалог или начните новый.",
+      "contextRemaining": "Осталось {tokens}",
+      "contextInputTokens": "Ввод",
+      "contextCacheRead": "Чтение кэша",
+      "contextCacheWrite": "Запись кэша",
+      "compactContext": "Сжать контекст",
       "modeChangeFailed": "Не удалось изменить режим",
       "permissionModeChangeFailed": "Не удалось изменить режим разрешений",
       "scope": "Область контекста",
@@ -583,6 +588,11 @@
       "actionAll": "Отменить все",
       "successAll": "Восстановлено файлов: {count}",
       "partialAll": "Восстановлено {restored} из {total} файлов. Проверьте оставшиеся файлы."
+    },
+    "fileReview": {
+      "markReviewed": "Отметить {path} как проверенный",
+      "markUnreviewed": "Снять отметку проверки с {path}",
+      "progress": "Проверено {reviewed}/{total}"
     },
     "saveNote": {
       "title": "Сохранить как заметку",

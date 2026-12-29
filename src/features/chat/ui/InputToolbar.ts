@@ -800,6 +800,8 @@ export class ContextUsageMeter {
   private files: WorkingContextFile[] = [];
   private lastFilesSignature = '';
   private onOpenFile: ((path: string) => void) | undefined;
+  private onCompact: (() => void) | undefined;
+  private compactDisabled = false;
   private destroyed = false;
 
   constructor(parentEl: HTMLElement, private readonly controlsRef?: Ref<UsageControls | null>) {
@@ -830,6 +832,15 @@ export class ContextUsageMeter {
     this.render();
   }
 
+  setCompactAction(onCompact?: () => void, disabled = false): void {
+    if (this.onCompact === onCompact && this.compactDisabled === disabled) {
+      return;
+    }
+    this.onCompact = onCompact;
+    this.compactDisabled = disabled;
+    this.render();
+  }
+
   update(usage: UsageInfo | null): void {
     if (!usage || usage.contextWindow <= 0) {
       this.visible = false;
@@ -854,6 +865,8 @@ export class ContextUsageMeter {
         visible: this.visible,
         files: this.files,
         onOpenFile: this.onOpenFile,
+        onCompact: this.onCompact,
+        compactDisabled: this.compactDisabled,
       }));
     }
   }

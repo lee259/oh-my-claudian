@@ -356,4 +356,134 @@ describe('ChangedFilesPanel', () => {
     await Promise.resolve();
     expect(view.queryByRole('button', { name: /Undo all/i })).toBeNull();
   });
+
+  it('tracks per-file reviewed state, auto-collapses reviewed diffs, and resets when a file is edited again', async () => {
+    const messages: ChatMessage[] = [
+      {
+        id: 'a1',
+        role: 'assistant',
+        content: 'Updated two notes',
+        timestamp: 0,
+        toolCalls: [
+          {
+            id: 'e1',
+            name: 'Edit',
+            input: { file_path: 'notes/a.md' },
+            status: 'completed',
+            diffData: {
+              filePath: 'notes/a.md',
+              diffLines: [{ type: 'insert', text: 'line a', newLineNum: 1 }],
+              stats: { added: 1, removed: 0 },
+            },
+          },
+          {
+            id: 'e2',
+            name: 'Edit',
+            input: { file_path: 'notes/b.md' },
+            status: 'completed',
+            diffData: {
+              filePath: 'notes/b.md',
+              diffLines: [{ type: 'insert', text: 'line b', newLineNum: 1 }],
+              stats: { added: 1, removed: 0 },
+            },
+          },
+        ],
+      },
+    ];
+
+    panel = new ChangedFilesPanel({ onOpenFile: jest.fn() });
+    panel.mount(host);
+    panel.update(messages, 'conv-1');
+
+    const view = within(host);
+    fireEvent.click(view.getByRole('button', { name: /Edited 2 files/i }));
+
+    // Expand file A diff, then mark it reviewed -> auto-collapses and shows 1/2 reviewed
+    const fileABtn = view.getByRole('button', { name: 'notes/a.md' });
+    fireEvent.click(fileABtn);
+    expect(fileABtn.getAttribute('aria-expanded')).toBe('true');
+
+    const reviewABtn = view.getByRole('button', { name: /Mark notes\/a\.md as reviewed/i });
+    fireEvent.click(reviewABtn);
+
+    expect(fileABtn.getAttribute('aria-expanded')).toBe('false');
+    expect(reviewABtn.getAttribute('aria-pressed')).toBe('true');
+    const progress = host.querySelector('.claudian-changed-files-progress');
+    expect(progress?.textContent).toBe('1/2 reviewed');
+    expect(progress?.classList.contains('is-complete')).toBe(false);
+
+    // Mark file B reviewed -> 2/2 reviewed and complete
+    const reviewBBtn = view.getByRole('button', { name: /Mark notes\/b\.md as reviewed/i });
+    fireEvent.click(reviewBBtn);
+    expect(progress?.textContent).toBe('2/2 reviewed');
+    expect(progress?.classList.contains('is-complete')).toBe(true);
+    expect((await axe(host)).violations).toEqual([]);
+
+    // A new edit to file A invalidates its reviewed state
+    const updatedMessages: ChatMessage[] = [
+      ...messages,
+      {
+        id: 'a2',
+        role: 'assistant',
+        content: 'Follow-up edit',
+        timestamp: 1,
+        toolCalls: [
+          {
+            id: 'e3',
+            name: 'Edit',
+            input: { file_path: 'notes/a.md' },
+            status: 'completed',
+            diffData: {
+              filePath: 'notes/a.md',
+              diffLines: [{ type: 'insert', text: 'line a2', newLineNum: 2 }],
+              stats: { added: 1, removed: 0 },
+            },
+          },
+        ],
+      },
+    ];
+    panel.update(updatedMessages, 'conv-1');
+
+    expect(progress?.textContent).toBe('1/2 reviewed');
+    expect(progress?.classList.contains('is-complete')).toBe(false);
+    expect(view.getByRole('button', { name: /Mark notes\/a\.md as reviewed/i }).getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('allows adding inline diff review notes directly from expanded file previews', () => {
+    const proto = HTMLElement.prototype as HTMLElement & { setCssProps?: (props: Record<string, string>) => void };
+    const hadSetCssProps = typeof proto.setCssProps === 'function';
+    if (!hadSetCssProps) {
+      proto.setCssProps = function (props: Record<string, string>) {
+        for (const [key, value] of Object.entries(props)) this.style.setProperty(key, value);
+      };
+    }
+    try {
+      const onAddDiffNote = jest.fn();
+      panel = new ChangedFilesPanel({ onOpenFile: jest.fn(), onAddDiffNote });
+      panel.mount(host);
+      panel.update(makeMessages(), 'conv-notes');
+
+      const view = within(host);
+      fireEvent.click(view.getByRole('button', { name: /Edited 1 file/i }));
+      fireEvent.click(view.getByRole('button', { name: 'notes/2026-review.md' }));
+
+      const noteTrigger = host.querySelector<HTMLButtonElement>('.claudian-diff-note-add');
+      expect(noteTrigger).not.toBeNull();
+      fireEvent.click(noteTrigger!);
+
+      const textarea = host.querySelector<HTMLTextAreaElement>('.claudian-diff-note-input');
+      expect(textarea).not.toBeNull();
+      fireEvent.input(textarea!, { target: { value: 'Tighten this wording' } });
+      fireEvent.click(host.querySelector<HTMLButtonElement>('.claudian-diff-note-save')!);
+
+      expect(onAddDiffNote).toHaveBeenCalledTimes(1);
+      expect(onAddDiffNote).toHaveBeenCalledWith(expect.objectContaining({
+        filePath: 'notes/2026-review.md',
+        body: 'Tighten this wording',
+        line: 1,
+      }));
+    } finally {
+      if (!hadSetCssProps) Reflect.deleteProperty(proto, 'setCssProps');
+    }
+  });
 });

@@ -9,6 +9,7 @@ export const DEEPSEEK_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> = Ob
   supportsEphemeralSessions: true,
   supportsEphemeralFork: true,
   supportsRewind: false,
+  supportsCompactCommand: true,
   supportsFork: true,
   forkMode: 'checkpoint',
   // An unresolved fork retires the shared Host, which would end the source's running turn.

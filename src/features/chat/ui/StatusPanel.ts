@@ -1,66 +1,38 @@
-import { Notice, setIcon } from 'obsidian';
+import { Notice } from 'obsidian';
+import { h } from 'preact';
 
 import type { TodoItem } from '../../../core/tools/todo';
-import { getToolIcon } from '../../../core/tools/toolIcons';
-import { TOOL_TODO_WRITE } from '../../../core/tools/toolNames';
 import type { ToolActivityInfo } from '../../../core/types';
 import { t } from '../../../i18n/i18n';
+import { createPreactRoot, type PreactRoot } from '../../../shared/ui/PreactRoot';
 import type { OpenSubagentTranscriptDetail } from '../OpenSubagentTranscriptEvent';
-import { renderTodoItems } from '../rendering/todoUtils';
+import { type PanelBashOutput, StatusPanelView } from './StatusPanelView';
 
-export interface PanelBashOutput {
-  id: string;
-  command: string;
-  status: 'running' | 'completed' | 'error';
-  output: string;
-  exitCode?: number;
-}
+export type { PanelBashOutput } from './StatusPanelView';
 
 const MAX_BASH_OUTPUTS = 50;
 
-function toTranscriptStatus(
-  status: NonNullable<NonNullable<ToolActivityInfo['subagent']>['status']> | undefined,
-): OpenSubagentTranscriptDetail['status'] {
-  switch (status) {
-    case 'completed': return 'completed';
-    case 'error': return 'error';
-    case 'orphaned': return 'orphaned';
-    default: return 'running';
-  }
-}
-
 /**
- * StatusPanel - persistent bottom panel for todos and command output.
+ * StatusPanel - persistent bottom panel for live tool activity, todos, and command output.
  */
 export class StatusPanel {
   private containerEl: HTMLElement | null = null;
-  private panelEl: HTMLElement | null = null;
+  private hostEl: HTMLElement | null = null;
+  private root: PreactRoot | null = null;
 
   // Live tool activity
-  private toolActivityContainerEl: HTMLElement | null = null;
   private currentToolActivities: Map<string, ToolActivityInfo> = new Map();
   private openSubagentTranscriptHandler: ((detail: OpenSubagentTranscriptDetail) => void) | null = null;
 
   // Bash output section
-  private bashOutputContainerEl: HTMLElement | null = null;
-  private bashHeaderEl: HTMLElement | null = null;
-  private bashContentEl: HTMLElement | null = null;
   private isBashExpanded = true;
   private currentBashOutputs: Map<string, PanelBashOutput> = new Map();
   private bashEntryExpanded: Map<string, boolean> = new Map();
+  private bashScrollTick = 0;
 
   // Todo section
-  private todoContainerEl: HTMLElement | null = null;
-  private todoHeaderEl: HTMLElement | null = null;
-  private todoContentEl: HTMLElement | null = null;
   private isTodoExpanded = false;
   private currentTodos: TodoItem[] | null = null;
-
-  // Event handler references for cleanup
-  private todoClickHandler: (() => void) | null = null;
-  private todoKeydownHandler: ((e: KeyboardEvent) => void) | null = null;
-  private bashClickHandler: (() => void) | null = null;
-  private bashKeydownHandler: ((e: KeyboardEvent) => void) | null = null;
 
   /**
    * Mount the panel into the messages container.
@@ -68,7 +40,8 @@ export class StatusPanel {
    */
   mount(containerEl: HTMLElement): void {
     this.containerEl = containerEl;
-    this.createPanel();
+    this.mountHost();
+    this.render();
   }
 
   /** Connects the live subagent activity row to the owning conversation view. */
@@ -76,238 +49,41 @@ export class StatusPanel {
     handler: ((detail: OpenSubagentTranscriptDetail) => void) | null,
   ): void {
     this.openSubagentTranscriptHandler = handler;
+    if (this.currentToolActivities.size > 0) {
+      this.render();
+    }
   }
 
   /**
    * Remount the panel to restore state after conversation changes.
-   * Re-creates the panel structure and re-renders current state.
+   * Re-creates the panel host and re-renders current state.
    */
   remount(): void {
-    if (!this.containerEl) {
-      return;
-    }
-
-    // Remove old event listeners before removing DOM
-    if (this.todoHeaderEl) {
-      if (this.todoClickHandler) {
-        this.todoHeaderEl.removeEventListener('click', this.todoClickHandler);
-      }
-      if (this.todoKeydownHandler) {
-        this.todoHeaderEl.removeEventListener('keydown', this.todoKeydownHandler);
-      }
-    }
-    this.todoClickHandler = null;
-    this.todoKeydownHandler = null;
-
-    if (this.bashHeaderEl) {
-      if (this.bashClickHandler) {
-        this.bashHeaderEl.removeEventListener('click', this.bashClickHandler);
-      }
-      if (this.bashKeydownHandler) {
-        this.bashHeaderEl.removeEventListener('keydown', this.bashKeydownHandler);
-      }
-    }
-    this.bashClickHandler = null;
-    this.bashKeydownHandler = null;
-
-    // Remove old panel from DOM
-    if (this.panelEl) {
-      this.panelEl.remove();
-    }
-
-    // Clear references and recreate
-    this.panelEl = null;
-    this.toolActivityContainerEl = null;
-    this.bashOutputContainerEl = null;
-    this.bashHeaderEl = null;
-    this.bashContentEl = null;
-    this.todoContainerEl = null;
-    this.todoHeaderEl = null;
-    this.todoContentEl = null;
-    this.createPanel();
-
-    // Re-render current state
-    this.renderToolActivity();
-    this.renderBashOutputs();
-    if (this.currentTodos && this.currentTodos.length > 0) {
-      this.updateTodos(this.currentTodos);
-    }
-  }
-
-  /**
-   * Create the panel structure.
-   */
-  private createPanel(): void {
-    if (!this.containerEl) {
-      return;
-    }
-
-    // Create panel element (no border/background - seamless)
-    this.panelEl = this.containerEl.createDiv({ cls: 'claudian-status-panel' });
-
-    this.toolActivityContainerEl = this.panelEl.createDiv({
-      cls: 'claudian-status-panel-activity claudian-hidden',
-      attr: { role: 'status', 'aria-live': 'polite' },
-    });
-
-    // Bash output container - hidden by default
-    this.bashOutputContainerEl = this.panelEl.createDiv({ cls: 'claudian-status-panel-bash claudian-hidden' });
-
-    this.bashHeaderEl = this.bashOutputContainerEl.createDiv({
-      cls: 'claudian-tool-header claudian-status-panel-bash-header',
-      attr: { tabindex: '0', role: 'button' },
-    });
-
-    this.bashClickHandler = () => this.toggleBashSection();
-    this.bashKeydownHandler = (e: KeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        this.toggleBashSection();
-      }
-    };
-    this.bashHeaderEl.addEventListener('click', this.bashClickHandler);
-    this.bashHeaderEl.addEventListener('keydown', this.bashKeydownHandler);
-
-    this.bashContentEl = this.bashOutputContainerEl.createDiv({ cls: 'claudian-status-panel-bash-content' });
-
-    // Todo container
-    this.todoContainerEl = this.panelEl.createDiv({ cls: 'claudian-status-panel-todos claudian-hidden' });
-
-    // Todo header (collapsed view)
-    this.todoHeaderEl = this.todoContainerEl.createDiv({
-      cls: 'claudian-status-panel-header',
-      attr: { tabindex: '0', role: 'button' },
-    });
-
-    // Store handler references for cleanup
-    this.todoClickHandler = () => this.toggleTodos();
-    this.todoKeydownHandler = (e: KeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        this.toggleTodos();
-      }
-    };
-    this.todoHeaderEl.addEventListener('click', this.todoClickHandler);
-    this.todoHeaderEl.addEventListener('keydown', this.todoKeydownHandler);
-
-    // Todo content (expanded list)
-    this.todoContentEl = this.todoContainerEl.createDiv({
-      cls: 'claudian-status-panel-content claudian-todo-list-container claudian-hidden',
-    });
-  }
-
-  private syncPanelVisibility(): void {
-    if (!this.panelEl) return;
-
-    const hasTodos = (this.currentTodos?.length ?? 0) > 0;
-    const hasBashOutputs = this.currentBashOutputs.size > 0;
-    const hasToolActivities = this.currentToolActivities.size > 0;
-    this.panelEl.toggleClass(
-      'claudian-status-panel--visible',
-      hasTodos || hasBashOutputs || hasToolActivities,
-    );
+    if (!this.containerEl) return;
+    this.isTodoExpanded = false;
+    this.unmountHost();
+    this.mountHost();
+    this.render();
   }
 
   /** Show or update one currently executing tool or background agent. */
   updateToolActivity(info: ToolActivityInfo): void {
-    if (!this.toolActivityContainerEl) return;
+    if (!this.root) return;
     this.currentToolActivities.set(info.id, info);
-    this.renderToolActivity();
+    this.render();
+    this.scrollToBottom();
   }
 
   /** Remove a completed tool or background agent from the live activity row. */
   removeToolActivity(id: string): void {
     if (!this.currentToolActivities.delete(id)) return;
-    this.renderToolActivity();
+    this.render();
   }
 
   clearToolActivities(): void {
     if (this.currentToolActivities.size === 0) return;
     this.currentToolActivities.clear();
-    this.renderToolActivity();
-  }
-
-  private renderToolActivity(): void {
-    if (!this.toolActivityContainerEl) return;
-
-    if (this.currentToolActivities.size === 0) {
-      this.toolActivityContainerEl.addClass('claudian-hidden');
-      this.toolActivityContainerEl.empty();
-      this.syncPanelVisibility();
-      return;
-    }
-
-    this.toolActivityContainerEl.removeClass('claudian-hidden');
-    this.toolActivityContainerEl.empty();
-
-    const latest = Array.from(this.currentToolActivities.values()).at(-1);
-    if (!latest) return;
-
-    const rowEl = this.toolActivityContainerEl.createDiv({
-      cls: 'claudian-status-panel-activity-row',
-    });
-    const iconEl = rowEl.createSpan({
-      cls: 'claudian-status-panel-activity-icon',
-      attr: { 'aria-hidden': 'true' },
-    });
-    setIcon(iconEl, 'loader-2');
-
-    const count = this.currentToolActivities.size;
-    rowEl.createSpan({
-      cls: 'claudian-status-panel-activity-label',
-      text: count > 1
-        ? `${t('chat.bangBash.running')} (${count})`
-        : t('chat.bangBash.running'),
-    });
-    rowEl.createSpan({
-      cls: 'claudian-status-panel-activity-tool',
-      text: [latest.name, latest.summary].filter(Boolean).join(' · '),
-    });
-
-    const subagent = latest.kind === 'agent' ? latest.subagent : undefined;
-    const canOpenSubagent = Boolean(
-      this.openSubagentTranscriptHandler
-      && subagent?.agentId
-      && subagent.taskToolId
-      && subagent.description,
-    );
-    const activityLabel = [t('chat.bangBash.running'), latest.name, latest.summary]
-      .filter(Boolean)
-      .join(' · ');
-
-    rowEl.setAttribute('aria-label', canOpenSubagent
-      ? `${activityLabel} · Open full conversation`
-      : activityLabel);
-
-    if (canOpenSubagent && subagent?.agentId) {
-      rowEl.addClass('claudian-status-panel-activity-row--openable');
-      rowEl.setAttribute('role', 'button');
-      rowEl.setAttribute('tabindex', '0');
-
-      const openIconEl = rowEl.createSpan({
-        cls: 'claudian-status-panel-activity-open',
-        attr: { 'aria-hidden': 'true' },
-      });
-      setIcon(openIconEl, 'external-link');
-
-      const openTranscript = (): void => {
-        this.openSubagentTranscriptHandler?.({
-          taskToolId: subagent.taskToolId,
-          agentId: subagent.agentId,
-          description: subagent.description,
-          status: toTranscriptStatus(subagent.status),
-        });
-      };
-      rowEl.addEventListener('click', openTranscript);
-      rowEl.addEventListener('keydown', (event: KeyboardEvent) => {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-        openTranscript();
-      });
-    }
-
-    this.syncPanelVisibility();
-    this.scrollToBottom();
+    this.render();
   }
 
   /**
@@ -316,145 +92,12 @@ export class StatusPanel {
    * Passing null or empty array hides the panel.
    */
   updateTodos(todos: TodoItem[] | null): void {
-    if (!this.todoContainerEl || !this.todoHeaderEl || !this.todoContentEl) {
-      // Component not ready - don't update internal state to keep it consistent with display
-      return;
-    }
-
-    // Update internal state only after confirming component is ready
+    if (!this.root) return;
     this.currentTodos = todos;
-
-    if (!todos || todos.length === 0) {
-      this.todoContainerEl.addClass('claudian-hidden');
-      this.todoHeaderEl.empty();
-      this.todoContentEl.empty();
-      this.syncPanelVisibility();
-      return;
+    this.render();
+    if (todos && todos.length > 0) {
+      this.scrollToBottom();
     }
-
-    this.todoContainerEl.removeClass('claudian-hidden');
-    this.syncPanelVisibility();
-
-    // Count completed and find current task
-    const completedCount = todos.filter(t => t.status === 'completed').length;
-    const totalCount = todos.length;
-    const currentTask = todos.find(t => t.status === 'in_progress');
-
-    // Update header
-    this.renderTodoHeader(completedCount, totalCount, currentTask);
-
-    // Update content
-    this.renderTodoContent(todos);
-
-    // Update ARIA
-    this.updateTodoAriaLabel(completedCount, totalCount);
-
-    this.scrollToBottom();
-  }
-
-  /**
-   * Render the todo collapsed header.
-   */
-  private renderTodoHeader(completedCount: number, totalCount: number, currentTask: TodoItem | undefined): void {
-    if (!this.todoHeaderEl) return;
-
-    this.todoHeaderEl.empty();
-
-    // List icon
-    const icon = this.todoHeaderEl.createSpan({ cls: 'claudian-status-panel-icon' });
-    setIcon(icon, getToolIcon(TOOL_TODO_WRITE));
-
-    // Label
-    this.todoHeaderEl.createSpan({
-      cls: 'claudian-status-panel-label',
-      text: t('chat.rendering.tasks', { completed: completedCount, total: totalCount }),
-    });
-
-    // Collapsed-only elements: status indicator and current task preview
-    if (!this.isTodoExpanded) {
-      // Status indicator (tick only when all todos complete)
-      if (completedCount === totalCount && totalCount > 0) {
-        const status = this.todoHeaderEl.createSpan({ cls: 'claudian-status-panel-status status-completed' });
-        setIcon(status, 'check');
-      }
-
-      // Current task preview
-      if (currentTask) {
-        this.todoHeaderEl.createSpan({
-          cls: 'claudian-status-panel-current',
-          text: currentTask.activeForm,
-        });
-      }
-    }
-  }
-
-  /**
-   * Render the expanded todo content.
-   */
-  private renderTodoContent(todos: TodoItem[]): void {
-    if (!this.todoContentEl) return;
-    renderTodoItems(this.todoContentEl, todos);
-  }
-
-  /**
-   * Toggle todo expanded/collapsed state.
-   */
-  private toggleTodos(): void {
-    this.isTodoExpanded = !this.isTodoExpanded;
-    this.updateTodoDisplay();
-  }
-
-  /**
-   * Update todo display based on expanded state.
-   */
-  private updateTodoDisplay(): void {
-    if (!this.todoContentEl || !this.todoHeaderEl) return;
-
-    // Show/hide content
-    this.todoContentEl.toggleClass('claudian-hidden', !this.isTodoExpanded);
-
-    // Re-render header to update current task visibility
-    if (this.currentTodos && this.currentTodos.length > 0) {
-      const completedCount = this.currentTodos.filter(t => t.status === 'completed').length;
-      const totalCount = this.currentTodos.length;
-      const currentTask = this.currentTodos.find(t => t.status === 'in_progress');
-      this.renderTodoHeader(completedCount, totalCount, currentTask);
-      this.updateTodoAriaLabel(completedCount, totalCount);
-    }
-
-    this.scrollToBottom();
-  }
-
-  /**
-   * Update todo ARIA label.
-   */
-  private updateTodoAriaLabel(completedCount: number, totalCount: number): void {
-    if (!this.todoHeaderEl) return;
-
-    const action = this.isTodoExpanded ? 'Collapse' : 'Expand';
-    this.todoHeaderEl.setAttribute(
-      'aria-label',
-      `${action} task list - ${completedCount} of ${totalCount} completed`
-    );
-    this.todoHeaderEl.setAttribute('aria-expanded', String(this.isTodoExpanded));
-  }
-
-  /**
-   * Scroll messages container to bottom.
-   */
-  private scrollToBottom(): void {
-    if (this.containerEl) {
-      this.containerEl.scrollTop = this.containerEl.scrollHeight;
-    }
-  }
-
-  // ============================================
-  // Bash Output Methods
-  // ============================================
-
-  private truncateDescription(description: string, maxLength = 50): string {
-    if (description.length <= maxLength) return description;
-    return description.substring(0, maxLength) + '...';
   }
 
   addBashOutput(info: PanelBashOutput): void {
@@ -465,153 +108,90 @@ export class StatusPanel {
       this.currentBashOutputs.delete(oldest);
       this.bashEntryExpanded.delete(oldest);
     }
-    this.renderBashOutputs();
+    this.bashScrollTick++;
+    this.render();
+    if (this.isBashExpanded) this.scrollToBottom();
   }
 
   updateBashOutput(id: string, updates: Partial<Omit<PanelBashOutput, 'id' | 'command'>>): void {
     const existing = this.currentBashOutputs.get(id);
     if (!existing) return;
     this.currentBashOutputs.set(id, { ...existing, ...updates });
-    this.renderBashOutputs();
+    this.bashScrollTick++;
+    this.render();
+    if (this.isBashExpanded) this.scrollToBottom();
   }
 
   clearBashOutputs(): void {
     this.currentBashOutputs.clear();
     this.bashEntryExpanded.clear();
-    this.renderBashOutputs();
+    this.render();
   }
 
-  private renderBashOutputs(options: { scroll?: boolean } = {}): void {
-    if (!this.bashOutputContainerEl || !this.bashHeaderEl || !this.bashContentEl) return;
-    const scroll = options.scroll ?? true;
+  /**
+   * Destroy the panel.
+   */
+  destroy(): void {
+    this.currentBashOutputs.clear();
+    this.bashEntryExpanded.clear();
+    this.currentToolActivities.clear();
+    this.unmountHost();
+    this.containerEl = null;
+    this.currentTodos = null;
+    this.isTodoExpanded = false;
+    this.isBashExpanded = true;
+    this.bashScrollTick = 0;
+  }
 
-    if (this.currentBashOutputs.size === 0) {
-      this.bashOutputContainerEl.addClass('claudian-hidden');
-      this.syncPanelVisibility();
-      return;
-    }
+  private mountHost(): void {
+    if (!this.containerEl) return;
+    this.hostEl = this.containerEl.createDiv({ cls: 'claudian-status-panel-host' });
+    this.root = createPreactRoot(this.hostEl);
+  }
 
-    this.bashOutputContainerEl.removeClass('claudian-hidden');
-    this.syncPanelVisibility();
-    this.bashHeaderEl.empty();
-    this.bashContentEl.empty();
+  private unmountHost(): void {
+    this.root?.unmount();
+    this.root = null;
+    this.hostEl?.remove();
+    this.hostEl = null;
+  }
 
-    const headerIconEl = this.bashHeaderEl.createSpan({
-      cls: 'claudian-tool-icon',
-      attr: { 'aria-hidden': 'true' },
-    });
-    setIcon(headerIconEl, 'terminal');
-
-    const latest = Array.from(this.currentBashOutputs.values()).at(-1);
-
-    const headerLabelEl = this.bashHeaderEl.createSpan({ cls: 'claudian-tool-label' });
-    if (this.isBashExpanded) {
-      headerLabelEl.textContent = t('chat.bangBash.commandPanel');
-    } else {
-      headerLabelEl.textContent = latest ? this.truncateDescription(latest.command, 60) : t('chat.bangBash.commandPanel');
-    }
-
-    const previewEl = this.bashHeaderEl.createSpan({ cls: 'claudian-tool-current' });
-    previewEl.classList.toggle('claudian-hidden', !this.isBashExpanded);
-
-    const summaryStatusEl = this.bashHeaderEl.createSpan({ cls: 'claudian-tool-status' });
-    if (!this.isBashExpanded && latest) {
-      summaryStatusEl.classList.add(`status-${latest.status}`);
-      summaryStatusEl.setAttribute('aria-label', t('chat.bangBash.statusLabel', { status: latest.status }));
-      if (latest.status === 'completed') setIcon(summaryStatusEl, 'check');
-      if (latest.status === 'error') setIcon(summaryStatusEl, 'x');
-    } else {
-      summaryStatusEl.classList.add('claudian-hidden');
-    }
-
-    this.bashHeaderEl.setAttribute('aria-expanded', String(this.isBashExpanded));
-
-    const actionsEl = this.bashHeaderEl.createSpan({ cls: 'claudian-status-panel-bash-actions' });
-    this.appendActionButton(actionsEl, 'copy', t('chat.bangBash.copyAriaLabel'), 'copy', () => {
-      void this.copyLatestBashOutput();
-    });
-    this.appendActionButton(actionsEl, 'clear', t('chat.bangBash.clearAriaLabel'), 'trash', () => {
-      this.clearBashOutputs();
-    });
-
-    this.bashContentEl.toggleClass('claudian-hidden', !this.isBashExpanded);
-
-    if (!this.isBashExpanded) {
-      return;
-    }
-
-    for (const info of this.currentBashOutputs.values()) {
-      this.bashContentEl.appendChild(this.renderBashEntry(info));
-    }
-
-    if (scroll) {
-      this.bashContentEl.scrollTop = this.bashContentEl.scrollHeight;
-      this.scrollToBottom();
+  private scrollToBottom(): void {
+    if (this.containerEl) {
+      this.containerEl.scrollTop = this.containerEl.scrollHeight;
     }
   }
 
-  private renderBashEntry(info: PanelBashOutput): HTMLElement {
-    const entryEl = createDiv({ cls: 'claudian-tool-call claudian-status-panel-bash-entry' });
+  private readonly handleToggleTodos = (): void => {
+    this.isTodoExpanded = !this.isTodoExpanded;
+    this.render();
+    this.scrollToBottom();
+  };
 
-    const entryHeaderEl = entryEl.createDiv({
-      cls: 'claudian-tool-header',
-      attr: { tabindex: '0', role: 'button' },
-    });
+  private readonly handleToggleBashSection = (): void => {
+    this.isBashExpanded = !this.isBashExpanded;
+    this.render();
+  };
 
-    const entryIconEl = entryHeaderEl.createSpan({
-      cls: 'claudian-tool-icon',
-      attr: { 'aria-hidden': 'true' },
-    });
-    setIcon(entryIconEl, 'dollar-sign');
+  private readonly handleToggleBashEntry = (id: string): void => {
+    const current = this.bashEntryExpanded.get(id) ?? true;
+    this.bashEntryExpanded.set(id, !current);
+    this.render();
+  };
 
-    entryHeaderEl.createSpan({
-      cls: 'claudian-tool-label',
-      text: t('chat.bangBash.commandLabel', { command: this.truncateDescription(info.command, 60) }),
-    });
+  private readonly handleCopyLatestBashOutput = (sourceEl: HTMLElement | null): void => {
+    void this.copyLatestBashOutput(sourceEl);
+  };
 
-    const entryStatusEl = entryHeaderEl.createSpan({ cls: 'claudian-tool-status' });
-    entryStatusEl.classList.add(`status-${info.status}`);
-    entryStatusEl.setAttribute('aria-label', t('chat.bangBash.statusLabel', { status: info.status }));
-    if (info.status === 'completed') setIcon(entryStatusEl, 'check');
-    if (info.status === 'error') setIcon(entryStatusEl, 'x');
-
-    const contentEl = entryEl.createDiv({ cls: 'claudian-tool-content' });
-    const isEntryExpanded = this.bashEntryExpanded.get(info.id) ?? true;
-    contentEl.classList.toggle('claudian-hidden', !isEntryExpanded);
-    entryHeaderEl.setAttribute('aria-expanded', String(isEntryExpanded));
-    entryHeaderEl.setAttribute('aria-label', isEntryExpanded ? t('chat.bangBash.collapseOutput') : t('chat.bangBash.expandOutput'));
-    entryHeaderEl.addEventListener('click', () => {
-      this.bashEntryExpanded.set(info.id, !isEntryExpanded);
-      this.renderBashOutputs({ scroll: false });
-    });
-    entryHeaderEl.addEventListener('keydown', (e: KeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        this.bashEntryExpanded.set(info.id, !isEntryExpanded);
-        this.renderBashOutputs({ scroll: false });
-      }
-    });
-
-    const rowEl = contentEl.createDiv({ cls: 'claudian-tool-result-row' });
-
-    const textEl = rowEl.createSpan({ cls: 'claudian-tool-result-text' });
-    if (info.status === 'running' && !info.output) {
-      textEl.textContent = t('chat.bangBash.running');
-    } else if (info.output) {
-      textEl.textContent = info.output;
-    }
-
-    return entryEl;
-  }
-
-  private async copyLatestBashOutput(): Promise<void> {
+  private async copyLatestBashOutput(sourceEl: HTMLElement | null): Promise<void> {
     const latest = Array.from(this.currentBashOutputs.values()).at(-1);
     if (!latest) return;
 
     const output = latest.output?.trim() || (latest.status === 'running' ? t('chat.bangBash.running') : '');
     const text = output ? `$ ${latest.command}\n${output}` : `$ ${latest.command}`;
     try {
-      const clipboard = this.bashContentEl?.ownerDocument.defaultView?.navigator.clipboard
+      const clipboard = sourceEl?.ownerDocument.defaultView?.navigator.clipboard
+        ?? this.hostEl?.ownerDocument.defaultView?.navigator.clipboard
         ?? navigator.clipboard;
       await clipboard.writeText(text);
     } catch {
@@ -619,88 +199,27 @@ export class StatusPanel {
     }
   }
 
-  private appendActionButton(
-    parent: HTMLElement,
-    name: string,
-    ariaLabel: string,
-    icon: string,
-    action: () => void
-  ): void {
-    const el = parent.createSpan({
-      cls: `claudian-status-panel-bash-action claudian-status-panel-bash-action-${name}`,
-      attr: {
-        role: 'button',
-        tabindex: '0',
-        'aria-label': ariaLabel,
-      },
-    });
-    setIcon(el, icon);
-    el.addEventListener('click', (e) => {
-      e.stopPropagation();
-      action();
-    });
-    el.addEventListener('keydown', (e: KeyboardEvent) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        e.stopPropagation();
-        action();
-      }
-    });
-    parent.appendChild(el);
-  }
+  private render(): void {
+    if (!this.root) return;
+    const activities = Array.from(this.currentToolActivities.values());
+    const latestActivity = activities.at(-1) ?? null;
 
-  private toggleBashSection(): void {
-    this.isBashExpanded = !this.isBashExpanded;
-    this.renderBashOutputs({ scroll: false });
-  }
-
-  // ============================================
-  // Cleanup
-  // ============================================
-
-  /**
-   * Destroy the panel.
-   */
-  destroy(): void {
-    // Remove event listeners before removing elements
-    if (this.todoHeaderEl) {
-      if (this.todoClickHandler) {
-        this.todoHeaderEl.removeEventListener('click', this.todoClickHandler);
-      }
-      if (this.todoKeydownHandler) {
-        this.todoHeaderEl.removeEventListener('keydown', this.todoKeydownHandler);
-      }
-    }
-    this.todoClickHandler = null;
-    this.todoKeydownHandler = null;
-
-    if (this.bashHeaderEl) {
-      if (this.bashClickHandler) {
-        this.bashHeaderEl.removeEventListener('click', this.bashClickHandler);
-      }
-      if (this.bashKeydownHandler) {
-        this.bashHeaderEl.removeEventListener('keydown', this.bashKeydownHandler);
-      }
-    }
-    this.bashClickHandler = null;
-    this.bashKeydownHandler = null;
-
-    // Clear bash output tracking
-    this.currentBashOutputs.clear();
-    this.currentToolActivities.clear();
-
-    if (this.panelEl) {
-      this.panelEl.remove();
-      this.panelEl = null;
-    }
-    this.bashOutputContainerEl = null;
-    this.bashHeaderEl = null;
-    this.bashContentEl = null;
-    this.toolActivityContainerEl = null;
-    this.todoContainerEl = null;
-    this.todoHeaderEl = null;
-    this.todoContentEl = null;
-    this.containerEl = null;
-    this.currentTodos = null;
+    this.root.render(h(StatusPanelView, {
+      latestActivity,
+      activityCount: activities.length,
+      canOpenSubagent: Boolean(this.openSubagentTranscriptHandler),
+      onOpenSubagentTranscript: this.openSubagentTranscriptHandler ?? undefined,
+      bashOutputs: Array.from(this.currentBashOutputs.values()),
+      isBashExpanded: this.isBashExpanded,
+      bashEntryExpanded: new Map(this.bashEntryExpanded),
+      bashScrollTick: this.bashScrollTick,
+      onToggleBashSection: this.handleToggleBashSection,
+      onToggleBashEntry: this.handleToggleBashEntry,
+      onCopyLatestBashOutput: this.handleCopyLatestBashOutput,
+      onClearBashOutputs: () => this.clearBashOutputs(),
+      todos: this.currentTodos ?? [],
+      isTodoExpanded: this.isTodoExpanded,
+      onToggleTodos: this.handleToggleTodos,
+    }));
   }
 }

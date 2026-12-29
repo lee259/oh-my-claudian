@@ -49,6 +49,7 @@ export interface ProviderCapabilities {
   rewindConversationOnly?: boolean;
   supportsFastCommand?: boolean;
   supportsApprovalCommand?: boolean;
+  supportsCompactCommand?: boolean;
   supportsFork: boolean;
   /**
    * True enables settled checkpoints during a turn. False also blocks the legacy

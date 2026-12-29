@@ -301,6 +301,11 @@
       "showMore": "顯示另外 {count} 個上下文項目",
       "contextUsage": "上下文用量",
       "contextUsageApproachingLimit": "上下文接近上限 — 請壓縮對話或開啟新對話。",
+      "contextRemaining": "剩餘 {tokens}",
+      "contextInputTokens": "輸入",
+      "contextCacheRead": "快取命中",
+      "contextCacheWrite": "快取寫入",
+      "compactContext": "壓縮上下文",
       "modeChangeFailed": "切換模式失敗",
       "permissionModeChangeFailed": "切換權限模式失敗",
       "scope": "上下文範圍",
@@ -583,6 +588,11 @@
       "actionAll": "全部復原",
       "successAll": "已還原 {count} 個檔案",
       "partialAll": "已還原 {restored}/{total} 個檔案，請檢查其餘檔案的變更。"
+    },
+    "fileReview": {
+      "markReviewed": "將 {path} 標記為已審閱",
+      "markUnreviewed": "取消 {path} 的已審閱標記",
+      "progress": "已審閱 {reviewed}/{total}"
     },
     "saveNote": {
       "title": "儲存為筆記",

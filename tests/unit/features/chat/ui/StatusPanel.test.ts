@@ -1,330 +1,43 @@
+/** @jest-environment jsdom */
+import '@test/helpers/ObsidianSettingsDOM';
+
 import type { TodoItem } from '@/core/tools/todo';
 import { StatusPanel } from '@/features/chat/ui/StatusPanel';
 
-// Mock obsidian
 jest.mock('obsidian', () => ({
-  setIcon: jest.fn((el: any, iconName: string) => {
+  ...jest.requireActual('obsidian'),
+  setIcon: jest.fn((el: HTMLElement, iconName: string) => {
     el.setAttribute('data-icon', iconName);
   }),
   Notice: jest.fn(),
 }));
 
-type Listener = (event: any) => void;
-
-class MockClassList {
-  private classes = new Set<string>();
-
-  constructor(private onChange: () => void = () => {}) {}
-
-  add(...items: string[]): void {
-    items.forEach((item) => this.classes.add(item));
-    this.onChange();
-  }
-
-  remove(...items: string[]): void {
-    items.forEach((item) => this.classes.delete(item));
-    this.onChange();
-  }
-
-  contains(item: string): boolean {
-    return this.classes.has(item);
-  }
-
-  has(item: string): boolean {
-    return this.classes.has(item);
-  }
-
-  toggle(item: string, force?: boolean): void {
-    if (force === undefined) {
-      if (this.classes.has(item)) {
-        this.classes.delete(item);
-      } else {
-        this.classes.add(item);
-      }
-      this.onChange();
-      return;
-    }
-    if (force) {
-      this.classes.add(item);
-    } else {
-      this.classes.delete(item);
-    }
-    this.onChange();
-  }
-
-  clear(): void {
-    this.classes.clear();
-    this.onChange();
-  }
-
-  toArray(): string[] {
-    return Array.from(this.classes);
-  }
-}
-
-class MockElement {
-  tagName: string;
-  classList: MockClassList;
-  style: Record<string, string> = {};
-  children: MockElement[] = [];
-  attributes: Record<string, string> = {};
-  dataset: Record<string, string> = {};
-  parent: MockElement | null = null;
-  textContent = '';
-  private _scrollTop = 0;
-  private listeners: Record<string, Listener[]> = {};
-
-  constructor(tagName: string) {
-    this.tagName = tagName.toUpperCase();
-    this.classList = new MockClassList(() => this.syncDisplay());
-  }
-
-  set className(value: string) {
-    this.classList.clear();
-    value.split(/\s+/).filter(Boolean).forEach((cls) => this.classList.add(cls));
-    this.syncDisplay();
-  }
-
-  get className(): string {
-    return this.classList.toArray().join(' ');
-  }
-
-  get scrollHeight(): number {
-    return 1000;
-  }
-
-  get scrollTop(): number {
-    return this._scrollTop;
-  }
-
-  set scrollTop(_value: number) {
-    this._scrollTop = _value;
-  }
-
-  get ownerDocument(): any {
-    return (global as any).document;
-  }
-
-  appendChild(child: MockElement): MockElement {
-    child.parent = this;
-    this.children.push(child);
-    return child;
-  }
-
-  addClass(cls: string): void {
-    cls.split(/\s+/).filter(Boolean).forEach((item) => this.classList.add(item));
-  }
-
-  removeClass(cls: string): void {
-    cls.split(/\s+/).filter(Boolean).forEach((item) => this.classList.remove(item));
-  }
-
-  toggleClass(cls: string, force: boolean): void {
-    this.classList.toggle(cls, force);
-  }
-
-  hasClass(cls: string): boolean {
-    return this.classList.has(cls);
-  }
-
-  remove(): void {
-    if (!this.parent) return;
-    this.parent.children = this.parent.children.filter((child) => child !== this);
-    this.parent = null;
-  }
-
-  setAttribute(name: string, value: string): void {
-    this.attributes[name] = value;
-  }
-
-  getAttribute(name: string): string | null {
-    // Check attributes first
-    if (this.attributes[name] !== undefined) {
-      return this.attributes[name];
-    }
-    // For data-* attributes, also check dataset
-    if (name.startsWith('data-')) {
-      const dataKey = name.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-      return this.dataset[dataKey] ?? null;
-    }
-    return null;
-  }
-
-  addEventListener(type: string, listener: Listener): void {
-    if (!this.listeners[type]) {
-      this.listeners[type] = [];
-    }
-    this.listeners[type].push(listener);
-  }
-
-  removeEventListener(type: string, listener: Listener): void {
-    if (!this.listeners[type]) return;
-    this.listeners[type] = this.listeners[type].filter((l) => l !== listener);
-  }
-
-  dispatchEvent(event: any): void {
-    const listeners = this.listeners[event.type] || [];
-    for (const listener of listeners) {
-      listener(event);
-    }
-  }
-
-  click(): void {
-    this.dispatchEvent({ type: 'click', stopPropagation: jest.fn(), preventDefault: jest.fn() });
-  }
-
-  empty(): void {
-    this.children = [];
-    this.textContent = '';
-  }
-
-  private syncDisplay(): void {
-    if (this.classList.has('claudian-hidden')) {
-      this.style.display = 'none';
-      return;
-    }
-    if (
-      this.classList.has('claudian-status-panel-todos')
-      || this.classList.has('claudian-status-panel-content')
-      || this.classList.has('claudian-status-panel-bash')
-      || this.classList.has('claudian-status-panel-bash-content')
-      || this.classList.has('claudian-tool-content')
-    ) {
-      this.style.display = 'block';
-      return;
-    }
-    this.style.display = '';
-  }
-
-  // Obsidian-style helper methods
-  createDiv(options?: { cls?: string; text?: string; attr?: Record<string, string> }): MockElement {
-    const el = new MockElement('div');
-    if (options?.cls) el.className = options.cls;
-    if (options?.text) el.textContent = options.text;
-    if (options?.attr) {
-      for (const [key, value] of Object.entries(options.attr)) {
-        el.setAttribute(key, value);
-      }
-    }
-    this.appendChild(el);
-    return el;
-  }
-
-  createSpan(options?: { cls?: string; text?: string; attr?: Record<string, string> }): MockElement {
-    const el = new MockElement('span');
-    if (options?.cls) el.className = options.cls;
-    if (options?.text) el.textContent = options.text;
-    if (options?.attr) {
-      for (const [key, value] of Object.entries(options.attr)) {
-        el.setAttribute(key, value);
-      }
-    }
-    this.appendChild(el);
-    return el;
-  }
-
-  createEl(tag: string, options?: { cls?: string; text?: string; attr?: Record<string, string> }): MockElement {
-    const el = new MockElement(tag);
-    if (options?.cls) el.className = options.cls;
-    if (options?.text) el.textContent = options.text;
-    if (options?.attr) {
-      for (const [key, value] of Object.entries(options.attr)) {
-        el.setAttribute(key, value);
-      }
-    }
-    this.appendChild(el);
-    return el;
-  }
-
-  createSvg(tag: string, options?: { cls?: string; attr?: Record<string, string> }): MockElement {
-    const el = new MockElement(tag);
-    if (options?.cls) el.className = options.cls;
-    if (options?.attr) {
-      for (const [key, value] of Object.entries(options.attr)) {
-        el.setAttribute(key, value);
-      }
-    }
-    this.appendChild(el);
-    return el;
-  }
-
-  setText(text: string): void {
-    this.textContent = text;
-  }
-
-  querySelector(selector: string): MockElement | null {
-    return this.querySelectorAll(selector)[0] || null;
-  }
-
-  querySelectorAll(selector: string): MockElement[] {
-    const matches: MockElement[] = [];
-    const match = (el: MockElement): boolean => {
-      // Handle attribute selectors like [data-icon]
-      const attrMatch = selector.match(/\[([a-zA-Z0-9_-]+)\]/);
-      if (attrMatch) {
-        const attrName = attrMatch[1];
-        // Convert data-* attributes to dataset keys (data-foo-bar -> fooBar)
-        if (attrName.startsWith('data-')) {
-          const dataKey = attrName.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-          return el.dataset[dataKey] !== undefined;
-        }
-        return el.attributes[attrName] !== undefined;
-      }
-
-      // Handle class selectors like .claudian-status-panel
-      const classMatch = selector.match(/\.([a-zA-Z0-9_-]+)/g);
-      if (classMatch) {
-        for (const cls of classMatch) {
-          const className = cls.slice(1);
-          if (!el.classList.has(className)) {
-            return false;
-          }
-        }
-      }
-      return classMatch !== null;
-    };
-    const walk = (el: MockElement) => {
-      if (match(el)) {
-        matches.push(el);
-      }
-      for (const child of el.children) {
-        walk(child);
-      }
-    };
-    for (const child of this.children) {
-      walk(child);
-    }
-    return matches;
-  }
-}
-
-function createMockDocument() {
-  return {
-    createElement: (tag: string) => new MockElement(tag),
-  };
+function createKeydown(key: string) {
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+  jest.spyOn(event, 'preventDefault');
+  jest.spyOn(event, 'stopPropagation');
+  return event;
 }
 
 describe('StatusPanel', () => {
-  let containerEl: MockElement;
+  let containerEl: HTMLDivElement;
   let panel: StatusPanel;
-  let originalDocument: any;
-  let originalNavigator: any;
   let writeTextMock: jest.Mock;
 
   beforeEach(() => {
-    originalDocument = (global as any).document;
-    originalNavigator = (global as any).navigator;
-    (global as any).document = createMockDocument();
     writeTextMock = jest.fn().mockResolvedValue(undefined);
-    (global as any).navigator = { clipboard: { writeText: writeTextMock } };
-    containerEl = new MockElement('div');
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: writeTextMock },
+      configurable: true,
+    });
+    containerEl = document.createElement('div');
+    document.body.appendChild(containerEl);
     panel = new StatusPanel();
   });
 
   afterEach(() => {
     panel.destroy();
-    (global as any).document = originalDocument;
-    (global as any).navigator = originalNavigator;
+    containerEl.remove();
   });
 
   describe('mount', () => {
@@ -339,7 +52,7 @@ describe('StatusPanel', () => {
 
       const todoContainer = containerEl.querySelector('.claudian-status-panel-todos');
       expect(todoContainer).not.toBeNull();
-      expect(todoContainer!.style.display).toBe('none');
+      expect(todoContainer!.classList.contains('claudian-hidden')).toBe(true);
     });
 
     it('should not reserve panel spacing before content is shown', () => {
@@ -363,7 +76,7 @@ describe('StatusPanel', () => {
       panel.updateTodos(todos);
 
       const todoContainer = containerEl.querySelector('.claudian-status-panel-todos');
-      expect(todoContainer!.style.display).toBe('block');
+      expect(todoContainer!.classList.contains('claudian-hidden')).toBe(false);
       expect(containerEl.querySelector('.claudian-status-panel')
         ?.hasClass('claudian-status-panel--visible')).toBe(true);
     });
@@ -377,7 +90,7 @@ describe('StatusPanel', () => {
       panel.updateTodos(null);
 
       const todoContainer = containerEl.querySelector('.claudian-status-panel-todos');
-      expect(todoContainer!.style.display).toBe('none');
+      expect(todoContainer!.classList.contains('claudian-hidden')).toBe(true);
       expect(containerEl.querySelector('.claudian-status-panel')
         ?.hasClass('claudian-status-panel--visible')).toBe(false);
     });
@@ -391,7 +104,7 @@ describe('StatusPanel', () => {
       panel.updateTodos([]);
 
       const todoContainer = containerEl.querySelector('.claudian-status-panel-todos');
-      expect(todoContainer!.style.display).toBe('none');
+      expect(todoContainer!.classList.contains('claudian-hidden')).toBe(true);
     });
 
     it('should display correct task count', () => {
@@ -476,22 +189,22 @@ describe('StatusPanel', () => {
       const header = containerEl.querySelector('.claudian-status-panel-header');
       const content = containerEl.querySelector('.claudian-status-panel-content');
 
-      expect(content!.style.display).toBe('none');
+      expect(content!.classList.contains('claudian-hidden')).toBe(true);
 
-      header!.click();
+      (header as HTMLElement).click();
 
-      expect(content!.style.display).toBe('block');
+      expect(content!.classList.contains('claudian-hidden')).toBe(false);
     });
 
     it('should collapse content on second click', () => {
       const header = containerEl.querySelector('.claudian-status-panel-header');
       const content = containerEl.querySelector('.claudian-status-panel-content');
 
-      header!.click();
-      expect(content!.style.display).toBe('block');
+      (header as HTMLElement).click();
+      expect(content!.classList.contains('claudian-hidden')).toBe(false);
 
-      header!.click();
-      expect(content!.style.display).toBe('none');
+      (header as HTMLElement).click();
+      expect(content!.classList.contains('claudian-hidden')).toBe(true);
     });
 
     it('should show list icon in header', () => {
@@ -505,7 +218,7 @@ describe('StatusPanel', () => {
 
       expect(containerEl.querySelector('.claudian-status-panel-current')).not.toBeNull();
 
-      header!.click();
+      (header as HTMLElement).click();
 
       expect(containerEl.querySelector('.claudian-status-panel-current')).toBeNull();
     });
@@ -514,10 +227,10 @@ describe('StatusPanel', () => {
       const header = containerEl.querySelector('.claudian-status-panel-header');
       const content = containerEl.querySelector('.claudian-status-panel-content');
 
-      const event = { type: 'keydown', key: 'Enter', preventDefault: jest.fn() };
+      const event = createKeydown('Enter');
       header!.dispatchEvent(event);
 
-      expect(content!.style.display).toBe('block');
+      expect(content!.classList.contains('claudian-hidden')).toBe(false);
       expect(event.preventDefault).toHaveBeenCalled();
     });
 
@@ -525,10 +238,10 @@ describe('StatusPanel', () => {
       const header = containerEl.querySelector('.claudian-status-panel-header');
       const content = containerEl.querySelector('.claudian-status-panel-content');
 
-      const event = { type: 'keydown', key: ' ', preventDefault: jest.fn() };
+      const event = createKeydown(' ');
       header!.dispatchEvent(event);
 
-      expect(content!.style.display).toBe('block');
+      expect(content!.classList.contains('claudian-hidden')).toBe(false);
       expect(event.preventDefault).toHaveBeenCalled();
     });
 
@@ -536,10 +249,10 @@ describe('StatusPanel', () => {
       const header = containerEl.querySelector('.claudian-status-panel-header');
       const content = containerEl.querySelector('.claudian-status-panel-content');
 
-      const event = { type: 'keydown', key: 'Tab', preventDefault: jest.fn() };
+      const event = createKeydown('Tab');
       header!.dispatchEvent(event);
 
-      expect(content!.style.display).toBe('none');
+      expect(content!.classList.contains('claudian-hidden')).toBe(true);
       expect(event.preventDefault).not.toHaveBeenCalled();
     });
   });
@@ -565,7 +278,7 @@ describe('StatusPanel', () => {
 
       panel.removeToolActivity('tool-1');
 
-      expect(activity?.style.display).toBe('none');
+      expect(activity?.classList.contains('claudian-hidden')).toBe(true);
       expect(containerEl.querySelector('.claudian-status-panel')
         ?.hasClass('claudian-status-panel--visible')).toBe(false);
     });
@@ -590,7 +303,7 @@ describe('StatusPanel', () => {
       expect(row?.getAttribute('role')).toBe('button');
       expect(row?.getAttribute('tabindex')).toBe('0');
 
-      row!.click();
+      (row as HTMLElement).click();
 
       expect(onOpenSubagentTranscript).toHaveBeenCalledWith({
         taskToolId: 'task-1',
@@ -618,7 +331,7 @@ describe('StatusPanel', () => {
       const row = containerEl.querySelector('.claudian-status-panel-activity-row');
       expect(row?.getAttribute('role')).toBeNull();
 
-      row!.click();
+      (row as HTMLElement).click();
 
       expect(onOpenSubagentTranscript).not.toHaveBeenCalled();
     });
@@ -645,10 +358,10 @@ describe('StatusPanel', () => {
 
       expect(header!.getAttribute('aria-expanded')).toBe('false');
 
-      header!.click();
+      (header as HTMLElement).click();
       expect(header!.getAttribute('aria-expanded')).toBe('true');
 
-      header!.click();
+      (header as HTMLElement).click();
       expect(header!.getAttribute('aria-expanded')).toBe('false');
     });
 
@@ -698,12 +411,12 @@ describe('StatusPanel', () => {
       ]);
 
       const header = containerEl.querySelector('.claudian-status-panel-header');
-      header!.click();
+      (header as HTMLElement).click();
 
       panel.remount();
 
       const content = containerEl.querySelector('.claudian-status-panel-content');
-      expect(content!.style.display).toBe('none');
+      expect(content!.classList.contains('claudian-hidden')).toBe(true);
     });
   });
 
@@ -779,7 +492,7 @@ describe('StatusPanel', () => {
 
       const bashContainer = containerEl.querySelector('.claudian-status-panel-bash');
       expect(bashContainer).not.toBeNull();
-      expect(bashContainer!.style.display).toBe('block');
+      expect(bashContainer!.classList.contains('claudian-hidden')).toBe(false);
 
       const header = containerEl.querySelector('.claudian-status-panel-bash-header');
       expect(header).not.toBeNull();
@@ -802,7 +515,7 @@ describe('StatusPanel', () => {
 
       const content = containerEl.querySelector('.claudian-status-panel-bash-content');
       expect(content).not.toBeNull();
-      expect(content!.style.display).toBe('block');
+      expect(content!.classList.contains('claudian-hidden')).toBe(false);
 
       const header = containerEl.querySelector('.claudian-status-panel-bash-header');
       expect(header).not.toBeNull();
@@ -810,16 +523,16 @@ describe('StatusPanel', () => {
       expect(label).not.toBeNull();
       expect(label!.textContent).toBe('Command panel');
 
-      header!.click();
-      expect(content!.style.display).toBe('none');
+      (header as HTMLElement).click();
+      expect(content!.classList.contains('claudian-hidden')).toBe(true);
       const collapsedHeader = containerEl.querySelector('.claudian-status-panel-bash-header');
       expect(collapsedHeader).not.toBeNull();
       const collapsedLabel = collapsedHeader!.querySelector('.claudian-tool-label');
       expect(collapsedLabel).not.toBeNull();
       expect(collapsedLabel!.textContent).toBe('echo hello');
 
-      header!.click();
-      expect(content!.style.display).toBe('block');
+      (header as HTMLElement).click();
+      expect(content!.classList.contains('claudian-hidden')).toBe(false);
       const expandedHeaderAgain = containerEl.querySelector('.claudian-status-panel-bash-header');
       expect(expandedHeaderAgain).not.toBeNull();
       const expandedLabelAgain = expandedHeaderAgain!.querySelector('.claudian-tool-label');
@@ -843,19 +556,19 @@ describe('StatusPanel', () => {
       const entryContent = entry!.querySelector('.claudian-tool-content');
 
       expect(entryContent).not.toBeNull();
-      expect(entryContent!.style.display).toBe('block');
+      expect(entryContent!.classList.contains('claudian-hidden')).toBe(false);
       expect(entryHeader!.getAttribute('aria-expanded')).toBe('true');
 
-      entryHeader!.click();
+      (entryHeader as HTMLElement).click();
 
       const entryAfterClick = containerEl.querySelector('.claudian-status-panel-bash-entry');
       const contentAfterClick = entryAfterClick!.querySelector('.claudian-tool-content');
       const headerAfterClick = entryAfterClick!.querySelector('.claudian-tool-header');
 
-      expect(contentAfterClick!.style.display).toBe('none');
+      expect(contentAfterClick!.classList.contains('claudian-hidden')).toBe(true);
       expect(headerAfterClick!.getAttribute('aria-expanded')).toBe('false');
 
-      const event = { type: 'keydown', key: 'Enter', preventDefault: jest.fn() };
+      const event = createKeydown('Enter');
       headerAfterClick!.dispatchEvent(event);
 
       const entryAfterKeydown = containerEl.querySelector('.claudian-status-panel-bash-entry');
@@ -863,7 +576,7 @@ describe('StatusPanel', () => {
       const headerAfterKeydown = entryAfterKeydown!.querySelector('.claudian-tool-header');
 
       expect(event.preventDefault).toHaveBeenCalled();
-      expect(contentAfterKeydown!.style.display).toBe('block');
+      expect(contentAfterKeydown!.classList.contains('claudian-hidden')).toBe(false);
       expect(headerAfterKeydown!.getAttribute('aria-expanded')).toBe('true');
     });
 
@@ -879,11 +592,11 @@ describe('StatusPanel', () => {
       const clearButton = containerEl.querySelector('.claudian-status-panel-bash-action-clear');
       expect(clearButton).not.toBeNull();
 
-      clearButton!.click();
+      (clearButton as HTMLElement).click();
 
       const bashContainer = containerEl.querySelector('.claudian-status-panel-bash');
       expect(bashContainer).not.toBeNull();
-      expect(bashContainer!.style.display).toBe('none');
+      expect(bashContainer!.classList.contains('claudian-hidden')).toBe(true);
     });
 
     it('should stopPropagation on clear button keydown to prevent header toggle', () => {
@@ -896,12 +609,12 @@ describe('StatusPanel', () => {
       });
 
       const content = containerEl.querySelector('.claudian-status-panel-bash-content');
-      expect(content!.style.display).toBe('block');
+      expect(content!.classList.contains('claudian-hidden')).toBe(false);
 
       const clearButton = containerEl.querySelector('.claudian-status-panel-bash-action-clear');
       expect(clearButton).not.toBeNull();
 
-      const event = { type: 'keydown', key: 'Enter', preventDefault: jest.fn(), stopPropagation: jest.fn() };
+      const event = createKeydown('Enter');
       clearButton!.dispatchEvent(event);
 
       expect(event.preventDefault).toHaveBeenCalled();
@@ -920,7 +633,7 @@ describe('StatusPanel', () => {
       const copyButton = containerEl.querySelector('.claudian-status-panel-bash-action-copy');
       expect(copyButton).not.toBeNull();
 
-      copyButton!.click();
+      (copyButton as HTMLElement).click();
 
       await Promise.resolve();
       expect(writeTextMock).toHaveBeenCalledWith('$ echo hello\nhello');
@@ -936,12 +649,12 @@ describe('StatusPanel', () => {
       });
 
       const content = containerEl.querySelector('.claudian-status-panel-bash-content');
-      expect(content!.style.display).toBe('block');
+      expect(content!.classList.contains('claudian-hidden')).toBe(false);
 
       const copyButton = containerEl.querySelector('.claudian-status-panel-bash-action-copy');
       expect(copyButton).not.toBeNull();
 
-      const event = { type: 'keydown', key: ' ', preventDefault: jest.fn(), stopPropagation: jest.fn() };
+      const event = createKeydown(' ');
       copyButton!.dispatchEvent(event);
 
       expect(event.preventDefault).toHaveBeenCalled();
@@ -1047,11 +760,11 @@ describe('StatusPanel', () => {
       const header = containerEl.querySelector('.claudian-status-panel-bash-header');
       expect(header!.getAttribute('aria-expanded')).toBe('true');
 
-      header!.click();
+      (header as HTMLElement).click();
       const headerAfterCollapse = containerEl.querySelector('.claudian-status-panel-bash-header');
       expect(headerAfterCollapse!.getAttribute('aria-expanded')).toBe('false');
 
-      headerAfterCollapse!.click();
+      (headerAfterCollapse as HTMLElement).click();
       const headerAfterExpand = containerEl.querySelector('.claudian-status-panel-bash-header');
       expect(headerAfterExpand!.getAttribute('aria-expanded')).toBe('true');
     });
@@ -1070,10 +783,40 @@ describe('StatusPanel', () => {
       const copyButton = containerEl.querySelector('.claudian-status-panel-bash-action-copy');
       expect(copyButton).not.toBeNull();
 
-      copyButton!.click();
+      (copyButton as HTMLElement).click();
 
       await Promise.resolve();
       expect(writeTextMock).toHaveBeenCalled();
+    });
+  });
+
+  describe('todo inline progress bar', () => {
+    beforeEach(() => {
+      panel.mount(containerEl as unknown as HTMLElement);
+    });
+
+    it('renders completion percentage and marks complete when all todos finish', () => {
+      const todos: TodoItem[] = [
+        { content: 'Step 1', status: 'completed', activeForm: 'Doing step 1' },
+        { content: 'Step 2', status: 'in_progress', activeForm: 'Doing step 2' },
+      ];
+      panel.updateTodos(todos);
+
+      const track = containerEl.querySelector('.claudian-status-panel-progress');
+      const fill = containerEl.querySelector('.claudian-status-panel-progress-fill');
+      expect(track).not.toBeNull();
+      expect(track!.classList.contains('is-complete')).toBe(false);
+      expect((fill as HTMLElement).style.width).toBe('50%');
+
+      panel.updateTodos([
+        { content: 'Step 1', status: 'completed', activeForm: 'Doing step 1' },
+        { content: 'Step 2', status: 'completed', activeForm: 'Doing step 2' },
+      ]);
+
+      const completedTrack = containerEl.querySelector('.claudian-status-panel-progress');
+      const completedFill = containerEl.querySelector('.claudian-status-panel-progress-fill');
+      expect(completedTrack!.classList.contains('is-complete')).toBe(true);
+      expect((completedFill as HTMLElement).style.width).toBe('100%');
     });
   });
 });

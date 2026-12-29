@@ -301,6 +301,11 @@
       "showMore": "显示另外 {count} 个上下文项",
       "contextUsage": "上下文用量",
       "contextUsageApproachingLimit": "上下文接近上限 — 请压缩对话或开启新对话。",
+      "contextRemaining": "剩余 {tokens}",
+      "contextInputTokens": "输入",
+      "contextCacheRead": "缓存命中",
+      "contextCacheWrite": "缓存写入",
+      "compactContext": "压缩上下文",
       "modeChangeFailed": "切换模式失败",
       "permissionModeChangeFailed": "切换权限模式失败",
       "scope": "上下文范围",
@@ -583,6 +588,11 @@
       "actionAll": "全部撤销",
       "successAll": "已恢复 {count} 个文件",
       "partialAll": "已恢复 {restored}/{total} 个文件，请检查其余文件的更改。"
+    },
+    "fileReview": {
+      "markReviewed": "将 {path} 标记为已审阅",
+      "markUnreviewed": "取消 {path} 的已审阅标记",
+      "progress": "已审阅 {reviewed}/{total}"
     },
     "saveNote": {
       "title": "保存为笔记",

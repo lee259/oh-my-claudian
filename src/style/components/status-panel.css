@@ -129,6 +129,29 @@
   color: var(--text-normal);
 }
 
+.claudian-status-panel-progress {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 44px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--background-modifier-border);
+  overflow: hidden;
+}
+
+.claudian-status-panel-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--oh-my-claudian-brand, var(--interactive-accent));
+  transition: width var(--claudian-motion-standard, 180ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.claudian-status-panel-progress.is-complete .claudian-status-panel-progress-fill {
+  background: var(--claudian-success, var(--color-green));
+}
+
 .claudian-status-panel-current {
   flex: 1;
   font-family: var(--font-interface);

@@ -7,6 +7,7 @@ export const PI_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> = Object.f
   supportsEphemeralSessions: true,
   supportsPlanMode: false,
   supportsRewind: false,
+  supportsCompactCommand: true,
   supportsFork: true,
   forkMode: 'checkpoint',
   supportsForkDuringTurn: true,
