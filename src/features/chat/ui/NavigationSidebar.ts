@@ -344,17 +344,47 @@ export class NavigationSidebar {
       this.directoryScope = scope;
       this.app.keymap.pushScope(scope);
     }
-    this.tocPopover.createDiv({ cls: 'claudian-nav-toc-title', text: t('chat.navigation.directory') });
+    const headerEl = this.tocPopover.createDiv({ cls: 'claudian-nav-toc-header' });
+    headerEl.createSpan({ cls: 'claudian-nav-toc-title', text: t('chat.navigation.directory') });
+    headerEl.createSpan({ cls: 'claudian-nav-toc-count' });
     const listEl = this.tocPopover.createDiv({ cls: 'claudian-nav-toc-list' });
 
     this.updateDirectoryItems(listEl, entries);
-    listEl.querySelector<HTMLButtonElement>('.claudian-nav-toc-item')?.focus?.({ preventScroll: true });
+    const activeItem = listEl.querySelector<HTMLButtonElement>('.claudian-nav-toc-item.is-active');
+    const focusTarget = activeItem ?? listEl.querySelector<HTMLButtonElement>('.claudian-nav-toc-item');
+    activeItem?.scrollIntoView?.({ block: 'nearest' });
+    focusTarget?.focus?.({ preventScroll: true });
+  }
+
+  private findActiveDirectoryMessage(entries: ReadonlyArray<{ el: HTMLElement; title: string }>): HTMLElement | null {
+    if (!entries.length) return null;
+    const containerRect = this.messagesEl.getBoundingClientRect();
+    const threshold = containerRect.top + 32;
+    let active: HTMLElement | null = null;
+    for (const { el } of entries) {
+      const rect = el.getBoundingClientRect();
+      if (rect.height === 0 && rect.top === 0) continue;
+      if (rect.top <= threshold) {
+        active = el;
+      } else if (!active) {
+        active = el;
+        break;
+      } else {
+        break;
+      }
+    }
+    return active;
   }
 
   private updateDirectoryItems(
     list: HTMLElement,
     entries: Array<{ el: HTMLElement; title: string }>,
   ): void {
+    const countEl = this.tocPopover?.querySelector<HTMLElement>('.claudian-nav-toc-count');
+    if (countEl) {
+      countEl.textContent = entries.length > 0 ? String(entries.length) : '';
+      countEl.hidden = entries.length === 0;
+    }
     const visible = new Set(entries.map(entry => entry.el));
     for (const [message, button] of this.directoryItems) {
       if (visible.has(message)) continue;
@@ -368,10 +398,13 @@ export class NavigationSidebar {
     }
     empty?.remove();
 
+    const activeMessage = this.findActiveDirectoryMessage(entries);
     entries.forEach(({ el, title }, index) => {
       let button = this.directoryItems.get(el);
       if (!button) {
         button = list.createEl('button', { cls: 'claudian-nav-toc-item', attr: { type: 'button' } });
+        button.createSpan({ cls: 'claudian-nav-toc-index' });
+        button.createSpan({ cls: 'claudian-nav-toc-text' });
         button.addEventListener('click', () => {
           this.onScrollIntent?.('away');
           this.scrollToElement(el);
@@ -379,8 +412,15 @@ export class NavigationSidebar {
         });
         this.directoryItems.set(el, button);
       }
-      const label = `${index + 1}. ${title}`;
-      if (button.textContent !== label) button.textContent = label;
+      const indexText = `${index + 1}. `;
+      const indexEl = button.querySelector<HTMLElement>('.claudian-nav-toc-index');
+      const textEl = button.querySelector<HTMLElement>('.claudian-nav-toc-text');
+      if (indexEl && indexEl.textContent !== indexText) indexEl.textContent = indexText;
+      if (textEl && textEl.textContent !== title) textEl.textContent = title;
+      const isActive = el === activeMessage;
+      button.classList.toggle('is-active', isActive);
+      if (isActive) button.setAttribute('aria-current', 'location');
+      else button.removeAttribute('aria-current');
       if (button.getAttribute('title') !== title) button.setAttribute('title', title);
       if (list.children[index] !== button) list.insertBefore(button, list.children[index]);
     });

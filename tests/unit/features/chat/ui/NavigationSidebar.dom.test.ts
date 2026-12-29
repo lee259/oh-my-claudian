@@ -286,3 +286,24 @@ it('highlights new output below the reading position until the reader reaches th
   expect(button.classList.contains('claudian-nav-new-content')).toBe(false);
   expect(parentEl.querySelector('.claudian-nav-sidebar')?.classList.contains('visible')).toBe(false);
 });
+
+it('renders left-aligned directory rows with count badge and highlights the active viewport prompt', async () => {
+  const { parentEl, messagesEl, sidebar } = mount(true);
+  const [firstEl, secondEl] = Array.from(messagesEl.querySelectorAll<HTMLElement>('.claudian-message-user'));
+  messagesEl.getBoundingClientRect = () => ({ top: 100, bottom: 500, height: 400, left: 0, right: 300, width: 300, x: 0, y: 100, toJSON: () => ({}) });
+  firstEl.getBoundingClientRect = () => ({ top: -120, bottom: -40, height: 80, left: 0, right: 300, width: 300, x: 0, y: -120, toJSON: () => ({}) });
+  secondEl.getBoundingClientRect = () => ({ top: 110, bottom: 190, height: 80, left: 0, right: 300, width: 300, x: 0, y: 110, toJSON: () => ({}) });
+
+  sidebar.toggleDirectory();
+
+  expect(parentEl.querySelector('.claudian-nav-toc-count')?.textContent).toBe('2');
+  const items = Array.from(parentEl.querySelectorAll<HTMLButtonElement>('.claudian-nav-toc-item'));
+  expect(items).toHaveLength(2);
+  expect(items[0].querySelector('.claudian-nav-toc-index')?.textContent).toBe('1. ');
+  expect(items[0].querySelector('.claudian-nav-toc-text')?.textContent).toBe('First question');
+  expect(items[0].classList.contains('is-active')).toBe(false);
+  expect(items[1].classList.contains('is-active')).toBe(true);
+  expect(items[1].getAttribute('aria-current')).toBe('location');
+  expect(css).toMatch(/\.claudian-nav-toc-popover button\.claudian-nav-toc-item[\s\S]*?display:\s*flex;[\s\S]*?justify-content:\s*flex-start;/);
+  expect((await axe(parentEl)).violations).toEqual([]);
+});
