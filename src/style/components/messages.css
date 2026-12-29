@@ -559,7 +559,7 @@ button.claudian-message-selection-action svg {
 .claudian-home-conversation-loading svg {
   width: 14px;
   height: 14px;
-  animation: spin 1s linear;
+  animation: spin 1s linear infinite;
   stroke-width: 2.5;
 }
 

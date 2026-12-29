@@ -2402,13 +2402,33 @@ export class StreamController {
       state.clearThinkingIndicatorTimeout(timerWindow);
     }
 
+    const startedAt = performance.now();
     state.setThinkingIndicatorTimeout(timerWindow.setTimeout(() => {
       state.setThinkingIndicatorTimeout(null, null);
       const activeContent = state.currentContentEl;
       if (!activeContent || state.thinkingEl || state.currentThinkingState || activeContent.children.length) return;
       const cls = overrideCls ? `claudian-thinking ${overrideCls}` : 'claudian-thinking';
       state.thinkingEl = activeContent.createDiv({ cls, attr: { role: 'status' } });
-      state.thinkingEl.createSpan({ text: overrideText || t('chat.zen.working') });
+      const row = state.thinkingEl;
+      const label = row.createSpan({ text: overrideText || t('chat.zen.working') });
+      if (overrideText) return;
+
+      // Reuse the initial wait timer so the first output or a reset cancels it.
+      let elapsed: HTMLElement | undefined;
+      const updateWait = () => {
+        state.setThinkingIndicatorTimeout(null, null);
+        if (state.thinkingEl !== row || state.currentContentEl !== activeContent) return;
+        if (!elapsed) {
+          label.setText(t('chat.completedWork.waitingForResponse'));
+          elapsed = row.createSpan({ attr: { 'aria-hidden': 'true' } });
+        }
+        const seconds = Math.floor((performance.now() - startedAt) / 1000);
+        elapsed.setText(` · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`);
+        state.setThinkingIndicatorTimeout(timerWindow.setTimeout(updateWait, 1000), timerWindow);
+      };
+      state.setThinkingIndicatorTimeout(timerWindow.setTimeout(
+        updateWait, 3000 - StreamController.THINKING_INDICATOR_DELAY,
+      ), timerWindow);
     }, StreamController.THINKING_INDICATOR_DELAY), timerWindow);
   }
 
@@ -2657,6 +2677,7 @@ export class StreamController {
   }
 
   dispose(): void {
+    this.hideThinkingIndicator();
     this.thinkingViewport?.dispose();
     this.thinkingViewport = null;
     this.textRenderCoordinator.dispose();

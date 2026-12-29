@@ -167,6 +167,7 @@
       "unavailable": "이 하위 에이전트의 전체 대화를 볼 수 없습니다."
     },
     "completedWork": {
+      "waitingForResponse": "응답 대기 중",
       "working": "작업 중",
       "reading": "파일 읽는 중",
       "running": "명령 실행 중",

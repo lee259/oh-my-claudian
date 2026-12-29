@@ -348,7 +348,7 @@
 }
 
 .claudian-history-item.running .claudian-history-item-icon svg {
-  animation: spin 1s linear;
+  animation: spin 1s linear infinite;
 }
 
 .claudian-history-item-content {
@@ -495,7 +495,7 @@
 }
 
 .claudian-session-running-indicator svg {
-  animation: spin 1s linear;
+  animation: spin 1s linear infinite;
 }
 
 .claudian-rename-input {

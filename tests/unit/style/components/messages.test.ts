@@ -316,6 +316,7 @@ describe('Message styles', () => {
     const css = readFileSync(path.resolve('src/style/components/messages.css'), 'utf8');
 
     expect(css).toMatch(/\.claudian-home-conversation-open\s*{[^}]*justify-content:\s*flex-start;/);
+    expect(css).toMatch(/\.claudian-home-conversation-loading svg\s*{[^}]*animation: spin 1s linear infinite;/);
     expect(css).toMatch(/\.claudian-home-conversation-loading--running\s*{[^}]*flex-basis:\s*30px;/);
     expect(css).toMatch(
       /\.claudian-home-conversation:hover \.claudian-home-conversation-loading,[\s\S]*?\.claudian-home-conversation:focus-within \.claudian-home-conversation-loading\s*{[^}]*opacity:\s*0;/,

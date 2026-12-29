@@ -2059,6 +2059,26 @@ describe('StreamController - Text Content', () => {
       expect(deps.state.thinkingIndicatorTimeout).toBeNull();
     });
 
+    it('shows elapsed time during a long initial wait and stops on first output', async () => {
+      controller.showThinkingIndicator();
+      jest.advanceTimersByTime(20_000);
+      const row = deps.state.thinkingEl!;
+      expect(row.children[0].textContent).toBe('Waiting for response');
+      expect(row.children[1].textContent).toBe(' · 0:20');
+      expect(row.children[1].getAttribute('aria-hidden')).toBe('true');
+      await controller.handleStreamChunk({ type: 'text', content: 'Ready' }, createTestMessage());
+      expect(deps.state.thinkingEl).toBeNull();
+      expect(deps.state.thinkingIndicatorTimeout).toBeNull();
+    });
+
+    it('releases the elapsed wait timer when the controller is disposed', () => {
+      controller.showThinkingIndicator();
+      jest.advanceTimersByTime(4000);
+      controller.dispose();
+      expect(deps.state.thinkingIndicatorTimeout).toBeNull();
+      expect(deps.state.thinkingEl).toBeNull();
+    });
+
     it('uses a single localized wait label without a second timer or shortcut hint', () => {
       controller.showThinkingIndicator();
       jest.advanceTimersByTime(399);

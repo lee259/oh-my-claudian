@@ -167,6 +167,7 @@
       "unavailable": "無法查看此子代理的完整對話。"
     },
     "completedWork": {
+      "waitingForResponse": "等待回覆",
       "working": "進行中",
       "reading": "正在讀取檔案",
       "running": "正在執行命令",

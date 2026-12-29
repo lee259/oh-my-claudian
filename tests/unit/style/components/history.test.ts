@@ -59,13 +59,13 @@ describe('Single-pane history action styles', () => {
     expect(countRule).toContain('text-align: center;');
   });
 
-  it('animates the live session running indicator once', () => {
+  it('animates the live session running indicator continuously', () => {
     const css = readFileSync(path.resolve('src/style/components/history.css'), 'utf8');
     const runningIndicatorRule = css.match(
       /\.claudian-session-running-indicator\s+svg\s*{[^}]*}/,
     )?.[0];
 
-    expect(runningIndicatorRule).toContain('animation: spin 1s linear;');
+    expect(runningIndicatorRule).toContain('animation: spin 1s linear infinite;');
   });
 
   it('keeps expanded archived sessions within the parent history scroller', () => {
