@@ -352,7 +352,9 @@
       "position": "Branche {index} sur {count}",
       "busy": "Attendez la fin de la réponse en cours.",
       "noPrevious": "Il n’y a pas de branche précédente.",
-      "noNext": "Il n’y a pas de branche suivante."
+      "noNext": "Il n’y a pas de branche suivante.",
+      "revertFiles": "Annuler les fichiers",
+      "rewindHere": "Revenir ici"
     },
     "organizer": {
       "recent": "Vues récemment",

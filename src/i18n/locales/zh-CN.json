@@ -352,7 +352,9 @@
       "position": "第 {index} 个分支，共 {count} 个",
       "busy": "请等待当前回复完成。",
       "noPrevious": "没有上一个分支。",
-      "noNext": "没有下一个分支。"
+      "noNext": "没有下一个分支。",
+      "revertFiles": "同时撤销文件改动",
+      "rewindHere": "仅回退到此"
     },
     "organizer": {
       "recent": "最近查看",

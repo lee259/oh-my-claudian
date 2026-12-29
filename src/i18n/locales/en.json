@@ -352,7 +352,9 @@
       "position": "Branch {index} of {count}",
       "busy": "Wait for the current response to finish.",
       "noPrevious": "No previous branch.",
-      "noNext": "No next branch."
+      "noNext": "No next branch.",
+      "revertFiles": "Revert files",
+      "rewindHere": "Rewind here"
     },
     "organizer": {
       "recent": "Recently viewed",

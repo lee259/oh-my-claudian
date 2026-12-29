@@ -6,12 +6,14 @@ import { t } from '@/i18n/i18n';
 
 import type { ChatRewindMode } from '../../../core/execution';
 import type { ProviderCapabilities } from '../../../core/providers/types';
+import { isWriteEditTool } from '../../../core/tools/toolNames';
 import { BrowserSelectionController } from '../controllers/BrowserSelectionController';
 import { CanvasSelectionController } from '../controllers/CanvasSelectionController';
 import { SelectionController } from '../controllers/SelectionController';
 import { canEditAtCheckpoint, PromptVersions } from '../PromptVersions';
 import { MessageRenderer } from '../rendering/MessageRenderer';
 import { promptText } from '../rendering/PromptEditor';
+import { findRewindContext } from '../rewind';
 import { startPromptEdit } from './PromptEdit';
 import { sendEditedPrompt } from './TabForkActions';
 import type { TabData, TabManagerViewHost } from './types';
@@ -20,7 +22,7 @@ export interface TabPresentationControllerOptions {
   plugin: ChatFeatureHost;
   component: Component;
   getCapabilities: () => ProviderCapabilities;
-  onRewind: (messageId: string, mode?: ChatRewindMode) => Promise<void>;
+  onRewind: (messageId: string, mode?: ChatRewindMode) => Promise<boolean | void>;
   onForkRequest?: (messageId: string) => Promise<void>;
   onCommitProvisional: () => void;
   onSaveReply: (markdown: string) => void;
@@ -84,23 +86,65 @@ export function initializeTabPresentationControllers(
           if (tab.conversationId !== current || !versions.includes(id) || current === id) return;
           void tab.session.presentation?.hooks?.openConversation?.(id).catch(() => new Notice(t('chat.errors.recoverBranch')));
         },
-        edit: text => startPromptEdit(tab, message, text, async request => {
-          if (tab.conversationId !== current) return false;
-          try {
-            const files = tab.ui.fileContextManager;
-            const missing = request.contextFiles?.find(path => !files?.canSendPromptFile(path))
-              ?? [request.editorSelection?.notePath, request.canvasSelection?.canvasPath]
-                .find(path => path && files?.resolveRestorableFile(path) !== path);
-            if (missing) {
-              new Notice(t('chat.saveNote.missingNote') + ' ' + missing);
-              return false;
-            }
-            return await sendEditedPrompt(tab, plugin, message.id, request);
-          } catch (error) {
-            new Notice(t('chat.fork.failed', { error: error instanceof Error ? error.message : String(error) }));
-            return false;
-          }
-        }),
+        edit: text => {
+          const messages = tab.state.messages;
+          const msgIdx = messages.findIndex(item => item.id === message.id);
+          const canRewindConversation = Boolean(
+            caps.supportsRewind
+            && message.userMessageId
+            && msgIdx >= 0
+            && findRewindContext(messages, msgIdx).hasResponse
+            && !(projection ?? new PromptVersions(plugin.getConversationList(), current)).protectsPrefix(messages, msgIdx),
+          );
+          const canRewindCode = canRewindConversation && !caps.rewindConversationOnly;
+          const hasFileEditsAfter = msgIdx >= 0 && messages.slice(msgIdx + 1).some(
+            item => item.role === 'assistant' && item.toolCalls?.some(tc => isWriteEditTool(tc.name)),
+          );
+          startPromptEdit(
+            tab,
+            message,
+            text,
+            async request => {
+              if (tab.conversationId !== current) return false;
+              try {
+                const files = tab.ui.fileContextManager;
+                const missing = request.contextFiles?.find(path => !files?.canSendPromptFile(path))
+                  ?? [request.editorSelection?.notePath, request.canvasSelection?.canvasPath]
+                    .find(path => path && files?.resolveRestorableFile(path) !== path);
+                if (missing) {
+                  new Notice(t('chat.saveNote.missingNote') + ' ' + missing);
+                  return false;
+                }
+                return await sendEditedPrompt(tab, plugin, message.id, request);
+              } catch (error) {
+                new Notice(t('chat.fork.failed', { error: error instanceof Error ? error.message : String(error) }));
+                return false;
+              }
+            },
+            canRewindConversation
+              ? {
+                canRewindConversation,
+                canRewindCode,
+                hasFileEditsAfter,
+                onRewind: mode => tab.controllers.conversationController!.rewind(message.id, mode),
+                onSendAfterRewind: request => new Promise<boolean>((resolve) => {
+                  let settled = false;
+                  const done = (accepted: boolean) => {
+                    if (settled) return;
+                    settled = true;
+                    resolve(accepted);
+                  };
+                  void tab.controllers.inputController?.sendMessage({
+                    content: request.text,
+                    images: request.images,
+                    turnRequestOverride: request,
+                    onDelivery: done,
+                  }).then(() => done(true), () => done(false));
+                }),
+              }
+              : undefined,
+          );
+        },
       };
     },
   );

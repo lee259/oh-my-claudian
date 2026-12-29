@@ -1282,6 +1282,7 @@ input.claudian-composer-quote-comment-input::placeholder {
 .claudian-prompt-edit-bar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
   margin: 6px 10px 0 14px;
   font-size: var(--font-ui-smaller);
@@ -1320,6 +1321,49 @@ input.claudian-composer-quote-comment-input::placeholder {
   box-shadow: none;
 }
 
-.claudian-prompt-edit-bar .clickable-icon {
+.claudian-prompt-edit-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   margin-inline-start: auto;
+}
+
+.claudian-prompt-edit-bar button.claudian-prompt-edit-toggle,
+.claudian-prompt-edit-bar button.claudian-prompt-edit-rewind {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: auto;
+  min-height: 22px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.claudian-prompt-edit-bar button.claudian-prompt-edit-toggle:hover,
+.claudian-prompt-edit-bar button.claudian-prompt-edit-rewind:hover,
+.claudian-prompt-edit-bar button.claudian-prompt-edit-toggle:focus-visible,
+.claudian-prompt-edit-bar button.claudian-prompt-edit-rewind:focus-visible {
+  background: var(--background-modifier-hover);
+}
+
+.claudian-prompt-edit-bar button.claudian-prompt-edit-toggle.is-active,
+.claudian-prompt-edit-bar button.claudian-prompt-edit-toggle.is-active:hover,
+.claudian-prompt-edit-bar button.claudian-prompt-edit-toggle.is-active:focus-visible {
+  background: color-mix(in srgb, var(--color-orange) 14%, transparent);
+  color: var(--color-orange);
+}
+
+.claudian-prompt-edit-toggle-icon {
+  display: inline-flex;
+  align-items: center;
+}
+
+.claudian-prompt-edit-toggle-icon svg {
+  width: 12px;
+  height: 12px;
+}
+
+.claudian-prompt-edit-bar .clickable-icon {
+  margin-inline-start: 2px;
 }

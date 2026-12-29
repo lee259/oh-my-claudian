@@ -779,42 +779,42 @@ export class ConversationController {
   async rewind(
     userMessageId: string,
     mode: ChatRewindMode = 'code-and-conversation',
-  ): Promise<void> {
+  ): Promise<boolean> {
     if (this.deps.isEditingPrompt?.()) {
       new Notice(t('chat.branching.finishEdit'));
-      return;
+      return false;
     }
     const { plugin, state } = this.deps;
 
     if (state.isRewinding) {
       new Notice(t('chat.rewind.inProgress'));
-      return;
+      return false;
     }
     if (state.isStreaming) {
       new Notice(t('chat.rewind.unavailableStreaming'));
-      return;
+      return false;
     }
 
     const msgs = state.messages;
     const userIdx = msgs.findIndex(m => m.id === userMessageId);
     if (userIdx === -1) {
       new Notice(t('chat.rewind.failed', { error: 'Message not found' }));
-      return;
+      return false;
     }
     if (this.wouldDetachVersion(userIdx)) {
       new Notice(t('chat.branching.protectedTurn'));
-      return;
+      return false;
     }
     const userMsg = msgs[userIdx];
     if (!userMsg.userMessageId) {
       new Notice(t('chat.rewind.unavailableNoUuid'));
-      return;
+      return false;
     }
 
     const rewindCtx = findRewindContext(msgs, userIdx);
     if (!rewindCtx.hasResponse) {
       new Notice(t('chat.rewind.unavailableNoUuid'));
-      return;
+      return false;
     }
     const prevAssistantUuid = rewindCtx.prevAssistantUuid;
 
@@ -841,23 +841,23 @@ export class ConversationController {
           new Notice(t('chat.rewind.failed', {
             error: e instanceof Error ? e.message : 'Failed to initialize agent service',
           }));
-          return;
+          return false;
         }
-        if (this.deps.isDisposed?.()) return;
+        if (this.deps.isDisposed?.()) return false;
         if (!initialized) {
           new Notice(t('chat.rewind.failed', { error: 'Agent service not available' }));
-          return;
+          return false;
         }
       }
 
       const coordinator = this.getExecutionCoordinator();
       if (!coordinator) {
         new Notice(t('chat.rewind.failed', { error: 'Agent execution not available' }));
-        return;
+        return false;
       }
       if (!isTargetCurrent()) {
         new Notice(t('chat.rewind.failed', { error: 'Conversation changed while rewinding.' }));
-        return;
+        return false;
       }
 
       let confirmationMessage = mode === 'conversation'
@@ -875,22 +875,22 @@ export class ConversationController {
           new Notice(t('chat.rewind.failed', {
             error: e instanceof Error ? e.message : 'Unknown error',
           }));
-          return;
+          return false;
         }
         if (!preview.canRewind) {
           new Notice(t('chat.rewind.cannot', { error: preview.error ?? 'Unknown error' }));
-          return;
+          return false;
         }
         if (preview.conflicts && preview.conflicts.length > 0) {
           confirmationMessage = buildRewindConflictConfirmation(preview.conflicts);
         }
         if (state.isStreaming) {
           new Notice(t('chat.rewind.unavailableStreaming'));
-          return;
+          return false;
         }
         if (!isTargetCurrent() || this.getExecutionCoordinator() !== coordinator) {
           new Notice(t('chat.rewind.failed', { error: 'Conversation changed while rewinding.' }));
-          return;
+          return false;
         }
       }
 
@@ -900,15 +900,15 @@ export class ConversationController {
         t('chat.rewind.confirmButton'),
         'destructive',
       );
-      if (!confirmed) return;
+      if (!confirmed) return false;
 
       if (state.isStreaming) {
         new Notice(t('chat.rewind.unavailableStreaming'));
-        return;
+        return false;
       }
       if (!isTargetCurrent() || this.getExecutionCoordinator() !== coordinator) {
         new Notice(t('chat.rewind.failed', { error: 'Conversation changed while rewinding.' }));
-        return;
+        return false;
       }
 
       let result;
@@ -920,15 +920,15 @@ export class ConversationController {
         );
       } catch (e) {
         new Notice(t('chat.rewind.failed', { error: e instanceof Error ? e.message : 'Unknown error' }));
-        return;
+        return false;
       }
       if (!result.canRewind) {
         new Notice(t('chat.rewind.cannot', { error: result.error ?? 'Unknown error' }));
-        return;
+        return false;
       }
       if (!isTargetCurrent() || this.getExecutionCoordinator() !== coordinator) {
         new Notice(t('chat.rewind.failed', { error: 'Conversation changed while rewinding.' }));
-        return;
+        return false;
       }
 
       const filesChanged = result.filesChanged?.length ?? 0;
@@ -957,7 +957,7 @@ export class ConversationController {
             ? t('chat.rewind.noticeConversationOnlySaveFailed', { error: saveError })
             : t('chat.rewind.noticeSaveFailed', { count: String(filesChanged), error: saveError })
         );
-        return;
+        return true;
       }
 
       new Notice(
@@ -965,6 +965,7 @@ export class ConversationController {
           ? t('chat.rewind.noticeConversationOnly')
           : t('chat.rewind.notice', { count: String(filesChanged) })
       );
+      return true;
     } finally {
       state.isRewinding = false;
     }
