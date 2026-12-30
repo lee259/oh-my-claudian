@@ -145,6 +145,24 @@ export function setupCollapsible(
 }
 
 /**
+ * Expand a collapsible element and sync state.
+ * Use this when programmatically expanding (e.g., on failed command auto-expand).
+ */
+export function expandElement(
+  wrapperEl: HTMLElement,
+  headerEl: HTMLElement,
+  contentEl: HTMLElement,
+  state: CollapsibleState
+): void {
+  contentAnimations.get(contentEl)?.cancel();
+  contentAnimations.delete(contentEl);
+  state.isExpanded = true;
+  wrapperEl.addClass('expanded');
+  contentEl.removeClass('claudian-hidden');
+  headerEl.setAttribute('aria-expanded', 'true');
+}
+
+/**
  * Collapse a collapsible element and sync state.
  * Use this when programmatically collapsing (e.g., on finalize).
  */

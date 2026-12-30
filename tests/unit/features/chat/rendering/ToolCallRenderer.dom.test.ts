@@ -111,6 +111,17 @@ describe('Tool row disclosures', () => {
     expect(row.querySelector('.claudian-tool-status')?.textContent).toContain('Exit code 2');
     expect(row.querySelector('.claudian-tool-bash-cwd')?.textContent).toBe('packages/app');
     expect(row.querySelector('.claudian-tool-exit')?.classList.contains('claudian-tool-exit--error')).toBe(true);
+
+    const header = row.querySelector<HTMLElement>('.claudian-tool-header')!;
+    header.click();
+    expect(row.classList.contains('expanded')).toBe(false);
+    expect(header.getAttribute('aria-expanded')).toBe('false');
+    expect(tool.isExpanded).toBe(false);
+
+    header.click();
+    expect(row.classList.contains('expanded')).toBe(true);
+    expect(header.getAttribute('aria-expanded')).toBe('true');
+    expect(tool.isExpanded).toBe(true);
   });
 
   it('shows the provider exit code footer for command rows', () => {
