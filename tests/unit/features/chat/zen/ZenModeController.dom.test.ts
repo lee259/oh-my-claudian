@@ -517,7 +517,7 @@ it('returns focus to the disclosure before the history command hides a focused t
 });
 
 
-it('opens the retained task list after the foreground reply and gives pending input priority', () => {
+it('keeps the background task disclosure anchored in the composer surface instead of relocating it to the Zen header', () => {
   const f = fixture();
   const control = new BackgroundTasksControl(f.source.surface, () => f.input.focus(), undefined, () => f.controller.refresh());
   let tasks = [{ id: 'one', description: 'Read existing notes' }, { id: 'two', description: 'Summarize findings' }];
@@ -543,13 +543,14 @@ it('opens the retained task list after the foreground reply and gives pending in
 
   activity = { ...activity, working: false };
   f.controller.refresh();
-  const button = getByRole(f.center.querySelector('.claudian-zen-header')!, 'button', { name: 'Running tasks (2)', expanded: false });
+  expect(f.center.querySelector('.claudian-zen-background-tasks')).toBeNull();
+  const button = getByRole(f.source.surface, 'button', { name: 'Running tasks (2)', expanded: false });
   const list = document.getElementById(button.getAttribute('aria-controls')!);
   expect(list?.hidden).toBe(true);
+  button.focus();
   button.click();
   expect(list?.hidden).toBe(false);
   expect(button.getAttribute('aria-expanded')).toBe('true');
-  expect(document.activeElement).toBe(list);
   expect(list?.textContent).toContain('Read existing notes');
   expect(control.close(true)).toBe(true);
   expect(button.getAttribute('aria-expanded')).toBe('false');

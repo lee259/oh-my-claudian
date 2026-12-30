@@ -20,7 +20,6 @@ export class ZenModePanel {
   private readonly resizer = createRef<HTMLButtonElement>();
   private readonly grip = createRef<HTMLButtonElement>();
   private readonly minimizeButton = createRef<HTMLButtonElement>();
-  private readonly taskTrigger = createRef<HTMLButtonElement>();
   private readonly historyId: string;
   private readonly surfaceId: string;
   private readonly regionLabelId: string;
@@ -184,9 +183,6 @@ export class ZenModePanel {
     ]);
     if (header === this.lastHeader) return;
     this.lastHeader = header;
-    const previousTaskTrigger = this.taskTrigger.current;
-    const restoreFocus = !backgroundTasks && previousTaskTrigger
-      && previousTaskTrigger === this.root.ownerDocument.activeElement;
     this.view.render(
       <ZenModePanelView
         activity={activity}
@@ -204,17 +200,14 @@ export class ZenModePanel {
         surfaceId={this.surfaceId}
         disclosureRef={this.disclosure}
         resizerRef={this.resizer}
-        taskRef={this.taskTrigger}
         gripRef={this.grip}
         minimizeRef={this.minimizeButton}
         onToggleHistory={this.onToggleHistory}
         onToggleConversationPicker={this.onToggleConversationPicker}
-        onToggleBackgroundTasks={this.onToggleBackgroundTasks}
         onToggleMinimized={this.onToggleMinimized}
         onNewConversation={canStartNewConversation ? this.onNewConversation : undefined}
       />
     );
-    if (restoreFocus) this.source.focusInput();
   }
 
   private onToggleHistory = (): void => { this.toggleHistory(); };
@@ -251,11 +244,6 @@ export class ZenModePanel {
 
   private onToggleConversationPicker = (trigger: HTMLButtonElement): void => {
     this.source.conversationPicker.toggle(trigger);
-    this.refresh();
-  };
-
-  private onToggleBackgroundTasks = (trigger: HTMLButtonElement): void => {
-    this.source.backgroundTasks?.toggle(trigger);
     this.refresh();
   };
 

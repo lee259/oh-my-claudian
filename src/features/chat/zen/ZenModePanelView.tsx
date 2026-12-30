@@ -24,13 +24,11 @@ interface ZenModePanelViewProps {
   surface: HTMLElement;
   surfaceId: string;
   disclosureRef: Ref<HTMLButtonElement>;
-  taskRef: Ref<HTMLButtonElement>;
   resizerRef: Ref<HTMLButtonElement>;
   gripRef: Ref<HTMLButtonElement>;
   minimizeRef: Ref<HTMLButtonElement>;
   onToggleHistory: () => void;
   onToggleConversationPicker: (trigger: HTMLButtonElement) => void;
-  onToggleBackgroundTasks: (trigger: HTMLButtonElement) => void;
   onToggleMinimized: () => void;
   onNewConversation?: () => void;
 }
@@ -39,8 +37,8 @@ interface ZenModePanelViewProps {
 export function ZenModePanelView({
   activity, composer, toolsOpen, onToggleTools, backgroundTasks, expanded, minimized,
   historyId, regionLabelId, conversationPickerId, conversationPickerOpen, surface, surfaceId,
-  disclosureRef, taskRef, resizerRef, gripRef, minimizeRef,
-  onToggleHistory, onToggleConversationPicker, onToggleBackgroundTasks, onToggleMinimized,
+  disclosureRef, resizerRef, gripRef, minimizeRef,
+  onToggleHistory, onToggleConversationPicker, onToggleMinimized,
   onNewConversation,
 }: ZenModePanelViewProps) {
   const { stacked, bottom } = useZenComposerLayout(surface, minimized ? undefined : composer, toolsOpen);
@@ -66,7 +64,6 @@ export function ZenModePanelView({
       <div className="claudian-zen-header"
         data-attention={activity.requiresAction}
         data-working={activity.working}
-        data-background-tasks={!minimized && !!backgroundTasks}
         style={{ '--zen-input-bottom': bottom + 'px' }}>
         <button
           className="claudian-zen-conversation-picker"
@@ -102,22 +99,6 @@ export function ZenModePanelView({
               ? <span className="claudian-zen-status-label">{status}</span>
               : <ZenElapsedTime startedAt={activity.startedAt} ownerDocument={surface.ownerDocument} />)}
           </span>
-        )}
-        {!minimized && backgroundTasks && (
-          <button
-            ref={taskRef}
-            className="claudian-zen-status claudian-zen-background-tasks"
-            type="button"
-            aria-controls={backgroundTasks.id}
-            aria-expanded={backgroundTasks.expanded}
-            onClick={event => {
-              event.stopPropagation();
-              onToggleBackgroundTasks(event.currentTarget);
-            }}
-          >
-            <ObsidianIcon icon="list-todo" />
-            <span className="claudian-zen-status-label">{taskLabel}</span>
-          </button>
         )}
         <button
           ref={disclosureRef}
