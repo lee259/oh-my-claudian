@@ -2,6 +2,7 @@ import { useRef } from 'preact/hooks';
 
 import { t } from '../../../i18n/i18n';
 import { ObsidianIcon } from '../../../shared/ui/ObsidianIcon';
+import { AccountQuotaPanel, type QuotaPanelProps } from './AccountQuotaPanel';
 import type { UsageControls } from './ContextUsageMeterView';
 import type { ModelControls } from './ModelSelectorView';
 import {
@@ -16,7 +17,7 @@ export type InputToolbarSlot =
   | 'provider-mode'
   | 'send';
 
-export interface InputToolbarViewProps {
+export interface InputToolbarViewProps extends QuotaPanelProps {
   narrow: boolean;
   showUsageInMenu?: boolean;
   usageControls?: UsageControls | null;
@@ -49,6 +50,7 @@ function Slot({
 }
 
 export function InputToolbarView({
+  getQuotaSources,
   narrow,
   showUsageInMenu = narrow,
   usageControls,
@@ -157,6 +159,7 @@ export function InputToolbarView({
               <span>{t('chat.composer.pdfInput')}</span>
             </button>
           )}
+          {menuOpen && <AccountQuotaPanel getQuotaSources={getQuotaSources} />}
           <div className="claudian-context-action-section claudian-context-action-section--external">
             <Slot name="context-external" onSlot={onSlot} />
           </div>

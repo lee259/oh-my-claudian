@@ -27,6 +27,7 @@ import type {
   UsageInfo,
 } from '../types';
 import type { ProviderId } from '../types/provider';
+import type { AccountQuotaService } from './AccountQuota';
 import type { ProviderCliSettingsProjection } from './cli/CachedProviderCliResolver';
 import type { ProviderCliLifecycleAdapter } from './cli/ProviderCliLifecycle';
 import type { ProviderCommandCatalog } from './commands/ProviderCommandCatalog';
@@ -49,6 +50,7 @@ export interface ProviderCapabilities {
   rewindConversationOnly?: boolean;
   supportsFastCommand?: boolean;
   supportsApprovalCommand?: boolean;
+  supportsAccountQuota?: boolean;
   supportsCompactCommand?: boolean;
   supportsFork: boolean;
   /**
@@ -532,6 +534,7 @@ export interface ProviderTabWarmupPolicy {
 }
 
 export interface ProviderWorkspaceServices {
+  accountQuota?: Pick<AccountQuotaService, 'read'>;
   commandCatalog?: ProviderCommandCatalog | null;
   vaultCommandRepository?: ProviderVaultEntryRepository | null;
   agentMentionProvider?: AgentMentionProvider | null;

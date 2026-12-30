@@ -10,6 +10,7 @@ export const ANTIGRAVITY_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> =
   supportsNativeHistory: true,
   supportsEphemeralSessions: true,
   supportsRewind: false,
+  supportsAccountQuota: true,
   supportsCompactCommand: true,
   supportsFork: true,
   forkMode: 'full-session',

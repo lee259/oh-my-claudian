@@ -267,3 +267,32 @@ describe('ContextUsageMeter', () => {
     expect(compactBtn?.disabled).toBe(true);
   });
 });
+
+it('reads account limits on demand, isolates errors and refreshes without changing context', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const read = jest.fn(async () => ({ windows: [{ minutes: 300, used: 100 }, { minutes: 10080, used: null }], credits: 0 }));
+  const retry = jest.fn(async () => ({ windows: [], noPlan: true })).mockRejectedValueOnce(Error('secret'));
+  const meter = new ContextUsageMeter(host, undefined, () => [{ label: 'First', read }, { label: 'Second', read: retry }]);
+  meter.update(makeUsage({ percentage: 25 }));
+  const root = host.querySelector<HTMLElement>('.claudian-context-meter')!;
+  act(() => { root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+  expect(read).not.toHaveBeenCalled();
+  const button = host.querySelector<HTMLButtonElement>('.claudian-quota-toggle')!;
+  await act(async () => { button.click(); });
+  await act(async () => { await Promise.resolve(); });
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(host.textContent).toContain('100%');
+  expect(host.textContent).toContain('25%');
+  expect(host.textContent).toContain('Unavailable');
+  expect(host.textContent).not.toContain('secret');
+  await act(async () => { host.querySelectorAll<HTMLButtonElement>('.claudian-quota-refresh')[1].click(); });
+  await act(async () => { await Promise.resolve(); });
+  expect(retry).toHaveBeenLastCalledWith(true);
+  expect(host.textContent).toContain('No plan limits');
+  expect(read).toHaveBeenCalledTimes(1);
+  act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+  expect(document.activeElement).toBe(root);
+  meter.destroy();
+  host.remove();
+});
