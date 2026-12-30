@@ -205,3 +205,44 @@ it('keeps ended agents separate from live tasks and clears only the current chat
     root.remove();
   }
 });
+
+it('excludes a live subagent from finished rows by tool id and marks the trigger and row as running', () => {
+  const root = document.body.createDiv();
+  const control = new BackgroundTasksControl(root, jest.fn());
+  const messages = [{
+    id: 'm1', role: 'assistant' as const, timestamp: 1, content: '',
+    toolCalls: [{
+      id: 'call-live',
+      name: 'Agent',
+      status: 'completed' as const,
+      input: {},
+      subagent: {
+        id: 'call-live',
+        description: 'Diagram Worker',
+        status: 'completed' as const,
+        isExpanded: false,
+        toolCalls: [],
+        prompt: 'Draw diagram',
+      },
+    }],
+  }];
+  try {
+    control.setSource(
+      {
+        getBackgroundTasks: () => [{ id: 'call-live', description: 'Diagram Worker' }],
+        subscribeBackgroundTasks: () => jest.fn(),
+        stopBackgroundTask: jest.fn(),
+      },
+      { owner: {}, messages: () => messages, open: jest.fn() },
+    );
+    const trigger = getByRole(root, 'button', { name: 'Running tasks (1)' });
+    expect(trigger.hasAttribute('data-running')).toBe(true);
+    trigger.click();
+    expect(root.querySelector('.claudian-background-tasks-dot')).not.toBeNull();
+    expect(root.querySelector('.claudian-finished-agent')).toBeNull();
+    expect(queryByRole(root, 'button', { name: 'Clear finished subagents' })).toBeNull();
+  } finally {
+    control.dispose();
+    root.remove();
+  }
+});

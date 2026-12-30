@@ -7,6 +7,7 @@ import {
 } from '@/core/tools/toolNames';
 import {
   antigravityPermissionWarning,
+  antigravitySubagentAdapter,
   normalizeAntigravityToolInput,
   normalizeAntigravityToolName,
   normalizeAntigravityToolResult,
@@ -86,6 +87,28 @@ describe('normalizeAntigravityToolResult', () => {
       .toEqual({ content: 'reviewer (running)\nwriter (completed)', isError: false });
     expect(normalizeAntigravityToolResult('manage_subagents', 'You have 0 active subagent(s):\n[]', undefined))
       .toEqual({ content: 'You have 0 active subagent(s):\n[]', isError: false });
+  });
+});
+
+describe('antigravitySubagentAdapter', () => {
+  it('extracts conversationId from JSON and plain-text spawn outputs', () => {
+    expect(antigravitySubagentAdapter.extractSpawnResult('', {
+      id: 'call-1',
+      name: TOOL_SPAWN_AGENT,
+      input: { Role: 'Reviewer' },
+      status: 'completed',
+      providerPayload: { rawName: 'invoke_subagent', rawOutput: 'Created the following subagent:\n{"conversationId":"child-1"}' },
+    })).toEqual({ agentId: 'child-1' });
+
+    const info = antigravitySubagentAdapter.buildSubagentInfo({
+      id: 'call-2',
+      name: TOOL_SPAWN_AGENT,
+      input: { Role: 'Writer' },
+      status: 'completed',
+      providerPayload: { rawName: 'invoke_subagent', rawOutput: 'Created the following subagent:\nconversation_id: child-2' },
+    }, []);
+    expect(info.agentId).toBe('child-2');
+    expect(info.description).toBe('Writer');
   });
 });
 

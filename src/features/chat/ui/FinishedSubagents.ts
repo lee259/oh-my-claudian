@@ -22,6 +22,7 @@ export function finishedSubagents(
   messages: readonly ChatMessage[],
   liveIds: ReadonlySet<string>,
   cleared?: ReadonlySet<string>,
+  liveToolIds?: ReadonlySet<string>,
 ): FinishedSubagent[] {
   const groups = new Map<string, FinishedSubagent>();
   const seen = new Set<string>();
@@ -35,7 +36,11 @@ export function finishedSubagents(
       seen.add(key);
       const identity = agent.agentId ? JSON.stringify(['agent', agent.agentId]) : key;
       const status = agent.asyncStatus ?? agent.status;
-      if (!isTerminalSubagentTranscriptStatus(status) || (agent.agentId && liveIds.has(agent.agentId))) {
+      if (
+        !isTerminalSubagentTranscriptStatus(status)
+        || (agent.agentId && liveIds.has(agent.agentId))
+        || liveToolIds?.has(tool.id)
+      ) {
         groups.delete(identity);
         continue;
       }
