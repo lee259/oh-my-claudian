@@ -182,7 +182,7 @@ export class MessageRenderer {
   private readonly actions: MessageActions;
   private readonly tools: StoredToolRenderer;
   private contentRemovalObserver?: MutationObserver;
-  #pendingLayoutScroll: ResizeObserver | null = null;
+  #pendingLayoutScroll: (() => void) | null = null;
   private readonly imagePreviewModal: ImagePreviewModal;
   private isDisposed = false;
   private transcriptMessages: ChatMessage[] = [];
@@ -3317,22 +3317,68 @@ export class MessageRenderer {
   #scrollToBottomOnceLaidOut(): void {
     this.#cancelLayoutScroll();
     this.scrollToBottom();
-    if (this.messagesEl.clientHeight > 0) return;
 
-    const Observer = this.messagesEl.ownerDocument?.defaultView?.ResizeObserver;
-    if (!Observer) return;
-    const observer = new Observer(() => {
-      if (this.messagesEl.clientHeight === 0) return;
-      this.#cancelLayoutScroll();
+    const el = this.messagesEl;
+    const ownerWindow = el.ownerDocument?.defaultView;
+    if (!ownerWindow) return;
+
+    const Resize = ownerWindow.ResizeObserver;
+    const Mutation = ownerWindow.MutationObserver;
+    if (!Resize && !Mutation) return;
+
+    let timer: number | null = null;
+    const armSettleTimer = () => {
+      if (timer !== null || el.clientHeight === 0) return;
+      timer = ownerWindow.setTimeout(() => {
+        timer = null;
+        this.#cancelLayoutScroll();
+      }, 1500);
+    };
+
+    const pin = () => {
+      if (el.clientHeight === 0) return;
       this.scrollToBottom();
-    });
-    this.#pendingLayoutScroll = observer;
-    observer.observe(this.messagesEl);
+      armSettleTimer();
+    };
+
+    const stopOnUserIntent = () => {
+      this.#cancelLayoutScroll();
+    };
+
+    const resizeObserver = Resize ? new Resize(pin) : null;
+    resizeObserver?.observe(el);
+
+    const mutationObserver = Mutation ? new Mutation(pin) : null;
+    mutationObserver?.observe(el, { childList: true, subtree: true });
+
+    const intentEvents = ['wheel', 'pointerdown', 'touchstart', 'keydown'] as const;
+    if (typeof el.addEventListener === 'function') {
+      for (const eventName of intentEvents) {
+        el.addEventListener(eventName, stopOnUserIntent, { passive: true });
+      }
+    }
+
+    armSettleTimer();
+
+    this.#pendingLayoutScroll = () => {
+      resizeObserver?.disconnect();
+      mutationObserver?.disconnect();
+      if (timer !== null) {
+        ownerWindow.clearTimeout(timer);
+        timer = null;
+      }
+      if (typeof el.removeEventListener === 'function') {
+        for (const eventName of intentEvents) {
+          el.removeEventListener(eventName, stopOnUserIntent);
+        }
+      }
+    };
   }
 
   #cancelLayoutScroll(): void {
-    this.#pendingLayoutScroll?.disconnect();
+    const cancel = this.#pendingLayoutScroll;
     this.#pendingLayoutScroll = null;
+    cancel?.();
   }
 
   private canAutoFollow(): boolean {
