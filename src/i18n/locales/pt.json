@@ -1011,6 +1011,8 @@
       "hiddenCommandsDesc": "Oculte comandos de execução anunciados pelo Grok Build na lista suspensa. Informe os nomes sem a barra inicial, um por linha."
     },
     "opencode": {
+      "inlineWebGet": "Ler links na edição em linha",
+      "inlineWebGetDesc": "Somente OpenCode 2.7.0. Permite ao Obsidian ler via GET até três links HTTPS públicos digitados em cada instrução, separados por espaços. Sem redirecionamentos ou autenticação.",
       "cliPathDesc": "Caminho absoluto opcional para a CLI do OpenCode. Deixe em branco para usar o PATH. Cole a saída de “which opencode” (ou “where opencode” no Windows).",
       "hiddenCommandsDesc": "Oculte comandos e habilidades específicos do OpenCode na lista suspensa. Informe os nomes sem a barra inicial, um por linha.",
       "environment": {

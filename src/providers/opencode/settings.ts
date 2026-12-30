@@ -38,6 +38,7 @@ export interface PersistedOpencodeProviderSettings {
   cliPathsByHost: HostnameCliPaths;
   discoveredModels: OpencodeDiscoveredModel[];
   enabled: boolean;
+  inlineWebGet: boolean;
   environmentHash: string;
   environmentVariables: string;
   modelAliases: Record<string, string>;
@@ -62,6 +63,7 @@ export const DEFAULT_OPENCODE_PROVIDER_SETTINGS: Readonly<PersistedOpencodeProvi
   cliPathsByHost: {},
   discoveredModels: [],
   enabled: false,
+  inlineWebGet: false,
   environmentHash: '',
   environmentVariables: OPENCODE_DEFAULT_ENVIRONMENT_VARIABLES,
   modelAliases: {},
@@ -174,6 +176,7 @@ export function getOpencodeProviderSettings(
     cliPath: readStoredString(config.cliPath, DEFAULT_OPENCODE_PROVIDER_SETTINGS.cliPath),
     cliPathsByHost,
     discoveredModels,
+    inlineWebGet: config.inlineWebGet === true,
     enabled: readStoredBoolean(config.enabled, DEFAULT_OPENCODE_PROVIDER_SETTINGS.enabled),
     environmentHash: readStoredString(
       config.environmentHash,
@@ -297,6 +300,7 @@ export function updateOpencodeProviderSettings(
     cliPathsByHost: next.cliPathsByHost,
     discoveredModels: next.discoveredModels,
     enabled: next.enabled,
+    inlineWebGet: next.inlineWebGet,
     environmentHash: next.environmentHash,
     environmentVariables: next.environmentVariables,
     modelAliases: next.modelAliases,

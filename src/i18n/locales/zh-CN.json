@@ -1011,6 +1011,8 @@
       "hiddenCommandsDesc": "隐藏 Grok Build 在命令下拉框中提供的运行时命令。每行一个名称，不带前导斜杠。"
     },
     "opencode": {
+      "inlineWebGet": "在内联编辑中读取链接",
+      "inlineWebGetDesc": "仅适用于 OpenCode 2.7.0。允许 Obsidian 通过 GET 读取本轮指令中明确输入的最多三个公网 HTTPS 链接。请用空格分隔链接。不跟随重定向，不携带登录信息。",
       "cliPathDesc": "可选的 OpenCode CLI 绝对路径。留空会查找 PATH。可粘贴 \"which opencode\" 的输出（Windows 使用 \"where opencode\"）。",
       "hiddenCommandsDesc": "隐藏 OpenCode 的特定命令与技能。每行一个名称，不带前导斜杠。",
       "environment": {

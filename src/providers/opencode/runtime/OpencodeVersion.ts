@@ -13,6 +13,10 @@ export async function detectOpencodeNativeVersion(
   cliPath: string,
   environment: NodeJS.ProcessEnv,
 ): Promise<OpencodeNativeVersion | undefined> {
+  return (await detectOpencodeVersion(cliPath, environment)).major;
+}
+
+export async function detectOpencodeVersion(cliPath: string, environment: NodeJS.ProcessEnv) {
   const installation = await probeCliVersion(
     cliPath,
     undefined,
@@ -22,7 +26,7 @@ export async function detectOpencodeNativeVersion(
   if (installation.installedButBroken || installation.error) {
     throw new Error('Could not determine the OpenCode version. Check the CLI path and installation.');
   }
-  return parseOpencodeNativeVersion(installation.version);
+  return { major: parseOpencodeNativeVersion(installation.version), version: installation.version ?? undefined };
 }
 
 export function assertOpencodeSessionCompatibility(

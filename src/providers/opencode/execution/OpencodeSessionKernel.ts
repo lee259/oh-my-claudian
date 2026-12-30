@@ -1,5 +1,5 @@
 import { buildOpencodeRuntimeEnv } from '../runtime/OpencodeRuntimeEnvironment';
-import { assertOpencodeSessionCompatibility, detectOpencodeNativeVersion } from '../runtime/OpencodeVersion';
+import { assertOpencodeSessionCompatibility, detectOpencodeVersion } from '../runtime/OpencodeVersion';
 import { DefaultOpencodeAcpSessionKernel } from './OpencodeAcpSessionKernel';
 import { OpencodeHttpSessionKernel } from './OpencodeHttpSessionKernel';
 import type { OpencodeKernelConnectOptions,OpencodeSessionKernel, OpencodeSessionKernelOptions } from './OpencodeSessionContract';
@@ -19,11 +19,11 @@ export class DefaultOpencodeSessionKernel implements OpencodeSessionKernel {
   private async connectInternal(options: OpencodeKernelConnectOptions): Promise<void> {
     const cliPath = await this.options.plugin.getResolvedProviderCliPath('opencode') ?? 'opencode';
     const environment = buildOpencodeRuntimeEnv(this.options.plugin.settings, cliPath, this.options.databasePath);
-    const version = await detectOpencodeNativeVersion(cliPath, environment);
+    const { major, version } = await detectOpencodeVersion(cliPath, environment);
     if (this.disposed) throw new Error('OpenCode session is disposed');
-    assertOpencodeSessionCompatibility(this.options.nativeVersion, version);
-    this.kernel = version === 2
-      ? new OpencodeHttpSessionKernel(this.options, cliPath, environment)
+    assertOpencodeSessionCompatibility(this.options.nativeVersion, major);
+    this.kernel = major === 2
+      ? new OpencodeHttpSessionKernel(this.options, cliPath, environment, version)
       : new DefaultOpencodeAcpSessionKernel(this.options);
     await this.kernel.connect(options);
   }

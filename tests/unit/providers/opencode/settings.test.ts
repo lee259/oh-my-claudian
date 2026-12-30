@@ -557,3 +557,13 @@ describe('OpenCode settings normalization', () => {
     });
   });
 });
+
+it('requires an explicit boolean opt-in for inline web reads and preserves it across updates', () => {
+  for (const inlineWebGet of [undefined, 'true', false, 1]) {
+    expect(getOpencodeProviderSettings({ providerConfigs: { opencode: { inlineWebGet } } }).inlineWebGet).toBe(false);
+  }
+  const settings = {};
+  updateOpencodeProviderSettings(settings, { inlineWebGet: true });
+  updateOpencodeProviderSettings(settings, { enabled: true });
+  expect(getOpencodeProviderSettings(settings).inlineWebGet).toBe(true);
+});
