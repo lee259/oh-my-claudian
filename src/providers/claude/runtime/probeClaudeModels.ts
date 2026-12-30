@@ -14,6 +14,22 @@ export async function probeClaudeModels(
   host: Pick<ClaudeCatalogHost, 'vaultPath' | 'resolveCliPath' | 'environmentText' | 'loadUserSettings'>,
   signal?: AbortSignal,
 ): Promise<ClaudeDiscoveredModel[]> {
+  return probeClaudeControl(host, async conversation => {
+    const models = await conversation.supportedModels();
+    return decodeClaudeModels(models.map(model => ({
+      value: model.value,
+      resolvedModel: model.resolvedModel,
+      label: model.displayName,
+      description: model.description,
+    })));
+  }, signal);
+}
+
+export async function probeClaudeControl<T>(
+  host: Pick<ClaudeCatalogHost, 'vaultPath' | 'resolveCliPath' | 'environmentText' | 'loadUserSettings'>,
+  read: (conversation: Query) => Promise<T>,
+  signal?: AbortSignal,
+): Promise<T> {
   throwIfAborted(signal, 'Claude Code model discovery cancelled');
   const controller = new AbortController();
   const cancel = (): void => controller.abort();
@@ -29,7 +45,7 @@ export async function probeClaudeModels(
     controller.signal.addEventListener('abort', onAbort, { once: true });
   });
 
-  const discover = async (): Promise<ClaudeDiscoveredModel[]> => {
+  const discover = async (): Promise<T> => {
     const cwd = host.vaultPath;
     if (!cwd) throw new Error('Claude Code model discovery requires a local vault');
     const cliPath = await host.resolveCliPath();
@@ -64,13 +80,7 @@ export async function probeClaudeModels(
         persistSession: false,
       },
     });
-    const models = await conversation.supportedModels();
-    return decodeClaudeModels(models.map(model => ({
-      value: model.value,
-      resolvedModel: model.resolvedModel,
-      label: model.displayName,
-      description: model.description,
-    })));
+    return read(conversation);
   };
 
   try {

@@ -1,3 +1,4 @@
+import { createProviderLaunchHost } from '@/core/providers/createProviderLaunchHost';
 import { createCodexCatalogHost, createCodexDiscoveryHost } from '@/providers/codex/app/CodexCatalogHost';
 
 import type { ProviderCommandCatalog } from '../../../core/providers/commands/ProviderCommandCatalog';
@@ -13,6 +14,7 @@ import type { VaultFileAdapter } from '../../../core/storage/VaultFileAdapter';
 import { CodexAgentMentionProvider } from '../agents/CodexAgentMentionProvider';
 import { CodexSkillCatalog } from '../commands/CodexSkillCatalog';
 import { CodexThreadArchiveService } from '../history/CodexThreadArchiveService';
+import { createCodexQuota } from '../runtime/CodexAccountQuota';
 import { CodexCliResolver } from '../runtime/CodexCliResolver';
 import { CodexModelCatalogCoordinator } from '../runtime/CodexModelCatalogCoordinator';
 import { CodexModelDiscoveryService } from '../runtime/CodexModelDiscoveryService';
@@ -59,9 +61,11 @@ export async function createCodexWorkspaceServices(
     );
   const commandCatalog = new CodexSkillCatalog(skillListProvider);
   const sessionArchive = new CodexThreadArchiveService(plugin);
+  const accountQuota = createCodexQuota(createProviderLaunchHost(plugin, 'codex'));
   const unregisterTransitionHook = plugin.executionLifecycleRegistry
     .registerTransitionHook('codex', {
       beforeTransition: async () => {
+        accountQuota.suspend();
         modelCatalogCoordinator.beginEnvironmentTransition();
         skillListProvider.beginEnvironmentTransition();
         sessionArchive.beginEnvironmentTransition();
@@ -72,6 +76,7 @@ export async function createCodexWorkspaceServices(
         ]);
       },
       afterTransition: () => {
+        accountQuota.resume();
         modelCatalogCoordinator.endEnvironmentTransition();
         skillListProvider.endEnvironmentTransition();
         sessionArchive.endEnvironmentTransition();
@@ -86,6 +91,7 @@ export async function createCodexWorkspaceServices(
   }
 
   return {
+    accountQuota,
     subagentStorage,
     commandCatalog,
     sessionArchive,
@@ -100,6 +106,7 @@ export async function createCodexWorkspaceServices(
     prepareSettings: async () => agentMentionProvider.loadAgents(),
     dispose() {
       if (disposePromise) return disposePromise;
+      accountQuota.suspend();
       unregisterTransitionHook();
       disposePromise = Promise.all([
         modelCatalogCoordinator.dispose(),

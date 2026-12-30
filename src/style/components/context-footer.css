@@ -375,3 +375,49 @@
   font-size: calc(11 * var(--claudian-font-px));
   font-variant-numeric: tabular-nums;
 }
+
+.claudian-context-actions-menu:has(.claudian-quota-provider),
+.claudian-context-popover:has(.claudian-quota-provider) {
+  max-height: min(480px, var(--claudian-zen-menu-height, 60vh));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.claudian-quota {
+  min-width: 0;
+  font-size: var(--font-ui-smaller);
+  overflow-wrap: anywhere;
+}
+
+.claudian-quota-provider {
+  padding: 4px 8px 8px;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+.claudian-quota-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.claudian-quota-window {
+  margin-block: 6px;
+}
+
+.claudian-quota-window progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin-block: 4px;
+  accent-color: var(--interactive-accent);
+}
+
+.claudian-quota-window progress[value="100"] {
+  accent-color: var(--text-error);
+}
+
+.claudian-quota-reset {
+  color: var(--text-muted);
+}

@@ -24,6 +24,7 @@ import {
 import { probeRuntimeCommands } from '../commands/probeRuntimeCommands';
 import { resolveClaudeConfigDir } from '../config/ClaudeConfigDir';
 import { PluginManager } from '../plugins/PluginManager';
+import { createClaudeQuota } from '../runtime/ClaudeAccountQuota';
 import { ClaudeCliResolver } from '../runtime/ClaudeCliResolver';
 import { ClaudeModelCatalog } from '../runtime/ClaudeModelCatalog';
 import { StorageService } from '../storage/StorageService';
@@ -82,17 +83,23 @@ export async function createClaudeWorkspaceServices(
     claudeStorage.skills,
     options.commandProbe ?? (signal => probeRuntimeCommands(plugin, signal)),
   );
+  const accountQuota = createClaudeQuota(createClaudeCatalogHost(plugin), getClaudeConfigDir);
   const unregisterTransitionHook = plugin.executionLifecycleRegistry
     .registerTransitionHook('claude', {
       beforeTransition: async () => {
+        accountQuota.suspend();
         await modelCatalog.cancel();
         await commandCatalog.beginEnvironmentTransition();
       },
-      afterTransition: () => commandCatalog.endEnvironmentTransition(),
+      afterTransition: () => {
+        accountQuota.resume();
+        commandCatalog.endEnvironmentTransition();
+      },
     });
   let disposePromise: Promise<void> | null = null;
 
   return {
+    accountQuota,
     claudeStorage,
     cliResolver,
     mcpStorage,
@@ -119,6 +126,7 @@ export async function createClaudeWorkspaceServices(
     },
     dispose() {
       if (disposePromise) return disposePromise;
+      accountQuota.suspend();
       unregisterTransitionHook();
       disposePromise = Promise.all([commandCatalog.dispose(), modelCatalog.dispose()])
         .then(() => undefined);
