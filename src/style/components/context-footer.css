@@ -161,7 +161,9 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
+  flex-wrap: nowrap;
   gap: 8px;
+  white-space: nowrap;
 }
 
 .claudian-context-popover-tokens {
@@ -169,12 +171,14 @@
   font-size: calc(11 * var(--claudian-font-px));
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 .claudian-context-popover-remaining {
   font-size: calc(11 * var(--claudian-font-px));
   font-variant-numeric: tabular-nums;
   color: var(--text-faint);
+  white-space: nowrap;
 }
 
 .claudian-context-popover-breakdown {
@@ -342,7 +346,8 @@
 }
 
 .claudian-context-popover-file-name {
-  min-width: 0;
+  flex: 1 1 auto;
+  min-width: 48px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -350,7 +355,8 @@
 }
 
 .claudian-context-popover-file-parent {
-  flex: 1;
+  flex: 0 1 auto;
+  max-width: 32%;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

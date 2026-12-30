@@ -38,10 +38,9 @@
 .claudian-zen :is(.claudian-input-footer, .claudian-tab-content-container),
 .claudian-zen.has-history:not(.is-minimized) .claudian-zen-header,
 .claudian-zen.is-minimized {
-  background-color: var(--background-secondary);
-  background-image: linear-gradient(var(--background-primary), var(--background-primary));
-  border: 1px solid var(--background-modifier-border);
-  box-shadow: var(--shadow-s);
+  background-color: var(--background-primary);
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border-hover, var(--background-modifier-border)) 85%, transparent);
+  box-shadow: var(--shadow-l, var(--shadow-s));
 }
 
 /* Keep the retained chat in the overlay's flex layout across Preact updates. */
@@ -65,12 +64,13 @@
 
 .claudian-zen.is-expanded .claudian-tab-content-container {
   flex: 0 1 auto;
-  width: 90%;
-  align-self: center;
+  width: 100%;
+  align-self: stretch;
   height: var(--claudian-zen-history-height, calc(100vh / 3));
   border-top: 0;
-  border-bottom: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--background-modifier-border) 65%, transparent);
   border-radius: 0;
+  box-shadow: none;
   min-height: 80px;
   overflow: hidden;
 }
@@ -79,8 +79,13 @@
   position: relative;
   flex: 0 0 auto;
   z-index: 1;
-  padding: 1px 4px;
-  border-radius: 19px;
+  padding: 2px 6px;
+  border-radius: 16px;
+}
+
+.claudian-zen.has-history:not(.is-minimized) .claudian-input-footer {
+  border-top: 0;
+  border-radius: 0 0 16px 16px;
 }
 
 .claudian-zen .claudian-input-footer.has-open-menu {
@@ -112,12 +117,14 @@
 }
 
 .claudian-zen.has-history:not(.is-minimized) .claudian-zen-header {
-  width: 90%;
-  align-self: center;
+  width: 100%;
+  align-self: stretch;
   min-height: 30px;
-  padding-inline: 4px;
-  border-radius: var(--radius-l) var(--radius-l) 0 0;
+  padding: 2px 8px 0 8px;
+  border-radius: 16px 16px 0 0;
   border-bottom: 0;
+  box-shadow: none;
+  background-color: var(--background-primary);
   pointer-events: auto;
 }
 
@@ -189,7 +196,8 @@
 .claudian-zen-header > :is(.claudian-zen-conversation-picker, .claudian-zen-tools) {
   position: absolute;
   z-index: 2;
-  top: calc(var(--zen-input-top) + 3px);
+  top: auto;
+  bottom: calc(var(--zen-input-bottom) - 31px);
   inset-inline-start: 14px;
 }
 
@@ -228,7 +236,8 @@
 
 .claudian-zen.has-history.is-expanded:not(.is-minimized) .claudian-zen-header {
   min-height: 30px;
-  padding-inline: 6px;
+  padding: 2px 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--background-modifier-border) 45%, transparent);
 }
 
 .claudian-zen.is-expanded .claudian-zen-disclosure {
@@ -238,11 +247,10 @@
 }
 
 .claudian-zen.is-expanded button.claudian-zen-resizer {
-  position: absolute;
-  top: 8px;
-  inset-inline-start: 18%;
-  width: 64%;
-  height: 16px;
+  position: static;
+  width: 100%;
+  height: 12px;
+  margin-bottom: -2px;
   z-index: 2;
 }
 
@@ -510,13 +518,19 @@
 
 .claudian-zen .claudian-context-meter {
   margin-inline-start: 0;
+  padding: 2px;
+  border-radius: 8px;
 }
 
 /* Keep ChangedFiles, FollowUpQueue, and Context chips flat inside the single Zen capsule. */
 .claudian-zen .claudian-changed-files {
   margin-block-end: 0;
-  padding: 2px 6px;
-  border-bottom: 1px solid color-mix(in srgb, var(--background-modifier-border) 55%, transparent);
+  padding: 1px 8px 2px;
+  border-bottom: 0;
+}
+
+.claudian-zen .claudian-changed-files-header-row {
+  padding-inline: 2px;
 }
 
 .claudian-zen .claudian-input-queue-row {
@@ -551,6 +565,10 @@
 .claudian-zen-surface-slot:is([data-stacked="true"], [data-tools="true"]) .claudian-input-footer {
   padding: 4px 6px 6px;
   border-radius: 16px;
+}
+
+.claudian-zen.has-history:not(.is-minimized) .claudian-zen-surface-slot:is([data-stacked="true"], [data-tools="true"]) .claudian-input-footer {
+  border-radius: 0 0 16px 16px;
 }
 
 .claudian-zen-surface-slot[data-tools="true"] .claudian-active-input-slot .claudian-input-toolbar {
@@ -646,8 +664,17 @@
   max-height: min(480px, var(--claudian-zen-menu-height, 60vh));
 }
 
+.claudian-zen .claudian-context-popover {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+  width: min(260px, calc(100vw - 48px));
+  max-width: min(260px, calc(100vw - 48px));
+  max-height: min(420px, var(--claudian-zen-menu-height, 60vh));
+}
+
 .claudian-zen.opens-below .claudian-model-dropdown,
-.claudian-zen.opens-below .claudian-permission-mode-popover {
+.claudian-zen.opens-below .claudian-permission-mode-popover,
+.claudian-zen.opens-below .claudian-context-popover {
   top: calc(100% + 8px);
   bottom: auto;
 }

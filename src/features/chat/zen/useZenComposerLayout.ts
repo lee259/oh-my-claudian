@@ -24,7 +24,7 @@ export function shouldStackComposer({ editor, wrapper, toolbar }: ZenComposer): 
 }
 
 export function useZenComposerLayout(surface: HTMLElement, composer: ZenComposer | undefined, toolsOpen: boolean) {
-  const [layout, setLayout] = useState({ stacked: false, top: 10 });
+  const [layout, setLayout] = useState({ stacked: false, bottom: 46 });
   const { editor, wrapper, toolbar, attached } = composer ?? {};
   useLayoutEffect(() => {
     const win = surface.ownerDocument.defaultView;
@@ -36,13 +36,14 @@ export function useZenComposerLayout(surface: HTMLElement, composer: ZenComposer
       if (!wrapper.clientWidth) return;
       const stacked = toolsOpen || shouldStackComposer({ editor, wrapper, toolbar, attached: !!attached });
       const anchor = !toolsOpen && stacked ? toolbar : editor;
-      const top = Math.round(anchor.getBoundingClientRect().top - root.getBoundingClientRect().top);
-      setLayout(old => old.stacked === stacked && old.top === top ? old : { stacked, top });
+      // Anchor from root bottom so expanding panels above the composer never shift the buttons.
+      const bottom = Math.round(root.getBoundingClientRect().bottom - anchor.getBoundingClientRect().top);
+      setLayout(old => old.stacked === stacked && old.bottom === bottom ? old : { stacked, bottom });
     };
     const schedule = () => {
       if (frame === undefined) frame = win.requestAnimationFrame(measure);
     };
-    const observer = win.ResizeObserver && new win.ResizeObserver(schedule);
+    const observer = win.ResizeObserver && new win.ResizeObserver(measure);
     for (const element of [root, toolbar, editor, wrapper]) observer?.observe(element);
     editor.addEventListener('input', schedule);
     // Programmatic draft restoration can replace a line without dispatching input.
