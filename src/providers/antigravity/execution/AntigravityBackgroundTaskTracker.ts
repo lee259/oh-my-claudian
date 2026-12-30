@@ -21,8 +21,13 @@ interface TrackedAntigravityBackgroundTask {
   storeRoot?: string;
 }
 
-const CREATED_SUBAGENT_PATTERN = /^Created the following subagent:\s*\{\s*"conversationId":\s*"([\w-]+)"/;
+const CREATED_SUBAGENT_PATTERN = /^Created the following subagent:[\s\S]*?(?:"(?:conversationId|conversation_id)"\s*:\s*"([\w-]+)"|conversation_id:\s*([\w-]+))/;
 const BACKGROUND_COMMAND_TASK_ID_PATTERN = /Tool is running as a background task with task id:\s*([^\s\r\n]+)/;
+
+function extractCreatedSubagentId(text: string): string | undefined {
+  const match = CREATED_SUBAGENT_PATTERN.exec(text);
+  return match?.[1] ?? match?.[2];
+}
 
 /** Tracks live Antigravity subagents, backgrounded commands, daemons, and schedules for the UI. */
 export class AntigravityBackgroundTaskTracker {
@@ -105,7 +110,7 @@ export class AntigravityBackgroundTaskTracker {
         return this.tasks.delete(update.toolCallId);
       }
       if (update.status === 'completed') {
-        const childId = CREATED_SUBAGENT_PATTERN.exec(text)?.[1];
+        const childId = extractCreatedSubagentId(text);
         if (existing) {
           let changed = false;
           if (childId && existing.agentId !== childId) {

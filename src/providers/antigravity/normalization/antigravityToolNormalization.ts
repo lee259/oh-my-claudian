@@ -29,6 +29,29 @@ import {
   ACPToolStreamAdapter,
 } from '@/providers/acp';
 
+const CREATED_SUBAGENT_ID_PATTERN = /^Created the following subagent:[\s\S]*?(?:"(?:conversationId|conversation_id)"\s*:\s*"([\w-]+)"|conversation_id:\s*([\w-]+))/;
+
+function extractAntigravitySubagentId(rawContent?: string, rawOutput?: unknown): string | undefined {
+  const candidates: string[] = [];
+  if (typeof rawContent === 'string' && rawContent) candidates.push(rawContent);
+  if (typeof rawOutput === 'string' && rawOutput) candidates.push(rawOutput);
+  if (isRecord(rawOutput)) {
+    if (typeof rawOutput.conversationId === 'string' && rawOutput.conversationId.trim()) {
+      return rawOutput.conversationId.trim();
+    }
+    if (typeof rawOutput.conversation_id === 'string' && rawOutput.conversation_id.trim()) {
+      return rawOutput.conversation_id.trim();
+    }
+    if (typeof rawOutput.output === 'string' && rawOutput.output) candidates.push(rawOutput.output);
+  }
+  for (const text of candidates) {
+    const match = CREATED_SUBAGENT_ID_PATTERN.exec(text);
+    const id = match?.[1] ?? match?.[2];
+    if (id) return id;
+  }
+  return undefined;
+}
+
 /**
  * Exposes live Antigravity `invoke_subagent` calls to the shared subagent strip
  * and transcript panel while preserving full history-loaded subagent records.
@@ -41,12 +64,17 @@ export const antigravitySubagentAdapter: ProviderSubagentLifecycleAdapter = {
   isWaitTool: () => false,
   isCloseTool: () => false,
   resolveSpawnToolIds: () => [],
-  extractSpawnResult: () => ({}),
+  extractSpawnResult: (rawContent, call) => {
+    const agentId = extractAntigravitySubagentId(rawContent, call?.providerPayload?.rawOutput);
+    return agentId ? { agentId } : {};
+  },
   extractWaitResult: () => ({ statuses: {}, timedOut: false }),
   buildSubagentInfo: call => {
     if (call.subagent && call.subagent.status !== 'running') {
       return call.subagent;
     }
+    const agentId = call.subagent?.agentId
+      ?? extractAntigravitySubagentId(call.result, call.providerPayload?.rawOutput);
     const description =
       (typeof call.input.target === 'string' && call.input.target.trim())
       || (typeof call.input.Role === 'string' && call.input.Role.trim())
@@ -62,6 +90,7 @@ export const antigravitySubagentAdapter: ProviderSubagentLifecycleAdapter = {
         : 'completed';
     return {
       id: call.id,
+      ...(agentId ? { agentId } : {}),
       description,
       prompt,
       status,

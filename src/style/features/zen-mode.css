@@ -522,15 +522,21 @@
   border-radius: 8px;
 }
 
-/* Keep ChangedFiles, FollowUpQueue, and Context chips flat inside the single Zen capsule. */
-.claudian-zen .claudian-changed-files {
+/* Keep BackgroundTasks, ChangedFiles, FollowUpQueue, and Context chips flat and aligned inside the single Zen capsule. */
+.claudian-zen :is(.claudian-background-tasks, .claudian-changed-files) {
   margin-block-end: 0;
-  padding: 1px 8px 2px;
+  padding: 1px 4px 2px;
   border-bottom: 0;
 }
 
-.claudian-zen .claudian-changed-files-header-row {
-  padding-inline: 2px;
+.claudian-zen .claudian-background-tasks-list.claudian-panel {
+  margin: 0;
+  padding: 2px 0 4px;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--background-modifier-border) 45%, transparent);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 
 .claudian-zen .claudian-input-queue-row {

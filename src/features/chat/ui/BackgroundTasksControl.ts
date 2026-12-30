@@ -145,13 +145,15 @@ export class BackgroundTasksControl {
     const tasks = this.source?.getBackgroundTasks() ?? [];
     const history = this.history;
     const live = new Set(tasks.flatMap(task => task.subagentTranscript ? [task.subagentTranscript.agentId] : []));
-    const ended = history ? finishedSubagents(history.messages(), live, this.cleared.get(history.owner)) : [];
+    const liveToolIds = new Set(tasks.map(task => task.subagentTranscript?.taskToolId ?? task.id));
+    const ended = history ? finishedSubagents(history.messages(), live, this.cleared.get(history.owner), liveToolIds) : [];
     this.element.hidden = !tasks.length && !ended.length;
     if (this.element.hidden) this.close();
     const triggerLabel = tasks.length
       ? t('chat.backgroundTasks.count', { count: tasks.length })
       : t('chat.backgroundTasks.agents', { count: ended.length });
 
+    this.trigger.toggleAttribute('data-running', tasks.length > 0);
     if (this.trigger.textContent !== triggerLabel) this.trigger.textContent = triggerLabel;
     const activeIds = new Set(tasks.map(task => task.id));
     for (const [id, row] of this.rows) {
@@ -227,10 +229,13 @@ export class BackgroundTasksControl {
     for (const { key, description, status } of entries) {
       let row = this.finishedRows.get(key);
       if (!row) {
-        const item = this.list.createEl('li', { cls: 'claudian-background-tasks-row' });
+        const item = this.list.createEl('li', { cls: 'claudian-background-tasks-row claudian-background-tasks-finished-row' });
         const button = item.createEl('button', {
           cls: 'claudian-background-tasks-trigger claudian-finished-agent', attr: { type: 'button' },
         });
+        button.createSpan({ cls: 'claudian-finished-agent-dot', attr: { 'aria-hidden': 'true' } });
+        button.createSpan({ cls: 'claudian-finished-agent-name' });
+        button.createSpan({ cls: 'claudian-finished-agent-status' });
         button.addEventListener('click', () => {
           const current = this.finished.get(key);
           if (!current || this.finishedRows.get(key) !== item || !this.history) return;
@@ -242,8 +247,13 @@ export class BackgroundTasksControl {
       }
       const label = t(status === 'error' ? 'chat.subagentTranscript.errorLabel'
         : status === 'orphaned' ? 'chat.subagentTranscript.orphanedLabel' : 'chat.subagentTranscript.completedLabel');
-      const text = `${description} · ${label}`;
-      if (row.firstElementChild!.textContent !== text) row.firstElementChild!.textContent = text;
+      const button = row.firstElementChild as HTMLElement;
+      const dot = button.querySelector('.claudian-finished-agent-dot');
+      const nameEl = button.querySelector('.claudian-finished-agent-name');
+      const statusEl = button.querySelector('.claudian-finished-agent-status');
+      if (dot) dot.setAttribute('data-status', status);
+      if (nameEl && nameEl.textContent !== description) nameEl.textContent = description;
+      if (statusEl && statusEl.textContent !== label) statusEl.textContent = label;
       if (previous.nextElementSibling !== row) previous.after(row);
       previous = row;
     }
@@ -256,7 +266,8 @@ export class BackgroundTasksControl {
 
   private createRow(id: string): BackgroundTaskRow {
     const source = this.source;
-    const element = this.list.createEl('li', { cls: 'claudian-background-tasks-row' });
+    const element = this.list.createEl('li', { cls: 'claudian-background-tasks-row claudian-background-tasks-live-row' });
+    element.createSpan({ cls: 'claudian-background-tasks-dot', attr: { 'aria-hidden': 'true' } });
     const details = element.createDiv({ cls: 'claudian-background-tasks-details' });
     const description = details.createDiv();
     const agentType = details.createDiv({ cls: 'claudian-background-tasks-agent' });

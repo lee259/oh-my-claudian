@@ -45,44 +45,85 @@ button.claudian-background-tasks-stop {
   cursor: default;
 }
 
+button.claudian-background-tasks-trigger[data-running] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-normal);
+}
+
+button.claudian-background-tasks-trigger[data-running]::before,
+.claudian-background-tasks-dot {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--interactive-accent);
+  animation: claudian-pulse 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.claudian-background-tasks-trigger[data-running]::before,
+  .claudian-background-tasks-dot {
+    animation: none;
+  }
+}
+
 .claudian-background-tasks-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
   max-height: min(180px, 25vh);
   overflow-y: auto;
   overscroll-behavior-y: contain;
-  margin: 0;
-  padding: var(--claudian-panel-inset);
+  scrollbar-width: thin;
+  margin: 2px 0 0;
+  padding: 4px;
   list-style: none;
 }
 
 .claudian-background-tasks-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--claudian-panel-gap);
-  min-height: var(--claudian-panel-row-height);
+  gap: 8px;
+  min-height: 28px;
   box-sizing: border-box;
-  padding: var(--claudian-panel-inset) var(--claudian-panel-gap);
+  padding: 2px 6px;
+  border-radius: 6px;
 }
 
-.claudian-background-tasks-row + .claudian-background-tasks-row {
-  border-block-start: 1px solid var(--background-modifier-border);
+.claudian-background-tasks-finished-row {
+  padding: 0;
 }
 
 .claudian-background-tasks-clear-row {
   align-items: center;
   justify-content: flex-end;
-  min-height: 0;
-  padding: 2px var(--claudian-panel-gap);
+  min-height: 22px;
+  padding: 0 2px 2px;
 }
 
 button.claudian-background-tasks-clear {
-  min-height: 24px;
-  padding: 2px 6px;
+  min-height: 20px;
+  padding: 1px 6px;
   color: var(--text-faint);
   font-size: var(--font-ui-smaller);
+  border-radius: 5px;
+  transition:
+    color var(--claudian-motion-fast, 140ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1)),
+    background var(--claudian-motion-fast, 140ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
+}
+
+button.claudian-background-tasks-clear:is(:hover, :focus-visible) {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
 }
 
 .claudian-background-tasks-details {
+  flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--text-normal);
@@ -96,7 +137,7 @@ button.claudian-background-tasks-clear {
 
 .claudian-background-tasks-actions {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   flex: none;
   max-inline-size: 45%;
 }
@@ -139,9 +180,51 @@ button.claudian-background-tasks-stop {
 }
 
 button.claudian-finished-agent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  min-width: 0;
+  min-height: 28px;
+  padding: 4px 8px;
+  border-radius: 6px;
   text-align: start;
   justify-content: flex-start;
+  transition: background var(--claudian-motion-fast, 140ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.claudian-background-tasks button.claudian-finished-agent:is(:hover, :focus-visible) {
+  background: var(--background-modifier-hover);
+}
+
+.claudian-finished-agent-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--claudian-success, var(--color-green));
+}
+
+.claudian-finished-agent-dot[data-status="error"] {
+  background: var(--claudian-failure, var(--text-error));
+}
+
+.claudian-finished-agent-dot[data-status="orphaned"] {
+  background: var(--text-faint);
+}
+
+.claudian-finished-agent-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+}
+
+.claudian-finished-agent-status {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+  color: var(--text-faint);
+  font-size: var(--font-ui-smaller);
 }
