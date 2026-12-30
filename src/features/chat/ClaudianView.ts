@@ -620,7 +620,7 @@ export class ClaudianView extends ItemView {
     return true;
   }
 
-  private openAgentHandoff(): void {
+  openAgentHandoff(): void {
     const source = this.getActiveTab();
     const manager = this.tabManager;
     if (!source || !manager) return;

@@ -14,6 +14,7 @@ export interface ChangedFilesPanelCallbacks {
   onOpenFile: (path: string) => void;
   onJumpToMessage?: (messageId: string, toolId: string) => void;
   onAddDiffNote?: (note: DiffNote) => void;
+  onExpandedChange?: (expanded: boolean) => void;
 }
 
 let nextListId = 1;
@@ -140,6 +141,13 @@ export class ChangedFilesPanel {
     this.update([]);
   }
 
+  /** Collapses the drawer without firing expansion callbacks. */
+  collapse(): void {
+    if (!this.isExpanded) return;
+    this.isExpanded = false;
+    this.render();
+  }
+
   destroy(): void {
     this.root?.unmount();
     this.root = null;
@@ -210,6 +218,7 @@ export class ChangedFilesPanel {
       this.syncEntriesFromCurrentFiles();
     }
     this.render();
+    this.callbacks.onExpandedChange?.(this.isExpanded);
   };
 
   private readonly handleToggleFileExpanded = (path: string): void => {

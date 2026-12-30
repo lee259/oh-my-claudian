@@ -207,6 +207,10 @@ export class MessageRenderer {
     private readonly onSaveReply?: (markdown: string) => void,
     private readonly onAddDiffNote?: (note: DiffNote) => void,
     private readonly promptActions?: (message: ChatMessage) => PromptActions | null,
+    private readonly handoffActions?: {
+      onHandoff: () => void;
+      canHandoff?: () => boolean;
+    },
   ) {
     this.app = plugin.app;
     this.imagePreviewModal = new ImagePreviewModal(this.app);
@@ -1360,7 +1364,11 @@ export class MessageRenderer {
       && !msg.isInterrupt
       && allowFork
       && this.getCapabilities().supportsFork;
-    if (!copyContent && !canFork && !turnStats) return;
+    const canHandoff = !!this.handoffActions
+      && !this.suppressConversationActions
+      && !msg.isInterrupt
+      && (this.handoffActions.canHandoff?.() ?? true);
+    if (!copyContent && !canFork && !noteContent && !canHandoff && !turnStats) return;
 
     contentEl.querySelectorAll('.claudian-text-copy-btn').forEach((button) => button.remove());
     const toolbar = getOrCreateMessageActionRow(msgEl);
@@ -1388,6 +1396,20 @@ export class MessageRenderer {
       });
     }
 
+    toolbar.querySelector('.claudian-message-handoff-btn')?.remove();
+    if (canHandoff) {
+      const label = t('chat.handoff.action');
+      const handoffButton = toolbar.createEl('button', {
+        cls: 'claudian-message-handoff-btn',
+        attr: { type: 'button', 'aria-label': label, 'data-tooltip-position': 'top' },
+      });
+      setIcon(handoffButton, 'arrow-right-left');
+      handoffButton.addEventListener('click', (event) => {
+        event.stopPropagation();
+        this.handoffActions?.onHandoff();
+      });
+    }
+
     toolbar.querySelector('.claudian-response-throughput')?.remove();
     if (turnStats) {
       const rate = (turnStats.outputTokens / (turnStats.durationMs / 1000)).toFixed(1);
@@ -1403,9 +1425,10 @@ export class MessageRenderer {
     const copyButton = toolbar.querySelector('.claudian-text-copy-btn');
     const forkButton = toolbar.querySelector('.claudian-message-fork-btn');
     const saveButton = toolbar.querySelector('.claudian-save-note-btn');
+    const handoffButton = toolbar.querySelector('.claudian-message-handoff-btn');
     const throughput = toolbar.querySelector('.claudian-response-throughput');
     const timestamp = toolbar.querySelector('.claudian-message-timestamp');
-    for (const action of [copyButton, forkButton, saveButton, throughput, timestamp]) {
+    for (const action of [copyButton, forkButton, saveButton, handoffButton, throughput, timestamp]) {
       if (action) toolbar.appendChild(action);
     }
   }

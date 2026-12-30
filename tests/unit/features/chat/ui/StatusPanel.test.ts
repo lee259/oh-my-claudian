@@ -255,6 +255,30 @@ describe('StatusPanel', () => {
       expect(content!.classList.contains('claudian-hidden')).toBe(true);
       expect(event.preventDefault).not.toHaveBeenCalled();
     });
+
+    it('should notify onExpandedChange on toggle and collapse programmatically without firing callback', () => {
+      const onExpandedChange = jest.fn();
+      const coordinated = new StatusPanel({ onExpandedChange });
+      const host = document.createElement('div');
+      document.body.appendChild(host);
+      coordinated.mount(host);
+      coordinated.updateTodos([
+        { content: 'Task 1', status: 'in_progress', activeForm: 'Doing Task 1' },
+      ]);
+
+      const header = host.querySelector('.claudian-status-panel-header') as HTMLElement;
+      const content = host.querySelector('.claudian-status-panel-content') as HTMLElement;
+      header.click();
+      expect(content.classList.contains('claudian-hidden')).toBe(false);
+      expect(onExpandedChange).toHaveBeenLastCalledWith(true);
+
+      onExpandedChange.mockClear();
+      coordinated.collapse();
+      expect(content.classList.contains('claudian-hidden')).toBe(true);
+      expect(onExpandedChange).not.toHaveBeenCalled();
+      coordinated.destroy();
+      host.remove();
+    });
   });
 
   describe('tool activity', () => {
