@@ -1018,9 +1018,10 @@ export class ConversationController {
     previousAssistantId: string | undefined,
     restoreDraft: () => void,
   ): Promise<string | null> {
-    const { state, renderer } = this.deps;
+    const { plugin, state, renderer } = this.deps;
     state.truncateAt(userMessageId);
     state.usage = null;
+    state.autoScrollEnabled = plugin.settings.enableAutoScroll ?? true;
     restoreDraft();
     state.writeEditStates.clear();
     const welcomeEl = renderer.renderMessages(state.messages, () => this.getGreeting());

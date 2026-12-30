@@ -2020,3 +2020,38 @@ it('requests a composer edit on saved prompts and refreshes version controls aft
   renderer.dispose();
   host.remove();
 });
+
+it('keeps renderMessages pinned to the bottom as async content grows until user scrolls', async () => {
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  let height = 500;
+  Object.defineProperty(host, 'clientHeight', { configurable: true, value: 400 });
+  Object.defineProperty(host, 'scrollHeight', { configurable: true, get: () => height });
+  const component = new Component();
+  const renderer = new MessageRenderer({ app: {}, settings: {} } as FeatureHost, component, host);
+  try {
+    renderer.renderMessages([
+      { id: 'u1', role: 'user', content: 'Hello', timestamp: 1 },
+      { id: 'a1', role: 'assistant', content: 'World', timestamp: 2 },
+    ], () => '');
+    expect(host.scrollTop).toBe(500);
+
+    // Simulate async Markdown expanding scrollHeight after initial render
+    height = 1800;
+    host.lastElementChild?.appendChild(document.createElement('p'));
+    await Promise.resolve();
+    expect(host.scrollTop).toBe(1800);
+
+    // Once the user scrolls up, subsequent async mutations must not override their position
+    host.dispatchEvent(new Event('wheel'));
+    host.scrollTop = 200;
+    height = 2400;
+    host.lastElementChild?.appendChild(document.createElement('p'));
+    await Promise.resolve();
+    expect(host.scrollTop).toBe(200);
+  } finally {
+    renderer.dispose();
+    component.unload();
+    host.remove();
+  }
+});
