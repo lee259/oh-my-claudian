@@ -19,6 +19,7 @@ import { setLocale } from '@/i18n/i18n';
 
 HTMLElement.prototype.empty = function empty(): void { this.replaceChildren(); };
 HTMLElement.prototype.setText = function setText(text: string): void { this.textContent = text; };
+HTMLElement.prototype.appendText = function appendText(text: string): void { this.append(text); };
 
 function createTurn(
   providerId: ProviderId = 'claude',
@@ -2049,6 +2050,53 @@ it('keeps renderMessages pinned to the bottom as async content grows until user 
     host.lastElementChild?.appendChild(document.createElement('p'));
     await Promise.resolve();
     expect(host.scrollTop).toBe(200);
+  } finally {
+    renderer.dispose();
+    component.unload();
+    host.remove();
+  }
+});
+
+it('shows the handoff action on completed assistant messages only when another agent is available', () => {
+  const host = document.createElement('div');
+  document.body.appendChild(host);
+  const component = new Component();
+  let available = true;
+  const onHandoff = jest.fn();
+  const renderer = new MessageRenderer(
+    { app: {}, settings: {} } as FeatureHost,
+    component,
+    host,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    { onHandoff, canHandoff: () => available },
+  );
+  try {
+    renderer.renderMessages([
+      { id: 'u1', role: 'user', content: 'Analyze this note', timestamp: 1 },
+      { id: 'a1', role: 'assistant', content: 'Here is the analysis.', timestamp: 2 },
+      { id: 'a2', role: 'assistant', content: 'Partial...', timestamp: 3, isInterrupt: true },
+    ], () => '');
+
+    const buttons = host.querySelectorAll<HTMLButtonElement>('.claudian-message-handoff-btn');
+    expect(buttons).toHaveLength(1);
+    buttons[0].click();
+    expect(onHandoff).toHaveBeenCalledTimes(1);
+
+    available = false;
+    renderer.renderMessages([
+      { id: 'u1', role: 'user', content: 'Analyze this note', timestamp: 1 },
+      { id: 'a1', role: 'assistant', content: 'Here is the analysis.', timestamp: 2 },
+    ], () => '');
+    expect(host.querySelector('.claudian-message-handoff-btn')).toBeNull();
   } finally {
     renderer.dispose();
     component.unload();

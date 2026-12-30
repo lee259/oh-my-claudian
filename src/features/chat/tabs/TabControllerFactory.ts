@@ -26,6 +26,10 @@ export interface TabPresentationControllerOptions {
   onForkRequest?: (messageId: string) => Promise<void>;
   onCommitProvisional: () => void;
   onSaveReply: (markdown: string) => void;
+  handoffActions?: {
+    onHandoff: () => void;
+    canHandoff?: () => boolean;
+  };
 }
 
 /**
@@ -147,6 +151,7 @@ export function initializeTabPresentationControllers(
         },
       };
     },
+    options.handoffActions,
   );
 
   dom.eventCleanups.push(tab.session.messagePresentation.attach(tab.renderer, dom.messagesEl));

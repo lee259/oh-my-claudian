@@ -10,12 +10,17 @@ import { type PanelBashOutput, StatusPanelView } from './StatusPanelView';
 
 export type { PanelBashOutput } from './StatusPanelView';
 
+export interface StatusPanelCallbacks {
+  onExpandedChange?: (expanded: boolean) => void;
+}
+
 const MAX_BASH_OUTPUTS = 50;
 
 /**
  * StatusPanel - persistent bottom panel for live tool activity, todos, and command output.
  */
 export class StatusPanel {
+  private readonly callbacks?: StatusPanelCallbacks;
   private containerEl: HTMLElement | null = null;
   private hostEl: HTMLElement | null = null;
   private root: PreactRoot | null = null;
@@ -33,6 +38,10 @@ export class StatusPanel {
   // Todo section
   private isTodoExpanded = false;
   private currentTodos: TodoItem[] | null = null;
+
+  constructor(callbacks?: StatusPanelCallbacks) {
+    this.callbacks = callbacks;
+  }
 
   /**
    * Mount the panel into the messages container.
@@ -128,6 +137,14 @@ export class StatusPanel {
     this.render();
   }
 
+  /** Collapses expandable sections without firing expansion callbacks. */
+  collapse(): void {
+    if (!this.isTodoExpanded && !this.isBashExpanded) return;
+    this.isTodoExpanded = false;
+    this.isBashExpanded = false;
+    this.render();
+  }
+
   /**
    * Destroy the panel.
    */
@@ -166,11 +183,13 @@ export class StatusPanel {
     this.isTodoExpanded = !this.isTodoExpanded;
     this.render();
     this.scrollToBottom();
+    this.callbacks?.onExpandedChange?.(this.isTodoExpanded);
   };
 
   private readonly handleToggleBashSection = (): void => {
     this.isBashExpanded = !this.isBashExpanded;
     this.render();
+    this.callbacks?.onExpandedChange?.(this.isBashExpanded);
   };
 
   private readonly handleToggleBashEntry = (id: string): void => {
