@@ -17,38 +17,53 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 0;
+  padding: 4px 6px;
+  margin-inline: -6px;
+  border-radius: 6px;
   cursor: pointer;
   user-select: none;
   background: transparent;
   overflow: hidden;
+  transition: background 120ms ease;
+}
+
+.claudian-write-edit-header:hover {
+  background: var(--background-modifier-hover);
+}
+
+.claudian-write-edit-header:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -1px;
 }
 
 .claudian-write-edit-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 16px;
   height: 16px;
-  color: var(--text-accent);
+  color: var(--text-muted);
   flex-shrink: 0;
 }
 
 .claudian-write-edit-icon svg {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
 }
 
 /* Two-part header: name (fixed) + summary (flexible) */
 .claudian-write-edit-name {
-  font-family: var(--font-monospace);
-  font-size: 13px;
-  font-weight: 400;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small, 13px);
+  font-weight: 500;
   color: var(--text-normal);
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .claudian-write-edit-summary {
-  font-family: var(--font-monospace);
-  font-size: 13px;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller, 12px);
   color: var(--text-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -73,6 +88,7 @@
 .claudian-write-edit-stats {
   font-family: var(--font-monospace);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
 
@@ -122,10 +138,14 @@
 
 .claudian-write-edit-diff {
   flex: 1;
+  margin-top: 4px;
+  padding: 4px 0;
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
+  border-radius: 8px;
   font-family: var(--font-monospace);
   font-size: 12px;
   line-height: 1.5;
-  background: transparent;
+  background: var(--background-primary);
   max-height: 300px;
   overflow-y: auto;
   overflow-x: auto;
@@ -151,6 +171,7 @@
 
 .claudian-diff-line {
   display: flex;
+  padding: 0 6px;
   white-space: pre-wrap;
   word-break: break-all;
 }
@@ -235,7 +256,13 @@
 }
 
 .claudian-write-edit-status.status-running svg {
-  animation: spin 1s linear;
+  animation: claudian-spin 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .claudian-write-edit-status.status-running svg {
+    animation: none;
+  }
 }
 
 .claudian-diff-line--commentable {

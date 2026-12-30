@@ -519,9 +519,15 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: spin 1s linear;
+  animation: claudian-spin 1s linear infinite;
   opacity: 0.6;
   cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .claudian-action-loading {
+    animation: none;
+  }
 }
 
 .claudian-history-load-more {
