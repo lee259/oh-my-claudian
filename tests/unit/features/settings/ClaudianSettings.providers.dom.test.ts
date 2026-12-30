@@ -47,12 +47,15 @@ describe('Provider settings navigation', () => {
     document.body.replaceChildren();
   });
 
-  it('shows all providers with full names and loads only a selected detail page', async () => {
+  it('shows enabled providers first, expands remaining providers on demand, and loads only a selected detail page', async () => {
     const { tab } = createTab();
     tab.display();
     fireEvent.click(getByRole(tab.containerEl, 'tab', { name: 'Providers' }));
 
     const list = getByRole(tab.containerEl, 'list', { name: 'Providers' });
+    expect(list.querySelectorAll('li')).toHaveLength(1);
+    const moreButton = getByRole(tab.containerEl, 'button', { name: /More agents/i });
+    fireEvent.click(moreButton);
     expect(list.querySelectorAll('li')).toHaveLength(ProviderRegistry.getRegisteredProviderIds().length);
     expect(getByRole(list, 'button', { name: /DeepSeek Harness/ })).toBeTruthy();
     expect(ProviderWorkspaceRegistry.ensureInitialized).not.toHaveBeenCalled();
@@ -132,6 +135,7 @@ describe('Provider settings navigation', () => {
     const { tab } = createTab();
     tab.display();
     fireEvent.click(getByRole(tab.containerEl, 'tab', { name: 'Providers' }));
+    fireEvent.click(getByRole(tab.containerEl, 'button', { name: /More agents/i }));
     fireEvent.click(getByRole(tab.containerEl, 'button', { name: /DeepSeek Harness/ }));
     expect(tab.containerEl.textContent).toContain('Loading DeepSeek Harness settings...');
     fireEvent.click(getByRole(tab.containerEl, 'button', { name: 'All providers' }));

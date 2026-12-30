@@ -194,6 +194,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
   private providerListScrollTop = 0;
   private providerSearchQuery = '';
   private providerEnabledOnly = false;
+  private providerShowDisabled = false;
   private generalSettingsRoot: PreactRoot | null = null;
   private generalGettingStartedRoot: PreactRoot | null = null;
   private generalCapabilityMatrixRoot: PreactRoot | null = null;
@@ -556,8 +557,13 @@ export class ClaudianSettingTab extends PluginSettingTab {
           activeProviderId: this.activeProviderTab,
           query: this.providerSearchQuery,
           enabledOnly: this.providerEnabledOnly,
+          showDisabled: this.providerShowDisabled,
           onEnabledOnlyChange: (enabledOnly: boolean) => {
             this.providerEnabledOnly = enabledOnly;
+            renderBrowser();
+          },
+          onShowDisabledChange: (showDisabled: boolean) => {
+            this.providerShowDisabled = showDisabled;
             renderBrowser();
           },
           onQueryChange: (query: string) => {

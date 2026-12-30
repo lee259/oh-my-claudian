@@ -19,13 +19,15 @@ export interface ProviderSettingsBrowserProps {
   onQueryChange: (query: string) => void;
   enabledOnly: boolean;
   onEnabledOnlyChange: (enabledOnly: boolean) => void;
+  showDisabled: boolean;
+  onShowDisabledChange: (showDisabled: boolean) => void;
   onSelect: (id: ProviderId) => void;
   onBack: () => void;
 }
 
 /** Navigation only; the host retains provider-owned settings and their drafts. */
 export function ProviderSettingsBrowser({
-  providers, activeProviderId, query, onQueryChange, enabledOnly, onEnabledOnlyChange, onSelect, onBack,
+  providers, activeProviderId, query, onQueryChange, enabledOnly, onEnabledOnlyChange, showDisabled, onShowDisabledChange, onSelect, onBack,
 }: ProviderSettingsBrowserProps) {
   const previousProviderId = useRef(activeProviderId);
   const rows = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -50,6 +52,45 @@ export function ProviderSettingsBrowser({
     (!enabledOnly || provider.enabled)
     && `${provider.name} ${provider.id}`.toLocaleLowerCase().includes(normalizedQuery)
   ));
+  const enabledMatches = matches.filter(provider => provider.enabled);
+  const disabledMatches = matches.filter(provider => !provider.enabled);
+  const collapseDisabled = !normalizedQuery && !enabledOnly && enabledMatches.length > 0 && disabledMatches.length > 0;
+  const visibleRows = collapseDisabled
+    ? (showDisabled ? [...enabledMatches, ...disabledMatches] : enabledMatches)
+    : [...enabledMatches, ...disabledMatches];
+
+  const renderRow = (provider: ProviderSettingsEntry) => (
+    <li key={provider.id}>
+      <button
+        className="claudian-provider-browser-row claudian-provider-browser-row--navigation"
+        type="button"
+        data-provider-id={provider.id}
+        ref={element => { rows.current[provider.id] = element; }}
+        onClick={() => onSelect(provider.id)}
+      >
+        <span
+          className="claudian-provider-browser-icon"
+          aria-hidden="true"
+          ref={element => {
+            if (!element) return;
+            element.replaceChildren();
+            if (provider.icon) {
+              createProviderIconSvg(provider.icon, {
+                parent: element, dataProvider: provider.id, width: 22, height: 22,
+              });
+            }
+          }}
+        />
+        <span className="claudian-provider-browser-name">{provider.name}</span>
+        <span className="claudian-provider-browser-status" data-enabled={provider.enabled}>
+          <span className="claudian-provider-browser-status-dot" aria-hidden="true" />
+          {t(provider.enabled ? 'common.enabled' : 'common.disabled')}
+        </span>
+        <ObsidianIcon icon="chevron-right" />
+      </button>
+    </li>
+  );
+
   return (
     <div className="claudian-provider-browser">
       <div className="claudian-provider-browser-list" hidden={!!activeProvider}>
@@ -77,38 +118,19 @@ export function ProviderSettingsBrowser({
         </div>
         <span id="claudian-provider-browser-list-label" className="claudian-sr-only">{t('settings.tabs.providers')}</span>
         <ul aria-labelledby="claudian-provider-browser-list-label">
-          {matches.map(provider => (
-            <li key={provider.id}>
-              <button
-                className="claudian-provider-browser-row claudian-provider-browser-row--navigation"
-                type="button"
-                data-provider-id={provider.id}
-                ref={element => { rows.current[provider.id] = element; }}
-                onClick={() => onSelect(provider.id)}
-              >
-                <span
-                  className="claudian-provider-browser-icon"
-                  aria-hidden="true"
-                  ref={element => {
-                    if (!element) return;
-                    element.replaceChildren();
-                    if (provider.icon) {
-                      createProviderIconSvg(provider.icon, {
-                        parent: element, dataProvider: provider.id, width: 22, height: 22,
-                      });
-                    }
-                  }}
-                />
-                <span className="claudian-provider-browser-name">{provider.name}</span>
-                <span className="claudian-provider-browser-status" data-enabled={provider.enabled}>
-                  <span className="claudian-provider-browser-status-dot" aria-hidden="true" />
-                  {t(provider.enabled ? 'common.enabled' : 'common.disabled')}
-                </span>
-                <ObsidianIcon icon="chevron-right" />
-              </button>
-            </li>
-          ))}
+          {visibleRows.map(renderRow)}
         </ul>
+        {collapseDisabled && (
+          <button
+            type="button"
+            className="claudian-provider-browser-more"
+            aria-expanded={showDisabled}
+            onClick={() => onShowDisabledChange(!showDisabled)}
+          >
+            <span>{t('settings.providerSettings.moreProviders', { count: disabledMatches.length })}</span>
+            <ObsidianIcon icon={showDisabled ? 'chevron-up' : 'chevron-down'} />
+          </button>
+        )}
         {matches.length === 0 && <p role="status">{t('settings.providerSettings.noMatches')}</p>}
       </div>
       {activeProvider && (

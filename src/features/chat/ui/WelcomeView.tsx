@@ -17,42 +17,6 @@ import { formatActivity } from '../utils/formatActivity';
 
 const WELCOME_BRAND_NAME = 'Oh My Claudian';
 
-type WelcomeCapabilityKey = keyof Pick<
-  ProviderCapabilities,
-  | 'supportsPlanMode'
-  | 'supportsRewind'
-  | 'supportsFork'
-  | 'supportsNativeHistory'
-  | 'supportsProviderCommands'
-  | 'supportsImageAttachments'
-  | 'supportsMcpTools'
-  | 'supportsTurnSteer'
-  | 'supportsResponseThroughput'
->;
-
-const WELCOME_CAPABILITIES: ReadonlyArray<{
-  key: WelcomeCapabilityKey;
-  label: 'settings.capabilityMatrix.rows.planMode'
-    | 'settings.capabilityMatrix.rows.rewind'
-    | 'settings.capabilityMatrix.rows.fork'
-    | 'settings.capabilityMatrix.rows.nativeHistory'
-    | 'settings.capabilityMatrix.rows.providerCommands'
-    | 'settings.capabilityMatrix.rows.imageAttachments'
-    | 'settings.capabilityMatrix.rows.mcpTools'
-    | 'settings.capabilityMatrix.rows.turnSteer'
-    | 'settings.capabilityMatrix.rows.responseThroughput';
-}> = [
-  { key: 'supportsPlanMode', label: 'settings.capabilityMatrix.rows.planMode' },
-  { key: 'supportsRewind', label: 'settings.capabilityMatrix.rows.rewind' },
-  { key: 'supportsFork', label: 'settings.capabilityMatrix.rows.fork' },
-  { key: 'supportsNativeHistory', label: 'settings.capabilityMatrix.rows.nativeHistory' },
-  { key: 'supportsProviderCommands', label: 'settings.capabilityMatrix.rows.providerCommands' },
-  { key: 'supportsImageAttachments', label: 'settings.capabilityMatrix.rows.imageAttachments' },
-  { key: 'supportsMcpTools', label: 'settings.capabilityMatrix.rows.mcpTools' },
-  { key: 'supportsTurnSteer', label: 'settings.capabilityMatrix.rows.turnSteer' },
-  { key: 'supportsResponseThroughput', label: 'settings.capabilityMatrix.rows.responseThroughput' },
-];
-
 export interface WelcomeProviderSummary {
   displayName: string;
   capabilities: ProviderCapabilities;
@@ -132,25 +96,10 @@ function HomeConversationArchiveAction({
   );
 }
 
-function CapabilitySummary({ providerSummary }: { providerSummary: WelcomeProviderSummary }) {
-  const supported = WELCOME_CAPABILITIES
-    .filter(({ key }) => providerSummary.capabilities[key])
-    .map(({ label }) => t(label));
-  const unsupported = WELCOME_CAPABILITIES
-    .filter(({ key }) => !providerSummary.capabilities[key])
-    .map(({ label }) => t(label));
-
+function ProviderBadge({ providerSummary }: { providerSummary: WelcomeProviderSummary }) {
   return (
     <div className="claudian-welcome-capability-summary">
       <div className="claudian-welcome-provider-name">{providerSummary.displayName}</div>
-      <div className="claudian-welcome-capability-line claudian-welcome-capability-line--supported">
-        {t('chat.welcome.availableCapabilities', { capabilities: supported.join(' · ') })}
-      </div>
-      {unsupported.length > 0 && (
-        <div className="claudian-welcome-capability-line claudian-welcome-capability-line--unsupported">
-          {t('chat.welcome.unavailableCapabilities', { capabilities: unsupported.join(' · ') })}
-        </div>
-      )}
     </div>
   );
 }
@@ -309,7 +258,7 @@ export function WelcomeView({ greeting, providerSummary, homeOptions }: WelcomeV
       {greeting && (
         <div className="claudian-welcome-greeting claudian-welcome-text">{greeting}</div>
       )}
-      {providerSummary && <CapabilitySummary providerSummary={providerSummary} />}
+      {providerSummary && <ProviderBadge providerSummary={providerSummary} />}
       <ProjectLinks variant="welcome" />
     </>
   );

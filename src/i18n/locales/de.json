@@ -1727,7 +1727,8 @@
       "noMatches": "Keine passenden Anbieter.",
       "allProviders": "Alle Anbieter",
       "unavailable": "Anbietereinstellungen sind nicht verfügbar.",
-      "loadFailed": "Anbietereinstellungen konnten nicht geladen werden: {message}"
+      "loadFailed": "Anbietereinstellungen konnten nicht geladen werden: {message}",
+      "moreProviders": "Weitere Agenten ({count})"
     },
     "sharedEnvironment": {
       "name": "Gemeinsame Umgebung",
