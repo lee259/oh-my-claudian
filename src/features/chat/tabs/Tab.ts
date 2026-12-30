@@ -2,6 +2,7 @@ import type { Component } from 'obsidian';
 import { Notice } from 'obsidian';
 
 import { encodeProviderModelSelectionId } from '@/core/providers/modelSelection';
+import { ProviderWorkspaceRegistry } from '@/core/providers/ProviderWorkspaceRegistry';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 import { confirm } from '@/shared/modals/ConfirmModal';
 
@@ -530,6 +531,17 @@ function initializeInputToolbar(
   const toolbarComponents = createInputToolbar(inputToolbar, {
     reasoningReturnPoints: tab.session.reasoningReturnPoints,
     isProviderBound: () => tab.conversationId !== null,
+    getQuotaSources: () => ProviderRegistry.getEnabledProviderIds(plugin.settings)
+      .filter(id => ProviderRegistry.getCapabilities(id).supportsAccountQuota)
+      .map(id => ({
+        label: ProviderRegistry.getProviderDisplayName(id),
+        read: async refresh => {
+          if (!ProviderRegistry.isEnabled(id, plugin.settings)) throw Error();
+          const services = await ProviderWorkspaceRegistry.ensureInitialized(plugin.providerHost, id, 'account-quota');
+          if (!services.accountQuota) throw Error();
+          return services.accountQuota.read(refresh);
+        },
+      })),
     getModelProvider: () => ({
       id: tab.providerId,
       label: ProviderRegistry.getProviderDisplayName(tab.providerId),

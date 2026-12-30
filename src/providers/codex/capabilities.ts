@@ -11,6 +11,7 @@ export const CODEX_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> = Objec
   rewindConversationOnly: true,
   supportsFastCommand: true,
   supportsApprovalCommand: true,
+  supportsAccountQuota: true,
   supportsCompactCommand: true,
   supportsFork: true,
   forkMode: 'checkpoint',

@@ -7,6 +7,7 @@ import type {
   ProviderWorkspaceServices,
 } from '../../../core/providers/types';
 import { AntigravityCommandCatalog } from '../commands/AntigravityCommandCatalog';
+import { createAntigravityQuota } from '../runtime/AntigravityAccountQuota';
 import { AntigravityCLIResolver } from '../runtime/AntigravityCLIResolver';
 import { AntigravityModelCatalog } from '../runtime/AntigravityModelCatalog';
 import { ANTIGRAVITY_PROVIDER_ID } from '../settings';
@@ -35,8 +36,10 @@ export async function createAntigravityWorkspaceServices(plugin: ProviderHost): 
   const modelCatalogOwner = new AntigravityModelCatalog(
     runtimeHost, plugin.getRuntimeConfigWriter(ANTIGRAVITY_PROVIDER_ID),
   );
+  const accountQuota = createAntigravityQuota(runtimeHost);
   const unregisterTransitionHook = plugin.executionLifecycleRegistry.registerTransitionHook(ANTIGRAVITY_PROVIDER_ID, {
     beforeTransition: async () => {
+      accountQuota.suspend();
       metadataProbe.beginEnvironmentTransition();
       sessionForker.beginEnvironmentTransition();
       await Promise.all([metadataProbe.quiesceForEnvironmentChange(), sessionForker.quiesceForEnvironmentChange()]);
@@ -45,6 +48,7 @@ export async function createAntigravityWorkspaceServices(plugin: ProviderHost): 
       try {
         await Promise.all([metadataProbe.quiesceForEnvironmentChange(), sessionForker.quiesceForEnvironmentChange()]);
       } finally {
+        accountQuota.resume();
         metadataProbe.endEnvironmentTransition();
         sessionForker.endEnvironmentTransition();
       }
@@ -52,6 +56,7 @@ export async function createAntigravityWorkspaceServices(plugin: ProviderHost): 
   });
 
   return {
+    accountQuota,
     cliResolver: new AntigravityCLIResolver(),
     commandCatalog: new AntigravityCommandCatalog(),
     commandLoader: new AntigravityCommandLoader(metadataProbe),
@@ -63,6 +68,7 @@ export async function createAntigravityWorkspaceServices(plugin: ProviderHost): 
     settingsTabRenderer: antigravitySettingsTabRenderer,
     tabWarmupPolicy: { resolveMode: () => 'commands' },
     async dispose() {
+      accountQuota.suspend();
       unregisterTransitionHook();
       modelCatalogOwner.dispose();
       await Promise.all([metadataProbe.dispose(), sessionForker.dispose()]);

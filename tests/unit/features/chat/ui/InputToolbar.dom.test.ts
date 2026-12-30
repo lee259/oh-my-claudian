@@ -238,6 +238,32 @@ describe('createInputToolbar', () => {
     expect(setIcon).toHaveBeenCalledWith(expect.any(HTMLElement), 'plus');
   });
 
+  it.each(['sidebar', 'zen'])('offers account limits before the first turn in the %s toolbar', async mode => {
+    toolbar!.destroy();
+    const root = document.createElement('div');
+    root.className = 'oh-my-claudian-root' + (mode === 'zen' ? ' claudian-zen-surface' : '');
+    Object.defineProperty(root, 'offsetWidth', { value: 240 });
+    document.body.append(root);
+    root.append(toolbarEl);
+    const read = jest.fn(async () => ({ windows: [{ minutes: 300, used: 35 }], credits: 0 }));
+    callbacks.getQuotaSources = () => [{ label: 'Example', read }];
+    setLocale('zh-CN');
+    toolbar = createInputToolbar(toolbarEl, callbacks);
+    const trigger = toolbarEl.querySelector<HTMLButtonElement>('.claudian-context-actions-trigger')!;
+    await act(() => trigger.click());
+    expect(read).not.toHaveBeenCalled();
+    const toggle = getByRole(toolbarEl, 'button', { name: '账户额度' });
+    await act(() => toggle.click());
+    await act(async () => { await Promise.resolve(); });
+    expect(toolbarEl.textContent).toContain('已用 35%');
+    expect(toolbarEl.textContent).toContain('剩余点数 0');
+    expect(read).toHaveBeenCalledTimes(1);
+    await act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+    expect(document.activeElement).toBe(trigger);
+    expect(toolbarEl.querySelector('.claudian-quota-provider')).toBeNull();
+    root.remove();
+  });
+
   it('keeps Add context anchored on the left and shows inline usage details and model controls in a narrow sidebar', async () => {
     toolbar!.destroy();
     const sidebar = document.createElement('div');

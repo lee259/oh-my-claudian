@@ -4,6 +4,8 @@ import * as os from 'os';
 import * as path from 'path';
 import { createRef, h, type Ref } from 'preact';
 
+import type { QuotaSource } from '@/core/providers/AccountQuota';
+
 import type { McpServerManager } from '../../../core/mcp/McpServerManager';
 import type {
   ProviderCapabilities,
@@ -84,6 +86,7 @@ export interface ToolbarSettings {
 }
 
 export interface ToolbarCallbacks {
+  getQuotaSources?: () => QuotaSource[];
   reasoningReturnPoints?: Map<string, string>;
   isProviderBound?: () => boolean;
   getModelProvider?: () => { id: ProviderId; label: string };
@@ -804,7 +807,11 @@ export class ContextUsageMeter {
   private compactDisabled = false;
   private destroyed = false;
 
-  constructor(parentEl: HTMLElement, private readonly controlsRef?: Ref<UsageControls | null>) {
+  constructor(
+    parentEl: HTMLElement,
+    private readonly controlsRef?: Ref<UsageControls | null>,
+    private readonly getQuotaSources?: ToolbarCallbacks['getQuotaSources'],
+  ) {
     this.root = createPreactRoot(parentEl);
     this.render();
   }
@@ -860,6 +867,7 @@ export class ContextUsageMeter {
   private render(): void {
     if (!this.destroyed) {
       this.root.render(h(ContextUsageMeterView, {
+        getQuotaSources: this.getQuotaSources,
         controlsRef: this.controlsRef,
         usage: this.usage,
         visible: this.visible,
@@ -1108,6 +1116,7 @@ export function createInputToolbar(
       narrow,
       showUsageInMenu,
       modelControls: controls.current,
+      getQuotaSources: callbacks.getQuotaSources,
       usageControls: usageControls.current,
       addContextLabel: t('chat.composer.addContext'),
       menuId: contextActionsMenu.id,
@@ -1168,7 +1177,7 @@ export function createInputToolbar(
     callbacks,
     modelSelector,
   );
-  const contextUsageMeter = new ContextUsageMeter(getSlot('status'), usageControls);
+  const contextUsageMeter = new ContextUsageMeter(getSlot('status'), usageControls, callbacks.getQuotaSources);
   const permissionToggle: PermissionModeMenuHandle = {
     updateDisplay: render,
     canCycle: () => currentModeOptions.length > 1,

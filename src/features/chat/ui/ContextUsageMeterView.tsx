@@ -6,6 +6,7 @@ import type { UsageInfo } from '@/core/types';
 import { t } from '@/i18n/i18n';
 
 import { getFileBasename, getFileParentLabels } from '../utils/activityFilePath';
+import { AccountQuotaPanel, type QuotaPanelProps } from './AccountQuotaPanel';
 import type { WorkingContextFile } from './workingContextSummary';
 
 const SIZE = 16;
@@ -42,7 +43,7 @@ export interface UsageControls {
   open: (returnTarget: HTMLButtonElement) => void;
 }
 
-export interface ContextUsageMeterViewProps {
+export interface ContextUsageMeterViewProps extends QuotaPanelProps {
   controlsRef?: Ref<UsageControls | null>;
   usage: UsageInfo | null;
   visible: boolean;
@@ -53,6 +54,7 @@ export interface ContextUsageMeterViewProps {
 }
 
 export function ContextUsageMeterView({
+  getQuotaSources,
   usage,
   controlsRef,
   visible,
@@ -291,6 +293,7 @@ export function ContextUsageMeterView({
               </div>
             </div>
           )}
+          <AccountQuotaPanel getQuotaSources={getQuotaSources} />
         </div>
       )}
     </div>
