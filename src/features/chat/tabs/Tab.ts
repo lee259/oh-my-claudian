@@ -100,7 +100,7 @@ import {
 } from './TabProviderSettings';
 import { createTabRuntime } from './TabRuntimeFactory';
 import { createTabStreamController } from './TabStreamControllerFactory';
-import type { ProviderCatalogInfo, ProviderCatalogResolver, TabCreateOptions, TabData } from './types';
+import type { ProviderCatalogInfo, ProviderCatalogResolver, TabCreateOptions, TabData, TabManagerViewHost } from './types';
 export { getTabProviderId } from './providerResolution';
 export { attachBackgroundTurnPresentations,getRuntimeMessageProjection } from './TabBackgroundTurns';
 export { initializeTabExecution } from './TabExecution';
@@ -364,7 +364,11 @@ function initializeInstructionAndTodo(tab: TabData, plugin: ChatFeatureHost): vo
     }
   }
 
-  tab.ui.statusPanel = new StatusPanel();
+  tab.ui.statusPanel = new StatusPanel({
+    onExpandedChange: (expanded) => {
+      if (expanded) tab.ui.changedFilesPanel?.collapse();
+    },
+  });
   tab.ui.statusPanel.mount(dom.statusPanelContainerEl);
 
   const vault = plugin.fileEditVault;
@@ -451,6 +455,9 @@ function initializeInstructionAndTodo(tab: TabData, plugin: ChatFeatureHost): vo
     },
     onAddDiffNote: (note) => {
       tab.state.addDiffNote(note);
+    },
+    onExpandedChange: (expanded) => {
+      if (expanded) tab.ui.statusPanel?.collapse();
     },
   });
   tab.ui.changedFilesPanel.mount(dom.inputContainerEl, dom.queueIndicatorEl);
@@ -1013,6 +1020,7 @@ function initializeTabRuntimeControllersImpl(
 
   const replyNotes = new ReplyNoteController(plugin.app, plugin.replyNoteWriter);
   dom.eventCleanups.push(() => replyNotes.dispose());
+  const viewHost = component as Partial<TabManagerViewHost>;
   initializeTabPresentationControllers(tab, {
     plugin,
     component,
@@ -1023,6 +1031,13 @@ function initializeTabRuntimeControllersImpl(
       : undefined,
     onCommitProvisional: () => commitProvisionalTab(tab),
     onSaveReply: markdown => replyNotes.open(markdown),
+    handoffActions: viewHost.openAgentHandoff
+      ? {
+        onHandoff: () => viewHost.openAgentHandoff?.(),
+        canHandoff: () => ProviderRegistry.getEnabledProviderIds(plugin.settings)
+          .some(id => id !== getTabProviderId(tab, plugin)),
+      }
+      : undefined,
   });
 
   tab.controllers.streamController ??= createTabStreamController(

@@ -486,4 +486,24 @@ describe('ChangedFilesPanel', () => {
       if (!hadSetCssProps) Reflect.deleteProperty(proto, 'setCssProps');
     }
   });
+
+  it('notifies onExpandedChange on user toggle and supports programmatic collapse without re-firing', () => {
+    const onExpandedChange = jest.fn();
+    panel = new ChangedFilesPanel({ onOpenFile: jest.fn(), onExpandedChange });
+    panel.mount(host);
+    panel.update(makeMessages(), 'conv-mutual');
+
+    const view = within(host);
+    const toggle = view.getByRole('button', { name: /Edited 1 file/i });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(onExpandedChange).toHaveBeenLastCalledWith(true);
+
+    onExpandedChange.mockClear();
+    panel.collapse();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(onExpandedChange).not.toHaveBeenCalled();
+  });
 });
