@@ -38,7 +38,7 @@ import { appendMcpIcon } from '../../../shared/icons';
 import { parseApplyPatchDiffs, parseFileUpdateChangeDiffs } from '../../../utils/diff';
 import { type FileReference,parseFileReference } from '../../../utils/FileReference';
 import { bindImagePreview, tryOpenNativeMarkdownImage } from '../ui/ImagePreviewModal';
-import { setupCollapsible } from './collapsible';
+import { type CollapsibleState, expandElement, setupCollapsible } from './collapsible';
 import { createDiffCardBudget, renderDiffContent, renderDiffStats } from './DiffRenderer';
 import { renderTodoItems } from './todoUtils';
 import { attachToolDuration } from './ToolDuration';
@@ -1188,6 +1188,8 @@ export function canExpandToolCall(toolCall: ToolCallInfo): boolean {
   return !summaryTools.includes(name);
 }
 
+const toolCollapseStates = new WeakMap<HTMLElement, CollapsibleState>();
+
 export function syncToolDisclosure(
   toolEl: HTMLElement, header: HTMLElement, content: HTMLElement, toolCall: ToolCallInfo,
 ): void {
@@ -1202,6 +1204,8 @@ export function syncToolDisclosure(
     for (const attribute of ['role', 'tabindex', 'aria-expanded', 'aria-label']) header.removeAttribute(attribute);
     toolEl.removeClass('expanded');
     content.addClass('claudian-hidden');
+    const collapseState = toolCollapseStates.get(toolEl);
+    if (collapseState) collapseState.isExpanded = false;
     toolCall.isExpanded = false;
   }
 }
@@ -1599,6 +1603,7 @@ export function renderToolCall(
 
   const initiallyExpanded = canExpandToolCall(toolCall) && (options.initiallyExpanded ?? false);
   const state = { isExpanded: initiallyExpanded };
+  toolCollapseStates.set(toolEl, state);
   toolCall.isExpanded = initiallyExpanded;
   const todoStatusEl = toolCall.name === TOOL_TODO_WRITE ? statusEl : null;
   setupCollapsible(toolEl, header, content, state, {
@@ -1678,8 +1683,13 @@ export function updateToolCallResult(
     const failedBash = toolCall.name === TOOL_BASH
       && (toolCall.status === 'error' || (toolCall.exitCode !== undefined && toolCall.exitCode !== 0));
     if (failedBash && !toolEl.hasClass('expanded') && canExpandToolCall(toolCall) && header) {
-      toolEl.addClass('expanded');
-      content.removeClass('claudian-hidden');
+      const collapseState = toolCollapseStates.get(toolEl);
+      if (collapseState) {
+        expandElement(toolEl, header, content, collapseState);
+      } else {
+        toolEl.addClass('expanded');
+        content.removeClass('claudian-hidden');
+      }
       toolCall.isExpanded = true;
       syncToolDisclosure(toolEl, header, content, toolCall);
     }
@@ -1714,6 +1724,7 @@ export function renderStoredToolCall(
   if (!deferContent || options.initiallyExpanded) renderContentOnce();
 
   const state = { isExpanded: false };
+  toolCollapseStates.set(toolEl, state);
   const todoStatusEl = toolCall.name === TOOL_TODO_WRITE ? statusEl : null;
   setupCollapsible(toolEl, header, content, state, {
     initiallyExpanded: canExpandToolCall(toolCall) && (options.initiallyExpanded ?? false),
