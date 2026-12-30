@@ -1727,7 +1727,8 @@
       "noMatches": "一致するプロバイダーはありません。",
       "allProviders": "すべてのプロバイダー",
       "unavailable": "プロバイダー設定を利用できません。",
-      "loadFailed": "プロバイダー設定を読み込めませんでした: {message}"
+      "loadFailed": "プロバイダー設定を読み込めませんでした: {message}",
+      "moreProviders": "その他のエージェント ({count})"
     },
     "sharedEnvironment": {
       "name": "共有環境",

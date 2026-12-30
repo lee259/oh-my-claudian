@@ -1727,7 +1727,8 @@
       "noMatches": "没有匹配的提供商。",
       "allProviders": "全部提供商",
       "unavailable": "提供商设置不可用。",
-      "loadFailed": "无法加载提供商设置：{message}"
+      "loadFailed": "无法加载提供商设置：{message}",
+      "moreProviders": "更多 Agent（{count}）"
     },
     "sharedEnvironment": {
       "name": "共享环境",

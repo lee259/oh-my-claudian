@@ -1727,7 +1727,8 @@
       "noMatches": "No matching providers.",
       "allProviders": "All providers",
       "unavailable": "Provider settings are unavailable.",
-      "loadFailed": "Could not load provider settings: {message}"
+      "loadFailed": "Could not load provider settings: {message}",
+      "moreProviders": "More agents ({count})"
     },
     "sharedEnvironment": {
       "name": "Shared environment",

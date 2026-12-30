@@ -95,6 +95,40 @@
   border-top: 1px solid color-mix(in srgb, var(--background-modifier-border) 55%, transparent);
 }
 
+.claudian-settings button.claudian-provider-browser-more,
+.claudian-settings button.claudian-provider-browser-more:is(:hover, :focus, :focus-visible, :active, :disabled) {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--size-4-3);
+  padding: 4px 8px;
+  height: auto;
+  min-height: 28px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--font-ui-smaller);
+  cursor: pointer;
+}
+
+.claudian-settings button.claudian-provider-browser-more:is(:hover, :focus-visible) {
+  color: var(--text-normal);
+}
+
+.claudian-settings button.claudian-provider-browser-more:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.claudian-settings button.claudian-provider-browser-more svg {
+  width: 14px;
+  height: 14px;
+}
+
 .claudian-settings button.claudian-provider-browser-row,
 .claudian-settings button.claudian-provider-browser-back,
 .claudian-settings button.claudian-provider-browser-row:is(:hover, :focus, :focus-visible, :active, :disabled),
