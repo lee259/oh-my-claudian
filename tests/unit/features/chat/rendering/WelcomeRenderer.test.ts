@@ -147,16 +147,14 @@ describe('Welcome', () => {
     expect(welcomeEl.children[1].classList.contains('claudian-project-links')).toBe(true);
   });
 
-  it('explains the current provider capabilities on an empty conversation', () => {
+  it('shows a quiet provider label without cluttering the empty conversation with a capability matrix', () => {
     const parentEl = document.createElement('div');
 
     const welcomeEl = createWelcomeElement(parentEl, undefined, PROVIDER_SUMMARY);
 
     expect(welcomeEl.querySelector('.claudian-welcome-provider-name')?.textContent).toBe('Codex');
-    expect(welcomeEl.querySelector('.claudian-welcome-capability-line--supported')?.textContent)
-      .toContain('Plan mode · Fork · Image attachments');
-    expect(welcomeEl.querySelector('.claudian-welcome-capability-line--unsupported')?.textContent)
-      .toContain('Rewind · Native history · Provider commands · MCP tools (runtime) · Turn steering · Response throughput');
+    expect(welcomeEl.querySelector('.claudian-welcome-capability-line--supported')).toBeNull();
+    expect(welcomeEl.querySelector('.claudian-welcome-capability-line--unsupported')).toBeNull();
   });
 
   it('renders the recent-conversation home surface from a lazy provider', () => {

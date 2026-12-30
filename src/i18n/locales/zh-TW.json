@@ -1727,7 +1727,8 @@
       "noMatches": "沒有符合的供應商。",
       "allProviders": "所有供應商",
       "unavailable": "無法使用提供者設定。",
-      "loadFailed": "無法載入提供者設定：{message}"
+      "loadFailed": "無法載入提供者設定：{message}",
+      "moreProviders": "更多 Agent（{count}）"
     },
     "sharedEnvironment": {
       "name": "共用環境",

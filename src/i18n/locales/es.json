@@ -1727,7 +1727,8 @@
       "noMatches": "No hay proveedores coincidentes.",
       "allProviders": "Todos los proveedores",
       "unavailable": "Los ajustes del proveedor no están disponibles.",
-      "loadFailed": "No se pudieron cargar los ajustes del proveedor: {message}"
+      "loadFailed": "No se pudieron cargar los ajustes del proveedor: {message}",
+      "moreProviders": "Más agentes ({count})"
     },
     "sharedEnvironment": {
       "name": "Entorno compartido",
