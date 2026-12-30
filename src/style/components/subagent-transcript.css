@@ -180,7 +180,13 @@
 
 /* Only the running state animates; terminal icons stay static. */
 .claudian-subagent-transcript-status-icon.status-running svg {
-  animation: claudian-spin 0.9s linear;
+  animation: claudian-spin 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .claudian-subagent-transcript-status-icon.status-running svg {
+    animation: none;
+  }
 }
 
 .claudian-subagent-transcript-status-icon.status-error svg,

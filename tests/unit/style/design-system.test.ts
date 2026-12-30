@@ -141,4 +141,31 @@ describe('Oh My Claudian design system invariants', () => {
       expect(controlsTs).not.toMatch(/sendButtonEl\.setAttribute\('title'/);
     });
   });
+
+  describe('loading spinner animations', () => {
+    it('keeps every spin animation looping infinitely', () => {
+      const styleRoot = path.join(process.cwd(), 'src/style');
+      const cssFiles: string[] = [];
+      const walk = (dir: string) => {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          const fullPath = path.join(dir, entry.name);
+          if (entry.isDirectory()) walk(fullPath);
+          else if (entry.isFile() && entry.name.endsWith('.css')) cssFiles.push(fullPath);
+        }
+      };
+      walk(styleRoot);
+
+      const nonInfiniteSpinners: string[] = [];
+      for (const file of cssFiles) {
+        const lines = fs.readFileSync(file, 'utf8').split('\n');
+        lines.forEach((line, index) => {
+          if (/animation:\s*[^;]*\b(?:claudian-)?(?:official-)?spin\b[^;]*;/.test(line) && !/\binfinite\b/.test(line)) {
+            nonInfiniteSpinners.push(`${path.relative(styleRoot, file)}:${index + 1}: ${line.trim()}`);
+          }
+        });
+      }
+
+      expect(nonInfiniteSpinners).toEqual([]);
+    });
+  });
 });
