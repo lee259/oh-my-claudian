@@ -153,7 +153,8 @@ export class BackgroundTasksControl {
       ? t('chat.backgroundTasks.count', { count: tasks.length })
       : t('chat.backgroundTasks.agents', { count: ended.length });
 
-    this.trigger.toggleAttribute('data-running', tasks.length > 0);
+    if (tasks.length > 0) this.trigger.setAttribute('data-running', '');
+    else this.trigger.removeAttribute('data-running');
     if (this.trigger.textContent !== triggerLabel) this.trigger.textContent = triggerLabel;
     const activeIds = new Set(tasks.map(task => task.id));
     for (const [id, row] of this.rows) {
