@@ -1019,7 +1019,7 @@
     },
     "opencode": {
       "inlineWebGet": "인라인 편집에서 링크 읽기",
-      "inlineWebGetDesc": "OpenCode 2.7.0 전용. 각 지시문에 공백으로 구분해 입력한 공개 HTTPS 링크를 Obsidian이 GET으로 최대 3개 읽습니다. 리디렉션 및 로그인은 지원하지 않습니다.",
+      "inlineWebGetDesc": "OpenCode 2.7.0 전용. 지시마다 공백으로 구분한 공개 HTTPS 링크를 최대 3개까지 GET으로 읽습니다.",
       "cliPathDesc": "OpenCode CLI의 선택적 절대 경로입니다. 비워 두면 PATH를 사용합니다. “which opencode” 출력 내용을 붙여 넣으세요(Windows에서는 “where opencode”).",
       "hiddenCommandsDesc": "OpenCode의 특정 명령과 스킬을 드롭다운에서 숨깁니다. 앞의 슬래시 없이 한 줄에 하나씩 입력하세요.",
       "environment": {

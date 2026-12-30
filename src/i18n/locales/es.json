@@ -1019,7 +1019,7 @@
     },
     "opencode": {
       "inlineWebGet": "Leer enlaces en la edición en línea",
-      "inlineWebGetDesc": "Solo OpenCode 2.7.0. Permite a Obsidian leer mediante GET hasta tres enlaces HTTPS públicos escritos en cada instrucción, separados por espacios. Sin redirecciones ni inicio de sesión.",
+      "inlineWebGetDesc": "Solo OpenCode 2.7.0. GET de hasta 3 enlaces HTTPS públicos por instrucción, separados por espacios.",
       "cliPathDesc": "Ruta absoluta opcional a la CLI de OpenCode. Déjala vacía para usar PATH. Pega la salida de «which opencode» (o «where opencode» en Windows).",
       "hiddenCommandsDesc": "Oculta comandos y habilidades específicos de OpenCode del desplegable. Introduce los nombres sin la barra inicial, uno por línea.",
       "environment": {

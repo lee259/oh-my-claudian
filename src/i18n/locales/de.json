@@ -1019,7 +1019,7 @@
     },
     "opencode": {
       "inlineWebGet": "Links bei der Inline-Bearbeitung lesen",
-      "inlineWebGetDesc": "Nur OpenCode 2.7.0. Obsidian darf pro Anweisung bis zu drei eingegebene öffentliche HTTPS-Links per GET abrufen. Links mit Leerzeichen trennen. Keine Weiterleitung oder Anmeldung.",
+      "inlineWebGetDesc": "Nur OpenCode 2.7.0. GET für bis zu 3 öffentliche HTTPS-Links pro Anweisung, durch Leerzeichen getrennt.",
       "cliPathDesc": "Optionaler absoluter Pfad zur OpenCode CLI. Leer lassen, um PATH zu verwenden. Füge die Ausgabe von „which opencode“ ein (unter Windows „where opencode“).",
       "hiddenCommandsDesc": "Blende bestimmte OpenCode-Befehle und -Fähigkeiten aus dem Menü aus. Gib Namen ohne führenden Schrägstrich ein, einen pro Zeile.",
       "environment": {
