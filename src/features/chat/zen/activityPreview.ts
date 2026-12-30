@@ -3,6 +3,18 @@ import { t } from '@/i18n/i18n';
 
 import type { ZenPreview } from './ZenModeController';
 
+function stripPreviewMarkdown(line: string): string {
+  return line
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
+    .replace(/\[\[([^\]]+)\]\]/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/^\s{0,3}#{1,6}\s+/, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 /** Bounded text projection, independent of whether the transcript is visible. */
 export function getZenActivityPreview(state: ChatState | null | undefined, title: string): ZenPreview {
   const working = state?.isStreaming ?? false;
@@ -29,7 +41,7 @@ export function getZenActivityPreview(state: ChatState | null | undefined, title
   const before = text.charCodeAt(999);
   const after = text.charCodeAt(1000);
   const scanEnd = before >= 0xD800 && before <= 0xDBFF && after >= 0xDC00 && after <= 0xDFFF ? 999 : 1000;
-  let prefix = text.slice(0, scanEnd).trim().split(/\r?\n/, 1)[0].replace(/\s+/g, ' ');
+  let prefix = stripPreviewMarkdown(text.slice(0, scanEnd).trim().split(/\r?\n/, 1)[0]);
   const failed = !working && (state?.attention?.outcome === 'error' || !!error);
   const duration = message?.durationSeconds ?? (message?.turnStats && message.turnStats.durationMs / 1000);
   if (failed) prefix = [t('chat.history.failedResult'), prefix].filter(Boolean).join(' · ');

@@ -43,7 +43,7 @@ export function ZenModePanelView({
   onToggleHistory, onToggleConversationPicker, onToggleBackgroundTasks, onToggleMinimized,
   onNewConversation,
 }: ZenModePanelViewProps) {
-  const { stacked, top } = useZenComposerLayout(surface, minimized ? undefined : composer, toolsOpen);
+  const { stacked, bottom } = useZenComposerLayout(surface, minimized ? undefined : composer, toolsOpen);
   const hasHistory = activity.hasMessages || activity.requiresAction;
   const showHistory = expanded && hasHistory;
   const title = activity.title ?? (activity.text || t('chat.home.title'));
@@ -67,7 +67,7 @@ export function ZenModePanelView({
         data-attention={activity.requiresAction}
         data-working={activity.working}
         data-background-tasks={!minimized && !!backgroundTasks}
-        style={{ '--zen-input-top': top + 'px' }}>
+        style={{ '--zen-input-bottom': bottom + 'px' }}>
         <button
           className="claudian-zen-conversation-picker"
           type="button"
