@@ -23,9 +23,21 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 16px 4px 0;
+  padding: 4px 16px 4px 6px;
+  margin-inline-start: -6px;
+  border-radius: 6px;
   cursor: pointer;
   overflow: hidden;
+  transition: background var(--claudian-motion-fast, 140ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.claudian-subagent-header:hover {
+  background: var(--background-modifier-hover);
+}
+
+.claudian-subagent-header:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
 }
 
 /* Async cards keep the collapse toggle and the transcript entry as sibling
@@ -60,9 +72,9 @@
   flex: 0 1 auto;
   max-width: 48%;
   min-width: 0;
-  font-family: var(--font-monospace);
-  font-size: 13px;
-  font-weight: 400;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-small);
+  font-weight: 500;
   color: var(--text-normal);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -73,8 +85,8 @@
   flex: 1 1 auto;
   min-width: 0;
   color: var(--text-muted);
-  font-family: var(--font-monospace);
-  font-size: 12px;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -96,18 +108,18 @@
 }
 
 .claudian-subagent-status.status-completed {
-  color: var(--color-green);
+  color: var(--claudian-success, var(--color-green));
 }
 
 .claudian-subagent-status.status-error {
-  color: var(--color-red);
+  color: var(--claudian-failure, var(--color-red));
 }
 
 .claudian-subagent-content {
   padding: 4px 0;
   padding-inline-start: 16px;
   margin-inline-start: 7px;
-  border-inline-start: 2px solid var(--background-modifier-border);
+  border-inline-start: 1px solid color-mix(in srgb, var(--background-modifier-border) 75%, transparent);
 }
 
 .claudian-subagent-progress {
@@ -127,10 +139,12 @@
   gap: 6px;
   cursor: pointer;
   user-select: none;
-  font-family: var(--font-monospace);
-  font-size: 12px;
+  font-family: var(--font-interface);
+  font-size: var(--font-ui-smaller);
   color: var(--text-muted);
-  padding: 2px 16px 2px 0;
+  padding: 2px 16px 2px 4px;
+  margin-inline-start: -4px;
+  border-radius: 5px;
 }
 
 .claudian-messages .claudian-subagent-section-header::after {
@@ -194,11 +208,14 @@
   gap: 6px;
   cursor: pointer;
   overflow: hidden;
-  padding: 2px 16px 2px 0;
+  padding: 2px 16px 2px 4px;
+  margin-inline-start: -4px;
+  border-radius: 5px;
+  transition: background var(--claudian-motion-fast, 140ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
 }
 
 .claudian-subagent-tool-header:hover {
-  opacity: 0.85;
+  background: var(--background-modifier-hover);
 }
 
 .claudian-subagent-tool-icon {
@@ -269,8 +286,8 @@
 }
 
 .claudian-subagent-status-text {
-  font-size: 11px;
-  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  font-family: var(--font-interface);
   color: var(--text-muted);
   flex-shrink: 0;
 }
@@ -290,7 +307,13 @@
 /* Animated running indicator on async subagent cards */
 .claudian-subagent-list.async .claudian-subagent-status.status-running svg {
   color: var(--interactive-accent);
-  animation: claudian-spin 0.9s linear;
+  animation: claudian-spin 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .claudian-subagent-list.async .claudian-subagent-status.status-running svg {
+    animation: none;
+  }
 }
 
 /* Open full-conversation entry on async subagent cards */

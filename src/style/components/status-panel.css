@@ -10,12 +10,12 @@
 }
 
 .claudian-status-panel--visible {
-  padding-top: 12px;
+  padding-top: 6px;
 }
 
 /* Live activity stays compact while a provider tool or background agent runs. */
 .claudian-status-panel-activity {
-  margin-bottom: 4px;
+  margin-bottom: 2px;
 }
 
 .claudian-status-panel-activity-row {
@@ -23,15 +23,16 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 4px 0;
+  padding: 4px 6px;
+  margin-inline: -6px;
+  border-radius: 6px;
   color: var(--text-muted);
-  font-size: 13px;
+  font-size: var(--font-ui-smaller);
 }
 
 .claudian-status-panel-activity-row--openable {
   cursor: pointer;
-  border-radius: 4px;
-  transition: background var(--claudian-motion-standard, 180ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
+  transition: background var(--claudian-motion-fast, 140ms) var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
 }
 
 .claudian-status-panel-activity-row--openable:hover {
@@ -189,12 +190,19 @@
 .claudian-todo-list-container .claudian-todo-item {
   display: flex;
   align-items: flex-start;
-  padding: 1px 0;
+  gap: 8px;
+  padding: 3px 6px;
+  margin-inline: -6px;
+  border-radius: 6px;
 }
 
 .claudian-todo-list-container .claudian-todo-status-icon {
   display: flex;
   align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
   flex-shrink: 0;
 }
 
@@ -208,7 +216,7 @@
   font-size: var(--font-ui-smaller);
   line-height: 1.45;
   flex: 1;
-  padding-left: 10px;
+  min-width: 0;
 }
 
 .claudian-todo-list-container .claudian-todo-pending .claudian-todo-status-icon {
@@ -250,7 +258,8 @@
 }
 
 .claudian-status-panel-bash-header {
-  padding: 4px 0;
+  padding: 4px 6px;
+  margin-inline: -6px;
 }
 
 .claudian-status-panel-bash-actions {
