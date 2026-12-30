@@ -2,7 +2,10 @@ import { NativePeer } from '@test/helpers/deepseek/NativePeer';
 import { createMockEl } from '@test/helpers/MockElement';
 import { testDate } from '@test/helpers/testClock';
 
+import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import { renderStoredWriteEdit } from '@/features/chat/rendering/WriteEditRenderer';
+import { getSideChatCheckpoint, handleForkRequest } from '@/features/chat/tabs/TabForkActions';
+import { DEEPSEEK_PROVIDER_CAPABILITIES } from '@/providers/deepseek/capabilities';
 import { DeepSeekConversationHistoryService } from '@/providers/deepseek/history/DeepSeekConversationHistoryService';
 import { getDeepSeekHome } from '@/providers/deepseek/runtime/DeepSeekHome';
 import type { DeepSeekHost } from '@/providers/deepseek/runtime/DeepSeekHost';
@@ -360,4 +363,29 @@ it('hydrates a blank log without paging and reads its first events after activat
   peer.onCall = ordinary;
   await history.hydrateConversationHistory(blank, '/vault');
   expect(blank.messages).toHaveLength(2);
+});
+
+it('skips a cold repair for Side Chat and refuses a direct fork at that reply', async () => {
+  records = [
+    ...records.slice(0, 3), wire(4, 'turn/end', { reason: { kind: 'completed' } }),
+    wire(5, 'turn/start', { turn: 2 }), wire(6, 'user/message', { source: { kind: 'user' }, content: [] }),
+    wire(7, 'assistant/message', { turn: 2, step: 0, message: { content: [{ type: 'text', text: 'partial' }] } }),
+    wire(8, 'turn/end', { reason: { kind: 'interrupted' } }),
+  ];
+  const { messages } = await hydrate(input, '/vault');
+  const forkRequest = jest.fn();
+  const tab = {
+    conversationId: 'root', providerId: 'deepseek', state: { messages, followUps: {} },
+    session: { presentation: { hooks: { forkRequest } } },
+  } as never;
+  const plugin = { getConversationSync: () => null } as never;
+  const capabilities = jest.spyOn(ProviderRegistry, 'getCapabilities').mockReturnValue(DEEPSEEK_PROVIDER_CAPABILITIES);
+  try {
+    expect(DEEPSEEK_PROVIDER_CAPABILITIES.supportsRewind).toBe(false);
+    expect(getSideChatCheckpoint(tab, plugin)).toEqual({ index: 1, id: 'deepseek:seq:4' });
+    await handleForkRequest(tab, plugin, messages!.at(-1)!.id, forkRequest);
+    expect(forkRequest).not.toHaveBeenCalled();
+  } finally {
+    capabilities.mockRestore();
+  }
 });
