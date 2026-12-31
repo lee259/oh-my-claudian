@@ -69,6 +69,12 @@ describe('Oh My Claudian design system invariants', () => {
         /\.claudian-zen \.claudian-input-toolbar-status-group\s*\{[^}]*flex:\s*none;/,
       );
     });
+
+    it('keeps selection-only context chips hidden in compact Zen mode until the Zen capsule has focus', () => {
+      expect(zenCss).toMatch(
+        /\.claudian-zen:not\(:focus-within\)\s+\.claudian-zen-surface-slot\[data-tools="false"\]\s+\.claudian-active-input-slot\s+\.claudian-context-row:not\(:has\(\[data-context-slot\]:not\(\[data-context-slot\$="-selection"\]\)\)\)/,
+      );
+    });
   });
 
   describe('composer toolbar anchor invariants', () => {
