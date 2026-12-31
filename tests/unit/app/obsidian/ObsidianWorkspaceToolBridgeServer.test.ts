@@ -115,3 +115,43 @@ describe('ObsidianWorkspaceToolBridgeServer', () => {
     }
   });
 });
+
+it('scopes web_get to a single credential and exact current-turn URLs, independently of vault access', async () => {
+  const read = jest.fn(async (_url: string, _signal: AbortSignal) => 'untrusted result');
+  const bridge = new ObsidianWorkspaceToolBridgeServer(createAdapter(), read);
+  const a = await bridge.createConnection();
+  const b = await bridge.createConnection();
+  bridge.setAllowedOperations(a.token, ['backlinks']);
+  const access = bridge.enableWebGet(a.token)!;
+  const client = await connectClient(a.endpoint, a.token);
+  const other = await connectClient(b.endpoint, b.token);
+  const url = 'https://example.org/path?q=1';
+  const call = (target = url, extra = {}) => client.callTool({ name: 'web_get', arguments: { url: target, ...extra } });
+  try {
+    expect((await client.listTools()).tools.map(t => t.name)).toContain('web_get');
+    expect((await other.listTools()).tools.map(t => t.name)).toEqual(['vault']);
+    expect((await call()).isError).toBe(true);
+    const signal = new AbortController().signal;
+    access.beginTurn('Summarize ' + url, signal);
+    for (const target of [url + '&secret=1', url.slice(0, -4), 'https://selection.example.org/']) {
+      expect((await call(target)).isError).toBe(true);
+    }
+    expect((await call(url, { method: 'POST' })).isError).toBe(true);
+    expect(read).not.toHaveBeenCalled();
+    expect((await call()).content).toEqual([{ type: 'text', text: expect.stringContaining('untrusted result') }]);
+    expect((await call()).isError).toBe(true);
+    expect(read).toHaveBeenCalledTimes(1);
+    access.beginTurn('Revise', signal);
+    expect(read.mock.calls[0][1].aborted).toBe(true);
+    expect((await call()).isError).toBe(true);
+    access.beginTurn(url, signal);
+    bridge.setAllowedOperations(a.token, []);
+    expect((await call()).isError).toBe(true);
+    access.dispose();
+    expect((await client.listTools()).tools.map(t => t.name)).toEqual(['vault']);
+  } finally {
+    await client.close();
+    await other.close();
+    await bridge.dispose();
+  }
+});

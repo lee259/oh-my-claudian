@@ -32,7 +32,7 @@ describe('InlineEditService', () => {
       instruction: 'Improve',
       mode: 'selection',
       notePath: 'note.md',
-      selectedText: 'draft',
+      selectedText: 'draft https://selection.example/',
     });
     await waitFor(() => backend.sessions[0]?.requests.length === 1);
     backend.sessions[0].emitText('Which tone?');
@@ -57,6 +57,8 @@ describe('InlineEditService', () => {
     backend.sessions[0].complete();
     await expect(revision).resolves.toMatchObject({ editedText: 'Done', success: true });
 
+    expect(backend.sessions[0].requests.map(request => request.context?.userInstruction))
+      .toEqual(['Improve', 'Formal', 'Shorten']);
     expect(backend.sessions).toHaveLength(1);
     expect(backend.configs[0]).toMatchObject({
       lifecycle: 'ephemeral',

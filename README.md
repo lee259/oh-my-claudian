@@ -76,6 +76,7 @@ If you need [scheduled tasks](https://github.com/YishenTu/claudian/blob/d24c2d32
 - **Unified model & effort controls**: Search enabled models, star favorites, filter by provider, and adjust reasoning effort inline.
 - **Background alerts** Turn on notifications to hear a chime when an agent needs input or finishes a long reply while you’re in another window. Desktop notifications require system permission.
 - **Inline edit**: Select text in any note and run **Oh My Claudian: Inline edit** to compare original vs. proposed wording, ask follow-ups in the same preview, or move the draft into chat.
+  - **OpenCode 2.7.0 only** — Enable **Read links in inline edits** in OpenCode settings (off by default). Type up to three space-separated public HTTPS URLs in the current instruction. Each can be fetched once via GET on port 443, without redirects or sign-in. Links in selected text and previous turns grant no access. Native web restrictions or unverifiable configuration can block reads.
 
 <img src="assets/screenshots/inline-edit.png" width="722" alt="Inline edit showing the original and proposed wording, a follow-up request, and Accept and Reject controls">
 

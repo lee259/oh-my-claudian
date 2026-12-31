@@ -1018,6 +1018,8 @@
       "hiddenCommandsDesc": "Masquez les commandes d'exécution proposées par Grok Build dans la liste déroulante. Saisissez les noms sans barre oblique initiale, un par ligne."
     },
     "opencode": {
+      "inlineWebGet": "Lire les liens pendant la modification en ligne",
+      "inlineWebGetDesc": "OpenCode 2.7.0 uniquement. GET sur 3 liens HTTPS publics maximum par consigne, séparés par des espaces.",
       "cliPathDesc": "Chemin absolu facultatif vers la CLI OpenCode. Laissez vide pour utiliser PATH. Collez le résultat de « which opencode » (ou « where opencode » sous Windows).",
       "hiddenCommandsDesc": "Masquez certaines commandes et compétences OpenCode de la liste déroulante. Saisissez les noms sans barre oblique initiale, un par ligne.",
       "environment": {

@@ -60,7 +60,9 @@ export interface OpencodeSessionKernel {
     configOptions?: AcpSessionConfigOption[] | null;
   }>;
   /** `userText` locates typed input whose native skill mentions may be resolved. */
-  prompt(request: AcpPromptRequest, userText?: OpencodeTextRange | null): Promise<Pick<
+  prompt(request: AcpPromptRequest, userText?: OpencodeTextRange | null, webTurn?: {
+    instruction: string; signal: AbortSignal;
+  }): Promise<Pick<
     AcpPromptResponse,
     'usage' | 'userMessageId'
   > & Partial<Pick<AcpPromptResponse, 'stopReason'>> & { readonly nativeAssistantId?: string }>;
