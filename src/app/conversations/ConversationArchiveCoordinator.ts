@@ -21,7 +21,8 @@ export class ConversationArchiveCoordinator {
     const busy = () => ids.some(key => this.deps.hasWork(key));
     if (isArchived) {
       if (busy()) throw this.deps.busyError();
-      await Promise.all(ids.map(key => this.deps.cool(key)));
+      const cooling = ids.map(key => this.deps.cool(key)).filter(task => task !== undefined);
+      await Promise.all(cooling);
       if (busy()) throw this.deps.busyError();
     }
     const changed: string[] = [];
