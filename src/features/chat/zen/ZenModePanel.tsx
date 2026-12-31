@@ -12,6 +12,14 @@ import { ZenPanelDock } from './ZenPanelDock';
 
 let sequence = 0;
 
+function hasEditorDraft(editor?: HTMLElement): boolean {
+  if (!editor) return false;
+  if ('value' in editor && typeof (editor as HTMLTextAreaElement).value === 'string') {
+    return (editor as HTMLTextAreaElement).value.trim().length > 0;
+  }
+  return (editor.textContent ?? '').trim().length > 0;
+}
+
 /** Hosts the existing chat presentation; the source retains all runtime and editor state. */
 export class ZenModePanel {
   readonly root: HTMLElement;
@@ -28,6 +36,9 @@ export class ZenModePanel {
   private toolsOpen = false;
   private editor?: HTMLElement;
   private attention = false;
+  private readonly onEditorInput = (): void => {
+    this.updateRestingState();
+  };
   private readonly resize: ZenHistoryResize;
   private readonly dock: ZenPanelDock;
   private readonly newChatDrag: ZenNewChatDrag;
@@ -170,11 +181,15 @@ export class ZenModePanel {
     const pickerOpen = this.source.conversationPicker.element.classList.contains('visible');
     const composer = this.source.getComposer?.();
     if (composer?.editor !== this.editor) {
+      this.editor?.removeEventListener('input', this.onEditorInput);
       this.editor = composer?.editor;
+      this.editor?.addEventListener('input', this.onEditorInput);
       this.toolsOpen = false;
       this.lastHeader = '';
     }
     if (activity.requiresAction || this.minimized) this.toolsOpen = false;
+    this.root.classList.toggle('is-working', activity.working);
+    this.updateRestingState(activity);
     const canStartNewConversation = typeof this.source.startNewConversation === 'function';
     const header = JSON.stringify([
       composer?.attached, this.toolsOpen, activity, backgroundTasks, pickerOpen,
@@ -276,13 +291,41 @@ export class ZenModePanel {
     for (const [element, top] of this.scrollPositions) element.scrollTop = top;
   }
 
-  private onFocusIn = (): void => {
+  private updateRestingState(
+    activity?: ReturnType<ZenModeSource['getPreview']>,
+    nextFocus?: EventTarget | null,
+  ): void {
+    const current = activity ?? this.source.getPreview();
+    const activeEl = nextFocus !== undefined
+      ? (nextFocus instanceof Node ? nextFocus : null)
+      : this.root.ownerDocument.activeElement;
+    const focusedInside = Boolean(
+      activeEl
+      && this.root.contains(activeEl)
+      && activeEl !== this.grip.current,
+    );
+    const openMenu = Boolean(this.source.surface.querySelector('.claudian-input-footer.has-open-menu'));
+    const pickerOpen = this.source.conversationPicker.element.classList.contains('visible');
+    const resting = !this.expanded
+      && !this.minimized
+      && !current.requiresAction
+      && !this.toolsOpen
+      && !pickerOpen
+      && !openMenu
+      && !focusedInside
+      && !hasEditorDraft(this.editor);
+    this.root.classList.toggle('is-resting', resting);
+  }
+
+  private onFocusIn = (event: FocusEvent): void => {
+    this.updateRestingState(undefined, event.target);
     if (this.pushedScope) return;
     this.options.app.keymap?.pushScope(this.keyScope);
     this.pushedScope = true;
   };
 
   private onFocusOut = (event: FocusEvent): void => {
+    this.updateRestingState(undefined, event.relatedTarget);
     if (event.relatedTarget && this.root.contains(event.relatedTarget as Node)) return;
     this.popScope();
   };
@@ -304,6 +347,7 @@ export class ZenModePanel {
       this.refreshFrame = null;
     }
     this.observer.disconnect();
+    this.editor?.removeEventListener('input', this.onEditorInput);
     this.newChatDrag.destroy();
     this.resize.destroy();
     this.dock.destroy();
