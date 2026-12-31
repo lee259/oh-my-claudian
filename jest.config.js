@@ -3,7 +3,7 @@ const baseConfig = {
   preset: 'ts-jest',
   testEnvironment: 'node',
   transform: {
-    'node_modules/(parse5|entities)/.+\\.js$': ['ts-jest', { tsconfig: 'tsconfig.jest.json' }],
+    'node_modules[/\\\\](parse5|entities)[/\\\\].+\\.js$': ['ts-jest', { tsconfig: 'tsconfig.jest.json' }],
     '^.+\\.tsx?$': ['ts-jest', { tsconfig: 'tsconfig.jest.json' }],
   },
   roots: ['<rootDir>/src', '<rootDir>/tests'],
