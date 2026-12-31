@@ -3,6 +3,8 @@ import { get } from 'node:https';
 import { BlockList, isIP } from 'node:net';
 import type { Readable } from 'node:stream';
 
+import { parseFragment } from 'parse5';
+
 const MAX_BYTES = 2 * 1024 * 1024;
 const MAX_CHARS = 30_000;
 
@@ -61,14 +63,23 @@ const transport: WebTransport = {
   },
 };
 
+const skippedTags = new Set(['script', 'style', 'noscript', 'iframe', 'object', 'svg', 'template']);
+const lineBreakTags = new Set(['br', 'p', 'div', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'li', 'tr']);
+
 function htmlText(html: string): string {
-  // Template contents stay inert. Never attach them to a live document.
-  const template = createEl('template');
-  template.innerHTML = html;
-  const fragment = template.content;
-  fragment.querySelectorAll('script,style,noscript,iframe,object,svg,template').forEach(node => node.remove());
-  fragment.querySelectorAll('br,p,div,h1,h2,h3,h4,h5,h6,li,tr').forEach(node => node.before('\n'));
-  return (fragment.textContent ?? '').replace(/[ \t]+/g, ' ').replace(/\n\s*\n/g, '\n').trim();
+  // Walk the detached parse tree iteratively so deep markup cannot exhaust the call stack.
+  const pending = parseFragment(html).childNodes.reverse();
+  const parts: string[] = [];
+  while (pending.length) {
+    const node = pending.pop()!;
+    if ('value' in node) {
+      parts.push(node.value);
+    } else if ('tagName' in node && !skippedTags.has(node.tagName)) {
+      if (lineBreakTags.has(node.tagName)) parts.push('\n');
+      for (let i = node.childNodes.length - 1; i >= 0; i--) pending.push(node.childNodes[i]);
+    }
+  }
+  return parts.join('').replace(/[ \t]+/g, ' ').replace(/\n\s*\n/g, '\n').trim();
 }
 
 export async function readWebPage(raw: string, parent: AbortSignal, network = transport): Promise<string> {
@@ -85,7 +96,9 @@ export async function readWebPage(raw: string, parent: AbortSignal, network = tr
   signal.throwIfAborted();
   const addresses = await Promise.race([
     network.lookup(url.hostname),
-    new Promise<never>((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true })),
+    new Promise<never>((_, reject) => signal.addEventListener('abort', () => {
+      reject(signal.reason instanceof Error ? signal.reason : new Error('Web request aborted.'));
+    }, { once: true })),
   ]);
   signal.throwIfAborted();
   if (!addresses.length || !addresses.every(isPublicAddress)) throw new Error('Non-public destination.');

@@ -26,6 +26,23 @@ describe('public HTTPS reader', () => {
     },
   );
 
+  it('extracts formatted HTML text without a browser DOM', async () => {
+    const html = '<h1>A &amp; B</h1><script>hidden</script><style>hidden</style><svg>hidden</svg>'
+      + '<template>hidden</template><noscript>hidden</noscript><iframe>hidden</iframe><object>hidden</object>'
+      + '<p>One   <b>two</b><br>three</p>';
+    get.mockResolvedValueOnce(response(200, { 'content-type': 'text/html' }, html));
+    await expect(readWebPage('https://example.org/', signal, { lookup, get })).resolves.toBe('A & B\nOne two\nthree');
+  });
+
+  it('rejects with an Error when cancelled during DNS lookup with a string reason', async () => {
+    const controller = new AbortController();
+    lookup.mockReturnValueOnce(new Promise(() => {}));
+    const page = readWebPage('https://example.org/', controller.signal, { lookup, get });
+    controller.abort('cancelled');
+    await expect(page).rejects.toBeInstanceOf(Error);
+    expect(get).not.toHaveBeenCalled();
+  });
+
   it('rejects mixed DNS answers before opening a socket', async () => {
     lookup.mockResolvedValueOnce(['1.1.1.1', '::1']);
     await expect(readWebPage('https://example.org/', signal, { lookup, get })).rejects.toThrow();

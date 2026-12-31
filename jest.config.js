@@ -3,6 +3,7 @@ const baseConfig = {
   preset: 'ts-jest',
   testEnvironment: 'node',
   transform: {
+    'node_modules[/\\\\](parse5|entities)[/\\\\].+\\.js$': ['ts-jest', { tsconfig: 'tsconfig.jest.json' }],
     '^.+\\.tsx?$': ['ts-jest', { tsconfig: 'tsconfig.jest.json' }],
   },
   roots: ['<rootDir>/src', '<rootDir>/tests'],
@@ -20,7 +21,7 @@ const baseConfig = {
     '^@modelcontextprotocol/sdk/(.*)$': '<rootDir>/node_modules/@modelcontextprotocol/sdk/dist/cjs/$1',
   },
   transformIgnorePatterns: [
-    'node_modules/(?!(@anthropic-ai/claude-agent-sdk)/)',
+    'node_modules/(?!(?:[.]pnpm/[^/]+/node_modules/)?(?:@anthropic-ai/claude-agent-sdk|parse5|entities)/)',
   ],
 };
 

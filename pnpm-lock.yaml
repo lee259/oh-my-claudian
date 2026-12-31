@@ -59,6 +59,9 @@ importers:
       cross-spawn:
         specifier: 7.1.2
         version: 7.1.2
+      parse5:
+        specifier: 8.1.1
+        version: 8.1.1
       preact:
         specifier: ^10.29.8
         version: 10.29.8(preact-render-to-string@6.6.5)
