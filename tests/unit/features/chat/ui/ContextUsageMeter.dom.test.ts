@@ -175,6 +175,8 @@ describe('ContextUsageMeter', () => {
     meter.setWorkingContext([file], { onOpenFile });
     parentEl.querySelector('.claudian-context-meter').click();
     await Promise.resolve();
+    (parentEl.querySelector('.claudian-context-popover-files-trigger') as HTMLButtonElement).click();
+    await Promise.resolve();
     const stats = () => parentEl.querySelector('.claudian-context-popover-file-stats');
     expect(stats()).toBeNull();
 
@@ -184,7 +186,7 @@ describe('ContextUsageMeter', () => {
     expect(stats()).toBeNull();
   });
 
-  it('opens a working context popover with token details and clickable session notes', async () => {
+  it('opens a working context popover with summary first and navigates to clickable session notes', async () => {
     const onOpenFile = jest.fn();
     meter.update(makeUsage({ contextTokens: 50000, contextWindow: 200000, percentage: 25 }));
     meter.setWorkingContext(
@@ -205,6 +207,13 @@ describe('ContextUsageMeter', () => {
     const popover = parentEl.querySelector('.claudian-context-popover');
     expect(popover).not.toBeNull();
     expect(popover?.textContent).toContain('50k / 200k');
+    expect(parentEl.querySelector('.claudian-context-popover-file-list')).toBeNull();
+
+    const filesTrigger = parentEl.querySelector('.claudian-context-popover-files-trigger') as HTMLButtonElement | null;
+    expect(filesTrigger).not.toBeNull();
+    filesTrigger!.click();
+    await Promise.resolve();
+
     expect(popover?.textContent).toContain('Draft.md');
     expect(popover?.textContent).toContain('Q2-OKR.md');
     expect([...parentEl.querySelectorAll('.claudian-context-popover-file-parent')]
