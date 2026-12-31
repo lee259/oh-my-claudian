@@ -626,7 +626,9 @@ export class OpencodeExecutionSession implements ProviderExecutionSession, Steer
       const response = await kernel.prompt({
         prompt: prompt.blocks,
         sessionId: native.sessionId,
-      }, prompt.userText);
+      }, prompt.userText, request.context?.userInstruction && request.toolPolicy.kind === 'read-only'
+        ? { instruction: request.context.userInstruction, signal: request.signal }
+        : undefined);
       this.markNativeConversationContextEstablished(run);
       if (!this.isRunCurrent(run, generation)) return;
       run.nativeCompleted = response.stopReason !== 'cancelled';
@@ -1317,6 +1319,7 @@ function buildKernelConfigurationKey(
   const instructions = request.configuration.systemInstructions;
   return JSON.stringify([
     resolveProfile(request, settings),
+    instructions.kind === 'explicit' && instructions.purpose === 'inline-edit' && settings.inlineWebGet,
     enableObsidianWorkspaceTool,
     instructions.kind,
     instructions.kind === 'explicit'

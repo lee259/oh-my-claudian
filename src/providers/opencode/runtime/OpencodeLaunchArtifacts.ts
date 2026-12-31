@@ -15,9 +15,11 @@ import {
   OPENCODE_BUILD_MODE_ID,
   OPENCODE_PLAN_MODE_ID,
 } from '../modes';
+import { AUX_AGENT_IDS } from './OpencodeExecutionAgents';
 import { resolveOpencodeDatabasePath } from './OpencodePaths';
 
 export interface OpencodeLaunchArtifacts {
+  webPolicyPreserved: boolean;
   configPath: string;
   configContent: string;
   databasePath: string | null;
@@ -87,7 +89,7 @@ export async function prepareOpencodeLaunchArtifacts(
   }
   const configContent = `${JSON.stringify(
     buildOpencodeManagedConfig(
-      baseConfig,
+      baseConfig ?? {},
       systemPrompt ? systemPromptPath : undefined,
       params.userName
         ?? (params.systemPrompt.kind === 'default'
@@ -103,6 +105,10 @@ export async function prepareOpencodeLaunchArtifacts(
   const configPath = await publishArtifact(path.join(artifactsDir, 'config.json'), configContent);
 
   return {
+    // The native catalog cannot report a policy overwritten by our managed config.
+    webPolicyPreserved: baseConfig !== null && !params.runtimeEnv.OPENCODE_CONFIG_CONTENT?.trim()
+      && !params.runtimeEnv.OPENCODE_PERMISSION?.trim()
+      && !(isPlainObject(baseConfig.agent) && AUX_AGENT_IDS.readonly in baseConfig.agent),
     configPath,
     configContent,
     databasePath,
@@ -272,7 +278,7 @@ async function writeIfChanged(filePath: string, content: string, alternate: bool
 async function loadOpencodeBaseConfig(
   configuredPath: string | undefined,
   workspaceRoot: string,
-): Promise<Record<string, unknown>> {
+): Promise<Record<string, unknown> | null> {
   const trimmedPath = configuredPath?.trim();
   if (!trimmedPath) {
     return {};
@@ -286,9 +292,9 @@ async function loadOpencodeBaseConfig(
   try {
     const rawConfig = await fs.readFile(resolvedPath, 'utf8');
     const parsedConfig = JSON.parse(rawConfig) as unknown;
-    return isPlainObject(parsedConfig) ? parsedConfig : {};
+    return isPlainObject(parsedConfig) ? parsedConfig : null;
   } catch {
-    return {};
+    return null;
   }
 }
 

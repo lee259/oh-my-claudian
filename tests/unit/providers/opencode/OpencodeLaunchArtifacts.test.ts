@@ -211,6 +211,26 @@ describe('prepareOpencodeLaunchArtifacts', () => {
     }
   });
 
+  it.each([
+    ['{}', undefined, true],
+    ['{ // unsupported configuration }', undefined, false],
+    ['{}', '{"permission":{"webfetch":"deny"}}', false],
+    ['{"agent":{"claudian-execution-readonly":{"permission":{"webfetch":"deny"}}}}', undefined, false],
+  ] as const)('checks policy sources before managed config replaces them (%s, %s)', async (raw, content, expected) => {
+    const workspaceRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'web-policy-'));
+    try {
+      const configPath = path.join(workspaceRoot, 'config.json');
+      await fs.writeFile(configPath, raw);
+      const launch = await prepareOpencodeLaunchArtifacts({
+        workspaceRoot, systemPrompt: { kind: 'none' },
+        runtimeEnv: { HOME: workspaceRoot, OPENCODE_CONFIG: configPath, OPENCODE_CONFIG_CONTENT: content },
+      });
+      expect(launch.webPolicyPreserved).toBe(expected);
+    } finally {
+      await fs.rm(workspaceRoot, { recursive: true, force: true });
+    }
+  });
+
   it('layers the managed prompt config on top of OPENCODE_CONFIG', async () => {
     const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'claudian-opencode-artifacts-'));
     const baseConfigPath = path.join(tmpRoot, 'opencode.base.json');

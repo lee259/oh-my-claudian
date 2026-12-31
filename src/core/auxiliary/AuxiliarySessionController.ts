@@ -13,6 +13,7 @@ export interface AuxiliaryRequest {
   readonly reasoning?: string | null;
   readonly onProgress?: (text: string) => void;
   readonly prompt: string;
+  readonly userInstruction?: string;
   readonly systemPrompt: string;
 }
 
@@ -96,6 +97,7 @@ export class AuxiliarySessionController {
           purpose: this.owner,
         },
       },
+      ...(request.userInstruction !== undefined ? { context: { userInstruction: request.userInstruction } } : {}),
       input: [{ text: request.prompt, type: 'text' }],
       signal: abortController.signal,
       toolPolicy: this.toolPolicy,

@@ -66,7 +66,7 @@ jest.mock('@/providers/opencode/runtime/OpencodeLaunchArtifacts', () => {
 
 jest.mock('@/providers/opencode/runtime/OpencodeVersion', () => ({
   assertOpencodeSessionCompatibility: jest.fn(),
-  detectOpencodeNativeVersion: jest.fn().mockResolvedValue(1),
+  detectOpencodeVersion: jest.fn().mockResolvedValue({ major: 1 }),
 }));
 
 import type { AcpSessionUpdate } from '@/providers/acp';
