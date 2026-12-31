@@ -4,6 +4,7 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } fro
 
 import type { UsageInfo } from '@/core/types';
 import { t } from '@/i18n/i18n';
+import { ObsidianIcon } from '@/shared/ui/ObsidianIcon';
 
 import { getFileBasename, getFileParentLabels } from '../utils/activityFilePath';
 import { AccountQuotaPanel, type QuotaPanelProps } from './AccountQuotaPanel';
@@ -64,6 +65,7 @@ export function ContextUsageMeterView({
   compactDisabled = false,
 }: ContextUsageMeterViewProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [view, setView] = useState<'summary' | 'files' | 'quota'>('summary');
   const rootRef = useRef<HTMLDivElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const returnTarget = useRef<HTMLButtonElement | null>(null);
@@ -76,6 +78,7 @@ export function ContextUsageMeterView({
     warning: usage.percentage > 80,
     open: trigger => {
       returnTarget.current = trigger;
+      setView('summary');
       setIsOpen(true);
     },
   } : null);
@@ -87,6 +90,14 @@ export function ContextUsageMeterView({
   useEffect(() => {
     if (!visible && isOpen) setIsOpen(false);
   }, [visible, isOpen]);
+
+  useEffect(() => {
+    if (!isOpen && view !== 'summary') setView('summary');
+  }, [isOpen, view]);
+
+  useEffect(() => {
+    if (view === 'files' && files.length === 0) setView('summary');
+  }, [view, files.length]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -132,7 +143,8 @@ export function ContextUsageMeterView({
   const tooltip = warning ? `${details} (${t('chat.composer.contextUsageApproachingLimit')})` : details;
   const offset = CIRCUMFERENCE - (clampedPercent / 100) * CIRCUMFERENCE;
 
-  const parents = isOpen ? getFileParentLabels(files.map(file => file.path)) : null;
+  const parents = isOpen && view === 'files' ? getFileParentLabels(files.map(file => file.path)) : null;
+  const hasQuotaSources = Boolean(isOpen && getQuotaSources?.().length);
   const toggleOpen = () => {
     if (!usage) return;
     setIsOpen(open => !open);
@@ -144,7 +156,8 @@ export function ContextUsageMeterView({
       className={`claudian-context-meter${visible ? '' : ' claudian-hidden'}${warning ? ' warning' : ''}${isOpen ? ' claudian-context-meter--open' : ''}`}
       role="progressbar"
       tabIndex={usage ? 0 : -1}
-      aria-label={t('chat.composer.contextUsage')}
+      aria-label={isOpen ? undefined : t('chat.composer.contextUsage')}
+      aria-labelledby={isOpen ? 'claudian-context-popover-title' : undefined}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={pending ? undefined : usage?.percentage}
@@ -174,82 +187,119 @@ export function ContextUsageMeterView({
           ref={popoverRef}
           tabIndex={-1}
           className="claudian-context-popover"
+          data-view={view}
           role="dialog"
           aria-labelledby="claudian-context-popover-title"
           onClick={(event) => event.stopPropagation()}
         >
-          <div className="claudian-context-popover-header">
-            <span id="claudian-context-popover-title" className="claudian-context-popover-title">{t('chat.composer.contextUsage')}</span>
-            {!pending && <span className="claudian-context-popover-percent">{`${usage.percentage}%`}</span>}
-          </div>
-          {pending ? <div className="claudian-context-popover-tokens">{details}</div> : (
+          {view === 'summary' && (
             <>
-              <div className="claudian-context-popover-bar" aria-hidden="true">
-                <div className="claudian-context-popover-bar-fill" style={{ width: `${clampedPercent}%` }} />
+              <div className="claudian-context-popover-header">
+                <span id="claudian-context-popover-title" className="claudian-context-popover-title">{t('chat.composer.contextUsage')}</span>
+                {!pending && <span className="claudian-context-popover-percent">{`${usage.percentage}%`}</span>}
               </div>
-              <div className="claudian-context-popover-tokens-row">
-                <span className="claudian-context-popover-tokens">{details}</span>
-                <span className="claudian-context-popover-remaining">
-                  {t('chat.composer.contextRemaining', { tokens: formatTokens(remainingTokens) })}
-                </span>
-              </div>
+              {pending ? <div className="claudian-context-popover-tokens">{details}</div> : (
+                <>
+                  <div className="claudian-context-popover-bar" aria-hidden="true">
+                    <div className="claudian-context-popover-bar-fill" style={{ width: `${clampedPercent}%` }} />
+                  </div>
+                  <div className="claudian-context-popover-tokens-row">
+                    <span className="claudian-context-popover-tokens">{details}</span>
+                    <span className="claudian-context-popover-remaining">
+                      {t('chat.composer.contextRemaining', { tokens: formatTokens(remainingTokens) })}
+                    </span>
+                  </div>
+                </>
+              )}
+              {!pending && hasBreakdown && (
+                <div className="claudian-context-popover-breakdown">
+                  <div className="claudian-context-popover-breakdown-row">
+                    <span>{t('chat.composer.contextInputTokens')}</span>
+                    <span className="claudian-context-popover-breakdown-value">{formatTokens(inputTokens)}</span>
+                  </div>
+                  {cacheReadTokens > 0 && (
+                    <div className="claudian-context-popover-breakdown-row">
+                      <span>{t('chat.composer.contextCacheRead')}</span>
+                      <span className="claudian-context-popover-breakdown-value">
+                        {formatTokens(cacheReadTokens)}
+                        {cacheHitPercent > 0 ? ` (${cacheHitPercent}%)` : ''}
+                      </span>
+                    </div>
+                  )}
+                  {cacheWriteTokens > 0 && (
+                    <div className="claudian-context-popover-breakdown-row">
+                      <span>{t('chat.composer.contextCacheWrite')}</span>
+                      <span className="claudian-context-popover-breakdown-value">
+                        {formatTokens(cacheWriteTokens)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+              {warning && (
+                <div className="claudian-context-popover-warning">
+                  {t('chat.composer.contextUsageApproachingLimit')}
+                </div>
+              )}
+              {onCompact && usage.contextTokens > 0 && (
+                <button
+                  type="button"
+                  className={`claudian-context-popover-compact${warning ? ' is-warning' : ''}`}
+                  disabled={compactDisabled}
+                  onClick={() => {
+                    setIsOpen(false);
+                    onCompact();
+                  }}
+                >
+                  <span
+                    className="claudian-context-popover-compact-icon"
+                    aria-hidden="true"
+                    ref={element => {
+                      if (element) setIcon(element, 'minimize-2');
+                    }}
+                  />
+                  <span>{t('chat.composer.compactContext')}</span>
+                </button>
+              )}
+              {(files.length > 0 || hasQuotaSources) && (
+                <div className="claudian-context-popover-nav">
+                  {files.length > 0 && (
+                    <button
+                      type="button"
+                      className="claudian-context-popover-nav-row claudian-context-popover-files-trigger"
+                      onClick={() => setView('files')}
+                    >
+                      <ObsidianIcon className="claudian-context-popover-nav-icon" icon="files" />
+                      <span className="claudian-context-popover-nav-label">{formatFilesSummary(files)}</span>
+                      <ObsidianIcon className="claudian-quota-toggle-chevron" icon="chevron-right" />
+                    </button>
+                  )}
+                  {hasQuotaSources && (
+                    <button
+                      type="button"
+                      className="claudian-context-popover-nav-row claudian-quota-toggle"
+                      aria-expanded={false}
+                      onClick={() => setView('quota')}
+                    >
+                      <ObsidianIcon className="claudian-context-popover-nav-icon" icon="gauge" />
+                      <span className="claudian-context-popover-nav-label">{t('chat.composer.accountQuota')}</span>
+                      <ObsidianIcon className="claudian-quota-toggle-chevron" icon="chevron-right" />
+                    </button>
+                  )}
+                </div>
+              )}
             </>
           )}
-          {!pending && hasBreakdown && (
-            <div className="claudian-context-popover-breakdown">
-              <div className="claudian-context-popover-breakdown-row">
-                <span>{t('chat.composer.contextInputTokens')}</span>
-                <span className="claudian-context-popover-breakdown-value">{formatTokens(inputTokens)}</span>
-              </div>
-              {cacheReadTokens > 0 && (
-                <div className="claudian-context-popover-breakdown-row">
-                  <span>{t('chat.composer.contextCacheRead')}</span>
-                  <span className="claudian-context-popover-breakdown-value">
-                    {formatTokens(cacheReadTokens)}
-                    {cacheHitPercent > 0 ? ` (${cacheHitPercent}%)` : ''}
-                  </span>
-                </div>
-              )}
-              {cacheWriteTokens > 0 && (
-                <div className="claudian-context-popover-breakdown-row">
-                  <span>{t('chat.composer.contextCacheWrite')}</span>
-                  <span className="claudian-context-popover-breakdown-value">
-                    {formatTokens(cacheWriteTokens)}
-                  </span>
-                </div>
-              )}
-            </div>
-          )}
-          {warning && (
-            <div className="claudian-context-popover-warning">
-              {t('chat.composer.contextUsageApproachingLimit')}
-            </div>
-          )}
-          {onCompact && usage.contextTokens > 0 && (
-            <button
-              type="button"
-              className={`claudian-context-popover-compact${warning ? ' is-warning' : ''}`}
-              disabled={compactDisabled}
-              onClick={() => {
-                setIsOpen(false);
-                onCompact();
-              }}
-            >
-              <span
-                className="claudian-context-popover-compact-icon"
-                aria-hidden="true"
-                ref={element => {
-                  if (element) setIcon(element, 'minimize-2');
-                }}
-              />
-              <span>{t('chat.composer.compactContext')}</span>
-            </button>
-          )}
-          {files.length > 0 && (
-            <div className="claudian-context-popover-files">
-              <div className="claudian-context-popover-section-label">
-                {formatFilesSummary(files)}
-              </div>
+          {view === 'files' && (
+            <div className="claudian-context-popover-subview">
+              <button
+                type="button"
+                className="claudian-context-popover-back"
+                onClick={() => setView('summary')}
+              >
+                <ObsidianIcon className="claudian-context-popover-nav-icon" icon="chevron-left" />
+                <span id="claudian-context-popover-title">{formatFilesSummary(files)}</span>
+              </button>
               <div className="claudian-context-popover-file-list">
                 {files.map(file => {
                   const name = getFileBasename(file.path);
@@ -293,7 +343,14 @@ export function ContextUsageMeterView({
               </div>
             </div>
           )}
-          <AccountQuotaPanel getQuotaSources={getQuotaSources} />
+          {view === 'quota' && (
+            <AccountQuotaPanel
+              getQuotaSources={getQuotaSources}
+              defaultOpen
+              hideToggle
+              onBack={() => setView('summary')}
+            />
+          )}
         </div>
       )}
     </div>
