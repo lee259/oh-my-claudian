@@ -1,4 +1,4 @@
-import { useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 
 import { t } from '../../../i18n/i18n';
 import { ObsidianIcon } from '../../../shared/ui/ObsidianIcon';
@@ -72,6 +72,13 @@ export function InputToolbarView({
   onSlot,
 }: InputToolbarViewProps) {
   const actionsRef = useRef<HTMLButtonElement>(null);
+  const [quotaViewOpen, setQuotaViewOpen] = useState(false);
+  useEffect(() => {
+    if (!menuOpen && quotaViewOpen) setQuotaViewOpen(false);
+  }, [menuOpen, quotaViewOpen]);
+  const quotaSources = menuOpen ? getQuotaSources?.() : undefined;
+  const hasQuotaSources = Boolean(quotaSources?.length);
+  const showQuotaView = menuOpen && quotaViewOpen && hasQuotaSources;
   const showUsageRow = Boolean(showUsageInMenu && usageControls);
   const showSettingsRow = Boolean(narrow && modelControls);
   const clampedUsage = Math.min(100, Math.max(0, usageControls?.percentage ?? 0));
@@ -95,6 +102,7 @@ export function InputToolbarView({
         <div
           aria-labelledby={`${menuId}-trigger`}
           className="claudian-context-actions-menu"
+          data-view={showQuotaView ? 'quota' : 'actions'}
           hidden={!menuOpen}
           id={menuId}
           role="group"
@@ -105,6 +113,7 @@ export function InputToolbarView({
               type="button"
               className={`claudian-context-action-button claudian-context-action-usage${usageControls.warning ? ' is-warning' : ''}`}
               aria-haspopup="dialog"
+              hidden={showQuotaView}
               onClick={() => {
                 onMenuToggle();
                 if (actionsRef.current) usageControls.open(actionsRef.current);
@@ -133,6 +142,7 @@ export function InputToolbarView({
               type="button"
               className="claudian-context-action-button claudian-context-action-settings"
               aria-haspopup="dialog"
+              hidden={showQuotaView}
               onClick={() => {
                 onMenuToggle();
                 modelControls.open();
@@ -143,26 +153,57 @@ export function InputToolbarView({
             </button>
           )}
           {(showUsageRow || showSettingsRow) && (
-            <div className="claudian-context-action-divider" role="separator" />
+            <div className="claudian-context-action-divider" role="separator" hidden={showQuotaView} />
           )}
           <button
             className="claudian-context-action-button claudian-context-action-add-context"
             type="button"
+            hidden={showQuotaView}
             onClick={onAddContext}
           >
             <ObsidianIcon className="claudian-context-action-icon" icon="file-plus" />
             <span>{addContextLabel}</span>
           </button>
           {onAddPdf && (
-            <button className="claudian-context-action-button" type="button" onClick={onAddPdf}>
+            <button
+              className="claudian-context-action-button"
+              type="button"
+              hidden={showQuotaView}
+              onClick={onAddPdf}
+            >
               <ObsidianIcon className="claudian-context-action-icon" icon="file-text" />
               <span>{t('chat.composer.pdfInput')}</span>
             </button>
           )}
-          {menuOpen && <AccountQuotaPanel getQuotaSources={getQuotaSources} />}
-          <div className="claudian-context-action-section claudian-context-action-section--external">
+          <div
+            className="claudian-context-action-section claudian-context-action-section--external"
+            hidden={showQuotaView}
+          >
             <Slot name="context-external" onSlot={onSlot} />
           </div>
+          {hasQuotaSources && !showQuotaView && (
+            <>
+              <div className="claudian-context-action-divider" role="separator" />
+              <button
+                type="button"
+                className="claudian-context-action-button claudian-quota-toggle"
+                aria-expanded={false}
+                onClick={() => setQuotaViewOpen(true)}
+              >
+                <ObsidianIcon className="claudian-context-action-icon" icon="gauge" />
+                <span className="claudian-quota-toggle-label">{t('chat.composer.accountQuota')}</span>
+                <ObsidianIcon className="claudian-quota-toggle-chevron" icon="chevron-right" />
+              </button>
+            </>
+          )}
+          {showQuotaView && (
+            <AccountQuotaPanel
+              getQuotaSources={getQuotaSources}
+              defaultOpen
+              hideToggle
+              onBack={() => setQuotaViewOpen(false)}
+            />
+          )}
         </div>
       </div>
       <div className="claudian-input-toolbar-group claudian-input-toolbar-config-group">

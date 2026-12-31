@@ -10,6 +10,34 @@ it('uses only native buckets and never includes account descriptions or raw resp
   expect(() => decodeAntigravityQuota({ status: 'error' })).toThrow();
 });
 
+it('preserves group names and normalizes generic limit buckets into structured windows', () => {
+  const command = {
+    data: {
+      groups: [
+        {
+          name: 'Gemini',
+          buckets: [
+            { name: 'Weekly Limit Remaining', window: 'weekly', remaining_fraction: 0.609 },
+            { name: 'Five Hour Limit Remaining', window: '5h', remaining_fraction: 0.977 },
+          ],
+        },
+        {
+          buckets: [
+            { name: 'Weekly Limit Remaining', window: 'weekly', remaining_fraction: 1 },
+          ],
+        },
+      ],
+    },
+  };
+  const decoded = decodeAntigravityQuota({ command });
+  expect(decoded.windows).toHaveLength(3);
+  expect(decoded.windows[0]).toMatchObject({ label: 'Gemini', minutes: 10080 });
+  expect(decoded.windows[0].used).toBeCloseTo(39.1, 1);
+  expect(decoded.windows[1]).toMatchObject({ label: 'Gemini', minutes: 300 });
+  expect(decoded.windows[1].used).toBeCloseTo(2.3, 1);
+  expect(decoded.windows[2]).toEqual({ label: undefined, minutes: 10080, used: 0, resetAt: undefined });
+});
+
 it('never runs usage on an unverified agy and only requests structured output on supported versions', async () => {
   const run = jest.spyOn(await import('@/core/process/ProcessProbe'), 'runProcessProbe')
     .mockResolvedValueOnce('1.5.30').mockResolvedValueOnce('1.6.4\n')
