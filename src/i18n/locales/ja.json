@@ -1018,6 +1018,8 @@
       "hiddenCommandsDesc": "Grok Build がコマンドドロップダウンに表示するランタイムコマンドを非表示にします。先頭のスラッシュなしで 1 行に 1 つ入力してください。"
     },
     "opencode": {
+      "inlineWebGet": "インライン編集でリンクを読み取る",
+      "inlineWebGetDesc": "OpenCode 2.7.0 限定。指示ごとに空白で区切った公開 HTTPS リンクを最大 3 件 GET で取得します。",
       "cliPathDesc": "OpenCode CLI の絶対パス（任意）。空欄の場合は PATH を使用します。「which opencode」の出力を貼り付けてください（Windows では「where opencode」）。",
       "hiddenCommandsDesc": "OpenCode の特定のコマンドとスキルをドロップダウンから非表示にします。先頭のスラッシュなしで 1 行に 1 つ入力してください。",
       "environment": {

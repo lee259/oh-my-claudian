@@ -1018,6 +1018,8 @@
       "hiddenCommandsDesc": "隐藏 Grok Build 在命令下拉框中提供的运行时命令。每行一个名称，不带前导斜杠。"
     },
     "opencode": {
+      "inlineWebGet": "在内联编辑中读取链接",
+      "inlineWebGetDesc": "仅 OpenCode 2.7.0。每轮指令可用 GET 读取最多 3 个公网 HTTPS 链接，空格分隔。",
       "cliPathDesc": "可选的 OpenCode CLI 绝对路径。留空会查找 PATH。可粘贴 \"which opencode\" 的输出（Windows 使用 \"where opencode\"）。",
       "hiddenCommandsDesc": "隐藏 OpenCode 的特定命令与技能。每行一个名称，不带前导斜杠。",
       "environment": {

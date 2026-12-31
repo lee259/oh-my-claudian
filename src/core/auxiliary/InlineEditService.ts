@@ -45,7 +45,7 @@ export class InlineEditService implements InlineEditServiceContract {
     } catch (error) {
       return toFailure(error);
     }
-    return this.sendMessage(buildInlineEditPrompt(request));
+    return this.sendMessage(buildInlineEditPrompt(request), request.instruction);
   }
 
   async continueConversation(
@@ -65,7 +65,7 @@ export class InlineEditService implements InlineEditServiceContract {
     const prompt = contextFiles?.length
       ? appendContextFiles(message, contextFiles)
       : message;
-    return this.sendMessage(prompt);
+    return this.sendMessage(prompt, message);
   }
 
   cancel(): void {
@@ -73,11 +73,12 @@ export class InlineEditService implements InlineEditServiceContract {
     this.controller.cancel();
   }
 
-  private async sendMessage(prompt: string): Promise<InlineEditResult> {
+  private async sendMessage(prompt: string, userInstruction: string): Promise<InlineEditResult> {
     try {
       const text = await this.controller.execute({
         model: this.modelOverride,
         prompt,
+        userInstruction,
         systemPrompt: getInlineEditSystemPrompt(),
       });
       this.hasConversation = true;
