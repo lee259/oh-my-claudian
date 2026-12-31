@@ -18,7 +18,7 @@ describe('buildOmpLaunchSpec', () => {
     )).toEqual({ PATH: '/usr/bin', OMP_PROFILE: 'omp-work' });
   });
 
-  it('starts OMP in ACP mode with an explicit safe approval policy', () => {
+  it('starts ACP with safe approval and leaves title generation to Claudian', () => {
     const spec = buildOmpLaunchSpec({
       command: '/usr/local/bin/omp',
       cwd: '/vault/project',
@@ -27,7 +27,7 @@ describe('buildOmpLaunchSpec', () => {
     });
 
     expect(spec).toEqual({
-      args: ['acp', '--approval-mode', 'always-ask'],
+      args: ['acp', '--approval-mode', 'always-ask', '--no-title'],
       command: '/usr/local/bin/omp',
       cwd: '/vault/project',
       env: { OMP_PROFILE: 'test', PATH: '/usr/local/bin' },
@@ -40,7 +40,7 @@ describe('buildOmpLaunchSpec', () => {
       command: 'omp',
       cwd: '/vault/project',
       settings: DEFAULT_OMP_PROVIDER_SETTINGS,
-    }).args).toEqual(['acp', '--approval-mode', 'always-ask', '--extension', '/path with spaces/ext.ts']);
+    }).args).toEqual(['acp', '--approval-mode', 'always-ask', '--extension', '/path with spaces/ext.ts', '--no-title']);
   });
 
   it('stores isolated metadata sessions outside the user session directory', () => {
@@ -50,8 +50,19 @@ describe('buildOmpLaunchSpec', () => {
       sessionDirectory: '/tmp/claudian-omp-metadata',
       settings: DEFAULT_OMP_PROVIDER_SETTINGS,
     }).args).toEqual([
-      'acp', '--approval-mode', 'always-ask', '--session-dir', '/tmp/claudian-omp-metadata',
+      'acp', '--approval-mode', 'always-ask', '--session-dir', '/tmp/claudian-omp-metadata', '--no-title',
     ]);
+  });
+
+  it('disables native titles for auxiliary sessions with a role selector', () => {
+    const { args } = buildOmpLaunchSpec({
+      command: 'omp',
+      cwd: '/vault',
+      modelSelector: '@fast',
+      sessionDirectory: '/tmp/claudian-omp-session',
+      settings: DEFAULT_OMP_PROVIDER_SETTINGS,
+    });
+    expect(args).toContain('--no-title');
   });
 
   it('gives the isolated session directory precedence over additional arguments', () => {
@@ -65,7 +76,7 @@ describe('buildOmpLaunchSpec', () => {
     const args = buildOmpLaunchSpec({ command: 'omp', cwd: '/vault', settings: DEFAULT_OMP_PROVIDER_SETTINGS,
       additionalArguments: ['--', 'file.txt'], sessionDirectory: '/isolated' }).args;
     expect(args).toEqual([
-      'acp', '--approval-mode', 'always-ask', '--session-dir', '/isolated', '--', 'file.txt',
+      'acp', '--approval-mode', 'always-ask', '--session-dir', '/isolated', '--no-title', '--', 'file.txt',
     ]);
   });
 
@@ -77,7 +88,7 @@ describe('buildOmpLaunchSpec', () => {
         command: 'omp',
         cwd: '/vault/project',
         settings: DEFAULT_OMP_PROVIDER_SETTINGS,
-      }).args).toEqual(['acp', '--approval-mode', approvalMode]);
+      }).args).toEqual(['acp', '--approval-mode', approvalMode, '--no-title']);
     },
   );
 
