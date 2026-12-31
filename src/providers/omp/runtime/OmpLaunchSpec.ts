@@ -44,6 +44,8 @@ export function buildOmpLaunchSpec(params: BuildOmpLaunchSpecParams): OmpLaunchS
   const managedArguments = [
     ...(params.modelSelector ? ['--model', params.modelSelector] : []),
     ...(params.sessionDirectory ? ['--session-dir', params.sessionDirectory] : []),
+    // Claudian owns opt-in titles. OMP 19.9.1+ otherwise sends an extra model request.
+    '--no-title',
   ];
   return {
     args: [
