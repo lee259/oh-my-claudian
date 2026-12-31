@@ -34,7 +34,8 @@ export function useZenComposerLayout(surface: HTMLElement, composer: ZenComposer
     const measure = () => {
       frame = undefined;
       if (!wrapper.clientWidth) return;
-      const stacked = toolsOpen || shouldStackComposer({ editor, wrapper, toolbar, attached: !!attached });
+      const resting = root.classList.contains('is-resting');
+      const stacked = !resting && (toolsOpen || shouldStackComposer({ editor, wrapper, toolbar, attached: !!attached }));
       const anchor = !toolsOpen && stacked ? toolbar : editor;
       // Anchor from root bottom so expanding panels above the composer never shift the buttons.
       const bottom = Math.round(root.getBoundingClientRect().bottom - anchor.getBoundingClientRect().top);

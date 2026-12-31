@@ -5,6 +5,8 @@ export class ZenPanelDock {
   private position: ZenPosition | null;
   private observer: ResizeObserver | null = null;
   private drag: { id: number; x: number; y: number; left: number; top: number; before: ZenPosition | null } | null = null;
+  private currentLeft = 0;
+  private currentTop = 0;
   private minimized = false;
   private refreshFrame: number | null = null;
 
@@ -66,10 +68,17 @@ export class ZenPanelDock {
 
     const left = Math.max(8, Math.min(g.maxX, g.homeX + (this.position?.x ?? 0) * g.width));
     const top = Math.max(8, Math.min(g.maxY, g.homeY + (this.position?.y ?? 0) * g.height));
+    const bottom = Math.max(8, g.height - top - g.panel.height);
+    this.currentLeft = left;
+    this.currentTop = top;
     const targetRootTop = g.host.top + top;
     const deltaTop = Number.isFinite(g.panel.top) ? targetRootTop - g.panel.top : 0;
 
-    Object.assign(this.root.style, { left: `${left}px`, top: `${top}px`, bottom: 'auto', transform: 'none' });
+    if (this.position === null && !this.drag) {
+      Object.assign(this.root.style, { left: '50%', top: 'auto', bottom: '40px', transform: 'translateX(-50%)' });
+    } else {
+      Object.assign(this.root.style, { left: `${left}px`, top: 'auto', bottom: `${bottom}px`, transform: 'none' });
+    }
 
     const resolvedToolbar = toolbar && (!Number.isFinite(toolbar.top) || !Number.isFinite(toolbar.bottom))
       ? this.getToolbar?.()?.getBoundingClientRect()
@@ -141,7 +150,7 @@ export class ZenPanelDock {
     if (!delta) return;
     event.preventDefault();
     const step = event.shiftKey ? 64 : 16;
-    this.move(parseFloat(this.root.style.left) + delta[0] * step, parseFloat(this.root.style.top) + delta[1] * step, false);
+    this.move(this.currentLeft + delta[0] * step, this.currentTop + delta[1] * step, false);
     this.save(this.position);
   };
 
@@ -150,7 +159,7 @@ export class ZenPanelDock {
     event.preventDefault();
     this.grip.focus();
     this.drag = { id: event.pointerId, x: event.clientX, y: event.clientY,
-      left: parseFloat(this.root.style.left), top: parseFloat(this.root.style.top), before: this.position };
+      left: this.currentLeft, top: this.currentTop, before: this.position };
     this.root.classList.add('is-dragging');
     this.grip.setPointerCapture?.(event.pointerId);
     const doc = this.root.ownerDocument;
@@ -168,7 +177,7 @@ export class ZenPanelDock {
   private onPointerUp = (event: PointerEvent): void => {
     if (!this.drag || event.pointerId !== this.drag.id) return;
     this.onPointerMove(event);
-    this.move(parseFloat(this.root.style.left), parseFloat(this.root.style.top), true);
+    this.move(this.currentLeft, this.currentTop, true);
     this.endDrag();
   };
 

@@ -79,11 +79,11 @@
   position: relative;
   flex: 0 0 auto;
   z-index: 1;
-  padding: 2px 6px;
+  padding: 3px 6px;
   border-radius: 16px;
 }
 
-.claudian-zen.has-history:not(.is-minimized) .claudian-input-footer {
+.claudian-zen.has-history:not(.is-minimized):not(.is-resting) .claudian-input-footer {
   border-top: 0;
   border-radius: 0 0 16px 16px;
 }
@@ -372,8 +372,13 @@
 /* Obsidian sizes every direct split child as a pane; the overlay is not a pane. */
 .workspace-split.mod-root > .claudian-zen {
   flex: none;
-  width: min(720px, calc(100% - 24px));
+  width: min(680px, calc(100% - 24px));
   height: auto;
+}
+
+/* Resting minimalist pill when unfocused, collapsed, idle/working without draft or open menus. */
+.workspace-split.mod-root > .claudian-zen.is-resting {
+  width: min(304px, calc(100% - 24px));
 }
 
 .workspace-split.mod-root > .claudian-zen.is-minimized {
@@ -450,6 +455,171 @@
   overflow: hidden;
   padding-block: 0;
   pointer-events: none;
+}
+
+/* Resting pill presentation: idle (frosted double pill + provider badge) and working (status cap + nested pill). */
+.claudian-zen.is-resting :is(
+  .claudian-context-actions,
+  .claudian-input-toolbar-status-group,
+  .claudian-input-toolbar-execution-group,
+  .claudian-input-toolbar > [data-toolbar-slot="send"],
+  .claudian-model-label,
+  .claudian-model-settings-trigger,
+  .claudian-model-chevron,
+  .claudian-changed-files,
+  .claudian-background-tasks,
+  .claudian-follow-up-queue,
+  .claudian-zen-conversation-picker,
+  .claudian-zen-tools
+) {
+  display: none;
+}
+
+.claudian-zen.is-resting.is-working :is(
+  .claudian-zen-disclosure,
+  .claudian-zen-new-chat,
+  .claudian-zen-minimize
+) {
+  display: none;
+}
+
+.claudian-zen.is-resting:not(.is-working):not(.is-minimized) .claudian-zen-header {
+  display: none;
+}
+
+.claudian-zen.is-resting:not(.is-minimized) .claudian-input-footer {
+  padding: 2px;
+  border-radius: 999px;
+  background-color: color-mix(in srgb, var(--background-secondary) 86%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border-hover, var(--background-modifier-border)) 90%, transparent);
+  box-shadow:
+    0 10px 26px -8px rgba(0, 0, 0, 0.16),
+    0 2px 6px -1px rgba(0, 0, 0, 0.06);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.claudian-zen.is-resting:not(.is-minimized):hover .claudian-input-footer {
+  border-color: color-mix(in srgb, var(--oh-my-claudian-brand, var(--interactive-accent)) 45%, var(--background-modifier-border));
+  box-shadow:
+    0 12px 28px -8px rgba(0, 0, 0, 0.2),
+    0 2px 8px -1px rgba(0, 0, 0, 0.08);
+}
+
+.claudian-zen.is-resting .claudian-active-input-slot .claudian-input-wrapper {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  padding: 0 6px 0 12px;
+  border-radius: 999px;
+  background-color: var(--background-primary);
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border) 80%, transparent);
+}
+
+.claudian-zen.is-resting .claudian-active-input-slot .claudian-input-editor {
+  margin-inline-start: 0;
+}
+
+.claudian-zen.is-resting .claudian-zen-surface-slot[data-tools="false"] .claudian-active-input-slot .claudian-input-toolbar {
+  margin-inline-end: 0;
+  padding: 0;
+  gap: 0;
+}
+
+.claudian-zen.is-resting .claudian-model-btn {
+  padding: 4px;
+  gap: 0;
+  pointer-events: none;
+}
+
+.claudian-zen.is-resting .claudian-model-provider-icon {
+  width: 15px;
+  height: 15px;
+  opacity: 0.88;
+}
+
+.claudian-zen.is-resting.is-working .claudian-zen-header {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 28px;
+  padding: 6px 14px 4px;
+  border-radius: 22px 22px 0 0;
+  background-color: color-mix(in srgb, var(--background-secondary) 86%, transparent);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--background-modifier-border-hover, var(--background-modifier-border)) 90%, transparent);
+  border-bottom: 0;
+  box-shadow: 0 -2px 12px -6px rgba(0, 0, 0, 0.08);
+  pointer-events: auto;
+}
+
+.claudian-zen.is-resting.is-working .claudian-zen-status > .claudian-obsidian-icon {
+  color: var(--oh-my-claudian-brand, var(--interactive-accent));
+}
+
+.claudian-zen.is-resting.is-working:not(.is-minimized) .claudian-input-footer {
+  padding: 0 2px 2px;
+  border-top: 0;
+  border-radius: 0 0 22px 22px;
+}
+
+.claudian-zen.is-resting.is-working:hover .claudian-zen-header {
+  border-color: color-mix(in srgb, var(--oh-my-claudian-brand, var(--interactive-accent)) 45%, var(--background-modifier-border));
+}
+
+@keyframes claudian-zen-expand-bar {
+  from {
+    opacity: 0.85;
+    transform: scaleX(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes claudian-zen-rest-bar {
+  from {
+    opacity: 0.88;
+    transform: scaleX(1.06);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes claudian-zen-header-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.claudian-zen:not(.is-resting):not(.is-minimized):not(.is-dragging) .claudian-input-footer {
+  transform-origin: center bottom;
+  animation: claudian-zen-expand-bar 180ms var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.claudian-zen:not(.is-resting):not(.is-minimized):not(.is-dragging).has-history .claudian-zen-header {
+  animation: claudian-zen-header-reveal 160ms var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
+}
+
+.claudian-zen.is-resting:not(.is-minimized):not(.is-dragging) .claudian-input-footer {
+  transform-origin: center bottom;
+  animation: claudian-zen-rest-bar 160ms var(--claudian-motion-easing, cubic-bezier(0.2, 0, 0, 1));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .claudian-zen .claudian-input-footer,
+  .claudian-zen .claudian-zen-header {
+    animation: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
