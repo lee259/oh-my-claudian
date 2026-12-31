@@ -58,6 +58,7 @@ export function ZenModePanelView({
     <>
       <span id={regionLabelId} className="claudian-sr-only">{t('chat.zen.regionLabel')}</span>
       <span id={`${historyId}-resize-label`} className="claudian-sr-only">{t('chat.timer.resize')}</span>
+      <span id={`${historyId}-move-label`} className="claudian-sr-only">{t('chat.zen.move')}</span>
       <button type="button" ref={resizerRef} className="claudian-zen-resizer" hidden={minimized || !showHistory}
         role="slider" aria-orientation="vertical" aria-valuemin={80} aria-labelledby={`${historyId}-resize-label`}
         aria-controls={historyId} />
@@ -151,8 +152,7 @@ export function ZenModePanelView({
         className="claudian-zen-grip"
         type="button"
         hidden={minimized}
-        aria-label={t('chat.zen.move')}
-        data-tooltip-position="top"
+        aria-labelledby={`${historyId}-move-label`}
       >
         <span className="claudian-zen-grip-line" />
       </button>

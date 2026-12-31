@@ -14,7 +14,8 @@ it('supports keyboard movement, clamps the panel, persists offsets and returns H
   expect(save).toHaveBeenLastCalledWith({ x: -0.02, y: 0 });
   grip.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
   expect(save).toHaveBeenLastCalledWith(null);
-  expect(root.style.left).toBe('200px');
+  expect(root.style.left).toBe('50%');
+  expect(root.style.bottom).toBe('40px');
   dock.destroy();
   host.remove();
 });
@@ -31,9 +32,10 @@ it('does not persist a cancelled pointer drag and clamps an out-of-bounds move',
   grip.dispatchEvent(pointer('pointerdown', 200, 400));
   document.dispatchEvent(pointer('pointermove', -800, -800));
   expect(root.style.left).toBe('8px');
-  expect(root.style.top).toBe('8px');
+  expect(root.style.bottom).toBe('432px');
   document.dispatchEvent(pointer('pointercancel', -800, -800));
-  expect(root.style.left).toBe('200px');
+  expect(root.style.left).toBe('50%');
+  expect(root.style.bottom).toBe('40px');
   expect(save).not.toHaveBeenCalled();
   dock.destroy();
   host.remove();
@@ -45,9 +47,13 @@ it('opens composer menus toward available workspace space after moving the panel
   const toolbar = root.appendChild(document.createElement('div'));
   toolbar.className = 'claudian-input-toolbar';
   const grip = root.appendChild(document.createElement('button'));
+  const currentTop = () => {
+    const bottom = parseFloat(root.style.bottom);
+    return Number.isFinite(bottom) ? 600 - 160 - bottom : 0;
+  };
   host.getBoundingClientRect = () => ({ top: 100, bottom: 700, left: 0, width: 800, height: 600 }) as DOMRect;
-  root.getBoundingClientRect = () => ({ top: 100 + (parseFloat(root.style.top) || 0), width: 400, height: 160 }) as DOMRect;
-  toolbar.getBoundingClientRect = () => ({ top: 200 + parseFloat(root.style.top), bottom: 240 + parseFloat(root.style.top), width: 400, height: 40 }) as DOMRect;
+  root.getBoundingClientRect = () => ({ top: 100 + currentTop(), width: 400, height: 160 }) as DOMRect;
+  toolbar.getBoundingClientRect = () => ({ top: 200 + currentTop(), bottom: 240 + currentTop(), width: 400, height: 40 }) as DOMRect;
   const dock = new ZenPanelDock(host, root, grip, { x: 0, y: -1 }, jest.fn(), () => toolbar);
   expect(root.classList.contains('opens-below')).toBe(true);
   expect(root.style.getPropertyValue('--claudian-zen-menu-height')).toBe('436px');
