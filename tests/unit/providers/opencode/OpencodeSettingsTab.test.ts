@@ -461,6 +461,18 @@ describe('OpencodeSettingsTab', () => {
     mockedStatSync.mockReturnValue({ isFile: () => true } as fs.Stats);
   });
 
+  it('saves the default-off inline web opt-in through the runtime transition', async () => {
+    const plugin = createPlugin();
+    opencodeSettingsTabRenderer.render(createContainer(), createContext(plugin));
+    const toggle = findSetting('Read links in inline edits').toggleComponents[0];
+    expect(toggle.value).toBe(false);
+    await toggle.onChangeCallback!(true);
+    expect(plugin.runProviderExecutionTransition).toHaveBeenCalledWith(['opencode'], expect.any(Function));
+    expect(getOpencodeProviderSettings(plugin.settings).inlineWebGet).toBe(true);
+    await toggle.onChangeCallback!(false);
+    expect(getOpencodeProviderSettings(plugin.settings).inlineWebGet).toBe(false);
+  });
+
   it('refreshes title model options after OpenCode enablement changes', async () => {
     const plugin = createPlugin();
     const context = createContext(plugin);

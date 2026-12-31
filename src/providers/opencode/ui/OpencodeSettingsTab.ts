@@ -129,6 +129,17 @@ export const opencodeSettingsTabRenderer: ProviderSettingsTabRenderer = {
       providerName: 'OpenCode',
     });
 
+    new Setting(management)
+      .setName(t('settings.opencode.inlineWebGet'))
+      .setDesc(t('settings.opencode.inlineWebGetDesc'))
+      .addToggle(toggle => toggle
+        .setValue(getOpencodeProviderSettings(settingsBag).inlineWebGet)
+        .onChange(async value => {
+          await context.plugin.applyProviderRuntimeSettings(['opencode'], settings => {
+            updateOpencodeProviderSettings(settings, { inlineWebGet: value });
+          });
+        }));
+
     renderHostnameCliPathSetting({
       container: management,
       description: t('settings.opencode.cliPathDesc'),

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import type { WebGetAccess } from '@/core/obsidian/ObsidianWorkspaceToolBridge';
 import { getProviderAdditionalArguments } from '@/core/providers/ProviderAdditionalArguments';
 import type { SubagentProgress } from '@/core/types';
 import type { AcpPromptRequest, AcpSessionConfigOption } from '@/providers/acp';
@@ -13,7 +14,9 @@ import { normalizeOpencodeAgentModes, type OpencodeMode } from '../modes';
 import { isOpencodeBashFailure, normalizeOpencodeToolInput, normalizeOpencodeToolName, normalizeOpencodeToolUseResult } from '../normalization/opencodeToolNormalization';
 import type { OpencodeTextRange } from '../runtime/buildOpencodePrompt';
 import { AUX_AGENT_IDS, buildAgentConfig } from '../runtime/OpencodeExecutionAgents';
+import { allowsInlineWebGet, supportsInlineWebGet } from '../runtime/OpencodeInlineWebGet';
 import { prepareOpencodeLaunchArtifacts } from '../runtime/OpencodeLaunchArtifacts';
+import { getOpencodeProviderSettings } from '../settings';
 import type { OpencodeForkSource } from '../types';
 import { getSystemPromptSettings } from './getSystemPromptSettings';
 import { OpencodeBackgroundTasks } from './OpencodeBackgroundTasks';
@@ -57,6 +60,7 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
   private modes: OpencodeMode[] = [];
   private profile: OpencodeKernelConnectOptions['profile'] = 'managed';
   private autoApprove = false;
+  private webGet?: WebGetAccess;
   private readonly text = new Map<string, string>();
   private readonly children = new Map<string, NativeChild>();
   private readonly tools = new Map<string, NativeTool>();
@@ -68,7 +72,7 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
   private steerOrder: Promise<void> = Promise.resolve();
   private cancellation: Promise<unknown> | null = null;
 
-  constructor(private readonly options: OpencodeSessionKernelOptions, private readonly cliPath: string, private readonly environment: NodeJS.ProcessEnv) {}
+  constructor(private readonly options: OpencodeSessionKernelOptions, private readonly cliPath: string, private readonly environment: NodeJS.ProcessEnv, private readonly version?: string) {}
 
   setAutoApprove(enabled: boolean): void {
     this.autoApprove = enabled && this.profile === 'managed';
@@ -77,13 +81,16 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
   async connect(options: OpencodeKernelConnectOptions): Promise<void> {
     this.profile = options.profile;
     const bridgeConnection = options.obsidianWorkspaceToolBridgeConnection;
+    const enableWebGet = bridgeConnection && supportsInlineWebGet(
+      this.version, options, getOpencodeProviderSettings(this.options.plugin.settings).inlineWebGet,
+    );
     const runtimeEnv = {
       ...this.environment,
       ...(bridgeConnection ? { CLAUDIAN_OBSIDIAN_TOOL_TOKEN: bridgeConnection.token } : {}),
     };
     const artifacts = await prepareOpencodeLaunchArtifacts({
       artifactsSubdir: this.options.artifactsSubdir ?? `opencode/execution/${this.options.sessionInstanceId}`,
-      ...(options.profile === 'managed' ? {} : { defaultAgentId: AUX_AGENT_IDS[options.profile], managedAgents: [buildAgentConfig(options.profile, Boolean(bridgeConnection))] }),
+      ...(options.profile === 'managed' ? {} : { defaultAgentId: AUX_AGENT_IDS[options.profile], managedAgents: [buildAgentConfig(options.profile, Boolean(bridgeConnection), Boolean(enableWebGet))] }),
       runtimeEnv,
       obsidianWorkspaceToolEndpoint: bridgeConnection?.endpoint,
       systemPrompt: options.systemInstructions.kind === 'none'
@@ -94,6 +101,9 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
       workspaceRoot: this.options.config.vaultWorkingDirectory,
     });
     this.controller.signal.throwIfAborted();
+    if (enableWebGet && artifacts.webPolicyPreserved) {
+      this.webGet = this.options.plugin.obsidianWorkspaceToolBridge?.enableWebGet?.(bridgeConnection.token);
+    }
     this.databasePath = artifacts.databasePath;
     this.client = new OpencodeHttpClient(this.cliPath, this.options.config.vaultWorkingDirectory, {
       ...runtimeEnv, OPENCODE_CONFIG: artifacts.configPath, OPENCODE_CONFIG_CONTENT: artifacts.configContent,
@@ -203,6 +213,7 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
   async prompt(
     request: AcpPromptRequest,
     userText?: OpencodeTextRange | null,
+    webTurn?: { instruction: string; signal: AbortSignal },
   ): Promise<{ stopReason: 'end_turn' | 'cancelled'; userMessageId?: string }> {
     if (this.pending) throw new Error('OpenCode already has an active request.');
     this.previewStops.delete(request.sessionId);
@@ -235,6 +246,20 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
     // A native error may arrive before the admission request resolves.
     void completion.catch(() => undefined);
     try {
+      if (this.webGet && webTurn && !command && !this.cancellation) {
+        const catalog = await this.requireClient().request('/api/config', {
+          signal: webTurn.signal, timeoutMs: 3000,
+        }).catch(() => null);
+        webTurn.signal.throwIfAborted();
+        if (this.pending !== pending) return completion;
+        if (this.cancellation) {
+          this.finish('cancelled');
+          return completion;
+        }
+        if (allowsInlineWebGet(catalog)) {
+          this.webGet.beginTurn(webTurn.instruction, webTurn.signal);
+        }
+      }
       const admitted = await this.requireClient().request<{ data?: { id?: string } }>(`/api/session/${encodeURIComponent(request.sessionId)}/${command ? 'command' : 'prompt'}`, {
         method: 'POST', ...(command ? { timeoutMs: 0 } : {}), body: { ...(command ? { name: command[1] } : { id: pending.inputId }), text: command ? command[2] ?? '' : text, ...(files.length ? { files } : {}), ...(skillAttachments ? { skills: skillAttachments } : {}) },
       });
@@ -334,6 +359,7 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
   blocksIdleRelease(): boolean { return this.backgroundTasks?.blocksIdleRelease ?? false; }
 
   cancel(sessionId: string): void {
+    this.webGet?.endTurn();
     this.previewStops.add(sessionId);
     for (const tool of this.tools.values()) {
       if (tool.sessionId === sessionId) {
@@ -348,6 +374,7 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
     if (this.disposed) return;
     const recalls = this.recallSteers();
     this.disposed = true;
+    this.webGet?.dispose();
     this.backgroundTasks?.dispose();
     this.stopTools();
     this.previewStops.clear();
@@ -676,6 +703,7 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
   private finish(stopReason: 'end_turn' | 'cancelled' = 'end_turn'): void {
     const pending = this.pending;
     this.pending = null;
+    this.webGet?.endTurn();
     this.stopTools(this.sessionId ?? undefined);
     pending?.resolve({
       stopReason,
@@ -690,6 +718,7 @@ export class OpencodeHttpSessionKernel implements OpencodeSessionKernel {
     if (this.disposed) return;
     const pending = this.pending;
     this.pending = null;
+    this.webGet?.endTurn();
     this.stopTools(this.sessionId ?? undefined);
     void this.recallSteers();
     pending?.reject(error);

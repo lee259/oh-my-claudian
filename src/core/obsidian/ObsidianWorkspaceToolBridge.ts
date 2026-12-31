@@ -22,10 +22,18 @@ export interface ObsidianWorkspaceToolBridgeConnection {
   readonly token: string;
 }
 
+export interface WebGetAccess {
+  beginTurn(instruction: string, signal: AbortSignal): void;
+  endTurn(): void;
+  dispose(): void;
+}
+
 /** Session-scoped credentials for provider processes that cannot call Obsidian APIs in-process. */
 export interface ObsidianWorkspaceToolBridge {
   createConnection(toolMetadata?: WorkspaceToolMetadata): Promise<ObsidianWorkspaceToolBridgeConnection>;
   setAllowedOperations(token: string, operations: readonly ObsidianWorkspaceOperation[]): void;
+  /** Register a separate tool without granting any URLs or vault operations. */
+  enableWebGet?(token: string): WebGetAccess | undefined;
   releaseConnection(token: string): void;
 }
 

@@ -1018,6 +1018,8 @@
       "hiddenCommandsDesc": "Hide runtime commands advertised by Grok Build from the command dropdown. Enter names without the leading slash, one per line."
     },
     "opencode": {
+      "inlineWebGet": "Read links in inline edits",
+      "inlineWebGetDesc": "OpenCode 2.7.0 only. GET up to 3 public HTTPS links per instruction, separated by spaces.",
       "cliPathDesc": "Optional absolute path to the OpenCode CLI. Leave empty to use PATH. Paste the output of \"which opencode\" (or \"where opencode\" on Windows).",
       "hiddenCommandsDesc": "Hide specific OpenCode commands and skills from the dropdown. Enter names without the leading slash, one per line.",
       "environment": {

@@ -8,6 +8,8 @@ export const AUX_AGENT_IDS: Record<Exclude<OpencodeExecutionProfile, 'managed'>,
   readonly: 'claudian-execution-readonly',
 };
 
+export const WEB_GET_ACTION = `${OBSIDIAN_WORKSPACE_MCP_SERVER_NAME}_web_get`;
+
 const READ_PERMISSION = Object.freeze({
   '*': 'allow',
   '*.env': 'deny',
@@ -18,6 +20,7 @@ const READ_PERMISSION = Object.freeze({
 export function buildAgentConfig(
   profile: Exclude<OpencodeExecutionProfile, 'managed'>,
   enableObsidianWorkspaceTool = false,
+  enableWebGet = false,
 ): OpencodeManagedAgentConfig {
   return profile === 'readonly'
     ? {
@@ -34,7 +37,10 @@ export function buildAgentConfig(
           read: READ_PERMISSION,
           webfetch: 'allow',
           websearch: 'allow',
-          ...(enableObsidianWorkspaceTool ? { [`${OBSIDIAN_WORKSPACE_MCP_SERVER_NAME}_*`]: 'allow' } : {}),
+          ...(enableObsidianWorkspaceTool && enableWebGet ? {
+            [`${OBSIDIAN_WORKSPACE_MCP_SERVER_NAME}_vault`]: 'allow',
+            [WEB_GET_ACTION]: 'allow',
+          } : enableObsidianWorkspaceTool ? { [`${OBSIDIAN_WORKSPACE_MCP_SERVER_NAME}_*`]: 'allow' } : {}),
         },
       },
       id: AUX_AGENT_IDS.readonly,

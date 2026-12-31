@@ -28,6 +28,7 @@ jest.mock('@/providers/opencode/runtime/OpencodeLaunchArtifacts', () => ({
   prepareOpencodeLaunchArtifacts: jest.fn().mockResolvedValue({
     configPath: '/vault/.claudian/opencode/config.json',
     configContent: '{}',
+    webPolicyPreserved: true,
     databasePath: '/vault/.claudian/opencode/opencode.db',
   }),
 }));
@@ -706,6 +707,52 @@ describe('OpencodeHttpSessionKernel', () => {
       },
     );
     await kernel.dispose();
+  });
+
+  it.each(['succeeded', 'failed', 'interrupted'] as const)('revokes web access on %s before HTTP admission returns', async status => {
+    const access = { beginTurn: jest.fn(), endTurn: jest.fn(), dispose: jest.fn() };
+    const plugin = {
+      settings: { providerConfigs: { opencode: { inlineWebGet: true } } },
+      obsidianWorkspaceToolBridge: { enableWebGet: () => access },
+    };
+    const kernel = new OpencodeHttpSessionKernel({
+      config: { vaultWorkingDirectory: '/vault' } as any,
+      getActiveTurnId: () => 'turn_test', onClosed: jest.fn(), onNotification: jest.fn(),
+      plugin: plugin as any, sessionInstanceId: 'test',
+    }, '/opencode', {}, '2.7.0');
+    await kernel.connect({
+      profile: 'readonly',
+      systemInstructions: { kind: 'explicit', purpose: 'inline-edit', instructions: 'Edit' },
+      obsidianWorkspaceToolBridgeConnection: { endpoint: 'http://localhost', token: 'fake' },
+    });
+    const { sessionId } = await kernel.openSession();
+    const signal = new AbortController().signal;
+    const instruction = 'Read https://example.org/';
+    const base = mockRequest.getMockImplementation()!;
+    let admit!: () => void;
+    const admission = new Promise<void>(resolve => { admit = resolve; });
+    mockRequest.mockImplementation((route: string, ...args: unknown[]) => {
+      if (route === '/api/config') return Promise.resolve([{ type: 'document', info: { agents: {
+        'claudian-execution-readonly': { permissions: ['webfetch', 'claudian_obsidian_web_get']
+          .map(action => ({ action, resource: '*', effect: 'allow' })) },
+      } } }]);
+      return route.endsWith('/prompt') ? admission : base(route, ...args);
+    });
+    const response = kernel.prompt({ sessionId, prompt: [{ type: 'text', text: 'Expanded prompt' }] },
+      null, { instruction, signal });
+    await new Promise(resolve => setTimeout(resolve, 0));
+    try {
+      expect(access.beginTurn).toHaveBeenCalledWith(instruction, signal);
+      emitEvent?.({ type: 'session.execution.started', data: { sessionID: sessionId } });
+      emitEvent?.({ type: 'session.execution.' + status, data: { sessionID: sessionId, error: 'native failure' } });
+      expect(access.endTurn).toHaveBeenCalledTimes(1);
+    } finally {
+      admit();
+      await kernel.dispose();
+    }
+    const outcome = await response.then(value => value.stopReason, (error: Error) => error.message);
+    const expected = { failed: 'native failure', interrupted: 'cancelled', succeeded: 'end_turn' };
+    expect(outcome).toBe(expected[status]);
   });
 
   it('exposes the admitted prompt ID only until the native user boundary is announced', async () => {

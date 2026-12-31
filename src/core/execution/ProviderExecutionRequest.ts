@@ -19,6 +19,8 @@ export interface ProviderCurrentNoteContext {
 }
 
 export interface ProviderExecutionContext {
+  /** Current user input before selection, history, and context expansion. */
+  readonly userInstruction?: string;
   readonly currentNote?: ProviderCurrentNoteContext;
   readonly editorSelection?: EditorSelectionContext | null;
   readonly browserSelection?: BrowserSelectionContext | null;
