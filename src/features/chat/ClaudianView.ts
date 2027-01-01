@@ -481,6 +481,7 @@ export class ClaudianView extends ItemView {
         this.toggleHistoryDropdown();
       },
       getActiveNotePath: () => this.plugin.app?.workspace?.getActiveFile?.()?.path ?? null,
+      getBackgroundTaskCount: (id: string) => this.plugin.conversationRuntimes?.get(id)?.backgroundTaskCount ?? 0,
       isConversationRunning: (conversationId: string) => this.plugin.conversationRuntimes?.isRunning(conversationId)
         ?? this.getHistoryConversationStatus(conversationId).isRunning,
       onStopConversation: (conversationId: string) => {
@@ -1393,11 +1394,13 @@ export class ClaudianView extends ItemView {
 
   private getHistoryConversationStatus(conversationId: string): HistoryConversationStatus {
     const runtime = this.plugin.conversationRuntimes?.get(conversationId);
+    const backgroundTaskCount = runtime?.backgroundTaskCount;
     const activeTab = this.tabManager?.getActiveTab();
     if (activeTab?.conversationId === conversationId) {
       return {
         attention: activeTab.state.attention,
         openState: 'current',
+        backgroundTaskCount,
         isRunning: runtime?.isRunning ?? activeTab.state.isStreaming,
         location: 'current-view',
         tabIndex: this.getHistoryTabIndex(activeTab),
@@ -1409,6 +1412,7 @@ export class ClaudianView extends ItemView {
       return {
         attention: localTab.state.attention,
         openState: 'open',
+        backgroundTaskCount,
         isRunning: runtime?.isRunning ?? localTab.state.isStreaming,
         location: 'current-view',
         tabIndex: this.getHistoryTabIndex(localTab),
@@ -1421,6 +1425,7 @@ export class ClaudianView extends ItemView {
       return {
         attention: crossViewTab?.state.attention,
         openState: 'open',
+        backgroundTaskCount,
         isRunning: runtime?.isRunning ?? crossViewTab?.state.isStreaming ?? false,
         location: 'other-view',
       };
@@ -1428,6 +1433,7 @@ export class ClaudianView extends ItemView {
 
     return {
       openState: 'closed',
+      backgroundTaskCount,
       isRunning: runtime?.isRunning ?? false,
       attention: runtime?.state.attention,
       location: 'current-view',

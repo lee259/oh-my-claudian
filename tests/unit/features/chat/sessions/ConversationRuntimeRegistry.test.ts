@@ -361,3 +361,30 @@ it('joins an active turn and stops the native session even if input cancellation
   expect(stopSessionWork).toHaveBeenCalledTimes(1);
   expect(dispose).toHaveBeenCalledTimes(1);
 });
+
+it('refreshes detached task counts without changing foreground or retention state', () => {
+  const changed = jest.fn();
+  const registry = new ConversationRuntimeRegistry(undefined, changed);
+  const runtime = new ConversationRuntime({ id: 'owner', conversationId: 'owner', providerId: 'claude', lifecycleState: 'cold', draftModel: null });
+  registry.register(runtime);
+  let tasks = 0;
+  let publish = () => {};
+  const unsubscribe = jest.fn();
+  runtime.setExecutionCoordinator({
+    getBackgroundTasks: () => Array.from({ length: tasks }),
+    subscribeBackgroundTasks(listener: () => void) {
+      publish = listener;
+      return unsubscribe;
+    },
+  } as any);
+  changed.mockClear();
+  for (tasks of [2, 1, 0]) {
+    publish();
+    expect(runtime.backgroundTaskCount).toBe(tasks);
+    expect(runtime.isRunning).toBe(false);
+    expect(runtime.hasWork).toBe(false);
+  }
+  expect(changed).toHaveBeenCalledTimes(3);
+  runtime.setExecutionCoordinator(null);
+  expect(unsubscribe).toHaveBeenCalledTimes(1);
+});

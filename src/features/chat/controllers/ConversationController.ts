@@ -175,12 +175,13 @@ export type HistoryConversationOpenState = 'closed' | 'open' | 'current';
 export type HistoryConversationStatus = {
   openState: HistoryConversationOpenState;
   isRunning: boolean;
+  backgroundTaskCount?: number;
   attention?: TabAttention;
   location?: 'current-view' | 'other-view';
   tabIndex?: number;
 };
 
-type HistoryAttentionDotState = 'needs-you' | 'done' | 'error';
+type HistoryAttentionDotState = 'needs-you' | 'done' | 'error' | 'background';
 
 /** The dot a history row shows for unfinished attention. */
 function readHistoryAttentionDot(
@@ -189,6 +190,9 @@ function readHistoryAttentionDot(
   const attention = status.attention;
   if (attention?.kind === 'action-required') {
     return { state: 'needs-you', label: t('chat.history.awaitingInput') };
+  }
+  if (!status.isRunning && attention?.outcome !== 'error' && status.backgroundTaskCount) {
+    return { state: 'background', label: t('chat.backgroundTasks.count', { count: status.backgroundTaskCount }) };
   }
   if (attention?.kind === 'review') {
     return attention.outcome === 'error'
@@ -1644,6 +1648,7 @@ export class ConversationController {
       canRetryTitle,
       openState,
       isRunning,
+      backgroundTaskCount: conversationStatus.backgroundTaskCount,
       attention: conversationStatus.attention ?? null,
       location: conversationStatus.location ?? null,
       tabIndex: conversationStatus.tabIndex ?? null,
@@ -1706,7 +1711,7 @@ export class ConversationController {
           role: 'img',
         },
       });
-      renderIcon(mark, { 'needs-you': 'clock', error: 'circle-alert', done: 'check', unread: 'mail' }[attentionDot.state]);
+      renderIcon(mark, { 'needs-you': 'clock', background: 'list-checks', error: 'circle-alert', done: 'check', unread: 'mail' }[attentionDot.state]);
     }
     content.createDiv({
       cls: awaitingInput ? 'claudian-history-item-date claudian-history-item-awaiting-input' : 'claudian-history-item-date',

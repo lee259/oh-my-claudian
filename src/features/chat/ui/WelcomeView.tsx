@@ -30,6 +30,7 @@ export interface WelcomeHomeOptions {
   getBackgroundAttention?: (excludeConversationId?: string | null) => BackgroundAttentionSummary | undefined;
   onFilterHistory?: (activity: Activity) => void;
   getActiveNotePath?: () => string | null;
+  getBackgroundTaskCount?: (id: string) => number;
   isConversationRunning?: (conversationId: string) => boolean;
   onArchiveConversation?: (conversationId: string) => void;
   onStopConversation?: (conversationId: string) => void;
@@ -117,6 +118,8 @@ function HomeConversationRow({
   const isLoading = hasRuntimeStatus
     ? options.isConversationRunning?.(conversation.id) === true
     : conversation.titleGenerationStatus === 'pending';
+  const count = !attention && !isLoading ? options.getBackgroundTaskCount?.(conversation.id) : 0;
+  const tasks = count ? t('chat.backgroundTasks.count', { count }) : undefined;
 
   return (
     <div
@@ -128,6 +131,7 @@ function HomeConversationRow({
         type="button"
         aria-label={[
           conversation.title,
+          tasks,
           attention ?? (conversation.isUnread && t('chat.history.unread')),
           !attention && isLoading && t(hasRuntimeStatus ? 'chat.history.running' : 'chat.history.generatingTitle'),
         ].filter(Boolean).join(' · ')}
@@ -139,6 +143,9 @@ function HomeConversationRow({
         <HomeConversationProviderIcon providerId={conversation.providerId} />
         {!attention && conversation.isUnread && <span className="claudian-history-item-attention" aria-hidden="true">
           <ObsidianIcon icon="mail" />
+        </span>}
+        {tasks && <span className="claudian-history-item-attention" data-attention="background" title={tasks} aria-hidden="true">
+          <ObsidianIcon icon="list-checks" />
         </span>}
         <span className="claudian-home-conversation-title">{conversation.title}</span>
         {(attention || !(isLoading && hasRuntimeStatus)) && (
