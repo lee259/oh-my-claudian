@@ -88,9 +88,11 @@ export class ConversationFind {
     const active = doc.activeElement as HTMLElement;
     this.previous = active.closest?.('.claudian-conversation-header')
       ?.querySelector<HTMLElement>('.claudian-conversation-header-menu-action') ?? active;
+    const labelId = 'claudian-find-landmark-label';
     const bar = this.messages.parentElement!.createDiv({
-      cls: 'claudian-find', attr: { role: 'search', 'aria-label': t('chat.find.label') },
+      cls: 'claudian-find', attr: { role: 'search', 'aria-labelledby': labelId },
     });
+    bar.createSpan({ cls: 'claudian-sr-only', text: t('chat.find.label'), attr: { id: labelId } });
     this.bar = bar;
     this.messages.before(bar);
     setIcon(bar.createSpan({ cls: 'claudian-find-icon' }), 'search');

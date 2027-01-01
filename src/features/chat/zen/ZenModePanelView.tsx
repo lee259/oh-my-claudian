@@ -94,6 +94,7 @@ export function ZenModePanelView({
             role={showHistory ? 'img' : undefined}
             aria-label={showHistory ? status : undefined}
             data-tooltip-position={showHistory ? 'left' : undefined}
+            onClick={!showHistory && hasHistory && !activity.requiresAction ? onToggleHistory : undefined}
           >
             <ObsidianIcon icon={activity.requiresAction ? 'circle-alert' : 'loader-circle'} />
             {!showHistory && (activity.startedAt == null || activity.requiresAction

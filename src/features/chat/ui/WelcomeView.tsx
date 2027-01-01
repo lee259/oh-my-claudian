@@ -70,7 +70,7 @@ function HomeConversationProviderIcon({ providerId }: { providerId: ProviderId }
       className="claudian-home-conversation-provider"
       role="img"
       aria-label={name}
-      title={name}
+      data-tooltip-position="top"
       ref={element => {
         if (!element) return;
         element.replaceChildren();

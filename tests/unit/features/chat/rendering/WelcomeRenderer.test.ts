@@ -2,6 +2,7 @@
 
 import '@/providers';
 
+import { getByRole } from '@testing-library/dom';
 import { setIcon } from 'obsidian';
 
 import type { ProviderId } from '@/core/types';
@@ -198,12 +199,15 @@ describe('Welcome', () => {
     expect(welcomeEl.hasClass('claudian-welcome--home')).toBe(true);
     expect(welcomeEl.querySelector('.claudian-home-header')).toBeNull();
     expect(welcomeEl.querySelector('.claudian-home-greeting')?.textContent).toBe('Good morning');
-    const recent = welcomeEl.querySelector('.claudian-home-conversation');
+    const recent = welcomeEl.querySelector<HTMLElement>('.claudian-home-conversation');
+    if (!recent) throw new Error('Missing recent conversation row');
     expect(recent?.querySelector('.claudian-home-conversation-title')?.textContent)
       .toBe('Recent conversation');
     const providerLogo = recent?.querySelector<HTMLElement>('.claudian-home-conversation-provider');
     expect(providerLogo?.getAttribute('aria-label')).toBe('Codex');
-    expect(providerLogo?.getAttribute('title')).toBe('Codex');
+    expect(getByRole(recent, 'img', { name: 'Codex' })).toBe(providerLogo);
+    expect(providerLogo?.getAttribute('data-tooltip-position')).toBe('top');
+    expect(providerLogo?.hasAttribute('title')).toBe(false);
     expect(providerLogo?.querySelector('svg')?.getAttribute('data-provider')).toBe('codex');
     expect(recent?.querySelector('.claudian-home-conversation-time')?.textContent)
       .toBe(new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(0, 'second'));
