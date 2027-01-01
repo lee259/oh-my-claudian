@@ -369,6 +369,13 @@ it('keeps a titled composer with elapsed work visible when conversation history 
     act(() => { jest.advanceTimersByTime(128_000); });
     expect(getByRole(f.center, 'timer').textContent).toBe('Working · 2m 10s');
 
+    getByRole(f.center, 'timer').click();
+    expect(disclosure.getAttribute('aria-expanded')).toBe('true');
+    expect(f.center.querySelector('[role="timer"]')).toBeNull();
+    getByRole(f.center, 'img', { name: 'Working…' }).click();
+    expect(disclosure.getAttribute('aria-expanded')).toBe('true');
+    disclosure.click();
+
     disclosure.click();
     expect(disclosure.getAttribute('aria-expanded')).toBe('true');
     expect(f.center.querySelector('[role="timer"]')).toBeNull();
