@@ -71,6 +71,8 @@ export class ConversationRuntime {
   private backgroundWork: Promise<void> = Promise.resolve();
   private backgroundWorkCount = 0;
   private backgroundWorkPauseDepth = 0;
+  private taskCount = 0;
+  private unsubscribeTasks?: () => void;
   private coordinator: ChatExecutionCoordinator | null = null;
   private nativeHistoryGuard: { conversationId: string; sessionId: string | null; guard: NativeHistoryGuard } | null = null;
   private nativeHistoryPreflightCount = 0;
@@ -403,12 +405,27 @@ export class ConversationRuntime {
   }
 
   setExecutionCoordinator(coordinator: ChatExecutionCoordinator | null): void {
+    if (coordinator === this.coordinator) return;
+    this.unsubscribeTasks?.();
     this.coordinator = coordinator;
+    const refreshTasks = () => {
+      const count = coordinator?.getBackgroundTasks?.().length ?? 0;
+      if (this.taskCount === count) return;
+      this.taskCount = count;
+      for (const listener of this.listeners) listener();
+    };
+    this.unsubscribeTasks = coordinator?.subscribeBackgroundTasks?.(refreshTasks);
+    refreshTasks();
+  }
+
+  /** Display only. Session ownership and cooling remain provider decisions. */
+  get backgroundTaskCount(): number {
+    return this.taskCount;
   }
 
   async disposeExecutionCoordinator(): Promise<void> {
     const coordinator = this.coordinator;
-    this.coordinator = null;
+    this.setExecutionCoordinator(null);
     await coordinator?.dispose();
   }
 

@@ -395,6 +395,30 @@ it('shows nonzero activity counts only and opens the matching history filter', (
   expect(onFilterHistory).toHaveBeenCalledWith('waiting');
 });
 
+it('shows task counts only on the idle owner and clears them on completion', () => {
+  let count = 2;
+  let running = false;
+  const welcome = createWelcomeElement(document.createElement('div'), undefined, undefined, {
+    getConversations: () => ['owner', 'other'].map(id => ({
+      id, title: id, providerId: 'claude', createdAt: 1, lastActivityAt: 1, messageCount: 1, preview: '',
+    })),
+    getBackgroundTaskCount: id => id === 'owner' ? count : 0,
+    isConversationRunning: id => id === 'owner' && running,
+    onStopConversation: jest.fn(),
+  });
+  const markers = () => welcome.querySelectorAll('[data-attention="background"]');
+  expect(markers()).toHaveLength(1);
+  expect(markers()[0].closest('button')?.getAttribute('aria-label')).toContain('owner · Running tasks (2)');
+  expect(welcome.querySelector('.claudian-home-conversation-stop')).toBeNull();
+  running = true;
+  refreshWelcomeContent(welcome);
+  expect(markers()).toHaveLength(0);
+  running = false;
+  count = 0;
+  refreshWelcomeContent(welcome);
+  expect(markers()).toHaveLength(0);
+});
+
 it('labels blocked and failed home rows instead of showing them as still running or idle', () => {
   const welcome = createWelcomeElement(document.createElement('div'), undefined, undefined, {
     getConversations: () => ['waiting', 'failed'].map(id => ({
@@ -402,8 +426,10 @@ it('labels blocked and failed home rows instead of showing them as still running
     })),
     getConversationActivity: item => item.id === 'waiting' ? 'waiting' : 'failed',
     isConversationRunning: id => id === 'waiting',
+    getBackgroundTaskCount: () => 2,
   });
   expect(welcome.querySelector('.claudian-home-conversation-loading')).toBeNull();
+  expect(welcome.querySelector('[data-attention="background"]')).toBeNull();
   expect(welcome.querySelector('[data-activity="waiting"]')?.textContent).toBe('Needs input');
   expect(welcome.querySelector('[data-activity="failed"]')?.textContent).toBe('Failed');
 });
