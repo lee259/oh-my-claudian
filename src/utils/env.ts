@@ -351,7 +351,7 @@ export function stripEnvironmentExportPrefix(line: string): string {
   return line.replace(/^export[ \t]+/, '');
 }
 
-export function parseEnvironmentVariables(input: string): Record<string, string> {
+export function parseEnvironmentVariables(input: string, options?: { normalizeWindowsPath: boolean }): Record<string, string> {
   const result: Record<string, string> = {};
   for (const line of input.split(/\r?\n/)) {
     const trimmed = line.trim();
@@ -366,7 +366,7 @@ export function parseEnvironmentVariables(input: string): Record<string, string>
         value = value.slice(1, -1);
       }
       if (key) {
-        Object.defineProperty(result, key, {
+        Object.defineProperty(result, options?.normalizeWindowsPath && key.toUpperCase() === 'PATH' ? 'PATH' : key, {
           value,
           enumerable: true,
           writable: true,
