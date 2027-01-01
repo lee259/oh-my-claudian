@@ -1,5 +1,4 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
 import { join } from 'path';
 
 import { CachedProviderCliResolver } from '@/core/providers/cli/CachedProviderCliResolver';
@@ -8,14 +7,15 @@ import { CursorCliResolver } from '@/providers/cursor/runtime/CursorCliResolver'
 import { GrokCliResolver } from '@/providers/grok/runtime/GrokCliResolver';
 
 // Restrict discovery to the fixture and avoid installed CLIs on the host.
-jest.mock("@/utils/env", () => ({
-  ...jest.requireActual("@/utils/env"),
-  getEnhancedPath: (configured?: string) => configured ?? "",
+jest.mock('@/utils/env', () => ({
+  ...jest.requireActual('@/utils/env'),
+  getEnhancedPath: (configured?: string) => configured ?? '',
 }));
 
 describe('configured CLI discovery', () => {
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
-  const dir = mkdtempSync(join(tmpdir(), 'cli-test-'));
+  // A drive letter would be split by the simulated Unix PATH parser on Windows.
+  const dir = mkdtempSync('cli-test-');
   const resolver = new CachedProviderCliResolver({
     binaryName: 'fixture-cli', hostnameKey: 'host', providerId: 'claude',
   });
