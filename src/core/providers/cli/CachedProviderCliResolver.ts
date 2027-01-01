@@ -73,7 +73,7 @@ export class CachedProviderCliResolver {
     return {
       ...projection,
       environmentText,
-      environmentVariables: parseEnvironmentVariables(environmentText),
+      environmentVariables: parseEnvironmentVariables(environmentText, { normalizeWindowsPath: process.platform === 'win32' }),
       hostnamePath: (projection.cliPathsByHost?.[this.hostnameKey] ?? '').trim(),
       legacyCliPath: (projection.legacyCliPath ?? '').trim(),
     };
