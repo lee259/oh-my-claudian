@@ -82,11 +82,13 @@ export class ConversationRuntimeRegistry {
     this.byRuntimeId.set(runtime.id, runtime);
     const status = () => JSON.stringify([runtime.conversationId, runtime.isRunning, runtime.hasWork, runtime.state.attention]);
     let previous = status();
+    let taskCount = runtime.backgroundTaskCount;
     this.subscriptions.set(runtime.id, runtime.subscribe(() => {
       const current = status();
-      if (current === previous) return;
+      if (current === previous && taskCount === runtime.backgroundTaskCount) return;
+      if (current !== previous && this.detached.has(runtime)) this.scheduleTrim();
+      taskCount = runtime.backgroundTaskCount;
       previous = current;
-      if (this.detached.has(runtime)) this.scheduleTrim();
       this.onChanged();
     }));
     const release = () => {

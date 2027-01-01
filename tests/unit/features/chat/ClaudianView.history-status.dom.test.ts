@@ -128,6 +128,24 @@ describe('ClaudianView history runtime status', () => {
     document.head.querySelectorAll('style').forEach(style => style.remove());
   });
 
+  it('shows owned tasks after streaming without offering a foreground stop', () => {
+    const harness = createHistoryHarness();
+    cleanup = harness.cleanup;
+    const { view, state, historyDropdown } = harness;
+    const owner = { state, isRunning: false, backgroundTaskCount: 2 };
+    view.plugin.conversationRuntimes = { get: () => owner, getAll: () => [owner] };
+    state.isStreaming = false;
+    const marker = () => historyDropdown.querySelector('[data-attention="background"]');
+    expect(marker()?.getAttribute('aria-label')).toContain('2');
+    expect(historyDropdown.querySelector('[data-running="true"]')).toBeNull();
+    state.beginActionRequired('approval');
+    expect(marker()).toBeNull();
+    state.endActionRequired('approval');
+    owner.backgroundTaskCount = 0;
+    view.refreshConversationRuntimeState();
+    expect(marker()).toBeNull();
+  });
+
   it('shows a manual unread marker, prioritizes approvals and offers a read action', () => {
     const harness = createHistoryHarness();
     cleanup = harness.cleanup;
