@@ -163,7 +163,12 @@ describe('ResumeSessionDropdown', () => {
       const activeOptionId = items[0]?.getAttribute('id');
 
       expect(listbox?.getAttribute('role')).toBe('listbox');
-      expect(listbox?.getAttribute('aria-label')).toBe('Resume conversation');
+      expect(listbox?.getAttribute('aria-label')).toBeNull();
+      const labelId = listbox?.getAttribute('aria-labelledby');
+      expect(labelId).toBeTruthy();
+      const labelEl = containerEl.querySelector('.claudian-sr-only');
+      expect(labelEl?.getAttribute('id')).toBe(labelId);
+      expect(labelEl?.textContent).toBe('Resume conversation');
       expect(listboxId).toBeTruthy();
       expect(items.map((item: any) => item.getAttribute('role'))).toEqual([
         'option',

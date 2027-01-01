@@ -271,10 +271,13 @@ export class SubagentTranscriptPanel {
   }
 
   private buildGrip(root: HTMLElement): void {
+    const labelId = 'claudian-agent-resizer-label';
+    const labelEl = root.createDiv({ cls: 'claudian-sr-only', text: t('chat.timer.resize') });
+    labelEl.setAttribute('id', labelId);
     const grip = this.grip = root.createDiv({ cls: 'claudian-agent-resizer' });
     grip.setAttribute('role', 'separator');
     grip.setAttribute('tabindex', '0');
-    grip.setAttribute('aria-label', t('chat.timer.resize'));
+    grip.setAttribute('aria-labelledby', labelId);
     grip.setAttribute('aria-orientation', 'horizontal');
     grip.setAttribute('aria-valuemin', '25');
     grip.setAttribute('aria-valuemax', '80');

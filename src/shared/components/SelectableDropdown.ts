@@ -43,6 +43,7 @@ export class SelectableDropdown<T> {
   private readonly writtenAttributes = new Map<string, string>();
   private containerEl: HTMLElement;
   private dropdownEl: HTMLElement | null = null;
+  private listboxLabelEl: HTMLElement | null = null;
   private options: SelectableDropdownOptions;
   private items: T[] = [];
   private itemEls: HTMLElement[] = [];
@@ -89,6 +90,10 @@ export class SelectableDropdown<T> {
     if (this.dropdownEl) {
       this.dropdownEl.remove();
       this.dropdownEl = null;
+    }
+    if (this.listboxLabelEl) {
+      this.listboxLabelEl.remove();
+      this.listboxLabelEl = null;
     }
   }
 
@@ -293,9 +298,15 @@ export class SelectableDropdown<T> {
 
     const element = this.containerEl.createDiv({ cls: className });
     if (this.options.accessibility) {
+      const labelId = `${this.listboxId}-label`;
+      this.listboxLabelEl = this.containerEl.createDiv({
+        cls: 'claudian-sr-only',
+        text: this.options.accessibility.label,
+      });
+      this.listboxLabelEl.setAttribute('id', labelId);
       element.setAttribute('id', this.listboxId);
       element.setAttribute('role', 'listbox');
-      element.setAttribute('aria-label', this.options.accessibility.label);
+      element.setAttribute('aria-labelledby', labelId);
     }
     return element;
   }

@@ -146,6 +146,26 @@ describe('Oh My Claudian design system invariants', () => {
       );
       expect(controlsTs).not.toMatch(/sendButtonEl\.setAttribute\('title'/);
     });
+
+    it('uses aria-labelledby instead of aria-label on listbox, search bar, and resizer containers', () => {
+      const dropdownTs = fs.readFileSync(
+        path.join(process.cwd(), 'src/shared/components/SelectableDropdown.ts'),
+        'utf8',
+      );
+      const findTs = fs.readFileSync(
+        path.join(process.cwd(), 'src/features/chat/ui/ConversationFind.ts'),
+        'utf8',
+      );
+      const transcriptTs = fs.readFileSync(
+        path.join(process.cwd(), 'src/features/chat/ui/SubagentTranscriptPanel.ts'),
+        'utf8',
+      );
+      expect(dropdownTs).not.toMatch(/element\.setAttribute\('aria-label'/);
+      expect(dropdownTs).toMatch(/element\.setAttribute\('aria-labelledby'/);
+      expect(findTs).toMatch(/role:\s*'search',\s*'aria-labelledby'/);
+      expect(transcriptTs).not.toMatch(/grip\.setAttribute\('aria-label'/);
+      expect(transcriptTs).toMatch(/grip\.setAttribute\('aria-labelledby'/);
+    });
   });
 
   describe('loading spinner animations', () => {

@@ -19,7 +19,10 @@ it('exposes named suggestions and the keyboard-selected option on the native tex
   try {
     dropdown.render({ items: ['First', 'Second'], selectedIndex: 0, emptyText: 'No suggestions', renderItem: (item, el) => el.textContent = item });
     const list = container.querySelector('[role="listbox"]');
-    expect(list?.getAttribute('aria-label')).toBe('Input suggestions');
+    const labelId = list?.getAttribute('aria-labelledby');
+    expect(list?.hasAttribute('aria-label')).toBe(false);
+    expect(labelId).toBeTruthy();
+    expect(container.querySelector(`#${labelId}`)?.textContent).toBe('Input suggestions');
     expect(input.getAttribute('aria-controls')).toBe(list?.id);
     dropdown.moveSelection(1);
     const selected = container.querySelector('[role="option"][aria-selected="true"]');
