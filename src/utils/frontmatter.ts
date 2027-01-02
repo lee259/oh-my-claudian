@@ -103,6 +103,25 @@ function parseFrontmatterFallback(yamlContent: string): Record<string, unknown> 
   return result;
 }
 
+// Only retry a failed YAML parse. Never rewrite valid sequences, quoted hints or block contents.
+export function quoteAdjacentArgumentHints(yaml: string): string {
+  return yaml.replace(
+    /^(argument-hint|argumentHint)([ \t]*:[ \t]+)((?:\[[^\]\r\n]+\][ \t]*){2,})(#[^\r\n]*)?$/gm,
+    (_, key: string, separator: string, raw: string, comment?: string) =>
+      key + separator + JSON.stringify(raw.trimEnd()) + raw.slice(raw.trimEnd().length) + (comment ?? ''),
+  );
+}
+
+function parseHeader(yaml: string): unknown {
+  try {
+    return parseYaml(yaml);
+  } catch (error) {
+    const repaired = quoteAdjacentArgumentHints(yaml);
+    if (repaired === yaml) throw error;
+    return parseYaml(repaired);
+  }
+}
+
 export function parseFrontmatter(
   content: string
 ): { frontmatter: Record<string, unknown>; body: string } | null {
@@ -110,7 +129,7 @@ export function parseFrontmatter(
   if (!match) return null;
 
   try {
-    const parsed: unknown = parseYaml(match[1]);
+    const parsed = parseHeader(match[1]);
     if (Array.isArray(parsed) || (parsed !== null && parsed !== undefined && typeof parsed !== 'object')) {
       return null;
     }

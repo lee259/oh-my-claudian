@@ -46,6 +46,8 @@ export interface SlashCommand {
   context?: 'fork';                  // Subagent execution mode
   agent?: string;                    // Subagent type when context='fork'
   hooks?: Record<string, unknown>;   // Pass-through to SDK
+  /** Original file header and filename-derived identity for lossless vault edits. */
+  sourceFrontmatter?: { name: string; header: string };
 }
 
 /** Keyboard navigation settings for vim-style scrolling. */

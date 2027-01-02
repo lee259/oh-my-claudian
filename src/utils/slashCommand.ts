@@ -1,3 +1,7 @@
+import { isDeepStrictEqual } from 'node:util';
+
+import { isMap, parseDocument } from 'yaml';
+
 import type { SlashCommand } from '../core/types';
 import {
   extractBoolean,
@@ -5,6 +9,7 @@ import {
   extractStringArray,
   isRecord,
   parseFrontmatter,
+  quoteAdjacentArgumentHints,
   validateSlugName,
 } from './frontmatter';
 
@@ -38,11 +43,14 @@ export function isSkill(cmd: SlashCommand): boolean {
 }
 
 export function parsedToSlashCommand(
-  parsed: ParsedSlashCommandContent,
+  markdown: string,
   identity: Pick<SlashCommand, 'id' | 'name'> & { source?: SlashCommand['source'] },
 ): SlashCommand {
+  const parsed = parseSlashCommandContent(markdown);
+  const header = markdown.slice(0, markdown.length - parsed.promptContent.length);
   return {
     ...identity,
+    sourceFrontmatter: header ? { name: identity.name, header } : undefined,
     description: parsed.description,
     argumentHint: parsed.argumentHint,
     allowedTools: parsed.allowedTools,
@@ -100,7 +108,48 @@ export function yamlString(value: string): string {
 
 export function serializeCommand(cmd: SlashCommand): string {
   const parsed = parseSlashCommandContent(cmd.content);
-  return serializeSlashCommandMarkdown(cmd, parsed.promptContent);
+  if (!cmd.sourceFrontmatter) return serializeSlashCommandMarkdown(cmd, parsed.promptContent);
+
+  const { header, name } = cmd.sourceFrontmatter;
+  const previous = parseSlashCommandContent(header);
+  const fields = [
+    'description', 'argumentHint', 'allowedTools', 'model', 'disableModelInvocation',
+    'userInvocable', 'context', 'agent', 'hooks',
+  ] as const;
+  const changed = fields.filter(key => !isDeepStrictEqual(previous[key], cmd[key]));
+  const prefix = header.slice(0, header.indexOf('\n') + 1);
+  const newline = prefix.endsWith('\r\n') ? '\r\n' : '\n';
+  const end = header.lastIndexOf('---');
+  const yaml = header.slice(prefix.length, end);
+  const repaired = quoteAdjacentArgumentHints(yaml);
+  if (!changed.length && name === cmd.name) {
+    const closing = header.slice(end);
+    return prefix + repaired + closing + (closing.endsWith('\n') ? '' : newline) + parsed.promptContent;
+  }
+
+  // Keep unmodeled keys, comments and scalar styles. Never rebuild a broken mapping
+  // from the flat fallback, which cannot represent nested values.
+  let document = parseDocument(repaired);
+  if (document.errors.length) {
+    const quoted = repaired.replace(/^(description|model|agent|argument-hint|argumentHint):[ \t]+([^"'[{\s][^\r\n]*:[ \t]+[^\r\n]*)$/gm,
+      (_, key: string, value: string) => key + ': ' + JSON.stringify(value));
+    document = parseDocument(quoted);
+  }
+  if (document.errors.length || (document.contents && !isMap(document.contents))) {
+    throw new Error('Cannot safely edit invalid command frontmatter');
+  }
+  if (name !== cmd.name) document.set('name', cmd.name);
+  for (const key of changed) {
+    const canonical = key.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase());
+    if (canonical !== key) document.delete(key);
+    const value = cmd[key];
+    if (value === undefined || value === '' || (Array.isArray(value) && !value.length)) {
+      document.delete(canonical);
+    } else {
+      document.set(canonical, value);
+    }
+  }
+  return prefix + document.toString().replace(/\n/g, newline) + '---' + newline + parsed.promptContent;
 }
 
 export function serializeSlashCommandMarkdown(cmd: Partial<SlashCommand>, body: string): string {

@@ -50,14 +50,14 @@ export class SlashCommandModal extends Modal {
     const { contentEl } = this;
 
     let nameInput: HTMLInputElement;
-    let descInput: HTMLInputElement;
-    let hintInput: HTMLInputElement;
-    let modelInput: HTMLInputElement;
-    let toolsInput: HTMLInputElement;
+    let descInput!: HTMLInputElement;
+    let hintInput!: HTMLInputElement;
+    let modelInput!: HTMLInputElement;
+    let toolsInput!: HTMLInputElement;
     let disableModelToggle = this.existingEntry?.disableModelInvocation ?? false;
     let disableUserInvocation = this.existingEntry?.userInvocable === false;
     let contextValue: 'fork' | '' = this.existingEntry?.context ?? '';
-    let agentInput: HTMLInputElement;
+    let agentInput!: HTMLInputElement;
 
     let disableUserSetting: Setting | null = null;
     let disableUserToggle: ToggleComponent | null = null;
@@ -205,6 +205,12 @@ export class SlashCommandModal extends Modal {
       ? parseSlashCommandContent(this.existingEntry.content).promptContent
       : '';
     contentArea.value = initialContent;
+    // Single-line controls flatten newlines, and a joined tool list can contain literal commas.
+    // Compare the rendered controls, not their lossy conversion back to command fields.
+    const initial = {
+      description: descInput.value, hint: hintInput.value, tools: toolsInput.value,
+      model: modelInput.value, agent: agentInput.value,
+    };
 
     const buttonContainer = contentEl.createDiv({ cls: 'claudian-sp-modal-buttons' });
 
@@ -265,6 +271,7 @@ export class SlashCommandModal extends Modal {
         context: contextValue || undefined,
         agent: contextValue === 'fork' ? (agentInput.value.trim() || undefined) : undefined,
         hooks: parsed.hooks ?? this.existingEntry?.hooks,
+        sourceFrontmatter: this.existingEntry?.sourceFrontmatter,
         scope: 'vault',
         source: this.existingEntry?.source ?? 'user',
         isEditable: true,
@@ -273,6 +280,17 @@ export class SlashCommandModal extends Modal {
         insertPrefix: '/',
         persistenceKey: this.existingEntry?.persistenceKey,
       };
+
+      const original = this.existingEntry;
+      if (original?.sourceFrontmatter) {
+        if (original.description && descInput.value === initial.description) entry.description = original.description;
+        if (original.argumentHint && hintInput.value === initial.hint) entry.argumentHint = original.argumentHint;
+        if (original.allowedTools && toolsInput.value === initial.tools) entry.allowedTools = original.allowedTools;
+        if (original.model && modelInput.value === initial.model) entry.model = original.model;
+        if (original.context === entry.context && agentInput.value === initial.agent) entry.agent = original.agent;
+        if (!disableModelToggle && original.disableModelInvocation === false) entry.disableModelInvocation = false;
+        if (!isSkillType || (!disableUserInvocation && original.userInvocable === true)) entry.userInvocable = original.userInvocable;
+      }
 
       try {
         await this.onSave(entry);
