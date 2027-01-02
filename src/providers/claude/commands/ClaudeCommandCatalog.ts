@@ -32,6 +32,7 @@ function slashCommandToEntry(
     context: cmd.context,
     agent: cmd.agent,
     hooks: cmd.hooks,
+    sourceFrontmatter: cmd.sourceFrontmatter,
     scope: runtimeCommand ? 'runtime' : 'vault',
     source: cmd.source ?? 'user',
     isEditable: !runtimeCommand,
@@ -55,6 +56,7 @@ function entryToSlashCommand(entry: ProviderCommandEntry): SlashCommand {
     context: entry.context,
     agent: entry.agent,
     hooks: entry.hooks,
+    sourceFrontmatter: entry.sourceFrontmatter,
     source: entry.source,
     kind: entry.kind,
   };

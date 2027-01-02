@@ -1,6 +1,6 @@
 import type { VaultFileAdapter } from '../../../core/storage/VaultFileAdapter';
 import type { SlashCommand } from '../../../core/types';
-import { parsedToSlashCommand, parseSlashCommandContent, serializeCommand } from '../../../utils/slashCommand';
+import { parsedToSlashCommand, serializeCommand } from '../../../utils/slashCommand';
 
 export const SKILLS_PATH = '.claude/skills';
 
@@ -21,10 +21,9 @@ export class SkillStorage {
           if (!(await this.adapter.exists(skillPath))) continue;
 
           const content = await this.adapter.read(skillPath);
-          const parsed = parseSlashCommandContent(content);
 
           skills.push({
-            ...parsedToSlashCommand(parsed, {
+            ...parsedToSlashCommand(content, {
               id: `skill-${skillName}`,
               name: skillName,
               source: 'user',

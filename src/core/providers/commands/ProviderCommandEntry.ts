@@ -1,4 +1,4 @@
-import type { SlashCommandSource } from '../../types/settings';
+import type { SlashCommand, SlashCommandSource } from '../../types/settings';
 import type { ProviderId } from '../types';
 
 export type ProviderCommandKind = 'command' | 'skill';
@@ -21,6 +21,7 @@ export interface ProviderCommandEntry {
   context?: 'fork';
   agent?: string;
   hooks?: Record<string, unknown>;
+  sourceFrontmatter?: SlashCommand['sourceFrontmatter'];
   scope: ProviderCommandScope;
   source: SlashCommandSource;
   isEditable: boolean;

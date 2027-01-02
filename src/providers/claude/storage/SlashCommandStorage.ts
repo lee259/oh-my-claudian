@@ -1,7 +1,7 @@
 import type { VaultFileAdapter } from '../../../core/storage/VaultFileAdapter';
 import type { SlashCommand } from '../../../core/types';
 import { mapWithConcurrency } from '../../../utils/concurrency';
-import { parsedToSlashCommand, parseSlashCommandContent, serializeCommand } from '../../../utils/slashCommand';
+import { parsedToSlashCommand, serializeCommand } from '../../../utils/slashCommand';
 
 export const COMMANDS_PATH = '.claude/commands';
 const COMMAND_READ_CONCURRENCY = 8;
@@ -65,9 +65,8 @@ export class SlashCommandStorage {
   }
 
   private parseFile(content: string, filePath: string): SlashCommand {
-    const parsed = parseSlashCommandContent(content);
     return {
-      ...parsedToSlashCommand(parsed, {
+      ...parsedToSlashCommand(content, {
         id: this.filePathToId(filePath),
         name: this.filePathToName(filePath),
       }),
